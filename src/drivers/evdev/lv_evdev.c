@@ -59,6 +59,7 @@ typedef struct {
     int root_y;
     int key;
     lv_indev_state_t state;
+    lv_indev_state_t last_reported_state; /* Used to break the read loop on each press/release transition */
     bool deleting;
     /* Multi-touch support */
 #if LV_USE_GESTURE_RECOGNITION
@@ -147,6 +148,14 @@ static void _evdev_async_delete_cb(void * user_data)
 {
     lv_indev_t * indev = user_data;
     lv_indev_delete(indev);
+}
+
+static lv_indev_state_t _evdev_get_pointer_state(const lv_evdev_t * dsc)
+{
+#if LV_USE_GESTURE_RECOGNITION
+    if(dsc->touch_count > 0) return dsc->touch_data[0].state;
+#endif
+    return dsc->state;
 }
 
 static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
@@ -249,8 +258,8 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
                 }
             }
         }
-#if LV_USE_GESTURE_RECOGNITION
         else if(in.type == EV_SYN && in.code == SYN_REPORT) {
+#if LV_USE_GESTURE_RECOGNITION
             /* Protocol-A release: BTN_TOUCH=0 arrived without ABS_MT_TRACKING_ID=-1.
              * Synthesise RELEASED for pressed slots so gesture recogniser and
              * pointer output both observe the lift. Protocol-B is unaffected:
@@ -309,8 +318,14 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
 
                 dsc->touch_data_changed = false;
             }
-        }
 #endif
+            /* Break on each state transition so a buffered press+release isn't coalesced */
+            if(lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER &&
+               _evdev_get_pointer_state(dsc) != dsc->last_reported_state) {
+                data->continue_reading = true;
+                break;
+            }
+        }
     }
 
     if(!dsc->deleting && br == -1 && errno != EAGAIN) {
@@ -331,17 +346,16 @@ static void _evdev_read(lv_indev_t * indev, lv_indev_data_t * data)
             data->key = dsc->key;
             break;
         case LV_INDEV_TYPE_POINTER:
+            data->state = _evdev_get_pointer_state(dsc);
+            dsc->last_reported_state = data->state;
 #if LV_USE_GESTURE_RECOGNITION
             if(dsc->touch_count > 0) {
-                data->state = dsc->touch_data[0].state;
                 data->point = _evdev_process_pointer(indev, dsc->touch_data[0].point.x, dsc->touch_data[0].point.y);
             }
             else {
-                data->state = dsc->state;
                 data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
             }
 #else
-            data->state = dsc->state;
             data->point = _evdev_process_pointer(indev, dsc->root_x, dsc->root_y);
 #endif
             break;
