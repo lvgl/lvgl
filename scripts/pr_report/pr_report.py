@@ -37,6 +37,7 @@ ICONS = {
     "info": "ℹ️",
     "pending": "⏳",
     "skip": "⏭️",
+    "breaking": "💥",
 }
 
 # Rows that are expected to appear.
