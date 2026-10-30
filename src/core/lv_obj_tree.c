@@ -58,14 +58,16 @@ void lv_obj_delete(lv_obj_t * obj)
 
     LV_LOG_TRACE("begin (delete %p)", (void *)obj);
     lv_obj_invalidate(obj);
-
     lv_obj_t * par = lv_obj_get_parent(obj);
-
     lv_display_t * disp = NULL;
     bool act_screen_del = false;
     if(par == NULL) {
         disp = lv_obj_get_display(obj);
-        if(!disp) return;   /*Shouldn't happen*/
+        LV_ASSERT(disp != NULL);
+        if(disp->bottom_layer == obj || disp->sys_layer == obj || disp->top_layer == obj) {
+            LV_LOG_ERROR("display layers can't be deleted");
+            return;
+        }
         if(disp->act_scr == obj) act_screen_del = true;
     }
 
@@ -80,6 +82,7 @@ void lv_obj_delete(lv_obj_t * obj)
 
     /*Handle if the active screen was deleted*/
     if(act_screen_del) {
+        LV_ASSERT(disp != NULL);
         LV_LOG_WARN("the active screen was deleted");
         disp->act_scr = NULL;
     }
