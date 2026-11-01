@@ -473,13 +473,15 @@ void lv_display_refr_timer(lv_timer_t * timer)
         goto refr_finish;
     }
 
+    /*Skip the frame if nothing is invalid*/
+    if(disp_refr->inv_p == 0) goto refr_finish;
+
     /*Expand the invalidated areas for blur objects before joining them*/
     lv_obj_invalidate_expand_blur(disp_refr);
     lv_refr_join_area();
     refr_sync_areas();
     refr_invalid_areas();
 
-    if(disp_refr->inv_p == 0) goto refr_finish;
     /*In double buffered direct mode or if sync callback is set, save the updated areas.
      *They will be used on the next call to synchronize the buffers.*/
     if((lv_display_is_double_buffered(disp_refr) && disp_refr->render_mode == LV_DISPLAY_RENDER_MODE_DIRECT) ||
