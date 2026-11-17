@@ -20,6 +20,7 @@ ROOT_FILES = [
     "src/stdlib/Kconfig",
     "src/osal/Kconfig",
     "src/dcache/Kconfig",
+    "src/irqal/Kconfig",
     "src/draw/Kconfig",
     "src/indev/Kconfig",
     "src/core/Kconfig",

@@ -259,6 +259,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "xf86drmMode.h",
     "xkbcommon/xkbcommon.h",
     "zephyr/cache.h",
+    "zephyr/devicetree.h",
     "zephyr/irq.h",
     "zephyr/kernel.h",
 }
