@@ -24,6 +24,22 @@ config LV_USE_REFR_DEBUG
 	help
 		Draw random colored rectangles over the redrawn areas.
 
+config LV_REFR_DEBUG_BG_OPA
+	int "Redraw area overlay background opacity"
+	depends on LV_USE_REFR_DEBUG
+	default 51
+	range 0 255
+	help
+		Opacity of redraw rectangle background. 0 is transparent. 255 is opaque.
+
+config LV_REFR_DEBUG_BORDER_OPA
+	int "Redraw area overlay border opacity"
+	depends on LV_USE_REFR_DEBUG
+	default 76
+	range 0 255
+	help
+		Opacity of redraw rectangle border. 0 is transparent. 255 is opaque.
+
 config LV_USE_LAYER_DEBUG
 	bool "Layer type overlay"
 	help
