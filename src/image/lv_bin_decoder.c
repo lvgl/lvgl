@@ -1029,6 +1029,10 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
             return LV_RESULT_INVALID;
         }
 
+        if(compressed_len < sizeof(lv_image_header_t) + 12) {
+            LV_LOG_WARN("File too small to hold the compress header: %" LV_PRIu32, compressed_len);
+            return LV_RESULT_INVALID;
+        }
         compressed_len -= sizeof(lv_image_header_t);
         compressed_len -= 12;
 
@@ -1067,6 +1071,10 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
     else if(is_memory_src(dsc->src_type)) {
         const uint8_t * data = variable_data(dsc->src, &compressed_len);
         if(data == NULL) {
+            return LV_RESULT_INVALID;
+        }
+        if(compressed_len < 12) {
+            LV_LOG_WARN("Data too small to hold the compress header: %" LV_PRIu32, compressed_len);
             return LV_RESULT_INVALID;
         }
 
