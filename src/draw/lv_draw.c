@@ -811,6 +811,9 @@ void lv_draw_layer_dealloc_buf(lv_layer_t * layer)
     LV_CHECK_ARG(layer != NULL, return);
     if(layer->draw_buf == NULL || !layer->buffer_owned) return;
 
+    /* Ensure no one is using this buffer */
+    lv_draw_wait_for_finish();
+
     uint32_t layer_size_byte = lv_area_get_height(&layer->buf_area) * layer->draw_buf->header.stride;
     if(_draw_info.used_memory_for_layers >= layer_size_byte) {
         _draw_info.used_memory_for_layers -= layer_size_byte;

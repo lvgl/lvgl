@@ -377,6 +377,7 @@ static void on_layer_changed(lv_layer_t * new_layer)
         glClearColor(0, 0, 0, 0);
         glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         LV_PROFILER_DRAW_END_TAG("glClear");
+        lv_nanovg_fbo_cache_set_drawn(new_layer->user_data, true);
     }
 
     LV_PROFILER_DRAW_END;
@@ -449,6 +450,12 @@ static void on_layer_readback(lv_draw_nanovg_unit_t * u, lv_layer_t * layer)
 
     if(!entry) {
         LV_LOG_WARN("No entry available for layer: %p", (void *)layer);
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
+    /*Keep the buffer's content if NanoVG didn't draw into the layer: its FBO holds nothing for it*/
+    if(!lv_nanovg_fbo_cache_is_drawn(entry)) {
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -610,6 +617,7 @@ static void draw_event_cb(lv_event_t * e)
                 /* The internal rendering uses RGBA format, which is switched to LVGL BGRA format during readback. */
                 lv_cache_entry_t * entry = lv_nanovg_fbo_cache_get(u, lv_area_get_width(&layer->buf_area),
                                                                    lv_area_get_height(&layer->buf_area), 0, NVG_TEXTURE_RGBA);
+                if(entry) lv_nanovg_fbo_cache_set_drawn(entry, false);
                 layer->user_data = entry;
             }
             break;
