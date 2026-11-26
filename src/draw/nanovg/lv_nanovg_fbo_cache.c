@@ -39,6 +39,7 @@ typedef struct {
 
     /* value */
     struct NVGLUframebuffer * fbo;
+    bool drawn;
 } fbo_item_t;
 
 /**********************
@@ -124,6 +125,20 @@ struct NVGLUframebuffer * lv_nanovg_fbo_cache_entry_to_fb(struct _lv_cache_entry
     LV_ASSERT_NULL(entry);
     fbo_item_t * fbo_item = lv_cache_entry_get_data(entry);
     return fbo_item->fbo;
+}
+
+void lv_nanovg_fbo_cache_set_drawn(struct _lv_cache_entry_t * entry, bool drawn)
+{
+    LV_ASSERT_NULL(entry);
+    fbo_item_t * fbo_item = lv_cache_entry_get_data(entry);
+    fbo_item->drawn = drawn;
+}
+
+bool lv_nanovg_fbo_cache_is_drawn(struct _lv_cache_entry_t * entry)
+{
+    LV_ASSERT_NULL(entry);
+    fbo_item_t * fbo_item = lv_cache_entry_get_data(entry);
+    return fbo_item->drawn;
 }
 
 /**********************
