@@ -34,8 +34,8 @@ The following style properties trigger the creation of a "Simple Layer":
 In this case, the Widget will be sliced into <ApiLink name="LV_DRAW_LAYER_SIMPLE_BUF_SIZE" />
 sized chunks.
 
-If there is no memory for a new chunk, LVGL will try allocating the layer after
-another chunk is rendered and freed.
+Each chunk is drawn and freed before the next one is allocated. If a chunk can't be
+allocated, that part of the Widget isn't drawn.
 
 ### Transform Layer
 
@@ -160,9 +160,10 @@ To create a new layer, use <ApiLink name="lv_draw_layer_create" />:
 ```c
 lv_area_t layer_area = {10, 10, 80, 50}; /* Area of the new layer */
 lv_layer_t * new_layer = lv_draw_layer_create(parent_layer, LV_COLOR_FORMAT_RGB565, &layer_area);
+if(new_layer == NULL) return; /* Not enough memory for the layer */
 ```
 
-Once the layer is created, draw tasks can be added to it
+Once the layer is created, it can be drawn on
 by using the [Draw API](/main-modules/draw/draw_api) and [Draw descriptors](/main-modules/draw/draw_descriptors).
 In most cases this means calling the `lv_draw_rect/label/etc` functions.
 
@@ -181,8 +182,8 @@ lv_draw_layer(parent_layer, &image_draw_dsc, &layer_area);
 
 ### Layer Buffers
 
-The buffer for a layer (where rendering occurs) is not allocated at creation.
-Instead, it is allocated by Draw Units when the first Draw Task is dispatched.
+The buffer for a layer (where rendering occurs) is allocated when the layer is created.
+If it can't be allocated, the layer isn't created (see "Memory Limit for Layers").
 
 Layer buffers can be large, so ensure there is sufficient heap memory or increase
 <ApiLink name="LV_MEM_SIZE" /> in `lv_conf.h`.
