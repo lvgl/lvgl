@@ -642,7 +642,7 @@ static void draw_indic(lv_event_t * e)
             draw_tmp_dsc.radius = 0;
         }
 
-        lv_layer_t * layer_indic = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &indic_draw_area);
+        lv_layer_t * layer_indic = lv_draw_layer_create(layer, LV_DRAW_LAYER_ALPHA_COLOR_FORMAT, &indic_draw_area);
 
         if(layer_indic == NULL) {
             LV_LOG_WARN("Couldn't create a layer, the indicator's background is not drawn");
