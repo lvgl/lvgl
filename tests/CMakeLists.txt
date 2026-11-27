@@ -297,6 +297,11 @@ foreach(test_case_fname ${TEST_CASE_FILES})
         WORKING_DIRECTORY ${LVGL_TEST_DIR}
         COMMAND ${test_name})
 
+    # The render suites draw every demo scene, so give them more time than the default
+    if(test_name MATCHES "^test_render_to_")
+        set_tests_properties(${test_name} PROPERTIES TIMEOUT 600)
+    endif()
+
     if(CONFIG_LV_USE_NANOVG_TEST_HEADLESS)
         # Force the Mesa driver so that rendering is reproducible
         set(nanovg_test_env
