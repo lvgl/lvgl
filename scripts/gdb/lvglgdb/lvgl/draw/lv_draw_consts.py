@@ -21,6 +21,7 @@ DRAW_TASK_TYPE_NAMES = {
     12: "BLUR",
     13: "VECTOR",
     14: "3D",
+    15: "COUNT",
 }
 
 DRAW_UNIT_TYPE_NAMES = {
