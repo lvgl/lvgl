@@ -669,13 +669,13 @@ static int32_t get_parent_snap_pos(const lv_obj_t * obj, lv_dir_t dir)
 {
     if(dir == LV_DIR_HOR) {
         return get_snap_pos(lv_obj_get_scroll_snap_x(obj),
-                            obj->coords.x1 + lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN),
-                            obj->coords.x2 - lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN));
+                            obj->coords.x1 + lv_obj_get_style_space_left_internal(obj, LV_PART_MAIN),
+                            obj->coords.x2 - lv_obj_get_style_space_right_internal(obj, LV_PART_MAIN));
     }
     else {
         return get_snap_pos(lv_obj_get_scroll_snap_y(obj),
-                            obj->coords.y1 + lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN),
-                            obj->coords.y2 - lv_obj_get_style_pad_bottom_internal(obj, LV_PART_MAIN));
+                            obj->coords.y1 + lv_obj_get_style_space_top_internal(obj, LV_PART_MAIN),
+                            obj->coords.y2 - lv_obj_get_style_space_bottom_internal(obj, LV_PART_MAIN));
     }
 }
 
