@@ -180,6 +180,13 @@ The following events are emitted while scrolling:
 - <ApiLink name="LV_EVENT_SCROLL_END" /> — scrolling has ended.
 - <ApiLink name="LV_EVENT_SCROLL" /> — the scroll position changed; sent on
   every position change.
+- <ApiLink name="LV_EVENT_SCROLL_SNAP_CHANGED" /> — the child the scrolling
+  [snaps](#snapping) to has changed. The event parameter is the child
+  (`lv_obj_t *`). It's sent live while the user drags, when the user releases
+  (with the child the throw will land on), and by
+  <ApiLink name="lv_obj_scroll_to_view" display="lv_obj_scroll_to_view()" /> and
+  <ApiLink name="lv_obj_update_snap" display="lv_obj_update_snap()" />. It isn't
+  sent for the children passed by a scroll animation.
 
 <LvglExample name="lv_example_scroll_events" path="scroll/lv_example_scroll_events" />
 
