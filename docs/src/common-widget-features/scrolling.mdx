@@ -135,6 +135,36 @@ The <ApiLink name="LV_OBJ_FLAG_SCROLL_ONE" /> flag (XML: `scroll_one`) limits
 each gesture to a single snappable child. It requires snappable children and a
 snap alignment other than <ApiLink name="LV_SCROLL_SNAP_NONE" />.
 
+### Binding the snapped child
+
+<ApiLink name="lv_obj_bind_snap" display="lv_obj_bind_snap(widget, subject)" /> binds
+an integer [Subject](/main-modules/data_binding/subjects) to the index of the
+snapped child. The link is two-way:
+
+- Scrolling sets the Subject to the index of the child being snapped to. It's
+  updated live while the user drags, not only when scrolling ends.
+- Setting the Subject scrolls the child with that index to the snap position.
+
+Only snappable, visible, non-floating children are counted, so an overlay or a
+hidden page doesn't shift the indices. An index without a matching child is
+ignored.
+
+The Subject follows <ApiLink name="LV_EVENT_SCROLL_SNAP_CHANGED" /> (see
+[Scrolling events](#scrolling-events)), so a plain programmatic scroll such as
+<ApiLink name="lv_obj_scroll_to_x" display="lv_obj_scroll_to_x()" /> doesn't
+update it. Call <ApiLink name="lv_obj_update_snap" display="lv_obj_update_snap()" />
+afterwards, or scroll with
+<ApiLink name="lv_obj_scroll_to_view" display="lv_obj_scroll_to_view()" />.
+
+This makes it simple to add page indicators (bullets) to a carousel: bind the
+carousel and the bullets to the same Subject. Clicking a bullet sets the Subject,
+which scrolls its card into the snap position.
+
+<LvglExample name="lv_example_scroll_bind_snap" path="scroll/lv_example_scroll_bind_snap" />
+
+The children can also be added after the binding is created, and the snapped
+child is kept when the Widget is resized or children are added or removed.
+
 ## Scroll on focus
 
 When the "scroll on focus" feature is enabled, LVGL automatically scrolls a

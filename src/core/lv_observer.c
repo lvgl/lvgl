@@ -13,6 +13,7 @@
 #include "../lvgl_public.h"
 #include "../core/lv_global.h"
 #include "../core/lv_obj_private.h"
+#include "../core/lv_obj_scroll_private.h"
 #include "../misc/lv_event_private.h"
 /*********************
  *      DEFINES
@@ -79,6 +80,10 @@ static void set_int_observer(lv_observer_t * observer, lv_subject_t * subject);
 static void set_string_observer(lv_observer_t * observer, lv_subject_t * subject);
 static void set_color_observer(lv_observer_t * observer, lv_subject_t * subject);
 static void set_pointer_observer(lv_observer_t * observer, lv_subject_t * subject);
+
+static void snap_observer_cb(lv_observer_t * observer, lv_subject_t * subject);
+static void snap_event_cb(lv_event_t * e);
+static void snap_scroll_to_child(lv_obj_t * obj, lv_subject_t * subject, lv_anim_enable_t anim_en);
 
 #if LV_USE_FLOAT
     static void set_float_observer(lv_observer_t * observer, lv_subject_t * subject);
@@ -857,6 +862,19 @@ lv_observer_t * lv_obj_bind_checked(lv_obj_t * obj, lv_subject_t * subject)
     return observable;
 }
 
+lv_observer_t * lv_obj_bind_snap(lv_obj_t * obj, lv_subject_t * subject)
+{
+    LV_CHECK_ARG(obj != NULL, return NULL);
+    LV_CHECK_ARG(subject != NULL, return NULL);
+    LV_CHECK_ARG_FORMAT_MSG(subject->type == LV_SUBJECT_TYPE_INT, return NULL, "Incompatible subject type: %d",
+                            subject->type);
+
+    lv_obj_add_event_cb(obj, snap_event_cb, LV_EVENT_SCROLL_SNAP_CHANGED, subject);
+    lv_obj_add_event_cb(obj, snap_event_cb, LV_EVENT_CHILD_CHANGED, subject);
+    lv_obj_add_event_cb(obj, snap_event_cb, LV_EVENT_SIZE_CHANGED, subject);
+    return lv_subject_add_observer_obj(subject, snap_observer_cb, obj, NULL);
+}
+
 
 lv_obj_t * lv_observer_get_target_obj(lv_observer_t * observer)
 {
@@ -1265,5 +1283,63 @@ static void subject_remove_observer(lv_subject_t * subject, lv_observer_cb_t cb,
         obs = obs_next;
     }
 }
+
+static void snap_observer_cb(lv_observer_t * observer, lv_subject_t * subject)
+{
+    lv_obj_t * obj = lv_observer_get_target_obj(observer);
+
+    /*Don't fight with the user. The Subject is also set while the user scrolls.*/
+    if(lv_obj_get_scrolling_indev(obj)) return;
+
+    snap_scroll_to_child(obj, subject, obj->rendered ? LV_ANIM_ON : LV_ANIM_OFF);
+}
+
+static void snap_event_cb(lv_event_t * e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t * obj = lv_event_get_current_target_obj(e);
+    lv_subject_t * subject = lv_event_get_user_data(e);
+
+    if(code == LV_EVENT_SCROLL_SNAP_CHANGED) {
+        /*Find the index of the child*/
+        lv_obj_t * snap_child = lv_event_get_param(e);
+        int32_t idx = 0;
+        uint32_t child_cnt = lv_obj_get_child_count(obj);
+        for(uint32_t i = 0; i < child_cnt; i++) {
+            lv_obj_t * child = lv_obj_get_child(obj, (int32_t)i);
+            if(child == snap_child) {
+                lv_subject_set_int(subject, idx);
+                return;
+            }
+            if(lv_obj_is_snap_target(child)) idx++;
+        }
+    }
+    /*Keep the Subject's child snapped. It also scrolls to the child initially, when it's created
+     *after the binding*/
+    else if(code == LV_EVENT_SIZE_CHANGED ||
+            (code == LV_EVENT_CHILD_CHANGED && lv_event_get_target_obj(e) == obj)) {
+        if(!lv_obj_get_scrolling_indev(obj)) snap_scroll_to_child(obj, subject, LV_ANIM_OFF);
+    }
+}
+
+/**
+ * Scroll the Subject's child to the snap position. Nothing happens if there is no such child.
+ */
+static void snap_scroll_to_child(lv_obj_t * obj, lv_subject_t * subject, lv_anim_enable_t anim_en)
+{
+    int32_t idx = lv_subject_get_int(subject);
+    uint32_t child_cnt = lv_obj_get_child_count(obj);
+    for(uint32_t i = 0; i < child_cnt; i++) {
+        lv_obj_t * child = lv_obj_get_child(obj, (int32_t)i);
+        if(!lv_obj_is_snap_target(child)) continue;
+        if(idx == 0) {
+            /*Sends `LV_EVENT_SCROLL_SNAP_CHANGED` with the same child, so the Subject doesn't change*/
+            lv_obj_scroll_to_view(child, anim_en);
+            return;
+        }
+        idx--;
+    }
+}
+
 
 #endif /*LV_USE_OBSERVER*/
