@@ -507,6 +507,32 @@ static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t 
         blend_dsc.src_stride = blend_w * lv_color_format_get_size(cf_final);
     }
 
+#if LV_DRAW_SW_COMPLEX
+    /*The generic path below is used when the image is transformed and/or recolored. Apply the radius
+     *mask here too, otherwise the rounded clipping is lost as soon as the image is recolored.
+     *Transformed images are left out for now as they have never been clipped by the radius.*/
+    bool radius_needed = draw_dsc->clip_radius > 0 &&
+                         draw_dsc->rotation == 0 &&
+                         draw_dsc->scale_x == LV_SCALE_NONE &&
+                         draw_dsc->scale_y == LV_SCALE_NONE &&
+                         draw_dsc->skew_x == 0 &&
+                         draw_dsc->skew_y == 0;
+
+    uint8_t * radius_mask_buf = NULL;
+    lv_draw_sw_mask_radius_param_t radius_mask_param;
+    bool radius_mask_param_inited = false;
+    void * radius_masks[2] = {NULL, NULL};
+    if(radius_needed) {
+        radius_mask_buf = lv_malloc((uint32_t)blend_w * buf_h);
+        LV_ASSERT_MALLOC(radius_mask_buf);
+        if(radius_mask_buf) {
+            lv_draw_sw_mask_radius_init(&radius_mask_param, &draw_dsc->image_area, draw_dsc->clip_radius, false);
+            radius_mask_param_inited = true;
+            radius_masks[0] = &radius_mask_param;
+        }
+    }
+#endif
+
     while(blend_area.y1 <= y_last) {
         /*Apply transformations if any or separate the channels*/
         lv_area_t relative_area;
@@ -528,6 +554,34 @@ static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t 
             }
         }
 
+#if LV_DRAW_SW_COMPLEX
+        if(radius_mask_buf) {
+            int32_t band_h = lv_area_get_height(&blend_area);
+            for(int32_t y = 0; y < band_h; y++) {
+                uint8_t * row = radius_mask_buf + y * blend_w;
+                lv_memset(row, 0xff, (size_t)blend_w);
+                lv_draw_sw_mask_apply(radius_masks, row, blend_area.x1, blend_area.y1 + y, blend_w);
+            }
+
+            if(blend_dsc.mask_buf == NULL) {
+                blend_dsc.mask_buf = radius_mask_buf;
+                blend_dsc.mask_area = &blend_area;
+                blend_dsc.mask_stride = blend_w;
+                blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
+            }
+            else {
+                /*Combine the image's own alpha mask with the radius mask*/
+                for(int32_t y = 0; y < band_h; y++) {
+                    uint8_t * r_row = radius_mask_buf + y * blend_w;
+                    uint8_t * m_row = (uint8_t *)blend_dsc.mask_buf + y * blend_dsc.mask_stride;
+                    for(int32_t x = 0; x < blend_w; x++) {
+                        m_row[x] = LV_OPA_MIX2(m_row[x], r_row[x]);
+                    }
+                }
+            }
+        }
+#endif
+
         /*Blend*/
         lv_draw_sw_blend(layer, clipped_img_area, &blend_dsc);
 
@@ -545,6 +599,10 @@ static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t 
         }
     }
 
+#if LV_DRAW_SW_COMPLEX
+    if(radius_mask_param_inited) lv_draw_sw_mask_free_param(&radius_mask_param);
+    lv_free(radius_mask_buf);
+#endif
     lv_free(transformed_buf);
 }
 
