@@ -52,6 +52,7 @@ void lv_draw_dave2d_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
     //
     d2_framebuffer_from_layer(u->d2_handle, layer);
 
+    d2_u8 current_alpha = d2_getalpha(u->d2_handle);
     d2_setalpha(u->d2_handle, dsc->opa);
 
     d2_setcolor(u->d2_handle, 0, lv_draw_dave2d_lv_colour_to_d2_colour(dsc->color));
@@ -167,6 +168,8 @@ void lv_draw_dave2d_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
             }
         }
     }
+
+    d2_setalpha(u->d2_handle, current_alpha);
 
 #if LV_USE_OS
     status = lv_mutex_unlock(u->pd2Mutex);
