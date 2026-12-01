@@ -522,6 +522,7 @@ static d2_s32 lv_dave2d_init(void)
     // Set various D2 parameters
     //
     result = d2_setblendmode(_d2_handle, d2_bm_alpha, d2_bm_one_minus_alpha);
+    result = d2_setalphablendmode(_d2_handle, d2_bm_one, d2_bm_one_minus_alpha);
     result = d2_setalphamode(_d2_handle, d2_am_constant);
     result = d2_setalpha(_d2_handle, UINT8_MAX);
     result = d2_setantialiasing(_d2_handle, 1);
