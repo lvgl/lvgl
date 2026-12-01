@@ -161,7 +161,20 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
     }
 
     if(fill_draw_dsc && fill_area) {
+        lv_draw_dave2d_unit_t * unit = (lv_draw_dave2d_unit_t *)draw_unit;
+#if LV_USE_OS
+        lv_result_t status = lv_mutex_lock(unit->pd2Mutex);
+        LV_ASSERT(LV_RESULT_OK == status);
+#endif
+        d2_selectrenderbuffer(unit->d2_handle, unit->label_renderbuffer);
         lv_draw_dave2d_fill(draw_unit, layer, clip_area, fill_draw_dsc, fill_area);
+        d2_executerenderbuffer(unit->d2_handle, unit->label_renderbuffer, 0);
+        d2_flushframe(unit->d2_handle);
+        d2_selectrenderbuffer(unit->d2_handle, unit->renderbuffer);
+#if LV_USE_OS
+        status = lv_mutex_unlock(unit->pd2Mutex);
+        LV_ASSERT(LV_RESULT_OK == status);
+#endif
     }
 }
 
