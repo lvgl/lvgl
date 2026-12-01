@@ -46,6 +46,26 @@ void lv_draw_dave2d_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
 
 }
 
+static void render_box(d2_device * d2, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    if(x2 < x1 || y2 < y1) return;
+    d2_renderbox(d2, (d2_point)D2_FIX4(x1), (d2_point)D2_FIX4(y1), (d2_width)D2_FIX4(x2 - x1 + 1),
+                 (d2_width)D2_FIX4(y2 - y1 + 1));
+}
+
+/*Fill the corner blocks around the r x r rounded corners, up to the inner area*/
+static void render_corner_blocks(d2_device * d2, const lv_area_t * o, const lv_area_t * i, int32_t r)
+{
+    render_box(d2, o->x1 + r, o->y1, i->x1 - 1, i->y1 - 1);
+    render_box(d2, o->x1, o->y1 + r, o->x1 + r - 1, i->y1 - 1);
+    render_box(d2, i->x2 + 1, o->y1, o->x2 - r, i->y1 - 1);
+    render_box(d2, o->x2 - r + 1, o->y1 + r, o->x2, i->y1 - 1);
+    render_box(d2, i->x2 + 1, i->y2 + 1, o->x2 - r, o->y2);
+    render_box(d2, o->x2 - r + 1, i->y2 + 1, o->x2, o->y2 - r);
+    render_box(d2, o->x1 + r, i->y2 + 1, i->x1 - 1, o->y2);
+    render_box(d2, o->x1, i->y2 + 1, o->x1 + r - 1, o->y2 - r);
+}
+
 static void dave2d_draw_border_simple(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                                       const lv_area_t * outer_area,
                                       const lv_area_t * inner_area,
@@ -260,116 +280,64 @@ static void dave2d_draw_border_complex(lv_draw_unit_t * draw_unit, lv_layer_t * 
     }
 
     /*Draw the corners*/
-    int32_t blend_w;
-    /*Left corners*/
-    blend_area.x1 = draw_area.x1;
-    blend_area.x2 = LV_MIN(draw_area.x2, core_area.x1 - 1);
-
-    blend_w = lv_area_get_width(&blend_area);
-
-    if(blend_w > 0) {
-        d2_s32 aa;
-        aa = d2_getantialiasing(u->d2_handle);
-        d2_setantialiasing(u->d2_handle, 0); //Don't blend with the background according to coverage value
-
-        if(left_side || top_side) {
-            lv_area_t arc_area;
-            lv_area_t clip_arc;
-
-            arc_area.x1 = core_area.x1 - rout;
-            arc_area.y1 = core_area.y1 - rout;
-            arc_area.x2 = core_area.x1;
-            arc_area.y2 = core_area.y1;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(core_area.x1),
-                                        (d2_point) D2_FIX4(core_area.y1),
-                                        (d2_width) D2_FIX4(rout),
-                                        (d2_width) D2_FIX4((rout - rin)),
-                                        (d2_s32) D2_FIX16(0), // 180 Degrees
-                                        (d2_s32)  D2_FIX16((int16_t) -1),
-                                        (d2_s32)  D2_FIX16((int16_t) -1),//( 270 Degrees
-                                        (d2_s32) D2_FIX16(0),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
-
+    if(left_side && right_side && top_side && bottom_side) {
+        if(rin > 0) {
+            /*Rings of rout - rin width in the corners*/
+            lv_draw_dave2d_render_corners(u->d2_handle, &outer_area, rout, rout - rin, &draw_area);
         }
-
-        if(left_side || bottom_side) {
-            lv_area_t arc_area;
-            lv_area_t clip_arc;
-
-            arc_area.x1 = core_area.x1 - rout;
-            arc_area.y1 = core_area.y2;
-            arc_area.x2 = core_area.x1;
-            arc_area.y2 = core_area.y2 + rout;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(core_area.x1),
-                                        (d2_point) D2_FIX4(core_area.y2),
-                                        (d2_width) D2_FIX4(rout),
-                                        (d2_width) D2_FIX4((rout - rin)),
-                                        (d2_s32) D2_FIX16((int16_t) -1), //90 degrees
-                                        (d2_s32)  D2_FIX16(0),
-                                        (d2_s32)  D2_FIX16(0), //180 degrees
-                                        (d2_s32) D2_FIX16(1),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
+        else {
+            /*Border wider than the radius: solid corners and the rest of the corner blocks*/
+            lv_draw_dave2d_render_corners(u->d2_handle, &outer_area, rout, 0, &draw_area);
+            render_corner_blocks(u->d2_handle, &outer_area, &inner_area, rout);
         }
+    }
+    else {
+        int32_t blend_w;
+        /*Left corners*/
+        blend_area.x1 = draw_area.x1;
+        blend_area.x2 = LV_MIN(draw_area.x2, core_area.x1 - 1);
 
-        /*Right corners*/
-        blend_area.x1 = LV_MAX(draw_area.x1, blend_area.x2 + 1);    /*To not overlap with the left side*/
-        blend_area.x1 = LV_MAX(draw_area.x1, core_area.x2 + 1);
-
-        blend_area.x2 = draw_area.x2;
         blend_w = lv_area_get_width(&blend_area);
 
         if(blend_w > 0) {
-            if(right_side || top_side) {
+            d2_s32 aa;
+            aa = d2_getantialiasing(u->d2_handle);
+            d2_setantialiasing(u->d2_handle, 0); //Don't blend with the background according to coverage value
 
+            if(left_side || top_side) {
                 lv_area_t arc_area;
                 lv_area_t clip_arc;
 
-                arc_area.x1 = core_area.x2;
+                arc_area.x1 = core_area.x1 - rout;
                 arc_area.y1 = core_area.y1 - rout;
-                arc_area.x2 = core_area.x2 + rout;
+                arc_area.x2 = core_area.x1;
                 arc_area.y2 = core_area.y1;
 
                 if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-
                     d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
                                 (d2_border)clip_arc.y2);
                     result = d2_renderwedge(u->d2_handle,
-                                            (d2_point)D2_FIX4(core_area.x2),
+                                            (d2_point)D2_FIX4(core_area.x1),
                                             (d2_point) D2_FIX4(core_area.y1),
                                             (d2_width) D2_FIX4(rout),
                                             (d2_width) D2_FIX4((rout - rin)),
-                                            (d2_s32) D2_FIX16((int16_t)1), // 270 Degrees
-                                            (d2_s32)  D2_FIX16(0),
-                                            (d2_s32)  D2_FIX16(0),// 0 degrees
-                                            (d2_s32) D2_FIX16(-1),
+                                            (d2_s32) D2_FIX16(0), // 180 Degrees
+                                            (d2_s32)  D2_FIX16((int16_t) -1),
+                                            (d2_s32)  D2_FIX16((int16_t) -1),//( 270 Degrees
+                                            (d2_s32) D2_FIX16(0),
                                             flags);
                     LV_ASSERT(D2_OK == result);
                 }
 
             }
 
-            if(right_side || bottom_side) {
+            if(left_side || bottom_side) {
                 lv_area_t arc_area;
                 lv_area_t clip_arc;
 
-                arc_area.x1 = core_area.x2;
+                arc_area.x1 = core_area.x1 - rout;
                 arc_area.y1 = core_area.y2;
-                arc_area.x2 = core_area.x2 + rout;
+                arc_area.x2 = core_area.x1;
                 arc_area.y2 = core_area.y2 + rout;
 
                 if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
@@ -377,20 +345,85 @@ static void dave2d_draw_border_complex(lv_draw_unit_t * draw_unit, lv_layer_t * 
                     d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
                                 (d2_border)clip_arc.y2);
                     result = d2_renderwedge(u->d2_handle,
-                                            (d2_point)D2_FIX4(core_area.x2),
+                                            (d2_point)D2_FIX4(core_area.x1),
                                             (d2_point) D2_FIX4(core_area.y2),
                                             (d2_width) D2_FIX4(rout),
                                             (d2_width) D2_FIX4((rout - rin)),
-                                            (d2_s32) D2_FIX16(0),// 0 degrees
-                                            (d2_s32)  D2_FIX16(1),
-                                            (d2_s32)  D2_FIX16(1),// 90 degrees
-                                            (d2_s32) D2_FIX16(0),
+                                            (d2_s32) D2_FIX16((int16_t) -1), //90 degrees
+                                            (d2_s32)  D2_FIX16(0),
+                                            (d2_s32)  D2_FIX16(0), //180 degrees
+                                            (d2_s32) D2_FIX16(1),
                                             flags);
                     LV_ASSERT(D2_OK == result);
                 }
             }
+
+            /*Right corners*/
+            blend_area.x1 = LV_MAX(draw_area.x1, blend_area.x2 + 1);    /*To not overlap with the left side*/
+            blend_area.x1 = LV_MAX(draw_area.x1, core_area.x2 + 1);
+
+            blend_area.x2 = draw_area.x2;
+            blend_w = lv_area_get_width(&blend_area);
+
+            if(blend_w > 0) {
+                if(right_side || top_side) {
+
+                    lv_area_t arc_area;
+                    lv_area_t clip_arc;
+
+                    arc_area.x1 = core_area.x2;
+                    arc_area.y1 = core_area.y1 - rout;
+                    arc_area.x2 = core_area.x2 + rout;
+                    arc_area.y2 = core_area.y1;
+
+                    if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
+
+                        d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
+                                    (d2_border)clip_arc.y2);
+                        result = d2_renderwedge(u->d2_handle,
+                                                (d2_point)D2_FIX4(core_area.x2),
+                                                (d2_point) D2_FIX4(core_area.y1),
+                                                (d2_width) D2_FIX4(rout),
+                                                (d2_width) D2_FIX4((rout - rin)),
+                                                (d2_s32) D2_FIX16((int16_t)1), // 270 Degrees
+                                                (d2_s32)  D2_FIX16(0),
+                                                (d2_s32)  D2_FIX16(0),// 0 degrees
+                                                (d2_s32) D2_FIX16(-1),
+                                                flags);
+                        LV_ASSERT(D2_OK == result);
+                    }
+
+                }
+
+                if(right_side || bottom_side) {
+                    lv_area_t arc_area;
+                    lv_area_t clip_arc;
+
+                    arc_area.x1 = core_area.x2;
+                    arc_area.y1 = core_area.y2;
+                    arc_area.x2 = core_area.x2 + rout;
+                    arc_area.y2 = core_area.y2 + rout;
+
+                    if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
+
+                        d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
+                                    (d2_border)clip_arc.y2);
+                        result = d2_renderwedge(u->d2_handle,
+                                                (d2_point)D2_FIX4(core_area.x2),
+                                                (d2_point) D2_FIX4(core_area.y2),
+                                                (d2_width) D2_FIX4(rout),
+                                                (d2_width) D2_FIX4((rout - rin)),
+                                                (d2_s32) D2_FIX16(0),// 0 degrees
+                                                (d2_s32)  D2_FIX16(1),
+                                                (d2_s32)  D2_FIX16(1),// 90 degrees
+                                                (d2_s32) D2_FIX16(0),
+                                                flags);
+                        LV_ASSERT(D2_OK == result);
+                    }
+                }
+            }
+            d2_setantialiasing(u->d2_handle, aa); //restore original setting
         }
-        d2_setantialiasing(u->d2_handle, aa); //restore original setting
     }
 
     d2_setalpha(u->d2_handle, current_alpha);
