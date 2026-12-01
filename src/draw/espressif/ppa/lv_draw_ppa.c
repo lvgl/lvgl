@@ -10,6 +10,7 @@
 #include "lv_draw_ppa_private.h"
 #include "lv_draw_ppa.h"
 #include "../../sw/lv_draw_sw_private.h"
+#include "../../lv_draw_image_private.h"
 
 #if LV_USE_PPA
 
@@ -184,8 +185,10 @@ static void ppa_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
                          const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
     lv_draw_ppa_unit_t * u = (lv_draw_ppa_unit_t *)draw_unit;
+    lv_area_t area;
+    lv_draw_image_get_transformed_area(&area, dsc, coords);
     lv_area_t buf_area;
-    if(!ppa_draw_begin(layer, clip_area, coords, &buf_area)) return;
+    if(!ppa_draw_begin(layer, clip_area, &area, &buf_area)) return;
 
     u->img_sw_fallback = false;
     lv_draw_ppa_img(draw_unit, layer, clip_area, dsc, coords);
