@@ -15,6 +15,7 @@
 
 #include "lv_draw_pxp.h"
 #include "../../sw/lv_draw_sw_private.h"
+#include "../../lv_draw_image_private.h"
 
 #if LV_USE_DRAW_PXP
 #include "lv_pxp_cfg.h"
@@ -318,7 +319,9 @@ static void _pxp_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
 static void _pxp_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    if(!_pxp_draw_begin(layer, clip_area, coords)) return;
+    lv_area_t area;
+    lv_draw_image_get_transformed_area(&area, dsc, coords);
+    if(!_pxp_draw_begin(layer, clip_area, &area)) return;
     lv_draw_pxp_img(draw_unit, layer, clip_area, dsc, coords);
 #if LV_USE_PARALLEL_DRAW_DEBUG
     _pxp_draw_debug(draw_unit, layer, clip_area, coords);
@@ -328,7 +331,9 @@ static void _pxp_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 static void _pxp_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    if(!_pxp_draw_begin(layer, clip_area, coords)) return;
+    lv_area_t area;
+    lv_draw_image_get_transformed_area(&area, dsc, coords);
+    if(!_pxp_draw_begin(layer, clip_area, &area)) return;
     lv_draw_pxp_layer(draw_unit, layer, clip_area, dsc, coords);
 }
 
