@@ -1,6 +1,6 @@
 /**
  * @file lv_draw_sw_blend_to_argb8888_premultiplied.c
- * @brief Implementation of ARGB8888 Premultiplied blending for LVGL.
+ *
  */
 
 /*********************
@@ -17,51 +17,7 @@
  *      DEFINES
  *********************/
 
-/**********************
- *      TYPEDEFS
- **********************/
-
-typedef struct {
-    lv_color32_t fg_saved;
-    lv_color32_t bg_saved;
-    lv_color32_t res_saved;
-    lv_opa_t res_alpha_saved;
-    lv_opa_t ratio_saved;
-} lv_color_mix_alpha_cache_t;
-
-/**********************
- *  STATIC PROTOTYPES
- **********************/
-
-#if LV_DRAW_SW_SUPPORT_ARGB8888
-    static void /* LV_ATTRIBUTE_FAST_MEM */ argb8888_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
-#endif
-
-#if LV_DRAW_SW_SUPPORT_RGB888 || LV_DRAW_SW_SUPPORT_XRGB8888
-static void /* LV_ATTRIBUTE_FAST_MEM */ rgb888_image_blend(lv_draw_sw_blend_image_dsc_t * dsc,
-                                                           const uint8_t src_px_size);
-#endif
-
-static void /* LV_ATTRIBUTE_FAST_MEM */ argb8888_premultiplied_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
-
-static inline void /* LV_ATTRIBUTE_FAST_MEM */ blend_non_normal_pixel_premultiplied(
-    lv_color32_t * dest, lv_color32_t src, lv_blend_mode_t mode, lv_color_mix_alpha_cache_t * cache);
-
-static inline lv_color32_t lv_color_32_32_mix_premul(lv_color32_t fg, lv_color32_t bg,
-                                                     lv_color_mix_alpha_cache_t * cache);
-
-static void lv_color_mix_with_alpha_cache_init(lv_color_mix_alpha_cache_t * cache);
-
-static inline void * /* LV_ATTRIBUTE_FAST_MEM */ drawbuf_next_row(const void * buf, uint32_t stride);
-
-/**********************
- *  STATIC VARIABLES
- **********************/
-
-/**********************
- *      MACROS
- **********************/
-
+/*Unset accelerator hooks fall back to the C implementation*/
 #ifndef LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED
     #define   LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED(...)             LV_RESULT_INVALID
 #endif
@@ -112,584 +68,186 @@ static inline void * /* LV_ATTRIBUTE_FAST_MEM */ drawbuf_next_row(const void * b
 #endif
 
 /**********************
- *   GLOBAL FUNCTIONS
+ *      TYPEDEFS
  **********************/
-/**
- * @brief Blend a solid color into an ARGB8888 premultiplied buffer.
- *
- * This function applies a solid color to the destination buffer with optional
- * opacity and masking. The input color is first converted to a premultiplied
- * alpha format before blending.
- *
- * @param dsc Blending descriptor containing destination buffer, color, and opacity
- */
-void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_blend_color_to_argb8888_premultiplied(lv_draw_sw_blend_fill_dsc_t * dsc)
-{
-    int32_t w = dsc->dest_w;
-    int32_t h = dsc->dest_h;
-    lv_opa_t opa = dsc->opa;
-    const lv_opa_t * mask = dsc->mask_buf;
-    int32_t mask_stride = dsc->mask_stride;
-    int32_t dest_stride = dsc->dest_stride;
 
-    lv_color_mix_alpha_cache_t cache;
-    lv_color_mix_with_alpha_cache_init(&cache);
+typedef struct {
+    lv_color32_t fg_saved;
+    lv_color32_t bg_saved;
+    lv_color32_t res_saved;
+    lv_opa_t res_alpha_saved;
+    lv_opa_t ratio_saved;
+} lv_color_mix_alpha_cache_t;
 
-    int32_t x;
-    int32_t y;
+/**********************
+ *  STATIC PROTOTYPES
+ **********************/
 
-    /* Convert source color to premultiplied */
-    if(opa >= LV_OPA_MAX) opa = 0xff;
-    lv_color32_t color_argb = lv_color_to_32(dsc->color, opa);
-    lv_color32_t color_argb_premul;
-    if(opa == 0xff) {
-        color_argb_premul = color_argb;
-    }
-    else {
-        color_argb_premul.alpha = opa;
-        color_argb_premul.red   = (color_argb.red   * opa) >> 8;
-        color_argb_premul.green = (color_argb.green * opa) >> 8;
-        color_argb_premul.blue  = (color_argb.blue  * opa) >> 8;
-    }
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ premultiply(lv_color32_t c);
 
-    /* Simple fill */
-    if(mask == NULL && opa >= LV_OPA_MAX) {
-        uint32_t color32 = lv_color_to_u32(dsc->color);
-        uint32_t * dest_buf = dsc->dest_buf;
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ store_px(lv_color32_t c);
 
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                dest_buf[x] = color32;
-            }
-            dest_buf = drawbuf_next_row(dest_buf, dest_stride);
-        }
-    }
-    /* Opacity only */
-    else if(mask == NULL && opa < LV_OPA_MAX) {
-        lv_color32_t * dest_buf = dsc->dest_buf;
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                dest_buf[x] = lv_color_32_32_mix_premul(color_argb_premul, dest_buf[x], &cache);
-            }
-            dest_buf = drawbuf_next_row(dest_buf, dest_stride);
-        }
-    }
-    /* Masked fill */
-    else if(mask && opa >= LV_OPA_MAX) {
-        lv_color32_t * dest_buf = dsc->dest_buf;
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                lv_color32_t color_premul = color_argb;
-                if(mask[x] >= LV_OPA_MAX) {
-                    dest_buf[x] = lv_color_32_32_mix_premul(color_premul, dest_buf[x], &cache);
-                }
-                else if(mask[x] > LV_OPA_MIN) {
-                    color_premul.alpha = mask[x];
-                    color_premul.red   = (color_premul.red   * color_premul.alpha) >> 8;
-                    color_premul.green = (color_premul.green * color_premul.alpha) >> 8;
-                    color_premul.blue  = (color_premul.blue  * color_premul.alpha) >> 8;
-                    dest_buf[x] = lv_color_32_32_mix_premul(color_premul, dest_buf[x], &cache);
-                }
-            }
-            dest_buf = drawbuf_next_row(dest_buf, dest_stride);
-            mask += mask_stride;
-        }
-    }
-    /* Masked with opacity */
-    else {
-        lv_color32_t * dest_buf = dsc->dest_buf;
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                lv_color32_t color_premul = color_argb;
-                lv_opa_t alpha = LV_OPA_MIX2(mask[x], opa);
-                if(alpha >= LV_OPA_MAX) {
-                    dest_buf[x] = lv_color_32_32_mix_premul(color_premul, dest_buf[x], &cache);
-                }
-                else if(mask[x] > LV_OPA_MIN) {
-                    color_premul.alpha = alpha;
-                    color_premul.red   = (color_premul.red   * color_premul.alpha) >> 8;
-                    color_premul.green = (color_premul.green * color_premul.alpha) >> 8;
-                    color_premul.blue  = (color_premul.blue  * color_premul.alpha) >> 8;
-                    dest_buf[x] = lv_color_32_32_mix_premul(color_premul, dest_buf[x], &cache);
-                }
-            }
-            dest_buf = drawbuf_next_row(dest_buf, dest_stride);
-            mask += mask_stride;
-        }
-    }
-}
+static inline lv_color32_t lv_color_32_32_mix_premul(lv_color32_t fg, lv_color32_t bg,
+                                                     lv_color_mix_alpha_cache_t * cache);
 
-/**
- * @brief Blend an image into an ARGB8888 premultiplied buffer.
- *
- * This function blends an image stored in ARGB8888 premultiplied format
- * into the destination buffer. It accounts for opacity and optional masking.
- *
- * @param dsc Blending descriptor containing source and destination buffer information
- */
-void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_blend_image_to_argb8888_premultiplied(lv_draw_sw_blend_image_dsc_t * dsc)
-{
-    switch(dsc->src_color_format) {
-#if LV_DRAW_SW_SUPPORT_ARGB8888
-        case LV_COLOR_FORMAT_ARGB8888:
-            argb8888_image_blend(dsc);
-            break;
-#endif
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ premul_over_semi_transparent_bg(lv_color32_t fg,
+                                                                                       lv_color32_t bg);
 
-#if LV_DRAW_SW_SUPPORT_RGB888
-        case LV_COLOR_FORMAT_RGB888:
-            rgb888_image_blend(dsc, 3);
-            break;
-#endif
+static inline void /* LV_ATTRIBUTE_FAST_MEM */ lv_color_8_32_mix_premul(uint8_t lumi, lv_color32_t * dest, uint8_t mix);
 
-#if LV_DRAW_SW_SUPPORT_XRGB8888
-        case LV_COLOR_FORMAT_XRGB8888:
-            rgb888_image_blend(dsc, 4);
-            break;
-#endif
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ lv_color_32_32_mix_premul_scaled(lv_color32_t src,
+                                                                                        lv_color32_t bg, uint8_t scale,
+                                                                                        uint8_t ae,
+                                                                                        lv_color_mix_alpha_cache_t * cache);
 
-        case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
-            argb8888_premultiplied_image_blend(dsc);
-            break;
+static void lv_color_mix_with_alpha_cache_init(lv_color_mix_alpha_cache_t * cache);
 
-        default:
-            LV_LOG_WARN("Not supported source color format 0x%02X", dsc->src_color_format);
-            break;
-    }
-}
+static inline void /* LV_ATTRIBUTE_FAST_MEM */ blend_non_normal_pixel_premultiplied(
+    lv_color32_t * dest, lv_color32_t src, lv_blend_mode_t mode, lv_color_mix_alpha_cache_t * cache);
+
+/*********************
+ *  TEMPLATE INSTANCE
+ *********************/
+
+#define LV_BLEND_COLOR_FN       lv_draw_sw_blend_color_to_argb8888_premultiplied
+#define LV_BLEND_IMAGE_FN       lv_draw_sw_blend_image_to_argb8888_premultiplied
+
+/*The template names the hooks after the straight target. Map the ones this target has to
+ *their `..._TO_ARGB8888_PREMULTIPLIED` names, so a custom assembly include can still define
+ *them, and use the C implementation for the rest*/
+#define LV_BLEND_NO_HOOK(...)   LV_RESULT_INVALID
+#define LV_BLEND_HOOK(name)     LV_BLEND_HOOK_##name
+
+#define LV_BLEND_HOOK_COLOR_BLEND_TO_ARGB8888                              LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_COLOR_BLEND_TO_ARGB8888_WITH_OPA                     LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_COLOR_BLEND_TO_ARGB8888_WITH_MASK                    LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_COLOR_BLEND_TO_ARGB8888_MIX_MASK_OPA                 LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_I1_BLEND_NORMAL_TO_ARGB8888                          LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_I1_BLEND_NORMAL_TO_ARGB8888_WITH_OPA                 LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_I1_BLEND_NORMAL_TO_ARGB8888_WITH_MASK                LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_I1_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA             LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_AL88_BLEND_NORMAL_TO_ARGB8888                        LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_AL88_BLEND_NORMAL_TO_ARGB8888_WITH_OPA               LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_AL88_BLEND_NORMAL_TO_ARGB8888_WITH_MASK              LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_AL88_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA           LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_L8_BLEND_NORMAL_TO_ARGB8888                          LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_L8_BLEND_NORMAL_TO_ARGB8888_WITH_OPA                 LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_L8_BLEND_NORMAL_TO_ARGB8888_WITH_MASK                LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_L8_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA             LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_RGB565_BLEND_NORMAL_TO_ARGB8888                      LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_BLEND_NORMAL_TO_ARGB8888_WITH_OPA             LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_BLEND_NORMAL_TO_ARGB8888_WITH_MASK            LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA         LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_RGB565_SWAPPED_BLEND_NORMAL_TO_ARGB8888              LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_SWAPPED_BLEND_NORMAL_TO_ARGB8888_WITH_OPA     LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_SWAPPED_BLEND_NORMAL_TO_ARGB8888_WITH_MASK    LV_BLEND_NO_HOOK
+#define LV_BLEND_HOOK_RGB565_SWAPPED_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA LV_BLEND_NO_HOOK
+
+#define LV_BLEND_HOOK_RGB888_BLEND_NORMAL_TO_ARGB8888                      LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED
+#define LV_BLEND_HOOK_RGB888_BLEND_NORMAL_TO_ARGB8888_WITH_OPA             LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA
+#define LV_BLEND_HOOK_RGB888_BLEND_NORMAL_TO_ARGB8888_WITH_MASK            LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK
+#define LV_BLEND_HOOK_RGB888_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA         LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA
+
+#define LV_BLEND_HOOK_ARGB8888_BLEND_NORMAL_TO_ARGB8888                    LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED
+#define LV_BLEND_HOOK_ARGB8888_BLEND_NORMAL_TO_ARGB8888_WITH_OPA           LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA
+#define LV_BLEND_HOOK_ARGB8888_BLEND_NORMAL_TO_ARGB8888_WITH_MASK          LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK
+#define LV_BLEND_HOOK_ARGB8888_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA       LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA
+
+#define LV_BLEND_HOOK_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888      LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED
+#define LV_BLEND_HOOK_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_WITH_OPA LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA
+#define LV_BLEND_HOOK_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_WITH_MASK LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK
+#define LV_BLEND_HOOK_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_MIX_MASK_OPA LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA
+
+/*Premultiplied alpha: the colors are premultiplied before mixing them*/
+#define DEST_PREPARE(c)                             premultiply(c)
+#define DEST_STORE(c)                               store_px(c)
+#define DEST_MIX(fg, bg, cache)                     lv_color_32_32_mix_premul(fg, bg, cache)
+#define DEST_MIX_MID(fg, bg, cache)                 lv_color_32_32_mix_premul(fg, bg, cache)
+#define DEST_MIX_LUMI(lumi, dest_px, mix)           lv_color_8_32_mix_premul(lumi, &(dest_px), mix)
+#define DEST_BLEND_NON_NORMAL(dest_px, c, mode, cache)  \
+    blend_non_normal_pixel_premultiplied(&(dest_px), premultiply(c), mode, cache)
+#define DEST_MIX_PREMULTIPLIED_SRC(src, bg, scale, ae, cache) \
+    lv_color_32_32_mix_premul_scaled(src, bg, scale, ae, cache)
+
+#include "lv_draw_sw_blend_to_argb8888.inc"
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-#if LV_DRAW_SW_SUPPORT_ARGB8888
-
-static void LV_ATTRIBUTE_FAST_MEM argb8888_image_blend(lv_draw_sw_blend_image_dsc_t * dsc)
+/**
+ * Scale the channels of a straight color by its alpha, so that it can be mixed into a
+ * premultiplied pixel.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM premultiply(lv_color32_t c)
 {
-    int32_t w = dsc->dest_w;
-    int32_t h = dsc->dest_h;
-    lv_opa_t opa = dsc->opa;
-    lv_color32_t * dest_buf_c32 = dsc->dest_buf;
-    int32_t dest_stride = dsc->dest_stride;
-    const lv_color32_t * src_buf_c32 = dsc->src_buf;
-    int32_t src_stride = dsc->src_stride;
-    const lv_opa_t * mask_buf = dsc->mask_buf;
-    int32_t mask_stride = dsc->mask_stride;
+    c.red   = (c.red   * c.alpha) >> 8;
+    c.green = (c.green * c.alpha) >> 8;
+    c.blue  = (c.blue  * c.alpha) >> 8;
+    return c;
+}
 
-    lv_color32_t color_argb;
-    lv_color_mix_alpha_cache_t cache;
-    lv_color_mix_with_alpha_cache_init(&cache);
-
-    int32_t x, y;
-
-    if(dsc->blend_mode == LV_BLEND_MODE_NORMAL) {
-        if(mask_buf == NULL && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        if(color_argb.alpha >= LV_OPA_MAX) {
-                            color_argb.alpha = 0xff;
-                            dest_buf_c32[x] = color_argb;
-                        }
-                        else if(color_argb.alpha > LV_OPA_MIN) {
-                            /*Premultiplication can cause loss of precision which can result slightly
-                             *darker color when blending the same color to the background.*/
-                            if(dest_buf_c32[x].red != color_argb.red ||
-                               dest_buf_c32[x].green != color_argb.green ||
-                               dest_buf_c32[x].blue != color_argb.blue ||
-                               dest_buf_c32[x].alpha != color_argb.alpha) {
-
-                                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-                                dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                            }
-                        }
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                }
-            }
-        }
-        else if(mask_buf == NULL && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /* Apply global opacity */
-                        lv_opa_t alpha = LV_OPA_MIX2(color_argb.alpha, opa);
-
-                        if(alpha >= LV_OPA_MAX) {
-                            color_argb.alpha = 0xff;
-                            dest_buf_c32[x] = color_argb;
-                        }
-                        else if(alpha > LV_OPA_MIN) {
-                            /*Premultiplication can cause loss of precision which can result slightly
-                             *darker color when blending the same color to the background.*/
-                            if(dest_buf_c32[x].red != color_argb.red ||
-                               dest_buf_c32[x].green != color_argb.green ||
-                               dest_buf_c32[x].blue != color_argb.blue ||
-                               dest_buf_c32[x].alpha != color_argb.alpha) {
-                                color_argb.alpha = alpha;
-                                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-                                dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                            }
-                        }
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                }
-            }
-        }
-        else if(mask_buf && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /* Apply mask opacity */
-                        lv_opa_t alpha = LV_OPA_MIX2(color_argb.alpha, mask_buf[x]);
-
-                        if(alpha >= LV_OPA_MAX) {
-                            color_argb.alpha = 0xff;
-                            dest_buf_c32[x] = color_argb;
-                        }
-                        else if(alpha > LV_OPA_MIN) {
-                            /*Premultiplication can cause loss of precision which can result slightly
-                             *darker color when blending the same color to the background.*/
-                            if(dest_buf_c32[x].red != color_argb.red ||
-                               dest_buf_c32[x].green != color_argb.green ||
-                               dest_buf_c32[x].blue != color_argb.blue ||
-                               dest_buf_c32[x].alpha != color_argb.alpha) {
-                                color_argb.alpha = alpha;
-                                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-                                dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                            }
-                        }
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
-        else if(mask_buf && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /* Apply both mask and global opacity */
-                        lv_opa_t alpha = LV_OPA_MIX3(color_argb.alpha, opa, mask_buf[x]);
-
-                        if(alpha >= LV_OPA_MAX) {
-                            color_argb.alpha = 0xff;
-                            dest_buf_c32[x] = color_argb;
-                        }
-                        else if(alpha > LV_OPA_MIN) {
-                            /*Premultiplication can cause loss of precision which can result slightly
-                             *darker color when blending the same color to the background.*/
-                            if(dest_buf_c32[x].red != color_argb.red ||
-                               dest_buf_c32[x].green != color_argb.green ||
-                               dest_buf_c32[x].blue != color_argb.blue ||
-                               dest_buf_c32[x].alpha != color_argb.alpha) {
-                                color_argb.alpha = alpha;
-                                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-                                dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                            }
-                        }
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
+/**
+ * The pixel to store for a straight color that needs no mixing. An (almost) opaque color gets
+ * alpha 255, so that its channels, stored as they are, form a valid premultiplied pixel. Over a
+ * transparent destination the color is premultiplied.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM store_px(lv_color32_t c)
+{
+    if(c.alpha >= LV_OPA_MAX) {
+        c.alpha = 0xff;
+        return c;
     }
-    else {
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                color_argb = src_buf_c32[x];
+    return premultiply(c);
+}
 
-                /* Apply mask and/or opacity */
-                if(mask_buf == NULL)
-                    color_argb.alpha = LV_OPA_MIX2(color_argb.alpha, opa);
-                else
-                    color_argb.alpha = LV_OPA_MIX3(color_argb.alpha, mask_buf[x], opa);
+/**
+ * Mix a gray level with `mix` opacity into a premultiplied pixel.
+ */
+static inline void LV_ATTRIBUTE_FAST_MEM lv_color_8_32_mix_premul(uint8_t lumi, lv_color32_t * dest, uint8_t mix)
+{
+    if(mix == 0) return;
 
-                /* Premultiply alpha */
-                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-
-                blend_non_normal_pixel_premultiplied(&dest_buf_c32[x], color_argb, dsc->blend_mode, &cache);
-            }
-            if(mask_buf) mask_buf += mask_stride;
-            dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-            src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-        }
+    lv_color32_t fg;
+    fg.red = lumi;
+    fg.green = lumi;
+    fg.blue = lumi;
+    fg.alpha = mix;
+    if(mix >= LV_OPA_MAX || dest->alpha <= LV_OPA_MIN) {
+        *dest = store_px(fg);
+    }
+    else if(mix > LV_OPA_MIN) {
+        fg = premultiply(fg);
+        /*Mix without the cache, so that the gray image loops of the template need none and
+         *the straight target doesn't pay for setting one up*/
+        if(dest->alpha >= LV_OPA_MAX) *dest = lv_color_mix32_premultiplied_inlined(fg, *dest);
+        else *dest = premul_over_semi_transparent_bg(fg, *dest);
     }
 }
 
-#endif
-
-#if LV_DRAW_SW_SUPPORT_RGB888 || LV_DRAW_SW_SUPPORT_XRGB8888
-
-static void LV_ATTRIBUTE_FAST_MEM rgb888_image_blend(lv_draw_sw_blend_image_dsc_t * dsc, const uint8_t src_px_size)
+/**
+ * Mix a premultiplied source pixel into a premultiplied pixel.
+ * `scale` is the opa and mask the channels still need, `ae` the matching alpha. Scaling the
+ * premultiplied channels is the same as unpremultiplying, scaling the alpha and premultiplying
+ * again, without the precision loss.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM lv_color_32_32_mix_premul_scaled(lv_color32_t src,
+                                                                                  lv_color32_t bg, uint8_t scale,
+                                                                                  uint8_t ae,
+                                                                                  lv_color_mix_alpha_cache_t * cache)
 {
-
-    int32_t w = dsc->dest_w;
-    int32_t h = dsc->dest_h;
-    lv_opa_t opa = dsc->opa;
-    lv_color32_t * dest_buf_c32 = dsc->dest_buf;
-    int32_t dest_stride = dsc->dest_stride;
-    const uint8_t * src_buf = dsc->src_buf;
-    int32_t src_stride = dsc->src_stride;
-    const lv_opa_t * mask_buf = dsc->mask_buf;
-    int32_t mask_stride = dsc->mask_stride;
-
-    lv_color32_t color_argb;
-    lv_color_mix_alpha_cache_t cache;
-    lv_color_mix_with_alpha_cache_init(&cache);
-
-    int32_t dest_x;
-    int32_t src_x;
-    int32_t y;
-
-    LV_UNUSED(color_argb);
-
-    if(dsc->blend_mode == LV_BLEND_MODE_NORMAL) {
-        /*Special case*/
-        if(mask_buf == NULL && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED(dsc, src_px_size)) {
-                if(src_px_size == 4) {
-                    uint32_t line_in_bytes = w * 4;
-                    for(y = 0; y < h; y++) {
-                        lv_memcpy(dest_buf_c32, src_buf, line_in_bytes);
-                        dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                        src_buf = drawbuf_next_row(src_buf, src_stride);
-                    }
-                }
-                else if(src_px_size == 3) {
-                    for(y = 0; y < h; y++) {
-                        for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += 3) {
-                            dest_buf_c32[dest_x].red = src_buf[src_x + 2];
-                            dest_buf_c32[dest_x].green = src_buf[src_x + 1];
-                            dest_buf_c32[dest_x].blue = src_buf[src_x + 0];
-                            dest_buf_c32[dest_x].alpha = 0xff;
-                        }
-                        dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                        src_buf = drawbuf_next_row(src_buf, src_stride);
-                    }
-                }
-            }
-        }
-        if(mask_buf == NULL && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA(dsc, src_px_size)) {
-                color_argb.alpha = opa;
-                for(y = 0; y < h; y++) {
-                    for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += src_px_size) {
-                        color_argb.red = (src_buf[src_x + 2] * color_argb.alpha) >> 8;
-                        color_argb.green = (src_buf[src_x + 1] * color_argb.alpha) >> 8;
-                        color_argb.blue = (src_buf[src_x + 0] * color_argb.alpha) >> 8;
-                        dest_buf_c32[dest_x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[dest_x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf = drawbuf_next_row(src_buf, src_stride);
-                }
-            }
-        }
-        if(mask_buf && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK(dsc, src_px_size)) {
-                for(y = 0; y < h; y++) {
-                    for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += src_px_size) {
-                        color_argb.alpha = mask_buf[dest_x];
-                        color_argb.red = (src_buf[src_x + 2] * color_argb.alpha) >> 8;
-                        color_argb.green = (src_buf[src_x + 1] * color_argb.alpha) >> 8;
-                        color_argb.blue = (src_buf[src_x + 0] * color_argb.alpha) >> 8;
-                        dest_buf_c32[dest_x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[dest_x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf = drawbuf_next_row(src_buf, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
-        if(mask_buf && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_RGB888_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA(dsc, src_px_size)) {
-                for(y = 0; y < h; y++) {
-                    for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += src_px_size) {
-                        color_argb.alpha = (opa * mask_buf[dest_x]) >> 8;
-                        color_argb.red = (src_buf[src_x + 2] * color_argb.alpha) >> 8;
-                        color_argb.green = (src_buf[src_x + 1] * color_argb.alpha) >> 8;
-                        color_argb.blue = (src_buf[src_x + 0] * color_argb.alpha) >> 8;
-                        dest_buf_c32[dest_x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[dest_x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf = drawbuf_next_row(src_buf, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
+    if(scale != 255 && ae != src.alpha) {
+        src.red = LV_OPA_MIX2(src.red, scale);
+        src.green = LV_OPA_MIX2(src.green, scale);
+        src.blue = LV_OPA_MIX2(src.blue, scale);
     }
-    else {
-        lv_color32_t src_argb;
-        for(y = 0; y < h; y++) {
-            for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += src_px_size) {
-                src_argb.red = src_buf[src_x + 2];
-                src_argb.green = src_buf[src_x + 1];
-                src_argb.blue = src_buf[src_x + 0];
-                if(mask_buf == NULL) src_argb.alpha = opa;
-                else src_argb.alpha = LV_OPA_MIX2(mask_buf[dest_x], opa);
-
-                blend_non_normal_pixel_premultiplied(&dest_buf_c32[dest_x], src_argb, dsc->blend_mode, &cache);
-            }
-
-            if(mask_buf) mask_buf += mask_stride;
-            dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-            src_buf = drawbuf_next_row(src_buf, src_stride);
-        }
-    }
-}
-
-#endif
-
-
-static void LV_ATTRIBUTE_FAST_MEM argb8888_premultiplied_image_blend(lv_draw_sw_blend_image_dsc_t * dsc)
-{
-    int32_t w = dsc->dest_w;
-    int32_t h = dsc->dest_h;
-    lv_opa_t opa = dsc->opa;
-    lv_color32_t * dest_buf_c32 = dsc->dest_buf;
-    int32_t dest_stride = dsc->dest_stride;
-    const lv_color32_t * src_buf_c32 = dsc->src_buf;
-    int32_t src_stride = dsc->src_stride;
-    const lv_opa_t * mask_buf = dsc->mask_buf;
-    int32_t mask_stride = dsc->mask_stride;
-
-    lv_color32_t color_argb;
-    lv_color_mix_alpha_cache_t cache;
-    lv_color_mix_with_alpha_cache_init(&cache);
-
-    int32_t x, y;
-
-    if(dsc->blend_mode == LV_BLEND_MODE_NORMAL) {
-        if(mask_buf == NULL && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        dest_buf_c32[x] = lv_color_32_32_mix_premul(src_buf_c32[x], dest_buf_c32[x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                }
-            }
-        }
-        else if(mask_buf == NULL && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_OPA(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /*Scaling the premultiplied channels by `opa` is equivalent to
-                         *unpremultiplying, scaling the alpha, and premultiplying again*/
-                        color_argb.red = LV_OPA_MIX2(color_argb.red, opa);
-                        color_argb.green = LV_OPA_MIX2(color_argb.green, opa);
-                        color_argb.blue = LV_OPA_MIX2(color_argb.blue, opa);
-                        color_argb.alpha = LV_OPA_MIX2(color_argb.alpha, opa);
-
-                        dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                }
-            }
-        }
-        else if(mask_buf && opa >= LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_WITH_MASK(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /*Scaling the premultiplied channels by the mask is equivalent to
-                         *unpremultiplying, scaling the alpha, and premultiplying again*/
-                        color_argb.red = LV_OPA_MIX2(color_argb.red, mask_buf[x]);
-                        color_argb.green = LV_OPA_MIX2(color_argb.green, mask_buf[x]);
-                        color_argb.blue = LV_OPA_MIX2(color_argb.blue, mask_buf[x]);
-                        color_argb.alpha = LV_OPA_MIX2(color_argb.alpha, mask_buf[x]);
-
-                        dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
-        else if(mask_buf && opa < LV_OPA_MAX) {
-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_PREMULTIPLIED_BLEND_NORMAL_TO_ARGB8888_PREMULTIPLIED_MIX_MASK_OPA(dsc)) {
-                for(y = 0; y < h; y++) {
-                    for(x = 0; x < w; x++) {
-                        color_argb = src_buf_c32[x];
-
-                        /*Scaling the premultiplied channels by mask * opa is equivalent to
-                         *unpremultiplying, scaling the alpha, and premultiplying again*/
-                        uint8_t scale = LV_OPA_MIX2(mask_buf[x], opa);
-                        color_argb.red = LV_OPA_MIX2(color_argb.red, scale);
-                        color_argb.green = LV_OPA_MIX2(color_argb.green, scale);
-                        color_argb.blue = LV_OPA_MIX2(color_argb.blue, scale);
-                        /*Combine the three factors in one step to keep the precision*/
-                        color_argb.alpha = LV_OPA_MIX3(color_argb.alpha, mask_buf[x], opa);
-
-                        dest_buf_c32[x] = lv_color_32_32_mix_premul(color_argb, dest_buf_c32[x], &cache);
-                    }
-                    dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-                    src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-                    mask_buf += mask_stride;
-                }
-            }
-        }
-    }
-    else {
-        for(y = 0; y < h; y++) {
-            for(x = 0; x < w; x++) {
-                color_argb = src_buf_c32[x];
-
-                /* Unpremultiply the source color by using the reciprocal of the alpha */
-                if(color_argb.alpha != 0) {
-                    uint16_t reciprocal_alpha = (255 * 256) / color_argb.alpha;
-                    color_argb.red = (color_argb.red * reciprocal_alpha) >> 8;
-                    color_argb.green = (color_argb.green * reciprocal_alpha) >> 8;
-                    color_argb.blue = (color_argb.blue * reciprocal_alpha) >> 8;
-                }
-
-                /* Adjust alpha if needed */
-                if(mask_buf == NULL)
-                    color_argb.alpha = LV_OPA_MIX2(color_argb.alpha, opa);
-                else
-                    color_argb.alpha = LV_OPA_MIX3(color_argb.alpha, mask_buf[x], opa);
-
-                /* Premultiply alpha */
-                color_argb.red   = (color_argb.red   * color_argb.alpha) >> 8;
-                color_argb.green = (color_argb.green * color_argb.alpha) >> 8;
-                color_argb.blue  = (color_argb.blue  * color_argb.alpha) >> 8;
-
-                blend_non_normal_pixel_premultiplied(&dest_buf_c32[x], color_argb, dsc->blend_mode, &cache);
-            }
-            if(mask_buf) mask_buf += mask_stride;
-            dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
-            src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
-        }
-    }
+    src.alpha = ae;
+    return lv_color_32_32_mix_premul(src, bg, cache);
 }
 
 /**
@@ -719,31 +277,31 @@ static inline lv_color32_t lv_color_32_32_mix_premul(lv_color32_t fg, lv_color32
         return lv_color_mix32_premultiplied_inlined(fg, bg);
     }
     else {
-        /* Check cache to avoid redundant calculations */
-        if(bg.alpha != cache->bg_saved.alpha || fg.alpha != cache->fg_saved.alpha) {
-            /* Compute final alpha value */
-            cache->res_alpha_saved = 255 - LV_OPA_MIX2(255 - fg.alpha, 255 - bg.alpha);
-            LV_ASSERT(cache->res_alpha_saved != 0);
-
-            /* Compute premultiplied blending ratio */
-            cache->ratio_saved = (uint32_t)((uint32_t)fg.alpha * 255) / cache->res_alpha_saved;
-        }
-
         /* Check if color blending is already cached */
         if(!lv_color32_eq(bg, cache->bg_saved) || !lv_color32_eq(fg, cache->fg_saved)) {
             cache->fg_saved = fg;
             cache->bg_saved = bg;
 
             /* Blend using premultiplied alpha */
-            uint32_t inv_fg_alpha = 255 - fg.alpha;
-            cache->res_saved.red   = fg.red   + ((bg.red   * inv_fg_alpha) >> 8);
-            cache->res_saved.green = fg.green + ((bg.green * inv_fg_alpha) >> 8);
-            cache->res_saved.blue  = fg.blue  + ((bg.blue  * inv_fg_alpha) >> 8);
-            cache->res_saved.alpha = cache->res_alpha_saved;
+            cache->res_saved = premul_over_semi_transparent_bg(fg, bg);
         }
 
         return cache->res_saved;
     }
+}
+
+/**
+ * Composite a premultiplied foreground over a semi-transparent premultiplied background.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM premul_over_semi_transparent_bg(lv_color32_t fg, lv_color32_t bg)
+{
+    lv_color32_t res;
+    uint32_t inv_fg_alpha = 255 - fg.alpha;
+    res.red   = fg.red   + ((bg.red   * inv_fg_alpha) >> 8);
+    res.green = fg.green + ((bg.green * inv_fg_alpha) >> 8);
+    res.blue  = fg.blue  + ((bg.blue  * inv_fg_alpha) >> 8);
+    res.alpha = 255 - LV_OPA_MIX2(255 - fg.alpha, 255 - bg.alpha);
+    return res;
 }
 
 static void lv_color_mix_with_alpha_cache_init(lv_color_mix_alpha_cache_t * cache)
@@ -754,13 +312,6 @@ static void lv_color_mix_with_alpha_cache_init(lv_color_mix_alpha_cache_t * cach
     cache->res_alpha_saved = 255;
     cache->ratio_saved = 255;
 }
-
-
-static inline void * LV_ATTRIBUTE_FAST_MEM drawbuf_next_row(const void * buf, uint32_t stride)
-{
-    return (void *)((uint8_t *)buf + stride);
-}
-
 
 static inline void LV_ATTRIBUTE_FAST_MEM blend_non_normal_pixel_premultiplied(
     lv_color32_t * dest, lv_color32_t src, lv_blend_mode_t mode, lv_color_mix_alpha_cache_t * cache)
