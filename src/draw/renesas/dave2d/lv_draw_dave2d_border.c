@@ -230,6 +230,18 @@ static void dave2d_draw_border_complex(lv_draw_unit_t * draw_unit, lv_layer_t * 
     bool left_side = outer_area.x1 <= inner_area.x1;
     bool right_side = outer_area.x2 >= inner_area.x2;
 
+    /*Wider than half the object: no hole, so one rounded fill*/
+    if(left_side && right_side && top_side && bottom_side &&
+       (inner_area.x1 > inner_area.x2 || inner_area.y1 > inner_area.y2)) {
+        lv_draw_dave2d_render_rounded_box(u->d2_handle, &outer_area, rout, &draw_area);
+        d2_setalpha(u->d2_handle, current_alpha);
+#if LV_USE_OS
+        status = lv_mutex_unlock(u->pd2Mutex);
+        LV_ASSERT(LV_RESULT_OK == status);
+#endif
+        return;
+    }
+
     /*Draw the straight lines first */
     if(top_side) {
         blend_area.x1 = core_area.x1;
