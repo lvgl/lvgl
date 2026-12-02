@@ -8,6 +8,19 @@
 #define ARC_RING_WIDTH(w)               ((d2_width)(D2_FIX4(w) + D2_FIX4(1) / 2))
 #define ARC_RING_RADIUS(r, w)           ((d2_width)(D2_FIX4(r) - D2_FIX4(w) / 2 + D2_FIX4(1) / 8))
 
+/*Half a disc outside the arc's straight end. Radius 1/16 px larger: closest to the SW renderer*/
+static void render_round_end(d2_device * d2, const lv_point_t * centre, int32_t sin_a, int32_t cos_a,
+                             d2_width ring_r, d2_width ring_w, d2_s32 outer_x, d2_s32 outer_y)
+{
+    d2_point x = (d2_point)(ARC_POS(centre->x) + ((ring_r * cos_a) >> LV_TRIGO_SHIFT));
+    d2_point y = (d2_point)(ARC_POS(centre->y) + ((ring_r * sin_a) >> LV_TRIGO_SHIFT));
+
+    d2_s32 result = d2_renderwedge(d2, x, y, (d2_width)(ring_w / 2 + 1), 0, outer_x, outer_y, outer_x, outer_y,
+                                   d2_edge0_shared | d2_edge1_shared);
+    LV_ASSERT(D2_OK == result);
+    LV_UNUSED(result);
+}
+
 void lv_draw_dave2d_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
@@ -137,12 +150,19 @@ void lv_draw_dave2d_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
         draw_arc = lv_area_intersect(&clip_arc, &arc_area, &clipped_area);
 
         if(draw_arc) {
+            d2_width ring_r = ARC_RING_RADIUS(dsc->radius, width);
+            d2_width ring_w = ARC_RING_WIDTH(width);
+
+            /*A rounded arc's straight ends are shared with its round ends*/
+            if(dsc->rounded) {
+                flags |= d2_edge0_shared | d2_edge1_shared;
+            }
 
             result = d2_renderwedge(u->d2_handle,
                                     ARC_POS(arc_centre.x),
                                     ARC_POS(arc_centre.y),
-                                    ARC_RING_RADIUS(dsc->radius, width),
-                                    ARC_RING_WIDTH(width),
+                                    ring_r,
+                                    ring_w,
                                     -(d2_s32)(sin_start << 1),
                                     (d2_s32)(cos_start << 1),
                                     (d2_s32)(sin_end << 1),
@@ -151,26 +171,11 @@ void lv_draw_dave2d_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
             LV_ASSERT(D2_OK == result);
 
             if(dsc->rounded) {
-                lv_point_t start_coord;
-                lv_point_t end_coord;
-
-                start_coord.x = arc_centre.x + (int16_t)(((dsc->radius - width / 2) * cos_start) >> LV_TRIGO_SHIFT);
-                start_coord.y = arc_centre.y + (int16_t)(((dsc->radius - width / 2) * sin_start) >> LV_TRIGO_SHIFT);
-
-                /** Render a circle. */
-                d2_rendercircle(u->d2_handle,
-                                ARC_POS(start_coord.x),
-                                ARC_POS(start_coord.y),
-                                (d2_width) D2_FIX4(width / 2), 0);
-
-                end_coord.x = arc_centre.x + (int16_t)(((dsc->radius - width / 2) * cos_end) >> LV_TRIGO_SHIFT);
-                end_coord.y = arc_centre.y + (int16_t)(((dsc->radius - width / 2) * sin_end) >> LV_TRIGO_SHIFT);
-
-                /** Render a circle. */
-                d2_rendercircle(u->d2_handle,
-                                ARC_POS(end_coord.x),
-                                ARC_POS(end_coord.y),
-                                (d2_width) D2_FIX4(width / 2), 0);
+                /*The wedge's normals point into the arc, the round ends' out of it*/
+                render_round_end(u->d2_handle, &arc_centre, sin_start, cos_start, ring_r, ring_w,
+                                 (d2_s32)(sin_start << 1), -(d2_s32)(cos_start << 1));
+                render_round_end(u->d2_handle, &arc_centre, sin_end, cos_end, ring_r, ring_w,
+                                 -(d2_s32)(sin_end << 1), (d2_s32)(cos_end << 1));
             }
         }
     }
