@@ -535,8 +535,9 @@ These options have been removed:
   renderer if it's enabled with `LV_DRAW_SW_SUPPORT_ARGB8888`. The other straight-alpha buffers are still drawn by
   VG-Lite, premultiplied and marked as before. A warning is logged once in both cases. Use
   `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED`, or a format without alpha, to keep the display or canvas on the GPU.
-- LVGL's own intermediate layers are created in <ApiLink name="LV_DRAW_LAYER_ALPHA_COLOR_FORMAT" />, which is
-  `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` when VG-Lite is enabled, and <ApiLink name="LV_USE_DRAW_VG_LITE" /> selects
+- LVGL's own intermediate layers are created in the color format <ApiLink name="lv_draw_layer_get_alpha_cf" />
+  returns: `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` when VG-Lite draws them. Use it for the layers you create with
+  <ApiLink name="lv_draw_layer_create" /> too. <ApiLink name="LV_USE_DRAW_VG_LITE" /> selects
   <ApiLink name="LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED" />. With an `lv_conf.h`, enable it when the software
   renderer is enabled too.
   See [Render Target Color Formats](/integration/chip_vendors/nxp/vg_lite_gpu#render-target-color-formats).

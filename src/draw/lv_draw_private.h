@@ -108,6 +108,12 @@ struct _lv_draw_unit_t {
     lv_draw_unit_t * fallback;
 
     /**
+     * The color format of the layers with alpha that LVGL creates for this unit to draw into
+     * (see `lv_draw_layer_get_alpha_cf()`). 0 (`LV_COLOR_FORMAT_UNKNOWN`) means `LV_COLOR_FORMAT_ARGB8888`.
+     */
+    lv_color_format_t layer_alpha_cf;
+
+    /**
      * Wait until the unit has finished everything it has queued (e.g. a GPU command list),
      * so that the CPU can read or flush the buffers it drew to.
      * NULL if the unit draws before its draw callbacks return.
