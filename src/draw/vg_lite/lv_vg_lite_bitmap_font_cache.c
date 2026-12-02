@@ -148,7 +148,7 @@ static bool cache_create_cb(cache_item_t * item, void * user_data)
     LV_PROFILER_FONT_BEGIN;
 
     LV_LOG_TRACE("gid: %" LV_PRIu32 ", W%" LV_PRIu32 "xH%" LV_PRIu32,
-                 item->g_dsc.gid.index, item->g_dsc.box_w, item->g_dsc.box_h);
+                 item->g_dsc.gid.index, (uint32_t)item->g_dsc.box_w, (uint32_t)item->g_dsc.box_h);
 
     lv_draw_buf_t * draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers,
                                                      item->g_dsc.box_w,
@@ -180,7 +180,7 @@ static void cache_free_cb(cache_item_t * item, void * user_data)
     LV_PROFILER_FONT_BEGIN;
 
     LV_LOG_TRACE("gid: %" LV_PRIu32 ", W%" LV_PRIu32 "xH%" LV_PRIu32,
-                 item->g_dsc.gid.index, item->g_dsc.box_w, item->g_dsc.box_h);
+                 item->g_dsc.gid.index, (uint32_t)item->g_dsc.box_w, (uint32_t)item->g_dsc.box_h);
 
     lv_draw_buf_destroy(item->draw_buf);
     item->draw_buf = NULL;

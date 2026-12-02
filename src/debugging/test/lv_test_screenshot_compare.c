@@ -164,7 +164,7 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
                        "  - Expected: %X\n"
                        "  - Actual:   %X\n"
                        "  - Tolerance: %d\n",
-                       fn_ref_full,  x, y, ref_px, act_px, REF_IMG_TOLERANCE);
+                       fn_ref_full,  x, y, (unsigned int)ref_px, (unsigned int)act_px, REF_IMG_TOLERANCE);
 #endif
                 break;
             }

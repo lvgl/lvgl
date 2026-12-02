@@ -250,7 +250,7 @@ static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, lv_font
     }
 
     if(g_dsc->stride == 0 || !LV_VG_LITE_IS_ALIGNED(g_dsc->stride, 16)) {
-        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", g_dsc->stride);
+        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", (uint32_t)g_dsc->stride);
         return false;
     }
 
