@@ -155,7 +155,14 @@ static void lv_draw_dave2d_draw_letter_cb(lv_draw_task_t * t, lv_draw_glyph_dsc_
     }
 
     if(fill_draw_dsc && fill_area) {
+        lv_area_t fill_clip_area;
+        if(!lv_area_intersect(&fill_clip_area, fill_area, &t->clip_area)) return;
+        lv_draw_dave2d_unit_t * unit = (lv_draw_dave2d_unit_t *)t->draw_unit;
+        d2_selectrenderbuffer(unit->d2_handle, unit->label_renderbuffer);
         lv_draw_dave2d_fill(t, fill_draw_dsc, fill_area);
+        d2_executerenderbuffer(unit->d2_handle, unit->label_renderbuffer, 0);
+        d2_flushframe(unit->d2_handle);
+        d2_selectrenderbuffer(unit->d2_handle, unit->renderbuffer);
     }
 }
 
