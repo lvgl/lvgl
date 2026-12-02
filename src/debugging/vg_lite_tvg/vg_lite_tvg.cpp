@@ -332,6 +332,8 @@ static Result picture_load(vg_lite_ctx * ctx, std::unique_ptr<Picture> & picture
 static bool blend_premultiplies_source(vg_lite_blend_t blend);
 static vg_lite_color_t color_unpremultiply(vg_lite_color_t color);
 static vg_lite_color_t color_premultiply(vg_lite_color_t color);
+static void color_ramp_stops_conv(tvg::Fill::ColorStop * stops, const vg_lite_color_ramp_t * ramp,
+                                  vg_lite_uint32_t count, vg_lite_uint32_t pre_multiplied, vg_lite_blend_t blend);
 
 static inline bool math_zero(float a)
 {
@@ -360,6 +362,9 @@ static Result vg_lite_grad_matrix_conv(vg_lite_matrix_t * result, const vg_lite_
 
 /* gcFEATURE_BIT_VG_HW_PREMULTIPLY, see vg_lite_tvg_set_hw_premultiply() */
 static bool g_hw_premultiply = LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT;
+
+/* gcFEATURE_BIT_VG_LINEAR_GRADIENT_EXT, see vg_lite_tvg_set_linear_grad_ext() */
+static bool g_linear_grad_ext = LV_VG_LITE_THORVG_LINEAR_GRADIENT_EXT_SUPPORT;
 
 /* color converters */
 
@@ -395,6 +400,28 @@ static vg_lite_color_t color_premultiply(vg_lite_color_t color)
     if(a == 0xff) return color;
 
     return a << 24 | UDIV255(R(color) * a) << 16 | UDIV255(G(color) * a) << 8 | UDIV255(B(color) * a);
+}
+
+/* The GPU paints with a ramp color as the driver passes it on: premultiplied if the ramp is flagged so. A blend that
+ * premultiplies the source premultiplies it (once more); any other blend takes it as premultiplied. ThorVG takes
+ * straight colors. */
+static void color_ramp_stops_conv(tvg::Fill::ColorStop * stops, const vg_lite_color_ramp_t * ramp,
+                                  vg_lite_uint32_t count, vg_lite_uint32_t pre_multiplied, vg_lite_blend_t blend)
+{
+    for(vg_lite_uint32_t i = 0; i < count; i++) {
+        vg_lite_color_t color = (vg_lite_color_t)(ramp[i].alpha * 255.0f + 0.5f) << 24 |
+                                (vg_lite_color_t)(ramp[i].red * 255.0f + 0.5f) << 16 |
+                                (vg_lite_color_t)(ramp[i].green * 255.0f + 0.5f) << 8 |
+                                (vg_lite_color_t)(ramp[i].blue * 255.0f + 0.5f);
+        if(pre_multiplied) color = color_premultiply(color);
+        if(!blend_premultiplies_source(blend)) color = color_unpremultiply(color);
+
+        stops[i].offset = ramp[i].stop;
+        stops[i].r = R(color);
+        stops[i].g = G(color);
+        stops[i].b = B(color);
+        stops[i].a = A(color);
+    }
 }
 
 static vg_lite_color_t color_unpremultiply(vg_lite_color_t color)
@@ -1143,11 +1170,19 @@ extern "C" {
         g_hw_premultiply = enable != 0;
     }
 
+    void vg_lite_tvg_set_linear_grad_ext(vg_lite_uint32_t enable)
+    {
+        g_linear_grad_ext = enable != 0;
+    }
+
     vg_lite_uint32_t vg_lite_query_feature(vg_lite_feature_t feature)
     {
         switch(feature) {
             case gcFEATURE_BIT_VG_HW_PREMULTIPLY:
                 return g_hw_premultiply ? 1 : 0;
+
+            case gcFEATURE_BIT_VG_LINEAR_GRADIENT_EXT:
+                return g_linear_grad_ext ? 1 : 0;
 
             case gcFEATURE_BIT_VG_IM_INDEX_FORMAT:
             case gcFEATURE_BIT_VG_BORDER_CULLING:
@@ -1167,10 +1202,6 @@ extern "C" {
 
 #if LV_VG_LITE_THORVG_YUV_SUPPORT
             case gcFEATURE_BIT_VG_YUV_INPUT:
-#endif
-
-#if LV_VG_LITE_THORVG_LINEAR_GRADIENT_EXT_SUPPORT
-            case gcFEATURE_BIT_VG_LINEAR_GRADIENT_EXT:
 #endif
 
 #if LV_VG_LITE_THORVG_16PIXELS_ALIGN
@@ -1641,13 +1672,7 @@ Empty_sequence_handler:
         TVG_CHECK_RETURN_VG_ERROR(linearGrad->spread(fill_spread_conv(grad->spread_mode)));
 
         tvg::Fill::ColorStop colorStops[VLC_MAX_COLOR_RAMP_STOPS];
-        for(vg_lite_uint32_t i = 0; i < grad->ramp_length; i++) {
-            colorStops[i].offset = grad->color_ramp[i].stop;
-            colorStops[i].r = grad->color_ramp[i].red * 255.0f;
-            colorStops[i].g = grad->color_ramp[i].green * 255.0f;
-            colorStops[i].b = grad->color_ramp[i].blue * 255.0f;
-            colorStops[i].a = grad->color_ramp[i].alpha * 255.0f;
-        }
+        color_ramp_stops_conv(colorStops, grad->color_ramp, grad->ramp_length, grad->pre_multiplied, blend);
         TVG_CHECK_RETURN_VG_ERROR(linearGrad->colorStops(colorStops, grad->ramp_length));
 
         TVG_CHECK_RETURN_VG_ERROR(shape->fill(std::move(linearGrad)));
@@ -2115,11 +2140,13 @@ Empty_sequence_handler:
 
         tvg::Fill::ColorStop colorStops[VLC_MAX_GRADIENT_STOPS];
         for(vg_lite_uint32_t i = 0; i < grad->count; i++) {
+            vg_lite_color_t color = grad->colors[i];
+            if(!blend_premultiplies_source(blend)) color = color_unpremultiply(color);
             colorStops[i].offset = grad->stops[i] / 255.0f;
-            colorStops[i].r = R(grad->colors[i]);
-            colorStops[i].g = G(grad->colors[i]);
-            colorStops[i].b = B(grad->colors[i]);
-            colorStops[i].a = A(grad->colors[i]);
+            colorStops[i].r = R(color);
+            colorStops[i].g = G(color);
+            colorStops[i].b = B(color);
+            colorStops[i].a = A(color);
         }
         TVG_CHECK_RETURN_VG_ERROR(linearGrad->colorStops(colorStops, grad->count));
 
@@ -2159,13 +2186,7 @@ Empty_sequence_handler:
         TVG_CHECK_RETURN_VG_ERROR(radialGrad->spread(fill_spread_conv(grad->spread_mode)));
 
         tvg::Fill::ColorStop colorStops[VLC_MAX_COLOR_RAMP_STOPS];
-        for(vg_lite_uint32_t i = 0; i < grad->ramp_length; i++) {
-            colorStops[i].offset = grad->color_ramp[i].stop;
-            colorStops[i].r = grad->color_ramp[i].red * 255.0f;
-            colorStops[i].g = grad->color_ramp[i].green * 255.0f;
-            colorStops[i].b = grad->color_ramp[i].blue * 255.0f;
-            colorStops[i].a = grad->color_ramp[i].alpha * 255.0f;
-        }
+        color_ramp_stops_conv(colorStops, grad->color_ramp, grad->ramp_length, grad->pre_multiplied, blend);
         TVG_CHECK_RETURN_VG_ERROR(radialGrad->colorStops(colorStops, grad->ramp_length));
 
         TVG_CHECK_RETURN_VG_ERROR(shape->fill(std::move(radialGrad)));

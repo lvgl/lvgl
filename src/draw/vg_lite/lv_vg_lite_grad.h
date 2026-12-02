@@ -86,6 +86,7 @@ bool lv_vg_lite_draw_grad(
  * @param path the path to draw the gradient on
  * @param area the area to draw the gradient on
  * @param grad_dsc the gradient descriptor
+ * @param opa the opacity to multiply the stops' opacity with
  * @param matrix the matrix to apply to the gradient
  * @param fill the fill rule
  * @param blend the blend mode
@@ -97,6 +98,7 @@ bool lv_vg_lite_draw_grad_helper(
     vg_lite_path_t * path,
     const lv_area_t * area,
     const lv_grad_dsc_t * grad_dsc,
+    lv_opa_t opa,
     const vg_lite_matrix_t * matrix,
     vg_lite_fill_t fill,
     vg_lite_blend_t blend);
