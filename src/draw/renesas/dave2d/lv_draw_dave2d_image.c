@@ -237,11 +237,14 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
         /* TODO */
     }
 
+    /*Avoid a zero width or height quad, otherwise d2_renderquad() divides by zero*/
+    int32_t qw = LV_MAX(header->w - 1, 1);
+    int32_t qh = LV_MAX(header->h - 1, 1);
     lv_point_t p[4] = { //Points in clockwise order
         {0, 0},
-        {header->w - 1, 0},
-        {header->w - 1, header->h - 1},
-        {0, header->h - 1},
+        {qw, 0},
+        {qw, qh},
+        {0, qh},
     };
 
     d2_settexture(u->d2_handle, (void *)src_buf,
@@ -300,16 +303,29 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
 
     d2_settexturemapping(u->d2_handle, D2_FIX4(p[0].x), D2_FIX4(p[0].y), D2_FIX16(0), D2_FIX16(0), dxu, dxv, dyu,  dyv);
 
-    d2_renderquad(u->d2_handle,
-                  (d2_point)D2_FIX4(p[0].x),
-                  (d2_point)D2_FIX4(p[0].y),
-                  (d2_point)D2_FIX4(p[1].x),
-                  (d2_point)D2_FIX4(p[1].y),
-                  (d2_point)D2_FIX4(p[2].x),
-                  (d2_point)D2_FIX4(p[2].y),
-                  (d2_point)D2_FIX4(p[3].x),
-                  (d2_point)D2_FIX4(p[3].y),
-                  0);
+    if(transformed) {
+        d2_renderquad(u->d2_handle,
+                      (d2_point)D2_FIX4(p[0].x),
+                      (d2_point)D2_FIX4(p[0].y),
+                      (d2_point)D2_FIX4(p[1].x),
+                      (d2_point)D2_FIX4(p[1].y),
+                      (d2_point)D2_FIX4(p[2].x),
+                      (d2_point)D2_FIX4(p[2].y),
+                      (d2_point)D2_FIX4(p[3].x),
+                      (d2_point)D2_FIX4(p[3].y),
+                      0);
+    }
+    else {
+        d2_renderbox(u->d2_handle, (d2_point)D2_FIX4(draw_area.x1), (d2_point)D2_FIX4(draw_area.y1),
+                     (d2_width)D2_FIX4(header->w), (d2_width)D2_FIX4(header->h));
+    }
+
+    /*Decoder reuses its buffer for each part of partially decoded images, so draw each part now*/
+    if(header->h < draw_dsc->header.h) {
+        d2_executerenderbuffer(u->d2_handle, u->renderbuffer, 0);
+        d2_flushframe(u->d2_handle);
+        d2_selectrenderbuffer(u->d2_handle, u->renderbuffer);
+    }
 
     d2_setfillmode(u->d2_handle, current_fill_mode);
     d2_settextureoperation(u->d2_handle, a_texture_op, r_texture_op, g_texture_op, b_texture_op);
