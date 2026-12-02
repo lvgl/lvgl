@@ -303,7 +303,10 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
 
     d2_settexturemapping(u->d2_handle, D2_FIX4(p[0].x), D2_FIX4(p[0].y), D2_FIX16(0), D2_FIX16(0), dxu, dxv, dyu,  dyv);
 
-    if(transformed) {
+    /*Small scales can still collapse the quad, and d2_renderquad() divides by zero then*/
+    bool collapsed = (p[0].x == p[1].x && p[0].y == p[1].y && p[2].x == p[3].x && p[2].y == p[3].y) ||
+                     (p[1].x == p[2].x && p[1].y == p[2].y && p[3].x == p[0].x && p[3].y == p[0].y);
+    if(transformed && !collapsed) {
         d2_renderquad(u->d2_handle,
                       (d2_point)D2_FIX4(p[0].x),
                       (d2_point)D2_FIX4(p[0].y),
@@ -315,17 +318,15 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
                       (d2_point)D2_FIX4(p[3].y),
                       0);
     }
-    else {
+    else if(!transformed) {
         d2_renderbox(u->d2_handle, (d2_point)D2_FIX4(draw_area.x1), (d2_point)D2_FIX4(draw_area.y1),
                      (d2_width)D2_FIX4(header->w), (d2_width)D2_FIX4(header->h));
     }
 
-    /*Decoder reuses its buffer for each part of partially decoded images, so draw each part now*/
-    if(header->h < draw_dsc->header.h) {
-        d2_executerenderbuffer(u->d2_handle, u->renderbuffer, 0);
-        d2_flushframe(u->d2_handle);
-        d2_selectrenderbuffer(u->d2_handle, u->renderbuffer);
-    }
+    /*Draw it now, because the decoder reuses or frees its buffer before the draw task ends*/
+    d2_executerenderbuffer(u->d2_handle, u->renderbuffer, 0);
+    d2_flushframe(u->d2_handle);
+    d2_selectrenderbuffer(u->d2_handle, u->renderbuffer);
 
     d2_setfillmode(u->d2_handle, current_fill_mode);
     d2_settextureoperation(u->d2_handle, a_texture_op, r_texture_op, g_texture_op, b_texture_op);
