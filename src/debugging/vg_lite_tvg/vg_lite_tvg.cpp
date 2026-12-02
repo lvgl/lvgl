@@ -214,6 +214,16 @@ class vg_lite_ctx
             return dest_buffer.data();
         }
 
+        void save_loaded_target_buffer(vg_lite_uint32_t px_size)
+        {
+            loaded_buffer.assign(dest_buffer.begin(), dest_buffer.begin() + px_size);
+        }
+
+        const vg_lite_uint32_t * get_loaded_target_buffer()
+        {
+            return loaded_buffer.data();
+        }
+
         void set_CLUT(vg_lite_uint32_t count, const vg_lite_uint32_t * colors)
         {
             switch(count) {
@@ -268,6 +278,7 @@ class vg_lite_ctx
         /*  */
         std::vector<vg_lite_uint32_t> src_buffer;
         std::vector<vg_lite_uint32_t> dest_buffer;
+        std::vector<vg_lite_uint32_t> loaded_buffer;
 
         vg_lite_uint32_t clut_2colors[2];
         vg_lite_uint32_t clut_4colors[4];
@@ -327,6 +338,7 @@ static Result canvas_set_target(vg_lite_ctx * ctx, vg_lite_buffer_t * target);
 static void canvas_premultiply_target(vg_lite_ctx * ctx);
 static void canvas_unpremultiply_target(vg_lite_ctx * ctx);
 static bool target_holds_premultiplied(const vg_lite_buffer_t * target);
+static void write_back_target(vg_lite_ctx * ctx, vg_lite_uint32_t y, vg_lite_uint32_t x, vg_lite_uint32_t count);
 static Result picture_load(vg_lite_ctx * ctx, std::unique_ptr<Picture> & picture, const vg_lite_buffer_t * source,
                            vg_lite_blend_t blend, vg_lite_color_t color = 0);
 static bool blend_premultiplies_source(vg_lite_blend_t blend);
@@ -851,10 +863,10 @@ extern "C" {
     static void picture_bgra8888_to_bgra4444(vg_color_bgra4444_t * dest, const vg_color32_t * src, vg_lite_uint32_t px_size)
     {
         while(px_size--) {
-            dest->red = src->red * 0xF / 0xFF;
-            dest->green = src->green * 0xF / 0xFF;
-            dest->blue = src->blue * 0xF / 0xFF;
-            dest->alpha = src->alpha * 0xF / 0xFF;
+            dest->red = PACK_CHANNEL(src->red, 0xF);
+            dest->green = PACK_CHANNEL(src->green, 0xF);
+            dest->blue = PACK_CHANNEL(src->blue, 0xF);
+            dest->alpha = PACK_CHANNEL(src->alpha, 0xF);
             src++;
             dest++;
         }
@@ -863,10 +875,10 @@ extern "C" {
     static void picture_bgra8888_to_bgra2222(vg_color_bgra2222_t * dest, const vg_color32_t * src, vg_lite_uint32_t px_size)
     {
         while(px_size--) {
-            dest->red = src->red * 0x3 / 0xFF;
-            dest->green = src->green * 0x3 / 0xFF;
-            dest->blue = src->blue * 0x3 / 0xFF;
-            dest->alpha = src->alpha * 0x3 / 0xFF;
+            dest->red = PACK_CHANNEL(src->red, 0x3);
+            dest->green = PACK_CHANNEL(src->green, 0x3);
+            dest->blue = PACK_CHANNEL(src->blue, 0x3);
+            dest->alpha = PACK_CHANNEL(src->alpha, 0x3);
             src++;
             dest++;
         }
@@ -899,70 +911,39 @@ extern "C" {
             canvas_unpremultiply_target(ctx);
         }
 
-        /* If target_buffer is not in a format supported by thorvg, software conversion is required. */
-        switch(ctx->target_format) {
-            case VG_LITE_BGR565:
-                picture_bgra8888_to_bgr565(
-                    (vg_color16_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA5658:
-                picture_bgra8888_to_bgra5658(
-                    (vg_color16_alpha_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGR888:
-                picture_bgra8888_to_bgr888(
-                    (vg_color24_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_L8:
-                picture_bgra8888_to_l8(
-                    (uint8_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_A8:
-                picture_bgra8888_to_alpha8(
-                    (uint8_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA5551:
-                picture_bgra8888_to_bgra5551((vg_color_bgra5551_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA4444:
-                picture_bgra8888_to_bgra4444((vg_color_bgra4444_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA2222:
-                picture_bgra8888_to_bgra2222((vg_color_bgra2222_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA8888:
-            case VG_LITE_BGRX8888:
-                /* No conversion required, unless drawn into a copy */
-                if(ctx->tvg_target_buffer != ctx->target_buffer) {
-                    const vg_lite_uint32_t * src = ctx->get_temp_target_buffer();
-                    uint8_t * dest = (uint8_t *)ctx->target_buffer;
-                    const vg_lite_uint32_t h = ctx->target_px_size / ctx->target_width;
-                    for(vg_lite_uint32_t y = 0; y < h; y++) {
-                        lv_memcpy(dest + y * ctx->target_stride, src + y * ctx->target_width,
-                                  ctx->target_width * sizeof(vg_lite_uint32_t));
+        /* If ThorVG drew into a copy (a format it can't render into, or a straight target), write back only the
+         * pixels that were drawn, converting them if needed. */
+        if(ctx->tvg_target_buffer != ctx->target_buffer) {
+            const vg_lite_uint32_t * temp = ctx->get_temp_target_buffer();
+            const vg_lite_uint32_t * loaded = ctx->get_loaded_target_buffer();
+            const vg_lite_uint32_t w = ctx->target_width;
+            const vg_lite_uint32_t h = w ? ctx->target_px_size / w : 0;
+            /* Skip the unchanged chunks with memcmp: comparing pixel by pixel is slow in the debug test builds */
+            const vg_lite_uint32_t chunk = 256;
+            vg_lite_uint32_t y;
+            for(y = 0; y < h; y++) {
+                const vg_lite_uint32_t * temp_row = temp + y * w;
+                const vg_lite_uint32_t * loaded_row = loaded + y * w;
+                vg_lite_uint32_t x = 0;
+                while(x < w) {
+                    vg_lite_uint32_t chunk_end = LV_MIN(x + chunk, w);
+                    if(memcmp(&temp_row[x], &loaded_row[x], (chunk_end - x) * sizeof(vg_lite_uint32_t)) == 0) {
+                        x = chunk_end;
+                        continue;
+                    }
+
+                    while(x < chunk_end) {
+                        if(temp_row[x] == loaded_row[x]) {
+                            x++;
+                            continue;
+                        }
+
+                        vg_lite_uint32_t run_start = x;
+                        while(x < w && temp_row[x] != loaded_row[x]) x++;
+                        write_back_target(ctx, y, run_start, x - run_start);
                     }
                 }
-                break;
-            default:
-                LV_LOG_ERROR("unsupported format: %d", ctx->target_format);
-                LV_ASSERT(false);
-                break;
+            }
         }
 
         /* finish convert, clean target buffer info */
@@ -2873,6 +2854,47 @@ static void canvas_unpremultiply_target(vg_lite_ctx * ctx)
     }
 }
 
+static void write_back_target(vg_lite_ctx * ctx, vg_lite_uint32_t y, vg_lite_uint32_t x, vg_lite_uint32_t count)
+{
+    const vg_color32_t * src = (const vg_color32_t *)ctx->get_temp_target_buffer() + y * ctx->target_width + x;
+    uint8_t * row = (uint8_t *)ctx->target_buffer + y * ctx->target_stride;
+
+    switch(ctx->target_format) {
+        case VG_LITE_BGR565:
+            picture_bgra8888_to_bgr565((vg_color16_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGRA5658:
+            picture_bgra8888_to_bgra5658((vg_color16_alpha_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGR888:
+            picture_bgra8888_to_bgr888((vg_color24_t *)row + x, src, count);
+            break;
+        case VG_LITE_L8:
+            picture_bgra8888_to_l8((uint8_t *)row + x, src, count);
+            break;
+        case VG_LITE_A8:
+            picture_bgra8888_to_alpha8((uint8_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGRA5551:
+            picture_bgra8888_to_bgra5551((vg_color_bgra5551_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGRA4444:
+            picture_bgra8888_to_bgra4444((vg_color_bgra4444_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGRA2222:
+            picture_bgra8888_to_bgra2222((vg_color_bgra2222_t *)row + x, src, count);
+            break;
+        case VG_LITE_BGRA8888:
+        case VG_LITE_BGRX8888:
+            lv_memcpy((vg_color32_t *)row + x, src, count * sizeof(vg_color32_t));
+            break;
+        default:
+            LV_LOG_ERROR("unsupported format: %d", ctx->target_format);
+            LV_ASSERT(false);
+            break;
+    }
+}
+
 static Result canvas_set_target(vg_lite_ctx * ctx, vg_lite_buffer_t * target)
 {
     /* if target_buffer needs to be changed, finish current drawing */
@@ -2909,9 +2931,8 @@ static Result canvas_set_target(vg_lite_ctx * ctx, vg_lite_buffer_t * target)
         canvas_target_buffer = ctx->get_temp_target_buffer(target->width, target->height);
         stride = target->width;
 
-        /* The temp buffer is shared by all non-native targets and is written back
-         * to the target entirely on finish, so it must start with the current
-         * target content. Otherwise stale pixels of a previous target leak in. */
+        /* The temp buffer is shared by all non-native targets, so it must start with the current target content:
+         * finish writes back the pixels that differ from it. */
         if(rebind) {
             vg_lite_buffer_t canvas_buf;
             memset(&canvas_buf, 0, sizeof(canvas_buf));
@@ -2921,6 +2942,7 @@ static Result canvas_set_target(vg_lite_ctx * ctx, vg_lite_buffer_t * target)
             canvas_buf.height = target->height;
             canvas_buf.stride = stride * sizeof(vg_lite_uint32_t);
             TVG_CHECK_RETURN_RESULT(canvas_load_target(&canvas_buf, target));
+            ctx->save_loaded_target_buffer(target->width * target->height);
         }
     }
 

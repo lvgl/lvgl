@@ -212,7 +212,7 @@ static lv_obj_t * box_shadow_obj_create(lv_obj_t * parent, int32_t col, int32_t 
 {
     lv_obj_t * obj = lv_obj_create(parent);
     lv_obj_remove_style_all(obj);
-    lv_obj_set_style_bg_opa(obj, LV_OPA_20, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_60, 0);
     lv_obj_set_style_bg_color(obj, lv_color_black(), 0);
     lv_obj_set_style_shadow_color(obj, lv_color_hex3(0xf00), 0);
     lv_obj_set_style_opa(obj, opa_saved, 0);
