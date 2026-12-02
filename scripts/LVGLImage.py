@@ -295,14 +295,6 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
             for luma, alpha in zip(L, A):
                 ret.append(luma)  # L
                 ret.append(alpha)  # A
-
-    elif bpp == 24:
-        if cf == ColorFormat.RGB888:
-            B = data[0::3]
-            G = data[1::3]
-            R = data[2::3]
-            for r, g, b in zip(R, G, B):
-                ret += [r, g, b]
         elif cf == ColorFormat.RGB565A8:
             alpha_size = len(data) // 3
             pixel_alpha = data[-alpha_size:]
@@ -315,6 +307,13 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
                 ret.append(bit_extend((p >> 5) & 0x3f, 6))  # G
                 ret.append(bit_extend((p >> 0) & 0x1f, 5))  # B
                 ret.append(a)
+    elif bpp == 24:
+        if cf == ColorFormat.RGB888:
+            B = data[0::3]
+            G = data[1::3]
+            R = data[2::3]
+            for r, g, b in zip(R, G, B):
+                ret += [r, g, b]
         elif cf == ColorFormat.ARGB8565:
             L = data[0::3]
             H = data[1::3]
@@ -858,6 +857,9 @@ class LVGLImage:
             palette = [(data[i * 4 + 2], data[i * 4 + 1], data[i * 4 + 0],
                         data[i * 4 + 3]) for i in range(self.cf.ncolors)]
 
+            if self.premultiplied:
+                palette = [tuple(unpremultiply(*c)) for c in palette]
+
             data = data[self.cf.ncolors * 4:]
 
             encoder = png.Writer(self.w,
@@ -894,10 +896,13 @@ class LVGLImage:
                                  self.h,
                                  alpha=self.cf.has_alpha,
                                  greyscale=False)
-            cf = self.cf
-            if cf == ColorFormat.ARGB8888 and self.premultiplied:
-                cf = ColorFormat.ARGB8888_PREMULTIPLIED
-            data = unpack_colors(self.data, cf, self.w)
+            data = unpack_colors(self.data, self.cf, self.w)
+            if (self.premultiplied and self.cf.has_alpha
+                    and self.cf != ColorFormat.ARGB8888_PREMULTIPLIED):
+                data = [
+                    v for i in range(0, len(data), 4)
+                    for v in unpremultiply(*data[i:i + 4])
+                ]
         else:
             logging.warning(f"missing logic: {self.cf.name}")
             return
