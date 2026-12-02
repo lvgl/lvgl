@@ -1011,7 +1011,10 @@ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
     int32_t w = lv_area_get_width(&masked_area);
 
     /* A premultiplied pixel's color channels have to be scaled with its alpha */
-    const int32_t channel_first = layer_to_draw->draw_buf->header.cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED ? 0 : 3;
+    const lv_draw_buf_t * buf = layer_to_draw->draw_buf;
+    const bool premultiplied = buf->header.cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED ||
+                               lv_draw_buf_has_flag(buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+    const int32_t channel_first = premultiplied ? 0 : 3;
     int32_t y;
     for(y = 0; y < h; y++) {
         int32_t x;
