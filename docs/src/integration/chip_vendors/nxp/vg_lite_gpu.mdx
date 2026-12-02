@@ -110,7 +110,7 @@ The GPU blends in premultiplied alpha. What it can write depends on whether it p
   `LV_COLOR_FORMAT_RGB565`, ...) and into straight-alpha targets (`LV_COLOR_FORMAT_ARGB8888`, `ARGB1555`,
   `ARGB4444`, `ARGB2222`). Each target is written in its own format: a straight-alpha display buffer or canvas holds
   straight pixels.
-- **Without it** (for example GC255), VG-Lite writes premultiplied pixels into every target. Drawing into an
+- **Without it** (for example GC255), VG-Lite writes premultiplied pixels into every target it draws. Drawing into an
   `LV_COLOR_FORMAT_ARGB8888` target is left to the software renderer, if it's enabled with
   <ApiLink name="LV_DRAW_SW_SUPPORT_ARGB8888" />. The other straight-alpha targets (and `ARGB8888` without the
   software renderer) are still drawn by VG-Lite and marked with `LV_IMAGE_FLAGS_PREMULTIPLIED`: opaque pixels are
