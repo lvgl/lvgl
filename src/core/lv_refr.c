@@ -202,7 +202,7 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
                 lv_area_t bottom = obj->coords;
                 bottom.y1 = bottom.y2 - rout + 1;
                 if(lv_area_intersect(&bottom, &bottom, &layer->_clip_area)) {
-                    layer_children = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &bottom);
+                    layer_children = lv_draw_layer_create(layer, lv_draw_layer_get_alpha_cf(layer), &bottom);
                     if(!layer_children) {
                         LV_LOG_WARN("Couldn't create a layer, this part of the children is not drawn");
                     }
@@ -232,7 +232,7 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
                 lv_area_t top = obj->coords;
                 top.y2 = top.y1 + rout - 1;
                 if(lv_area_intersect(&top, &top, &layer->_clip_area)) {
-                    layer_children = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &top);
+                    layer_children = lv_draw_layer_create(layer, lv_draw_layer_get_alpha_cf(layer), &top);
                     if(!layer_children) {
                         LV_LOG_WARN("Couldn't create a layer, this part of the children is not drawn");
                     }
@@ -633,7 +633,7 @@ void lv_obj_refr(lv_layer_t * layer, lv_obj_t * obj)
             }
 
             lv_layer_t * new_layer = lv_draw_layer_create(layer,
-                                                          area_need_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT, &layer_area_act);
+                                                          area_need_alpha ? lv_draw_layer_get_alpha_cf(layer) : LV_COLOR_FORMAT_DEFAULT, &layer_area_act);
             if(!new_layer) {
                 LV_LOG_WARN("Couldn't create a layer, this part of the object is not drawn");
                 layer_area_act.y1 = layer_area_act.y2 + 1;

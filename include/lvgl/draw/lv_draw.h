@@ -222,6 +222,15 @@ void lv_layer_reset(lv_layer_t * layer);
 lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t color_format, const lv_area_t * area);
 
 /**
+ * Get the color format for a new layer that needs alpha, drawn on `parent_layer`. It's the format the draw unit
+ * drawing into the layer prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` for GPUs
+ * that blend in premultiplied alpha.
+ * @param parent_layer  the layer the new layer will be drawn on
+ * @return              the color format to pass to `lv_draw_layer_create()`
+ */
+lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer);
+
+/**
  * Initialize a layer which is allocated by the user and allocate its buffer.
  * Free the buffer with `lv_draw_layer_deinit()`.
  * @param layer             pointer the layer to initialize (its lifetime needs to be managed by the user)

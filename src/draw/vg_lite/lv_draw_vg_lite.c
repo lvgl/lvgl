@@ -149,6 +149,7 @@ void lv_draw_vg_lite_init(void)
     unit->base_unit.event_cb = draw_event_cb;
     unit->base_unit.draw_cbs = &draw_cbs;
     unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
+    unit->base_unit.layer_alpha_cf = LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED;
     unit->base_unit.name = "VG_LITE";
 
     lv_vg_lite_image_dsc_init(unit);
@@ -197,8 +198,21 @@ static void draw_begin(lv_draw_vg_lite_unit_t * u, lv_layer_t * layer)
 {
     lv_vg_lite_buffer_from_draw_buf(&u->target_buffer, layer->draw_buf);
 
-    /* VG-Lite will output premultiplied image, set the flag correspondingly. */
-    lv_draw_buf_set_flag(layer->draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+    /* Without hardware premultiplication the pixels written into a straight-alpha target are premultiplied anyway
+     * (see lv_vg_lite_is_dest_cf_supported()) */
+    if(!lv_vg_lite_hw_premultiply()) {
+        switch(layer->color_format) {
+            case LV_COLOR_FORMAT_ARGB8888:
+            case LV_COLOR_FORMAT_ARGB1555:
+            case LV_COLOR_FORMAT_ARGB4444:
+            case LV_COLOR_FORMAT_ARGB2222:
+            case LV_COLOR_FORMAT_ARGB8565:
+                lv_draw_buf_set_flag(layer->draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+                break;
+            default:
+                break;
+        }
+    }
 
     vg_lite_identity(&u->global_matrix);
     if(layer->buf_area.x1 || layer->buf_area.y1) {

@@ -264,6 +264,15 @@ void lv_layer_reset(lv_layer_t * layer)
     layer->recolor = lv_color32_make(0, 0, 0, 0);
 }
 
+lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer)
+{
+    /* The main unit draws every layer */
+    LV_UNUSED(parent_layer);
+    lv_draw_unit_t * main = _draw_info.unit_head;
+    if(main == NULL || main->layer_alpha_cf == LV_COLOR_FORMAT_UNKNOWN) return LV_COLOR_FORMAT_ARGB8888;
+    return main->layer_alpha_cf;
+}
+
 lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t color_format, const lv_area_t * area)
 {
     LV_CHECK_ARG(area != NULL, return NULL);
