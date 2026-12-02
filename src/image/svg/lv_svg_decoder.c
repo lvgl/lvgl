@@ -113,7 +113,7 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
                 lv_fs_seek(&src->file, 0, LV_FS_SEEK_SET); /* Reset position to start */
             }
 #ifdef LV_USE_SVG_DEBUG
-            LV_LOG_INFO("LVGL file_size = %d.", file_size);
+            LV_LOG_INFO("LVGL file_size = %" LV_PRIu32 ".", file_size);
 
 #endif
             if(file_size > 512)
@@ -318,7 +318,7 @@ static uint8_t * alloc_file(const char * filename, uint32_t * size)
     /*Read file to buffer*/
     data = lv_malloc(data_size);
     if(data == NULL) {
-        LV_LOG_WARN("malloc failed for data size %u", data_size);
+        LV_LOG_WARN("malloc failed for data size %" LV_PRIu32, data_size);
         goto failed;
     }
 

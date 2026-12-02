@@ -469,7 +469,8 @@ static bool cache_node_cache_create_cb(lv_freetype_cache_node_t * node, void * u
         /* Only log when an explicit weight was requested, to avoid spamming logs
          * for default weights on non-variable fonts. */
         if(node->weight != LV_FREETYPE_VAR_WEIGHT_NORMAL && node->weight != LV_FREETYPE_VAR_WEIGHT_BOLD) {
-            LV_LOG_INFO("font '%s' does not support variable weight, requested weight %d ignored", node->pathname, node->weight);
+            LV_LOG_INFO("font '%s' does not support variable weight, requested weight %" LV_PRId32 " ignored", node->pathname,
+                        node->weight);
         }
     }
 
