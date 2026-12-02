@@ -221,6 +221,15 @@ def bit_extend(value, bpp):
     return res
 
 
+def unpremultiply(r, g, b, a) -> List:
+    """
+    Undo the alpha premultiplication of one pixel, rounding to the nearest value
+    """
+    if a == 0:
+        return [0, 0, 0, 0]
+    return [min(255, (c * 255 + a // 2) // a) for c in (r, g, b)] + [a]
+
+
 def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
     """
     Unpack lvgl 1/2/4/8/16/32 bpp color to png color: alpha map, grey scale,
@@ -286,14 +295,6 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
             for luma, alpha in zip(L, A):
                 ret.append(luma)  # L
                 ret.append(alpha)  # A
-
-    elif bpp == 24:
-        if cf == ColorFormat.RGB888:
-            B = data[0::3]
-            G = data[1::3]
-            R = data[2::3]
-            for r, g, b in zip(R, G, B):
-                ret += [r, g, b]
         elif cf == ColorFormat.RGB565A8:
             alpha_size = len(data) // 3
             pixel_alpha = data[-alpha_size:]
@@ -306,6 +307,13 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
                 ret.append(bit_extend((p >> 5) & 0x3f, 6))  # G
                 ret.append(bit_extend((p >> 0) & 0x1f, 5))  # B
                 ret.append(a)
+    elif bpp == 24:
+        if cf == ColorFormat.RGB888:
+            B = data[0::3]
+            G = data[1::3]
+            R = data[2::3]
+            for r, g, b in zip(R, G, B):
+                ret += [r, g, b]
         elif cf == ColorFormat.ARGB8565:
             L = data[0::3]
             H = data[1::3]
@@ -325,10 +333,7 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
         A = data[3::4]
         if cf == ColorFormat.ARGB8888_PREMULTIPLIED:
             for r, g, b, a in zip(R, G, B, A):
-                r = (r * a // 255)
-                g = (g * a // 255)
-                b = (b * a // 255)
-                ret += [r, g, b, a]
+                ret += unpremultiply(r, g, b, a)
         else:
             for r, g, b, a in zip(R, G, B, A):
                 ret += [r, g, b, a]
@@ -492,6 +497,7 @@ class LVGLImageHeader:
             self.cf = ColorFormat(data[1] & 0x1f)  # color format
         except ValueError as exc:
             raise FormatError(f"invalid color format: {hex(data[0])}") from exc
+        self.flags = int.from_bytes(data[2:4], 'little')
         self.w = int.from_bytes(data[4:6], 'little')
         self.h = int.from_bytes(data[6:8], 'little')
         self.stride = int.from_bytes(data[8:10], 'little')
@@ -767,8 +773,10 @@ class LVGLImage:
 
     def from_data(self, data: bytes):
         header = LVGLImageHeader().from_binary(data)
-        return self.set_data(header.cf, header.w, header.h,
-                             data[len(header.binary):], header.stride)
+        self.set_data(header.cf, header.w, header.h,
+                      data[len(header.binary):], header.stride)
+        self.premultiplied = bool(header.flags & 0x01)
+        return self
 
     def from_bin(self, filename: str):
         """
@@ -849,6 +857,9 @@ class LVGLImage:
             palette = [(data[i * 4 + 2], data[i * 4 + 1], data[i * 4 + 0],
                         data[i * 4 + 3]) for i in range(self.cf.ncolors)]
 
+            if self.premultiplied:
+                palette = [tuple(unpremultiply(*c)) for c in palette]
+
             data = data[self.cf.ncolors * 4:]
 
             encoder = png.Writer(self.w,
@@ -886,6 +897,12 @@ class LVGLImage:
                                  alpha=self.cf.has_alpha,
                                  greyscale=False)
             data = unpack_colors(self.data, self.cf, self.w)
+            if (self.premultiplied and self.cf.has_alpha
+                    and self.cf != ColorFormat.ARGB8888_PREMULTIPLIED):
+                data = [
+                    v for i in range(0, len(data), 4)
+                    for v in unpremultiply(*data[i:i + 4])
+                ]
         else:
             logging.warning(f"missing logic: {self.cf.name}")
             return
