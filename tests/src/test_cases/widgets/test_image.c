@@ -1274,4 +1274,47 @@ void test_image_cover_check_only_uncompressed_ram_images(void)
     lv_obj_delete(img);
 }
 
+void test_image_cover_check_scaled(void)
+{
+    /* A 100x80 image at 2x from its top left corner draws 200x160 pixels at 100,100 */
+    lv_draw_buf_t * buf = lv_draw_buf_create(100, 80, LV_COLOR_FORMAT_RGB565, 0);
+    lv_draw_buf_clear(buf, NULL);
+    lv_obj_t * img = lv_image_create(lv_screen_active());
+    lv_image_set_src(img, buf);
+    lv_obj_set_pos(img, 100, 100);
+    lv_obj_set_size(img, 220, 180);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_TOP_LEFT);
+    lv_image_set_pivot(img, 0, 0);
+    lv_image_set_scale(img, 2 * LV_SCALE_NONE);
+    lv_obj_update_layout(img);
+
+    /* The scaled pixels cover, up to the last scaled column and row */
+    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 299, 259));
+    /* The rest of the widget is background */
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 290, 100, 300, 110));
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 100, 250, 110, 260));
+
+    /* Different whole-number scales per axis */
+    lv_image_set_scale_x(img, 2 * LV_SCALE_NONE);
+    lv_image_set_scale_y(img, 3 * LV_SCALE_NONE);
+    lv_obj_set_size(img, 220, 260);
+    lv_obj_update_layout(img);
+    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 299, 339));
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 100, 330, 110, 340));
+
+    /* Fractional scales leave partly drawn edge pixels, so they don't cover */
+    lv_image_set_scale(img, LV_SCALE_NONE * 3 / 2);
+    lv_obj_update_layout(img);
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 110, 110, 150, 150));
+
+    /* Nor do rotated images */
+    lv_image_set_scale(img, 2 * LV_SCALE_NONE);
+    lv_image_set_rotation(img, 900);
+    lv_obj_update_layout(img);
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 110, 110, 150, 150));
+
+    lv_obj_delete(img);
+    lv_draw_buf_destroy(buf);
+}
+
 #endif
