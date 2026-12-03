@@ -166,24 +166,7 @@ lv_result_t lv_fs_get_buffer_from_path(lv_fs_path_ex_t * path, void ** buffer, u
     if(path->path[0] < 'A' || path->path[0] > 'Z') return LV_RESULT_INVALID;
     if(path->path[1] != ':') return LV_RESULT_INVALID;
 
-    uint32_t i;
-    lv_uintptr_t adr = 0;
-    for(i = 2; path->path[i] != '-' && path->path[i] != '\0' && i < sizeof(path->path); i++) {
-        adr = adr * 10;
-        adr += path->path[i] - '0';
-    }
-
-    if(path->path[i] == '\0' || i == sizeof(path->path)) return LV_RESULT_INVALID;
-    i++; /*Skip '-'*/
-
-    for(; path->path[i] != '.' && path->path[i] != '\0' && i < sizeof(path->path); i++) {
-        *size = (*size) * 10;
-        *size += path->path[i] - '0';
-    }
-
-    *buffer = (void *)adr;
-
-    return LV_RESULT_OK;
+    return lv_fs_parse_buffer_path(path->path + 2, buffer, size);
 }
 
 lv_fs_res_t lv_fs_close(lv_fs_file_t * file_p)
@@ -203,11 +186,7 @@ lv_fs_res_t lv_fs_close(lv_fs_file_t * file_p)
     lv_fs_res_t res = file_p->drv->close_cb(file_p->drv, file_p->file_d);
 
     if(file_p->drv->cache_size && file_p->cache) {
-        /* Only free cache if it was pre-allocated (for memory-mapped files it is never allocated) */
-        if(file_p->drv->cache_size != LV_FS_CACHE_FROM_BUFFER && file_p->cache->buffer) {
-            lv_free(file_p->cache->buffer);
-        }
-
+        lv_free(file_p->cache->buffer);
         lv_free(file_p->cache);
     }
 
@@ -355,18 +334,6 @@ lv_fs_res_t lv_fs_map(lv_fs_file_t * file_p, uint32_t offset, uint32_t len, cons
     LV_CHECK_ARG(file_p->drv != NULL, return LV_FS_RES_INV_PARAM);
     LV_CHECK_ARG(len > 0, return LV_FS_RES_INV_PARAM);
     LV_CHECK_ARG(ptr != NULL, return LV_FS_RES_INV_PARAM);
-
-    /* TODO: refactor the memfs driver to use map/unmap which means
-     * the special handling for LV_FS_CACHE_FROM_BUFFER can go away
-     */
-    if(file_p->drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-        uint32_t size = file_p->cache->end;
-        if(offset > size || len > size - offset) {
-            return LV_FS_RES_INV_PARAM;
-        }
-        *ptr = (const uint8_t *)file_p->cache->buffer + offset;
-        return LV_FS_RES_OK;
-    }
 
     if(!file_p->drv->map_cb) {
         return LV_FS_RES_NOT_IMP;
@@ -738,6 +705,30 @@ int lv_fs_path_join(char * buf, size_t buf_sz, const char * base, const char * e
     return lv_snprintf(buf, buf_sz, "%s%s%s", base, sep, end);
 }
 
+lv_result_t lv_fs_parse_buffer_path(const char * str, void ** buffer, uint32_t * size)
+{
+    *buffer = NULL;
+    *size = 0;
+
+    lv_uintptr_t adr = 0;
+    uint32_t i;
+    for(i = 0; str[i] != '-' && str[i] != '\0'; i++) {
+        adr = adr * 10 + (lv_uintptr_t)(str[i] - '0');
+    }
+    if(str[i] == '\0') {
+        /*missing "-size" part*/
+        return LV_RESULT_INVALID;
+    }
+    i++;
+
+    for(; str[i] != '.' && str[i] != '\0'; i++) {
+        *size = *size * 10 + (uint32_t)(str[i] - '0');
+    }
+
+    *buffer = (void *)adr;
+    return LV_RESULT_OK;
+}
+
 /**********************
  *   STATIC FUNCTIONS
  **********************/
@@ -792,13 +783,6 @@ static lv_fs_res_t lv_fs_read_cached(lv_fs_file_t * file_p, void * buf, uint32_t
         /* Data can be read from cache buffer */
         uint32_t buffer_remaining_length = (uint32_t)end - file_position + 1;
         uint32_t buffer_offset = (end - start) - buffer_remaining_length + 1;
-
-        /* Do not allow reading beyond the actual memory block for memory-mapped files.
-         * For them `end` is the buffer size, so only `buffer_remaining_length - 1` bytes are valid*/
-        if(file_p->drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-            if(btr >= buffer_remaining_length)
-                btr = buffer_remaining_length - 1;
-        }
 
         if(btr <= buffer_remaining_length) {
             /*Data is in cache buffer, and buffer end not reached, no need to read from FS*/
@@ -949,6 +933,7 @@ static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_
     LV_ASSERT(path != NULL);
     resolved_path_t resolved_path = lv_fs_resolve_path(path);
     lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
+    lv_memset(file_p, 0, sizeof(*file_p));
 
     if(drv == NULL) {
         return LV_FS_RES_NOT_EX;
@@ -966,7 +951,6 @@ static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_
 
     LV_PROFILER_FS_BEGIN;
 
-    file_p->drv = drv;
 
     void * file_d = drv->open_cb(drv, resolved_path.real_path, mode);
     if(file_d == NULL || file_d == (void *)(-1)) {
@@ -974,36 +958,19 @@ static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_
         return LV_FS_RES_UNKNOWN;
     }
 
-    /* For memory-mapped files we set the file handle to our file descriptor so that we can access the cache from the file operations */
-    if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-        file_p->file_d = file_p;
-    }
-    else {
-        file_p->file_d = file_d;
-    }
-
     if(drv->cache_size) {
         file_p->cache = lv_malloc_zeroed(sizeof(lv_fs_file_cache_t));
         LV_ASSERT_MALLOC(file_p->cache);
-
-        /* If this is a memory-mapped file, then set "cache" to the memory buffer */
-        if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-            lv_fs_path_ex_t * path_ex = (lv_fs_path_ex_t *)path;
-            lv_result_t res = lv_fs_get_buffer_from_path(path_ex, &file_p->cache->buffer, &file_p->cache->end);
-            if(res == LV_RESULT_INVALID) {
-                lv_fs_close(file_p);
-                LV_PROFILER_FS_END;
-                return LV_FS_RES_UNKNOWN;
-            }
-            file_p->cache->start = 0;
-            file_p->cache->file_position = 0;
+        if(!file_p->cache) {
+            drv->close_cb(drv, file_d);
+            LV_PROFILER_FS_END;
+            return LV_FS_RES_OUT_OF_MEM;
         }
-        /*Set an invalid range by default*/
-        else {
-            file_p->cache->start = UINT32_MAX;
-            file_p->cache->end = UINT32_MAX - 1;
-        }
+        file_p->cache->start = UINT32_MAX;
+        file_p->cache->end = UINT32_MAX - 1;
     }
+    file_p->drv = drv;
+    file_p->file_d = file_d;
 
     LV_PROFILER_FS_END;
     return LV_FS_RES_OK;

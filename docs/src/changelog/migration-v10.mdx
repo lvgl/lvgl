@@ -1349,6 +1349,12 @@ can enable LVGL's private api by including `lvgl_private.h` or simply enabling `
 (it was `LV_FS_RES_UNKNOWN`), and `LV_FS_RES_OK` with a size of 0 for a directory. Use
 <ApiLink name="lv_fs_stat" /> to tell files and directories apart.
 
+`LV_FS_CACHE_FROM_BUFFER` is removed: MEMFS is now a regular driver with its own file handle and
+`map_cb`, so <ApiLink name="lv_fs_make_path_from_buffer" /> paths work as before. A custom driver
+that set `cache_size` to `LV_FS_CACHE_FROM_BUFFER` should keep its own data pointer and position
+in the handle `open_cb` returns, set `cache_size` to 0, and implement `map_cb` to give pointers
+into the data without copying.
+
 ---
 
 ## Others
