@@ -113,7 +113,7 @@ def resolve_link(link: str, source_file: Path) -> tuple[str, str] | None:
     """Classify and normalize a link.
 
     Returns (kind, value) where kind is one of:
-      "local"    — value is the normalized site route (e.g. "/integration/rtos/zephyr")
+      "local"    — value is the normalized site route (e.g. "/platforms/rtos/zephyr")
       "api"      — value is the normalized site route under /api or /api-private
       "example"  — value is the normalized site route under /examples
       "legacy"   — value is the original URL (legacy docs.lvgl.io mirror)

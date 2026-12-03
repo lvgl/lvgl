@@ -1,0 +1,38 @@
+---
+title: "Built-in Drivers"
+description: "Renesas is an official partner of LVGL. Therefore, LVGL contains built-in support for Dave2D (the GPU of Renesas) and we also maintain ready-to-use Renesas projects."
+---
+
+[Renesas](https://www.renesas.com/) is an official partner of LVGL. Therefore, LVGL contains built-in support for
+[Dave2D](https://www.renesas.com/document/mas/tes-dave2d-driver-documentation) (the GPU of Renesas) and we also maintain
+ready-to-use Renesas projects.
+
+## Dave2D
+
+Dave2D accelerates most of LVGL's drawing operations (rectangles, images, letters, triangles,
+and lines) and reduces the CPU usage of rendering by one half to one third. See the
+[Dave2D](/hardware/gpu/dave2d) page.
+
+## GLCDC
+
+GLCDC is a multi-stage graphics output peripheral available in several Renesas MCUs. It is able to drive LCD panels via a highly
+configurable RGB interface.
+
+More info can be found at the [driver's page](/hardware/chip_vendors/renesas/renesas_glcdc).
+
+## MPU Drivers
+
+Renesas MPUs (e.g. the RZ/G family) can use these LVGL MPU drivers.
+
+### Wayland
+
+Use of the Wayland driver is supported on boards with a Wayland desktop, a.k.a. a Wayland compositor.
+
+### fbdev
+
+The LVGL `fbdev` (frame buffer) display driver can almost always be used.
+
+### OpenGL
+
+The constantly evolving OpenGL driver in LVGL has proven to be the most performant driver
+in at least one case and can be used wherever the prerequisites are satisfied.

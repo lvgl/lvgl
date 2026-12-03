@@ -1,0 +1,16 @@
+{
+  "title": "Drivers",
+  "pages": [
+    "---Display---",
+    "fb",
+    "drm",
+    "wayland",
+    "x11",
+    "glfw",
+    "opengl_driver",
+    "egl",
+    "---Input---",
+    "evdev",
+    "libinput"
+  ]
+}

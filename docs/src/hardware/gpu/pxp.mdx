@@ -1,0 +1,108 @@
+---
+title: PXP
+description: "The PXP (PiXel Pipeline) of NXP i.MX RT chips accelerates fills, image blits, and layer blending, and can also rotate the rendered display buffer."
+faqs:
+  - question: "How do I enable the PXP draw unit?"
+    answer: "Set LV_USE_DRAW_PXP to 1 in lv_conf.h. Initialization happens automatically in lv_init(), no user code is required."
+  - question: "Can the PXP rotate the screen?"
+    answer: "Yes. Set LV_USE_ROTATE_PXP to 1 in lv_conf.h to rotate the rendered display buffer with the PXP instead of the CPU. Only multiples of 90 degrees are possible."
+  - question: "Does the PXP need an RTOS?"
+    answer: "An RTOS is needed to block the LVGL drawing thread and switch to another task or suspend the CPU while the PXP works. If SDK_OS_FREE_RTOS is defined the FreeRTOS implementation is used, otherwise bare metal code is included."
+  - question: "Which buffer alignment does the PXP require?"
+    answer: "The buffer address must be aligned to 64 bytes, so set LV_DRAW_BUF_ALIGN to 64. No stride alignment is required, so LV_DRAW_BUF_STRIDE_ALIGN can stay 1."
+  - question: "Why does my rotated image look shifted?"
+    answer: "The PXP processes 16x16 pixel blocks, so rotation is not supported for images that are not aligned to those blocks. When the output is not divisible by the block size, the wrong pixels can be truncated."
+---
+
+The PXP (PiXel Pipeline) is an accelerator in NXP i.MX RT SoCs. LVGL integrates it as a
+[draw unit](/main-modules/draw), so several drawing features are offloaded to the PXP engine while
+the CPU is available for other operations. An RTOS is required to block the LVGL drawing thread
+and switch to another task or suspend the CPU for power savings.
+
+## Basic configuration
+
+- In order to use PXP as a draw unit, select in `lv_conf.h`: Set <ApiLink name="LV_USE_DRAW_PXP" /> to `1`.
+- In order to use PXP to rotate the screen, select in `lv_conf.h`: Set <ApiLink name="LV_USE_ROTATE_PXP" /> to `1`.
+- Enable PXP asserts in `lv_conf.h`: Set <ApiLink name="LV_USE_PXP_ASSERT" /> to `1`.
+  There are a few PXP assertions that can stop the program execution in case the
+  <ApiLink name="LV_ASSERT_HANDLER" /> is set to `while(1);` (Halt by default). Otherwise,
+  only an error message is logged via `LV_LOG_ERROR`.
+- If the `SDK_OS_FREE_RTOS` symbol is defined, the FreeRTOS implementation
+  will be used, otherwise bare metal code will be included.
+
+## Basic initialization
+
+PXP draw initialization is done automatically in <ApiLink name="lv_init" /> once the
+PXP is enabled as a draw unit or to rotate the screen, no user code is required:
+
+```c
+#if LV_USE_DRAW_PXP || LV_USE_ROTATE_PXP
+  lv_draw_pxp_init();
+#endif
+```
+
+## Features supported
+
+- Fill area with color (w/o radius, w/o gradient) + optional opacity.
+- Blit source image RGB565/ARGB888/XRGB8888 over destination.
+  RGB565/RGB888/ARGB888/XRGB8888 + optional opacity.
+- Recolor source image RGB565.
+- Scale and rotate (90, 180, 270 degree) source image RGB565.
+- Blending layers (w/ same supported formats as blitting).
+- Rotate screen (90, 180, 270 degree).
+
+The screen rotation is done with:
+
+```c
+void lv_draw_pxp_rotate(const void * src_buf, void * dest_buf, int32_t src_width, int32_t src_height,
+                        int32_t src_stride, int32_t dest_stride, lv_rotation_t rotation,
+                        lv_color_format_t cf);
+```
+
+## Known limitations
+
+- PXP can only rotate the frames in angles that are multiple of 90 degrees.
+- Rotation is not supported for images unaligned to blocks of 16x16 pixels. PXP
+  is set to process 16x16 blocks to optimize the system for memory bandwidth and
+  image processing time. The output engine essentially truncates any output
+  pixels after the desired number of pixels has been written. When rotating a
+  source image and the output is not divisible by the block size, the incorrect
+  pixels could be truncated and the final output image can look shifted.
+- Recolor or transformation for images w/ opacity or alpha channel can't be
+  obtained in a single PXP pipeline configuration. Two or multiple steps would
+  be required.
+- Buffer address must be aligned to 64 bytes: set <ApiLink name="LV_DRAW_BUF_ALIGN" />
+  to `64` in `lv_conf.h`.
+  No stride alignment is required: set <ApiLink name="LV_DRAW_BUF_STRIDE_ALIGN" /> to
+  `1` in `lv_conf.h`.
+
+## Project setup
+
+Add the PXP related source files (and corresponding headers if available) to the project:
+
+- `src/draw/nxp/pxp/lv_draw_buf_pxp.c`: draw buffer callbacks
+- `src/draw/nxp/pxp/lv_draw_pxp_fill.c`: fill area
+- `src/draw/nxp/pxp/lv_draw_pxp_img.c`: blit image (w/ optional recolor or transformation)
+- `src/draw/nxp/pxp/lv_draw_pxp_layer.c`: layer blending
+- `src/draw/nxp/pxp/lv_draw_pxp.c`: draw unit initialization
+- `src/draw/nxp/pxp/lv_pxp_cfg.c`: init, deinit, run/wait PXP device
+- `src/draw/nxp/pxp/lv_pxp_osa.c`: OS abstraction (FreeRTOS or bare metal)
+- `src/draw/nxp/pxp/lv_pxp_utils.c`: function helpers
+
+The PXP related code depends on two drivers provided by the MCU SDK. These drivers
+need to be added to the project as well:
+
+- `fsl_pxp.c`: PXP driver
+- `fsl_cache.c`: CPU cache handling functions
+
+## PXP default configuration
+
+The implementation depends on multiple OS-specific functions. The struct
+`pxp_cfg_t` with callback pointers is used as a parameter for the
+<ApiLink name="lv_pxp_init" /> function. The default implementation for
+FreeRTOS is in `lv_pxp_osa.c`.
+
+- `pxp_interrupt_init`: Initialize PXP interrupt (HW setup, OS setup)
+- `pxp_interrupt_deinit`: Deinitialize PXP interrupt (HW setup, OS setup)
+- `pxp_run`: Start PXP job. Use OS-specific mechanism to block the drawing thread.
+- `pxp_wait`: Wait for PXP completion.

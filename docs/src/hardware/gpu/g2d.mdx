@@ -1,0 +1,75 @@
+---
+title: G2D
+description: "The NXP G2D library accelerates fills and image blits on i.MX MPU platforms, hardware independently. LVGL integrates it as a draw unit."
+faqs:
+  - question: "How do I enable the G2D draw unit?"
+    answer: "Set LV_USE_DRAW_G2D to 1 in lv_conf.h. Initialization happens automatically in lv_init(), no user code is required. The g2d library and its headers must be available."
+  - question: "Which platforms use G2D instead of PXP?"
+    answer: "The i.MX MPU platforms. G2D is hardware independent, so the same draw unit works across them, while i.MX RT MCUs use the PXP."
+  - question: "Which operations does G2D accelerate?"
+    answer: "Filling an area with a color without radius or gradient, blitting an ARGB8888 source image over an ARGB8888 destination, and scaling an ARGB8888 source image. Optional opacity is supported."
+  - question: "Does G2D need an OS?"
+    answer: "Linux is required to block the LVGL drawing thread and switch to another task or suspend the CPU while the G2D works."
+  - question: "How many buffers can the G2D draw unit map?"
+    answer: "LV_G2D_HASH_TABLE_SIZE buffers, 50 by default, including frame buffers and assets. Drawing asserts once the table is full."
+---
+
+On NXP i.MX MPU platforms, the acceleration can be done hardware independently by the NXP G2D
+library. LVGL integrates it as a [draw unit](/main-modules/draw), so several drawing features are
+offloaded to the G2D engine while the CPU is available for other operations. Linux is required to
+block the LVGL drawing thread and switch to another task or suspend the CPU for power savings.
+
+## Basic configuration
+
+- Select the NXP G2D engine in `lv_conf.h`: Set <ApiLink name="LV_USE_DRAW_G2D" /> to `1`.
+- Enable G2D asserts in `lv_conf.h`: Set <ApiLink name="LV_USE_G2D_ASSERT" /> to `1`.
+  There are a few G2D assertions that can stop the program execution in case the
+  <ApiLink name="LV_ASSERT_HANDLER" /> is set to `while(1);` (Halt by default). Otherwise,
+  only an error message is logged via `LV_LOG_ERROR`.
+- <ApiLink name="LV_G2D_HASH_TABLE_SIZE" /> sets the maximum number of buffers mapped for the
+  draw unit, including frame buffers and assets. Drawing asserts once the table is full.
+
+## Basic initialization
+
+G2D draw initialization is done automatically in <ApiLink name="lv_init" /> once the
+G2D is enabled as a draw unit, no user code is required:
+
+```c
+#if LV_USE_DRAW_G2D
+  lv_draw_g2d_init();
+#endif
+```
+
+## Features supported
+
+- Fill area with color (w/o radius, w/o gradient) + optional opacity.
+- Blit source image ARGB8888 over destination ARGB8888 + optional opacity.
+- Scale source image ARGB8888.
+
+## Known limitations
+
+- G2D can only rotate at 90° angles.
+- Rotation is not supported for images unaligned to blocks of 16x16 pixels. G2D
+  is set to process 16x16 blocks to optimize the system for memory bandwidth and
+  image processing time. The output engine essentially truncates any output
+  pixels after the desired number of pixels has been written. When rotating a
+  source image and the output is not divisible by the block size, the incorrect
+  pixels could be truncated and the final output image can look shifted.
+- Recolor or transformation for images w/ opacity or alpha channel can't be
+  obtained in a single G2D pipeline configuration. Two or multiple steps would
+  be required.
+- Buffer address must be aligned to 64 bytes: set <ApiLink name="LV_DRAW_BUF_ALIGN" />
+  to `64` in `lv_conf.h`.
+  No stride alignment is required: set <ApiLink name="LV_DRAW_BUF_STRIDE_ALIGN" /> to
+  `1` in `lv_conf.h`.
+
+## Project setup
+
+Add the G2D related source files (and corresponding headers if available) to the project:
+
+- `src/draw/nxp/g2d/lv_draw_buf_g2d.c`: draw buffer callbacks
+- `src/draw/nxp/g2d/lv_draw_g2d_fill.c`: fill area
+- `src/draw/nxp/g2d/lv_draw_g2d_img.c`: blit image (w/ optional recolor or transformation)
+- `src/draw/nxp/g2d/lv_draw_g2d.c`: draw unit initialization
+- `src/draw/nxp/g2d/lv_g2d_buf_map.c`: hash map for G2D buffers
+- `src/draw/nxp/g2d/lv_g2d_utils.c`: function helpers

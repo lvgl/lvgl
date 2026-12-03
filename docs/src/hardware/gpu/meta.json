@@ -1,0 +1,21 @@
+{
+  "title": "GPUs",
+  "pages": [
+    "overview",
+    "sw",
+    "---MCU GPUs---",
+    "vg_lite",
+    "dave2d",
+    "nema_gfx",
+    "pxp",
+    "ppa",
+    "dma2d",
+    "---MPU and PC GPUs---",
+    "g2d",
+    "nanovg",
+    "opengles",
+    "sdl",
+    "---External GPUs---",
+    "eve"
+  ]
+}

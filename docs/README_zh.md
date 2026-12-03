@@ -51,7 +51,7 @@
 
 **专业工具**：与其编写 C 代码，你还可以使用 [LVGL Pro](#lvgl-pro) 来大幅加速并简化 UI 开发。它是一套完整的工具包，包含 Editor、Figma 集成、Online Viewer 和 CLI。它能从 XML 导出纯粹的 LVGL C 代码，没有额外的运行时，也没有隐藏的黑魔法。它对非商业用途和评估用途免费。
 
-**开始上手**，可以浏览[示例](#examples)、启动一个[模拟器项目](https://lvgl.io/docs/open/integration/pc)、探索 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/)、在 [LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) 中一键编译并在窗口中运行 UI，或者深入阅读我们面向 AI 就绪的[文档](https://lvgl.io/docs/open)。只需点击 [**Ask AI**](https://lvgl.io/docs/open)，即可尽情提问！
+**开始上手**，可以浏览[示例](#examples)、启动一个[模拟器项目](https://lvgl.io/docs/open/platforms/pc)、探索 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/)、在 [LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) 中一键编译并在窗口中运行 UI，或者深入阅读我们面向 AI 就绪的[文档](https://lvgl.io/docs/open)。只需点击 [**Ask AI**](https://lvgl.io/docs/open)，即可尽情提问！
 
 <a id="features"></a>
 ## 功能特性
@@ -169,15 +169,15 @@ LVGL 没有任何外部依赖，因此可以轻松地为任何设备编译。它
 
 - **框架**：[Arduino](https://lvgl.io/docs/open/integration/framework/arduino)、[PlatformIO](https://registry.platformio.org/libraries/lvgl/lvgl)、[CMSIS-Pack](https://lvgl.io/docs/open/integration/framework/cmsis-pack)
 
-- **开发板制造商**：[Seeed Studio](https://www.seeedstudio.com)、[Elecrow](https://www.elecrow.com/display/esp-hmi-display.html)、[Riverdi](https://lvgl.io/docs/open/integration/boards/manufacturers/riverdi)、[VIEWE](https://lvgl.io/docs/open/integration/boards/manufacturers/viewe)，以及[更多](https://lvgl.io/boards)
+- **开发板制造商**：[Seeed Studio](https://www.seeedstudio.com)、[Elecrow](https://www.elecrow.com/display/esp-hmi-display.html)、[Riverdi](https://lvgl.io/docs/open/hardware/boards/manufacturers/riverdi)、[VIEWE](https://lvgl.io/docs/open/hardware/boards/manufacturers/viewe)，以及[更多](https://lvgl.io/boards)
 
 ### 内置驱动
 LVGL 附带了开箱即用的驱动，因此在常见平台上，你无需自己编写显示和输入处理代码：
 
-- **模拟器 / 桌面**：[SDL](https://lvgl.io/docs/open/integration/pc/sdl)、X11 和 [Wayland](https://lvgl.io/docs/open/integration/embedded_linux/drivers/wayland) 窗口，可在 PC 上开发和预览你的 UI。
-- **显示控制器**：通用的 MIPI-DBI/SPI LCD（[ILI9341](https://lvgl.io/docs/open/integration/external_display_controllers/ili9341)、ST7789 及类似型号），以及厂商控制器，如 ST 的 [LTDC](https://lvgl.io/docs/open/integration/chip_vendors/stm32/ltdc) 和 NXP 的 [eLCDIF](https://lvgl.io/docs/open/integration/chip_vendors/nxp/elcdif)。
-- **嵌入式 Linux**：framebuffer (fbdev)、DRM/KMS、Wayland，以及用于触摸和指针输入的 `libinput`/`evdev`。在[这里](https://lvgl.io/docs/open/integration/embedded_linux)进一步了解。
-- **GPU / 加速器**：VG-Lite、NXP PXP、ThinkSilicon NemaGFX、Arm-2D 和 [OpenGL ES](https://lvgl.io/docs/open/integration/embedded_linux/drivers/opengl_driver)
+- **模拟器 / 桌面**：[SDL](https://lvgl.io/docs/open/platforms/pc/sdl)、X11 和 [Wayland](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/wayland) 窗口，可在 PC 上开发和预览你的 UI。
+- **显示控制器**：通用的 MIPI-DBI/SPI LCD（[ILI9341](https://lvgl.io/docs/open/hardware/external_display_controllers/ili9341)、ST7789 及类似型号），以及厂商控制器，如 ST 的 [LTDC](https://lvgl.io/docs/open/hardware/chip_vendors/stm32/st_ltdc) 和 NXP 的 [eLCDIF](https://lvgl.io/docs/open/hardware/chip_vendors/nxp/nxp_elcdif)。
+- **嵌入式 Linux**：framebuffer (fbdev)、DRM/KMS、Wayland，以及用于触摸和指针输入的 `libinput`/`evdev`。在[这里](https://lvgl.io/docs/open/platforms/embedded_linux)进一步了解。
+- **GPU / 加速器**：VG-Lite、NXP PXP、ThinkSilicon NemaGFX、Arm-2D 和 [OpenGL ES](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/opengl_driver)
 
 在[集成文档](https://lvgl.io/docs/open/integration)中查看完整列表和设置指南。
 

@@ -1,0 +1,85 @@
+---
+title: Dave2D
+description: "Dave2D (D/AVE 2D) is the 2D GPU of Renesas RA and RZ/A devices and Alif Ensemble chips. LVGL has a built-in draw unit for it that offloads most drawing operations from the CPU."
+faqs:
+  - question: "How do I enable the Dave2D GPU in LVGL?"
+    answer: "Set LV_USE_DRAW_DAVE2D to 1 in lv_conf.h. On Renesas, the D/AVE 2D driver also has to be added to the project in the FSP configurator, because the LVGL draw unit includes the FSP headers bsp_api.h and dave_driver.h."
+  - question: "Do Alif chips have a GPU that LVGL can use?"
+    answer: "Yes. Alif Ensemble devices contain a D/AVE 2D GPU, and LVGL's Dave2D draw unit renders through the same D/AVE 2D driver API, so no Alif-specific draw unit is needed."
+  - question: "Do I have to change my drawing code to use Dave2D?"
+    answer: "No. Dave2D is a draw unit, so LVGL sends the supported drawings to it automatically and renders the rest with the CPU. The result is identical, only faster."
+  - question: "Which image color formats are accelerated?"
+    answer: "A8, RGB565, ARGB1555, ARGB4444, ARGB8888, and XRGB8888. The 3 byte RGB888 format is not supported by the hardware, so images in other formats are drawn by the software renderer."
+  - question: "How much CPU time does Dave2D save?"
+    answer: "In practice CPU usage during rendering drops to one half or one third, depending on how much of the screen is covered by accelerated operations."
+---
+
+[Dave2D](https://www.renesas.com/document/mas/tes-dave2d-driver-documentation) (also written as
+D/AVE 2D) is a 2D GPU developed by TES. It is found in Renesas RA and RZ/A devices and in Alif
+Ensemble chips. LVGL contains a built-in [draw unit](/main-modules/draw/draw_units) for it, so
+the GPU does the accelerated operations instead of the CPU.
+
+## Quick Start
+
+1. Make sure the D/AVE 2D driver is part of your project (see [Prerequisites](#prerequisites)).
+2. Set <ApiLink name="LV_USE_DRAW_DAVE2D" /> to `1` in `lv_conf.h`.
+3. Build and run. Supported drawing operations are now rendered by the GPU.
+
+## Accelerated Operations
+
+Dave2D can accelerate most of the [drawing](/main-modules/draw) operations of LVGL:
+
+- Rectangle drawing, even with gradients
+- Image drawing, scaling, and rotation
+- Letter drawing
+- Triangle drawing
+- Line drawing
+
+Everything that Dave2D cannot handle is rendered by LVGL's software renderer, so no operation
+is lost by enabling the GPU.
+
+## Prerequisites
+
+### Renesas
+
+- The **D/AVE 2D** driver needs to be added to the project in the `Configuration Window` of
+  e² studio. The LVGL draw unit includes the FSP headers `bsp_api.h` and `dave_driver.h`, so
+  missing this step causes a compilation error.
+- The boards LVGL maintains a project for already have the driver configured. See the
+  [RA Family](/hardware/chip_vendors/renesas/ra_family) and
+  [RZ/A Family](/hardware/chip_vendors/renesas/rza_family) pages.
+
+### Alif
+
+Alif chips expose the same D/AVE 2D driver API as Renesas, so the same draw unit is used and no
+Alif-specific draw unit is needed. The [alif_m55-lvgl](https://github.com/alifsemi/alif_m55-lvgl)
+project used in the [Alif Overview](/hardware/chip_vendors/alif/overview) already has the
+draw unit enabled.
+
+## Usage
+
+Set <ApiLink name="LV_USE_DRAW_DAVE2D" /> to `1` in your `lv_conf.h`:
+
+```c
+#define LV_USE_DRAW_DAVE2D 1
+```
+
+There is nothing else to do. No platform-specific function needs to be implemented and no
+drawing code needs to be changed.
+
+### Supported image color formats
+
+Images are accelerated in the following color formats:
+
+- <ApiLink name="LV_COLOR_FORMAT_A8" />
+- <ApiLink name="LV_COLOR_FORMAT_RGB565" />
+- <ApiLink name="LV_COLOR_FORMAT_ARGB1555" />
+- <ApiLink name="LV_COLOR_FORMAT_ARGB4444" />
+- <ApiLink name="LV_COLOR_FORMAT_ARGB8888" />
+- <ApiLink name="LV_COLOR_FORMAT_XRGB8888" />
+
+<Callout type="info">
+<ApiLink name="LV_COLOR_FORMAT_RGB888" /> is a 3 byte format, while the matching Dave2D mode is
+a 4 byte format. Therefore RGB888 images are drawn by the software renderer.
+</Callout>
+
