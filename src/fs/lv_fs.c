@@ -35,6 +35,12 @@ static resolved_path_t lv_fs_resolve_path(const char * path);
 static lv_fs_res_t lv_fs_read_cached(lv_fs_file_t * file_p, void * buf, uint32_t btr, uint32_t * br);
 static lv_fs_res_t lv_fs_write_cached(lv_fs_file_t * file_p, const void * buf, uint32_t btw, uint32_t * bw);
 static lv_fs_res_t lv_fs_seek_cached(lv_fs_file_t * file_p, uint32_t pos, lv_fs_whence_t whence);
+static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mode);
+static lv_fs_res_t fs_dir_open(lv_fs_dir_t * rddir_p, const char * path);
+
+#if LV_USE_LOG
+    static const char * error_to_string(lv_fs_res_t res);
+#endif
 
 /**********************
  *  STATIC VARIABLES
@@ -77,72 +83,11 @@ lv_fs_res_t lv_fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mo
     /*Truncating a file makes sense only if it's opened for writing*/
     LV_CHECK_ARG(!(mode & LV_FS_MODE_TRUNC) || (mode & LV_FS_MODE_WR), return LV_FS_RES_INV_PARAM);
 
-    resolved_path_t resolved_path = lv_fs_resolve_path(path);
-
-    lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
-
-    if(drv == NULL) {
-        LV_LOG_WARN("Can't open file (%s): unknown driver letter", path);
-        return LV_FS_RES_NOT_EX;
+    lv_fs_res_t res = fs_open(file_p, path, mode);
+    if(res != LV_FS_RES_OK) {
+        LV_LOG_WARN("Failed to open file %s: %s", path, error_to_string(res));
     }
-
-    if(drv->ready_cb) {
-        if(drv->ready_cb(drv) == false) {
-            LV_LOG_WARN("Can't open file (%s): driver not ready", path);
-            return LV_FS_RES_HW_ERR;
-        }
-    }
-
-    if(drv->open_cb == NULL) {
-        LV_LOG_WARN("Can't open file (%s): open function not exists", path);
-        return LV_FS_RES_NOT_IMP;
-    }
-
-    LV_PROFILER_FS_BEGIN;
-
-    file_p->drv = drv;
-
-    void * file_d = drv->open_cb(drv, resolved_path.real_path, mode);
-    if(file_d == NULL || file_d == (void *)(-1)) {
-        LV_PROFILER_FS_END;
-        return LV_FS_RES_UNKNOWN;
-    }
-
-    /* For memory-mapped files we set the file handle to our file descriptor so that we can access the cache from the file operations */
-    if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-        file_p->file_d = file_p;
-    }
-    else {
-        file_p->file_d = file_d;
-    }
-
-    if(drv->cache_size) {
-        file_p->cache = lv_malloc_zeroed(sizeof(lv_fs_file_cache_t));
-        LV_ASSERT_MALLOC(file_p->cache);
-
-        /* If this is a memory-mapped file, then set "cache" to the memory buffer */
-        if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
-            lv_fs_path_ex_t * path_ex = (lv_fs_path_ex_t *)path;
-            lv_result_t res = lv_fs_get_buffer_from_path(path_ex, &file_p->cache->buffer, &file_p->cache->end);
-            if(res == LV_RESULT_INVALID) {
-                LV_LOG_WARN("lv_fs_path_ex_t is invalid");
-                lv_fs_close(file_p);
-                LV_PROFILER_FS_END;
-                return LV_FS_RES_UNKNOWN;
-            }
-            file_p->cache->start = 0;
-            file_p->cache->file_position = 0;
-        }
-        /*Set an invalid range by default*/
-        else {
-            file_p->cache->start = UINT32_MAX;
-            file_p->cache->end = UINT32_MAX - 1;
-        }
-    }
-
-    LV_PROFILER_FS_END;
-
-    return LV_FS_RES_OK;
+    return res;
 }
 
 void lv_fs_make_path_from_buffer(lv_fs_path_ex_t * path, char letter, const void * buf, uint32_t size, const char * ext)
@@ -484,39 +429,11 @@ lv_fs_res_t lv_fs_dir_open(lv_fs_dir_t * rddir_p, const char * path)
     LV_CHECK_ARG(rddir_p != NULL, return LV_FS_RES_INV_PARAM);
     LV_CHECK_ARG(path != NULL, return LV_FS_RES_INV_PARAM);
 
-    resolved_path_t resolved_path = lv_fs_resolve_path(path);
-
-    lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
-
-    if(drv == NULL) {
-        return LV_FS_RES_NOT_EX;
+    lv_fs_res_t res = fs_dir_open(rddir_p, path);
+    if(res != LV_FS_RES_OK) {
+        LV_LOG_WARN("Failed to open directory %s: %s", path, error_to_string(res));
     }
-
-    if(drv->ready_cb) {
-        if(drv->ready_cb(drv) == false) {
-            return LV_FS_RES_HW_ERR;
-        }
-    }
-
-    if(drv->dir_open_cb == NULL) {
-        return LV_FS_RES_NOT_IMP;
-    }
-
-    LV_PROFILER_FS_BEGIN;
-
-    void * dir_d = drv->dir_open_cb(drv, resolved_path.real_path);
-
-    if(dir_d == NULL || dir_d == (void *)(-1)) {
-        LV_PROFILER_FS_END;
-        return LV_FS_RES_UNKNOWN;
-    }
-
-    rddir_p->drv = drv;
-    rddir_p->dir_d = dir_d;
-
-    LV_PROFILER_FS_END;
-
-    return LV_FS_RES_OK;
+    return res;
 }
 
 lv_fs_res_t lv_fs_dir_read(lv_fs_dir_t * rddir_p, char * fn, uint32_t fn_len)
@@ -940,3 +857,143 @@ static lv_fs_res_t lv_fs_seek_cached(lv_fs_file_t * file_p, uint32_t pos, lv_fs_
 
     return res;
 }
+
+static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mode)
+{
+    LV_ASSERT(file_p != NULL);
+    LV_ASSERT(path != NULL);
+    resolved_path_t resolved_path = lv_fs_resolve_path(path);
+    lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
+
+    if(drv == NULL) {
+        return LV_FS_RES_NOT_EX;
+    }
+
+    if(drv->ready_cb) {
+        if(drv->ready_cb(drv) == false) {
+            return LV_FS_RES_HW_ERR;
+        }
+    }
+
+    if(drv->open_cb == NULL) {
+        return LV_FS_RES_NOT_IMP;
+    }
+
+    LV_PROFILER_FS_BEGIN;
+
+    file_p->drv = drv;
+
+    void * file_d = drv->open_cb(drv, resolved_path.real_path, mode);
+    if(file_d == NULL || file_d == (void *)(-1)) {
+        LV_PROFILER_FS_END;
+        return LV_FS_RES_UNKNOWN;
+    }
+
+    /* For memory-mapped files we set the file handle to our file descriptor so that we can access the cache from the file operations */
+    if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
+        file_p->file_d = file_p;
+    }
+    else {
+        file_p->file_d = file_d;
+    }
+
+    if(drv->cache_size) {
+        file_p->cache = lv_malloc_zeroed(sizeof(lv_fs_file_cache_t));
+        LV_ASSERT_MALLOC(file_p->cache);
+
+        /* If this is a memory-mapped file, then set "cache" to the memory buffer */
+        if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
+            lv_fs_path_ex_t * path_ex = (lv_fs_path_ex_t *)path;
+            lv_result_t res = lv_fs_get_buffer_from_path(path_ex, &file_p->cache->buffer, &file_p->cache->end);
+            if(res == LV_RESULT_INVALID) {
+                lv_fs_close(file_p);
+                LV_PROFILER_FS_END;
+                return LV_FS_RES_UNKNOWN;
+            }
+            file_p->cache->start = 0;
+            file_p->cache->file_position = 0;
+        }
+        /*Set an invalid range by default*/
+        else {
+            file_p->cache->start = UINT32_MAX;
+            file_p->cache->end = UINT32_MAX - 1;
+        }
+    }
+
+    LV_PROFILER_FS_END;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t fs_dir_open(lv_fs_dir_t * rddir_p, const char * path)
+{
+    LV_ASSERT(rddir_p != NULL);
+    LV_ASSERT(path != NULL);
+    resolved_path_t resolved_path = lv_fs_resolve_path(path);
+    lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
+
+    if(drv == NULL) {
+        return LV_FS_RES_NOT_EX;
+    }
+
+    if(drv->ready_cb) {
+        if(drv->ready_cb(drv) == false) {
+            return LV_FS_RES_HW_ERR;
+        }
+    }
+
+    if(drv->dir_open_cb == NULL) {
+        return LV_FS_RES_NOT_IMP;
+    }
+
+    LV_PROFILER_FS_BEGIN;
+
+    void * dir_d = drv->dir_open_cb(drv, resolved_path.real_path);
+
+    if(dir_d == NULL || dir_d == (void *)(-1)) {
+        LV_PROFILER_FS_END;
+        return LV_FS_RES_UNKNOWN;
+    }
+
+    rddir_p->drv = drv;
+    rddir_p->dir_d = dir_d;
+
+    LV_PROFILER_FS_END;
+    return LV_FS_RES_OK;
+}
+
+#if LV_USE_LOG
+static const char * error_to_string(lv_fs_res_t res)
+{
+    switch(res) {
+        case LV_FS_RES_OK:
+            return "OK";
+        case LV_FS_RES_HW_ERR:
+            return "hardware error";
+        case LV_FS_RES_FS_ERR:
+            return "file system error";
+        case LV_FS_RES_NOT_EX:
+            return "doesn't exist";
+        case LV_FS_RES_FULL:
+            return "disk full";
+        case LV_FS_RES_LOCKED:
+            return "already opened";
+        case LV_FS_RES_DENIED:
+            return "access denied";
+        case LV_FS_RES_BUSY:
+            return "busy";
+        case LV_FS_RES_TOUT:
+            return "timeout";
+        case LV_FS_RES_NOT_IMP:
+            return "not implemented";
+        case LV_FS_RES_OUT_OF_MEM:
+            return "out of memory";
+        case LV_FS_RES_INV_PARAM:
+            return "invalid parameter";
+        case LV_FS_RES_DRIVE_LETTER_ALREADY_USED:
+            return "drive letter already used";
+        case LV_FS_RES_UNKNOWN:
+            break;
+    }
+    return "unknown error";
+}
+#endif
