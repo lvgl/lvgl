@@ -254,4 +254,69 @@ void test_bin_decoder_open_stride_zero_handling(void)
 
     lv_bin_decoder_close(decoder_dsc->decoder, decoder_dsc);
 }
+
+static void write_bin(const char * path, lv_color_format_t cf, uint32_t w, uint32_t h, uint32_t stride,
+                      uint32_t data_len)
+{
+    lv_image_header_t header = {
+        .magic = LV_IMAGE_HEADER_MAGIC,
+        .cf = cf,
+        .w = w,
+        .h = h,
+        .stride = stride,
+    };
+
+    lv_fs_file_t f;
+    uint32_t bw;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&f, path, LV_FS_MODE_WR));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_write(&f, &header, sizeof(header), &bw));
+
+    static const uint8_t zeros[256];
+    while(data_len > 0) {
+        uint32_t n = LV_MIN(data_len, sizeof(zeros));
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_write(&f, zeros, n, &bw));
+        data_len -= n;
+    }
+    lv_fs_close(&f);
+}
+
+void test_bin_decoder_indexed_trailing_data(void)
+{
+#if LV_BIN_DECODER_RAM_LOAD
+    /*The header describes 1x1 I8 pixels, but the file has 4 KB more: only the described pixels may be read*/
+    const char * src = "A:bin_decoder_i8_trailing.bin";
+    write_bin(src, LV_COLOR_FORMAT_I8, 1, 1, 1, 256 * 4 + 4096);
+
+    lv_image_decoder_dsc_t dsc;
+    lv_image_decoder_args_t args = { .use_indexed = false };
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, &args)); /*decode_indexed()*/
+    lv_image_decoder_close(&dsc);
+
+    lv_image_cache_drop(src);
+    args.use_indexed = true;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, &args)); /*load_indexed()*/
+    lv_image_decoder_close(&dsc);
+#else
+    TEST_IGNORE_MESSAGE("Requires LV_BIN_DECODER_RAM_LOAD");
+#endif
+}
+
+void test_bin_decoder_stride_too_small(void)
+{
+    const char * src = "A:bin_decoder_stride_small.bin";
+    write_bin(src, LV_COLOR_FORMAT_ARGB8888, 4000, 1, 1, 4);
+
+    lv_image_header_t header;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_image_decoder_get_info(src, &header));
+}
+
+void test_bin_decoder_auto_stride_too_wide(void)
+{
+    /*16384 px of ARGB8888 is 65536 bytes per row, which the 16-bit stride can't hold*/
+    const char * src = "A:bin_decoder_stride_wide.bin";
+    write_bin(src, LV_COLOR_FORMAT_ARGB8888, 16384, 1, LV_STRIDE_AUTO, 0);
+
+    lv_image_header_t header;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_image_decoder_get_info(src, &header));
+}
 #endif
