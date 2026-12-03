@@ -4,6 +4,7 @@
 
 #include "unity/unity.h"
 #include <string.h>
+#include <stdio.h>
 
 const char * read_exp =
     "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam sed maximus orci. Morbi massa nisi, varius eu convallis ac, venenatis at metus. In in nibh id urna pretium feugiat vitae eu libero. Ut eget fringilla eros. Nunc ullamcorper lectus mauris, vel rhoncus velit volutpat et. Phasellus sed molestie massa. Maecenas quis dui sollicitudin, vulputate nunc ut, dictum quam. Nam a congue lorem. Nulla non facilisis sapien. Ut luctus nulla nibh, sed finibus urna porta non. Duis aliquet augue id urna euismod auctor. Integer pellentesque vulputate enim non mattis. Donec finibus mattis dolor, et feugiat nisi pharetra porta. Mauris ullamcorper cursus magna. Orci varius natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus.";
@@ -11,6 +12,9 @@ const char * read_exp =
 static void read_range(lv_fs_file_t * f, uint32_t from, uint32_t to);
 
 static void read_random_drv(char drv_letter, uint32_t cache_size);
+
+#define STAT_DRV_LETTER 'K'
+#define STAT_EMPTY_FILE "fs_stat_empty.bin"
 
 void setUp(void)
 {
@@ -23,6 +27,8 @@ void setUp(void)
 void tearDown(void)
 {
     /* Function run after every test */
+    lv_fs_remove_drive(STAT_DRV_LETTER);
+    remove(STAT_EMPTY_FILE);
 }
 #include <stdio.h>
 #include <errno.h>
@@ -410,7 +416,7 @@ void test_fs_path_get_size(void)
 
     /* Test with non-existent file */
     res = lv_fs_path_get_size("A:src/test_files/nonexistent.txt", &size);
-    TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, res);
+    TEST_ASSERT_EQUAL(LV_FS_RES_NOT_EX, res);
 
     /* Test with drive 'T' (has cache, but not ready) */
     lv_test_fs_set_ready(false);
@@ -834,6 +840,157 @@ void test_fs_memfs_invalid_path(void)
     lv_fs_file_t f;
     TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, lv_fs_open(&f, (const char *)&path, LV_FS_MODE_RD));
     TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&f));
+}
+
+/*Drive 'K' for lv_fs_stat: `stat_cb` answers with `stat_answer`/`stat_res`, opening anything fails
+ *and is counted, so a test can check that the answer came from `stat_cb` alone*/
+static lv_fs_drv_t stat_drv;
+static uint32_t stat_calls;
+static uint32_t open_calls;
+static char stat_path[64];
+static lv_fs_stat_t stat_answer;
+static lv_fs_res_t stat_res;
+
+static lv_fs_res_t fake_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    stat_calls++;
+    lv_strlcpy(stat_path, path, sizeof(stat_path));
+    if(stat_res == LV_FS_RES_OK) *st = stat_answer;
+    return stat_res;
+}
+
+static void * fake_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(path);
+    LV_UNUSED(mode);
+    open_calls++;
+    return NULL;
+}
+
+static void * fake_dir_open(lv_fs_drv_t * drv, const char * path)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(path);
+    open_calls++;
+    return NULL;
+}
+
+static void stat_drv_register(void)
+{
+    stat_calls = 0;
+    open_calls = 0;
+    stat_res = LV_FS_RES_OK;
+
+    lv_fs_drv_init(&stat_drv);
+    stat_drv.letter = STAT_DRV_LETTER;
+    stat_drv.stat_cb = fake_stat;
+    stat_drv.open_cb = fake_open;
+    stat_drv.dir_open_cb = fake_dir_open;
+    lv_fs_drv_register(&stat_drv);
+}
+
+/*Check a stat result; `st` is poisoned first so fields lv_fs_stat didn't write show up*/
+static void assert_stat(const char * path, bool is_dir, uint32_t size)
+{
+    lv_fs_stat_t st;
+    lv_memset(&st, 0xAB, sizeof(st));
+    TEST_ASSERT_EQUAL_MESSAGE(LV_FS_RES_OK, lv_fs_stat(path, &st), path);
+    TEST_ASSERT_EQUAL_MESSAGE(is_dir, st.is_dir, path);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(size, st.size, path);
+}
+
+static void assert_stat_res(const char * path, lv_fs_res_t res)
+{
+    lv_fs_stat_t st;
+    TEST_ASSERT_EQUAL_MESSAGE(res, lv_fs_stat(path, &st), path);
+}
+
+/*A: stdio, B: posix, T: no stat_cb, so the fallback (over stdio)*/
+void test_fs_stat_real_drivers(void)
+{
+    FILE * f = fopen(STAT_EMPTY_FILE, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    fclose(f);
+
+    const char letters[] = {'A', 'B', 'T'};
+    for(size_t i = 0; i < sizeof(letters); i++) {
+        char path[64];
+        lv_snprintf(path, sizeof(path), "%c:src/test_files/readtest.txt", letters[i]);
+        assert_stat(path, false, 745);
+        lv_snprintf(path, sizeof(path), "%c:" STAT_EMPTY_FILE, letters[i]);
+        assert_stat(path, false, 0);
+        lv_snprintf(path, sizeof(path), "%c:src/test_files", letters[i]);
+        assert_stat(path, true, 0);
+        lv_snprintf(path, sizeof(path), "%c:src/test_files/nonexistent.txt", letters[i]);
+        assert_stat_res(path, LV_FS_RES_NOT_EX);
+        lv_snprintf(path, sizeof(path), "%c:src/nonexistent_dir/", letters[i]);
+        assert_stat_res(path, LV_FS_RES_NOT_EX);
+    }
+}
+
+/*memfs has no directory callbacks: the fallback still finds files*/
+void test_fs_stat_memfs(void)
+{
+    static const uint8_t data[10];
+    lv_fs_path_ex_t path;
+    lv_fs_make_path_from_buffer(&path, LV_FS_MEMFS_LETTER, data, sizeof(data), NULL);
+    lv_fs_stat_t st;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_stat((const char *)&path, &st));
+    TEST_ASSERT_FALSE(st.is_dir);
+    TEST_ASSERT_EQUAL_UINT32(sizeof(data), st.size);
+}
+
+void test_fs_stat_errors(void)
+{
+    assert_stat_res("Z:src/test_files/readtest.txt", LV_FS_RES_NOT_EX);
+
+    lv_test_fs_set_ready(false);
+    assert_stat_res("T:src/test_files/readtest.txt", LV_FS_RES_HW_ERR);
+
+    /*No stat_cb and nothing to open with*/
+    stat_drv_register();
+    stat_drv.stat_cb = NULL;
+    stat_drv.open_cb = NULL;
+    stat_drv.dir_open_cb = NULL;
+    assert_stat_res("K:file.bin", LV_FS_RES_NOT_IMP);
+}
+
+/*With stat_cb, it alone answers, also with an error*/
+void test_fs_stat_uses_stat_cb(void)
+{
+    stat_drv_register();
+
+    stat_answer = (lv_fs_stat_t) {
+        .size = 1234, .is_dir = false
+    };
+    assert_stat("K:some/where.bin", false, 1234);
+    TEST_ASSERT_EQUAL_STRING("some/where.bin", stat_path); /*Without the drive letter*/
+
+    stat_answer = (lv_fs_stat_t) {
+        .size = 0, .is_dir = true
+    };
+    assert_stat("K:some", true, 0);
+
+    stat_res = LV_FS_RES_HW_ERR;
+    assert_stat_res("K:some", LV_FS_RES_HW_ERR);
+
+    TEST_ASSERT_EQUAL_UINT32(3, stat_calls);
+    TEST_ASSERT_EQUAL_UINT32(0, open_calls);
+}
+
+void test_fs_path_get_size_uses_stat_cb(void)
+{
+    uint32_t size = 0;
+    stat_drv_register();
+    stat_answer = (lv_fs_stat_t) {
+        .size = 99, .is_dir = false
+    };
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_path_get_size("K:file.bin", &size));
+    TEST_ASSERT_EQUAL_UINT32(99, size);
+    TEST_ASSERT_EQUAL_UINT32(0, open_calls);
 }
 
 #endif
