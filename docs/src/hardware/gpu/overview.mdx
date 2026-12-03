@@ -1,0 +1,42 @@
+---
+title: Overview
+description: "Which GPU draw unit to use on which chip, how to enable it, and what happens with the drawing operations the GPU cannot handle."
+---
+
+## How GPU Rendering Works
+
+A GPU [draw unit](/main-modules/draw/draw_units) is enabled with an option in `lv_conf.h`
+and is created automatically by <ApiLink name="lv_init" />. No drawing code needs to be
+changed. Most GPUs also need some platform setup, such as an SDK driver, a HAL, board
+parameters, or an OpenGL context; see the GPU's own page for it.
+
+- The GPU receives every drawing operation it can handle.
+- Everything else goes to the [software renderer](/hardware/gpu/sw), so <ApiLink name="LV_USE_DRAW_SW" /> should
+  normally stay enabled. (EVE, NanoVG, OpenGL ES, and SDL are exceptions: they have no software fallback.)
+- Enable only one GPU draw unit at a time. If more are enabled, only the one created last
+  draws.
+
+How draw tasks are assigned is explained in the
+[Draw Pipeline](/main-modules/draw/draw_pipeline#choosing-the-draw-unit).
+
+## Choose Your GPU
+
+| GPU | Option | Found in |
+|-----|--------|----------|
+| [Software Renderer](/hardware/gpu/sw) | <ApiLink name="LV_USE_DRAW_SW" /> | Any CPU |
+| [VG-Lite](/hardware/gpu/vg_lite) | <ApiLink name="LV_USE_DRAW_VG_LITE" /> | Chips with a VeriSilicon VG-Lite GPU, e.g. NXP i.MX RT and i.MX |
+| [Dave2D](/hardware/gpu/dave2d) | <ApiLink name="LV_USE_DRAW_DAVE2D" /> | Renesas RA and RZ/A, Alif Ensemble |
+| [NemaGFX](/hardware/gpu/nema_gfx) | <ApiLink name="LV_USE_NEMA_GFX" /> | STM32 with NeoChrom, Ambiq |
+| [PXP](/hardware/gpu/pxp) | <ApiLink name="LV_USE_DRAW_PXP" /> | NXP i.MX RT |
+| [PPA](/hardware/gpu/ppa) | <ApiLink name="LV_USE_PPA" /> | Espressif ESP32-P4 |
+| [DMA2D](/hardware/gpu/dma2d) | <ApiLink name="LV_USE_DRAW_DMA2D" /> | STM32 with Chrom-ART |
+| EPIC | <ApiLink name="LV_USE_SIFLI_EPIC" /> | SiFli |
+| [EVE](/hardware/gpu/eve) | <ApiLink name="LV_USE_DRAW_EVE" /> | External Bridgetek EVE chips |
+| [G2D](/hardware/gpu/g2d) | <ApiLink name="LV_USE_DRAW_G2D" /> | NXP i.MX (Linux) |
+| [NanoVG](/hardware/gpu/nanovg) | <ApiLink name="LV_USE_DRAW_NANOVG" /> | Any OpenGL ES 2.0+ GPU |
+| [OpenGL ES](/hardware/gpu/opengles) | <ApiLink name="LV_USE_DRAW_OPENGLES" /> | Any OpenGL ES 2.0+ GPU |
+| IPA | <ApiLink name="LV_USE_DRAW_IPA" /> | GigaDevice GD32 |
+| [SDL](/hardware/gpu/sdl) | <ApiLink name="LV_USE_DRAW_SDL" /> | PCs, through SDL's renderer |
+
+For the chip vendors, see also the [Chip Vendors](/hardware/chip_vendors) pages,
+which cover the display drivers and ready-to-use projects as well.

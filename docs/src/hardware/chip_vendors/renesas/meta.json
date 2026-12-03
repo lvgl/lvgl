@@ -1,0 +1,15 @@
+{
+  "title": "Renesas",
+  "pages": [
+    "supported_boards",
+    "built_in_drivers",
+    "---Families---",
+    "ra_family",
+    "rx_family",
+    "rza_family",
+    "rzg_family",
+    "---Peripherals---",
+    "renesas_glcdc",
+    "[Dave2D](/hardware/gpu/dave2d)"
+  ]
+}

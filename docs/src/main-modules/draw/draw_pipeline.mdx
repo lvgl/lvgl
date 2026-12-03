@@ -54,6 +54,8 @@ the descriptor and, for most types, the area to draw.
 For a reference implementation of a draw unit, see
 [lv_draw_sw.c](https://github.com/lvgl/lvgl/blob/master/src/draw/sw/lv_draw_sw.c).
 
+Learn more about [Draw Units](/main-modules/draw/draw_units)
+
 ### Creating Draw Units
 
 During LVGL's initialization (in <ApiLink name="lv_init" />), a list of Draw Units is created
@@ -93,7 +95,7 @@ Draw Units enabled, the one with the highest priority draws and the others draw 
 Each Draw Unit sets its own `fallback` when it's created: the built-in GPU Draw Units set it to
 the software renderer, never to another GPU Draw Unit. Without <ApiLink name="LV_USE_DRAW_SW" />
 it's `NULL`, so what the default Draw Unit can't draw isn't drawn.
-A Draw Unit that leaves `fallback` `NULL` (e.g. EVE and NanoVG) drops what it can't draw.
+A Draw Unit that leaves `fallback` `NULL` (e.g. EVE, NanoVG, OpenGL ES, and SDL) drops what it can't draw.
 
 When a drawing function is called, the default Draw Unit is asked whether it can draw the
 descriptor, through the `can_draw_*_cb` callback for its type in the `draw_cbs` table. If the

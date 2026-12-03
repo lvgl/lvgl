@@ -20,13 +20,13 @@ rest of your source code.
 
 LVGL is also available in various frameworks and registries where most of the integration work is already done:
 
-- [Arduino library](/integration/frameworks/arduino)
+- [Arduino library](/platforms/frameworks/arduino)
 - [PlatformIO package](https://registry.platformio.org/libraries/lvgl/lvgl)
-- [Zephyr library](/integration/rtos/zephyr)
+- [Zephyr library](/platforms/rtos/zephyr)
 - [ESP-IDF (ESP32) component](https://components.espressif.com/components/lvgl/lvgl)
 - [NXP MCUXpresso component](https://www.nxp.com/design/software/embedded-software/lvgl-open-source-graphics-library:LITTLEVGL-OPEN-SOURCE-GRAPHICS-LIBRARY)
-- [NuttX library](/integration/rtos/nuttx)
-- [RT-Thread RTOS](/integration/rtos/rt-thread)
+- [NuttX library](/platforms/rtos/nuttx)
+- [RT-Thread RTOS](/platforms/rtos/rt-thread)
 - CMSIS-Pack
 - [RIOT OS package](https://doc.riot-os.org/group__pkg__lvgl.html#details)
 
@@ -83,13 +83,13 @@ For the full details see [Configuring LVGL](/integration/configuration).
 ## Connecting to Hardware
 
 Several frameworks integrate LVGL deeply, and all the drivers are already in place.
-This is the case in [Zephyr](/integration/rtos/zephyr), [ESP-IDF](/integration/chip_vendors/espressif),
-[NuttX](/integration/rtos/nuttx), [RT-Thread](/integration/rtos/rt-thread), [NXP](/integration/chip_vendors/nxp),
-[Renesas FSP](/integration/chip_vendors/renesas), etc.
+This is the case in [Zephyr](/platforms/rtos/zephyr), [ESP-IDF](/hardware/chip_vendors/espressif),
+[NuttX](/platforms/rtos/nuttx), [RT-Thread](/platforms/rtos/rt-thread), [NXP](/hardware/chip_vendors/nxp),
+[Renesas FSP](/hardware/chip_vendors/renesas), etc.
 
 LVGL also comes with many built-in display and input device drivers for on-chip
-[LCD peripheries](/integration/chip_vendors), [Embedded Linux](/integration/embedded_linux),
-[external display controllers](/integration/external_display_controllers), and many more.
+[LCD peripheries](/hardware/chip_vendors), [Embedded Linux](/platforms/embedded_linux),
+[external display controllers](/hardware/external_display_controllers), and many more.
 These drivers do the heavy lifting for the drivers and also serve as references
 for custom drivers.
 

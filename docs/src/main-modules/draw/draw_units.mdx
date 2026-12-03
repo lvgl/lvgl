@@ -1,115 +1,67 @@
 ---
 title: Draw Units
-description: "A \"Draw Unit\" (lv_draw_unit_t) is any peripheral or system that can render something on the screen. This can be a CPU core, a GPU, a custom rendering library for specific types of drawing, or any entity ..."
+description: "A draw unit is a renderer that LVGL hands drawings to: the built-in software renderer, a GPU, or your own rendering code. This page explains how draw units are selected and lists the built-in ones."
 ---
 
-A "Draw Unit" (<ApiLink name="lv_draw_unit_t" />) is any peripheral or system that can render
-something on the screen. This can be a CPU core, a GPU, a custom rendering library for
-specific types of drawing, or any entity capable of performing rendering.
+A "Draw Unit" (<ApiLink name="lv_draw_unit_t" />) is a renderer that LVGL hands each drawing
+to. It can be a CPU core running the software renderer, a GPU, an external graphics chip, or
+a custom rendering library.
 
-LVGL supports several built-in draw units that can be enabled in `lv_conf.h`.
+The built-in draw units are enabled in `lv_conf.h` and created automatically by
+<ApiLink name="lv_init" />, so no drawing code needs to be changed to use them. Some still
+need platform setup, for example an SDK driver, board parameters (EVE), or an OpenGL context
+(NanoVG and OpenGL ES); this is described on each [GPU's page](/hardware/gpu).
 
-## Software Rendering
+## How a Draw Unit Is Selected
 
-A highly optimized renderer written in C. Even when no GPU is enabled, software rendering
-provides a performant, low-footprint, and very capable engine for rendering.
+- The [software renderer](/hardware/gpu/sw) (<ApiLink name="LV_USE_DRAW_SW" />) is created
+  first and draws the common UI elements, blur, and vector graphics.
+- A **GPU draw unit** that is enabled as well becomes the default renderer. Most GPU draw
+  units set the software renderer as their **fallback**.
+- For every drawing, the default draw unit is asked whether it can draw it. If not, the
+  fallback draws it. So a GPU accelerates what it supports, and the rest is still drawn in
+  software.
+- EVE, NanoVG, OpenGL ES, and SDL have no fallback: they drop what they can't draw.
+- If several GPU draw units are enabled, only the last one created draws. Enable one GPU
+  draw unit at a time.
 
-### Rendering Features
+The details are explained in
+[Choosing the Draw Unit](/main-modules/draw/draw_pipeline#choosing-the-draw-unit). To see
+which draw unit draws what, use the
+[Draw Counters](/main-modules/draw/draw_pipeline#draw-counters). To write your own draw unit,
+see [Creating Draw Units](/main-modules/draw/draw_pipeline#creating-draw-units).
 
-The software renderer is capable of rendering most typical drawings, including:
+## Built-in Draw Units
 
-- fill rectangles with a color or gradient
-- rounded rectangles and borders
-- draw box shadows
-- blend, rotate, scale, or recolor images
-- draw labels, even with rotated letters
-- draw skew lines with perpendicular endings and any thickness
-- draw arcs with rounded or straight endings
-- blur an area
-- draw drop shadows for any shape
-- anti-aliasing for all rendering
-- and many more
+LVGL has built-in draw units for the CPU and for the following GPUs and graphics
+accelerators. Their configuration options and supported chips are summarized on the
+[GPUs](/hardware/gpu) page.
 
-### Color Format Support
-
-It also supports the most common color formats as source and destination, such as
-RGB888, XRGB8888, ARGB8888, RGB565, L8, A8, I1, and more.
-
-### Assembly Acceleration
-
-Software rendering can also use various assembly accelerators, such as:
-
-- Arm Neon: available on most Cortex-A cores
-- Arm SVE2: available on some Armv9-A cores
-- Arm Helium: available on Cortex-M55 and M85 cores
-- Arm-2D: a complete library supporting highly optimized Helium acceleration
-- RISC-V: uses SIMD instructions on RISC-V cores
-
-These can be enabled in `lv_conf.h` and typically provide 10-30% faster rendering.
-
-### Vector Graphics
-
-To render vector graphics (e.g. SVG), LVGL uses a third-party library called
-[ThorVG](https://github.com/thorvg/thorvg). It supports most vector rendering features such as:
-
-- paths from lines, arcs, and Bézier curves
-- stroke with dashing and joint settings
-- fill with color, image, or gradient
-- and many more
-
-To use it, enable `LV_USE_THORVG_INTERNAL` and `LV_USE_VECTOR_GRAPHIC`.
-
-## VG-Lite
-
-A powerful vector graphics accelerator IP developed by Verisilicon. It is widely used
-by NXP and other chip vendors to provide hardware-accelerated 2D and vector rendering.
-
-### Key Features
-
-- Hardware-accelerated vector path rendering (lines, arcs, Bézier curves)
-- Fill and stroke support with solid colors and gradients
-- Image transformations such as scaling, rotation, and blending
-- Anti-aliasing for smoother edges
-- Efficient memory usage optimized for embedded systems
-- High performance with low CPU utilization
-
-To enable VG-Lite support in LVGL, set `LV_USE_DRAW_VG_LITE` in `lv_conf.h`.
-
-## NemaGFX
-
-NemaGFX is a graphics API and GPU family developed by Think Silicon. It is used in
-various embedded platforms, including STM32 devices with NeoChrom GPUs and Ambiq MCUs,
-to provide hardware-accelerated 2D rendering.
-
-In addition to the 2D engine, some platforms also include NemaVG, which provides
-hardware-accelerated vector graphics rendering.
-
-### Key Features
-
-- Hardware-accelerated 2D rendering (fills, blits, compositing)
-- Image transformations such as scaling, rotation, and blending
-- Alpha blending and transparency support
-- Vector graphics acceleration via NemaVG (paths, fills, strokes)
-- Optimized for low-power embedded systems
-- Offloads rendering from the CPU for improved performance
-
-To enable NemaGFX support in LVGL, set `LV_USE_DRAW_NEMA_GFX` in `lv_conf.h`.
-
-## Dave2D
-
-Dave2D is a 2D graphics accelerator developed by TES and widely used on
-Renesas and Alif MCUs.
-
-In Renesas FSP, the DRW peripheral is provided as a port of D/AVE 2D, which is the driver
-used by the LVGL Dave2D draw unit.
-
-### Key Features
-
-- Rectangle drawing, including gradients
-- Image drawing, scaling, and rotation
-- Letter drawing
-- Triangle drawing
-- Line drawing
-- Background rendering that reduces CPU load during drawing
-
-To enable Dave2D support in LVGL, set `LV_USE_DRAW_DAVE2D` in `lv_conf.h`.
+- [Software Renderer](/hardware/gpu/sw): draws the common UI elements on the CPU of any chip,
+  plus blur and vector graphics through ThorVG. It also draws what a GPU can't.
+- [VG-Lite](/hardware/gpu/vg_lite): VeriSilicon's vector graphics GPU, used in NXP i.MX RT and
+  i.MX chips among others, accelerates fills, images, and vector paths.
+- [Dave2D](/hardware/gpu/dave2d): the D/AVE 2D GPU of Renesas RA and RZ/A and Alif Ensemble
+  chips draws rectangles, images, letters, triangles, and lines.
+- [NemaGFX](/hardware/gpu/nema_gfx): Think Silicon's GPU, found as NeoChrom in STM32 chips and
+  in Ambiq MCUs, accelerates 2D rendering and optionally vector graphics.
+- [PXP](/hardware/gpu/pxp): the PiXel Pipeline of NXP i.MX RT chips accelerates fills, image
+  blits, and blending, and can rotate the display buffer.
+- [PPA](/hardware/gpu/ppa): the Pixel Processing Accelerator of the Espressif ESP32-P4
+  accelerates fills and image blending.
+- [DMA2D](/hardware/gpu/dma2d): the Chrom-ART accelerator of STM32 chips performs fills and
+  image copies asynchronously.
+- EPIC: the Enhanced Pixel Image Compositor of SiFli SoCs accelerates blends, fills, images,
+  and text (<ApiLink name="LV_USE_SIFLI_EPIC" />).
+- [EVE](/hardware/gpu/eve): an external Bridgetek GPU chip that receives drawing commands over
+  SPI and renders the whole UI itself.
+- [G2D](/hardware/gpu/g2d): NXP's 2D library for i.MX MPUs running Linux accelerates fills and
+  image blits.
+- [NanoVG](/hardware/gpu/nanovg): renders on any OpenGL ES 2.0+ GPU, and is the
+  recommended GPU renderer on Linux.
+- [OpenGL ES](/hardware/gpu/opengles): caches software-rendered areas as GPU textures and
+  composites them with OpenGL ES.
+- IPA: the Image Processing Accelerator of GigaDevice GD32 MCUs accelerates fills, images, and
+  layer blending (<ApiLink name="LV_USE_DRAW_IPA" />).
+- [SDL](/hardware/gpu/sdl): caches software-rendered Widgets as SDL textures and lets SDL's
+  renderer composite them, mainly on PCs.

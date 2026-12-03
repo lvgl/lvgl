@@ -1,0 +1,85 @@
+---
+title: Software Renderer
+description: "LVGL's built-in software renderer draws the common UI elements on the CPU, plus blur and vector graphics. It runs on any chip, and can be accelerated with SIMD instructions."
+faqs:
+  - question: "Do I need a GPU to use LVGL?"
+    answer: "No. The software renderer draws the common UI elements, blur, and vector graphics on the CPU and is enabled by default with LV_USE_DRAW_SW."
+  - question: "Should I keep the software renderer enabled when using a GPU?"
+    answer: "Yes, in most cases. Most GPU draw units hand what they cannot draw to the software renderer, so without it those parts are not drawn. EVE, NanoVG, OpenGL ES, and SDL have no fallback."
+  - question: "How can I make software rendering faster?"
+    answer: "Use SIMD instructions with LV_USE_DRAW_SW_ASM (Neon, Helium, SVE2, or RISC-V Vector), and disable the color formats you don't use to save flash."
+---
+
+The software renderer is LVGL's built-in [draw unit](/main-modules/draw/draw_units) that
+draws on the CPU. It is written in portable C, runs on any chip, and covers the common
+needs of a UI, so it works with or without a GPU. When a GPU draw unit is enabled, the
+software renderer is usually its fallback and draws what the GPU can't.
+
+## Quick Start
+
+The software renderer is enabled by default:
+
+```c
+#define LV_USE_DRAW_SW 1
+```
+
+No other setup is needed. The options below let you trade features and flash size for
+speed.
+
+## Rendering Features
+
+The software renderer covers the common needs of a UI: rectangles with colors and
+gradients, rounded corners, borders, shadows, images (including rotation, scaling, and
+recoloring), text, lines, and arcs, all anti-aliased. It can also blur, and it renders
+[vector graphics](#vector-graphics) through ThorVG.
+
+Rounded corners, shadows, skewed lines, and arcs need <ApiLink name="LV_DRAW_SW_COMPLEX" />.
+Without it, only rectangles with gradients, images, text, and straight lines are drawn, which
+saves flash. Linear gradients at an angle, and radial and conical gradients need
+<ApiLink name="LV_USE_DRAW_SW_COMPLEX_GRADIENTS" />.
+
+## Color Formats
+
+The most common color formats are supported both as source and destination: RGB565,
+RGB565 swapped, RGB565A8, RGB888, XRGB8888, ARGB8888, premultiplied ARGB8888, L8, AL88, A8,
+and I1. Each can be turned off with its `LV_DRAW_SW_SUPPORT_...` option, for example
+<ApiLink name="LV_DRAW_SW_SUPPORT_RGB888" />, to save flash.
+
+## Threads
+
+The software renderer draws on the thread that calls the drawing functions; it doesn't start
+threads of its own. Give that thread enough stack: 32 KB or more when FreeType or ThorVG is
+used. ThorVG can render vector graphics on several threads, set with
+<ApiLink name="LV_THORVG_THREAD_COUNT" /> (this needs an OS).
+
+## Assembly Acceleration
+
+The heaviest software operations (mainly blending) can use SIMD instructions. Select one with
+<ApiLink name="LV_USE_DRAW_SW_ASM" />:
+
+- `LV_DRAW_SW_ASM_NEON`: Arm Neon, available on most Cortex-A cores
+- `LV_DRAW_SW_ASM_HELIUM`: Arm Helium, available on Cortex-M55 and Cortex-M85
+- `LV_DRAW_SW_ASM_SVE2`: Arm SVE2, available on some Armv9-A cores
+- `LV_DRAW_SW_ASM_RISCV_V`: RISC-V Vector extension
+- `LV_DRAW_SW_ASM_CUSTOM`: your own implementation, included from
+  <ApiLink name="LV_DRAW_SW_ASM_CUSTOM_INCLUDE" />
+
+On Cortex-M cores, [Arm-2D](/hardware/chip_vendors/arm/arm2d) can also accelerate the
+software renderer (<ApiLink name="LV_USE_DRAW_ARM2D_SYNC" />).
+
+## Caches
+
+- <ApiLink name="LV_DRAW_SW_SHADOW_CACHE_SIZE" />: buffers shadows up to this size
+  (`shadow_width + radius`). It costs the value squared in RAM; `0` disables it.
+- <ApiLink name="LV_DRAW_SW_CIRCLE_CACHE_SIZE" />: number of cached quarter circles used for
+  anti-aliasing, each costing `radius * 4` bytes.
+
+## Vector Graphics
+
+Vector graphics (for example SVG and [Lottie](/widgets/lottie)) are rendered by the
+[ThorVG](https://github.com/thorvg/thorvg) library. It supports paths of lines, arcs, and
+Bézier curves, strokes with dashes and joins, and fills with colors, images, or gradients.
+Enable <ApiLink name="LV_USE_VECTOR_GRAPHIC" /> and <ApiLink name="LV_USE_THORVG" /> to use
+it. <ApiLink name="LV_USE_THORVG_INTERNAL" /> (on by default) builds the ThorVG copy shipped
+with LVGL; disable it to link an external ThorVG instead. ThorVG needs the ARGB8888 and
+premultiplied ARGB8888 color formats of the software renderer.

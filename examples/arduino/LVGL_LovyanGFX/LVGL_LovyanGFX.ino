@@ -1,5 +1,5 @@
 /*Using LVGL with Arduino requires some extra steps:
- *Be sure to read the docs here: https://lvgl.io/docs/open/integration/frameworks/arduino  */
+ *Be sure to read the docs here: https://lvgl.io/docs/open/platforms/frameworks/arduino  */
 
 #include <lvgl.h>
 

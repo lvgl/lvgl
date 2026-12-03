@@ -346,7 +346,7 @@ draw:
           - 'include/lvgl/draw/**'
           - 'src/draw/**'
           - 'docs/src/main-modules/draw/**'
-          - 'docs/src/integration/embedded_linux/draw_units/**'
+          - 'docs/src/hardware/gpu/**'
           - 'tests/src/test_cases/draw/**'
 
 draw-sw:
@@ -364,14 +364,14 @@ simd:
           - 'src/draw/sw/blend/neon/**'
           - 'src/draw/sw/blend/riscv_v/**'
           - 'src/draw/sw/blend/sve2/**'
-          - 'docs/src/integration/chip_vendors/arm/**'
+          - 'docs/src/hardware/chip_vendors/arm/**'
 
 arm2d:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/sw/arm2d/lv_draw_sw_arm2d.h'
           - 'src/draw/sw/blend/arm2d/**'
-          - 'docs/src/integration/chip_vendors/arm/arm2d.mdx'
+          - 'docs/src/hardware/chip_vendors/arm/arm2d.mdx'
 
 helium:
   - changed-files:
@@ -750,14 +750,14 @@ osal:
       - any-glob-to-any-file:
           - 'include/lvgl/osal/**'
           - 'src/osal/**'
-          - 'docs/src/integration/rtos/**'
+          - 'docs/src/platforms/rtos/**'
           - 'examples/porting/osal/**'
 
 freertos:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/osal/lv_freertos.*'
-          - 'docs/src/integration/rtos/freertos.mdx'
+          - 'docs/src/platforms/rtos/freertos.mdx'
 
 rt-thread:
   - changed-files:
@@ -765,7 +765,7 @@ rt-thread:
           - 'src/osal/lv_rtthread.*'
           - 'src/stdlib/rtthread/**'
           - 'env_support/rt-thread/**'
-          - 'docs/src/integration/rtos/rt-thread.mdx'
+          - 'docs/src/platforms/rtos/rt-thread.mdx'
 
 cmsis:
   - changed-files:
@@ -777,13 +777,13 @@ mqx:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/osal/lv_mqx.*'
-          - 'docs/src/integration/rtos/mqx.mdx'
+          - 'docs/src/platforms/rtos/mqx.mdx'
 
 zephyr:
   - changed-files:
       - any-glob-to-any-file:
           - 'zephyr/**'
-          - 'docs/src/integration/rtos/zephyr.mdx'
+          - 'docs/src/platforms/rtos/zephyr.mdx'
 
 nuttx:
   - changed-files:
@@ -791,7 +791,7 @@ nuttx:
           - 'include/lvgl/drivers/nuttx/**'
           - 'src/drivers/nuttx/**'
           - 'env_support/cmake/dependencies/libuv.cmake'
-          - 'docs/src/integration/rtos/nuttx.mdx'
+          - 'docs/src/platforms/rtos/nuttx.mdx'
 
 qnx:
   - changed-files:
@@ -799,7 +799,7 @@ qnx:
           - 'include/lvgl/drivers/qnx/**'
           - 'src/drivers/qnx/**'
           - 'env_support/qnx/**'
-          - 'docs/src/integration/rtos/qnx.mdx'
+          - 'docs/src/platforms/rtos/qnx.mdx'
 
 stdlib:
   - changed-files:
@@ -831,7 +831,7 @@ arduino:
           - 'src/fs/lv_fs_arduino_*'
           - 'library.properties'
           - 'library.json'
-          - 'docs/src/integration/frameworks/arduino.mdx'
+          - 'docs/src/platforms/frameworks/arduino.mdx'
           - 'docs/src/libs/fs_support/arduino_*.mdx'
 
 misc:
@@ -1197,8 +1197,8 @@ drivers:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/**'
           - 'src/drivers/**'
-          - 'docs/src/integration/embedded_linux/drivers/**'
-          - 'docs/src/integration/external_display_controllers/**'
+          - 'docs/src/platforms/embedded_linux/drivers/**'
+          - 'docs/src/hardware/external_display_controllers/**'
 
 wayland:
   - changed-files:
@@ -1206,7 +1206,7 @@ wayland:
           - 'include/lvgl/drivers/wayland/**'
           - 'src/drivers/wayland/**'
           - 'env_support/cmake/dependencies/wayland.cmake'
-          - 'docs/src/integration/embedded_linux/drivers/wayland.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/wayland.mdx'
 
 drm:
   - changed-files:
@@ -1216,7 +1216,7 @@ drm:
           - 'env_support/cmake/dependencies/drm.cmake'
           - 'env_support/cmake/dependencies/gbm.cmake'
           - 'tests/FindLibDRM.cmake'
-          - 'docs/src/integration/embedded_linux/drivers/drm.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/drm.mdx'
 
 fbdev:
   - changed-files:
@@ -1225,14 +1225,14 @@ fbdev:
           - 'include/lvgl/drivers/nuttx/lv_nuttx_fbdev.h'
           - 'src/drivers/display/fb/**'
           - 'src/drivers/nuttx/lv_nuttx_fbdev.*'
-          - 'docs/src/integration/embedded_linux/drivers/fbdev.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/fb.mdx'
 
 evdev:
   - changed-files:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/indev/lv_evdev.h'
           - 'src/drivers/evdev/**'
-          - 'docs/src/integration/embedded_linux/drivers/evdev.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/evdev.mdx'
 
 libinput:
   - changed-files:
@@ -1242,7 +1242,7 @@ libinput:
           - 'src/drivers/libinput/**'
           - 'env_support/cmake/dependencies/libinput.cmake'
           - 'env_support/cmake/dependencies/xkbcommon.cmake'
-          - 'docs/src/integration/embedded_linux/drivers/libinput.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/libinput.mdx'
 
 x11:
   - changed-files:
@@ -1250,7 +1250,7 @@ x11:
           - 'include/lvgl/drivers/x11/**'
           - 'src/drivers/x11/**'
           - 'env_support/cmake/dependencies/x11.cmake'
-          - 'docs/src/integration/embedded_linux/drivers/X11.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/x11.mdx'
 
 windows:
   - changed-files:
@@ -1259,7 +1259,7 @@ windows:
           - 'src/drivers/windows/**'
           - 'src/osal/lv_windows.*'
           - 'src/fs/lv_fs_win32.c'
-          - 'docs/src/integration/pc/windows.mdx'
+          - 'docs/src/platforms/pc/windows.mdx'
 
 uefi:
   - changed-files:
@@ -1269,7 +1269,7 @@ uefi:
           - 'src/stdlib/uefi/**'
           - 'src/fs/lv_fs_uefi.c'
           - 'tests/makefiles_uefi/**'
-          - 'docs/src/integration/pc/uefi.mdx'
+          - 'docs/src/platforms/pc/uefi.mdx'
 
 sdl:
   - changed-files:
@@ -1278,27 +1278,27 @@ sdl:
           - 'src/drivers/sdl/**'
           - 'src/osal/lv_sdl2.*'
           - 'env_support/cmake/dependencies/sdl2*.cmake'
-          - 'docs/src/integration/pc/sdl.mdx'
+          - 'docs/src/platforms/pc/sdl.mdx'
 
 draw-sdl:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/sdl/**'
-          - 'docs/src/integration/embedded_linux/draw_units/draw_sdl.mdx'
+          - 'docs/src/hardware/gpu/sdl.mdx'
 
 opengl:
   - changed-files:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/opengles/**'
           - 'src/drivers/opengles/**'
-          - 'docs/src/integration/embedded_linux/opengl.mdx'
-          - 'docs/src/integration/embedded_linux/drivers/opengl_driver.mdx'
+          - 'docs/src/platforms/embedded_linux/opengl.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/opengl_driver.mdx'
 
 draw-opengl:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/opengles/**'
-          - 'docs/src/integration/embedded_linux/draw_units/draw_opengl.mdx'
+          - 'docs/src/hardware/gpu/opengles.mdx'
 
 glfw:
   - changed-files:
@@ -1306,14 +1306,14 @@ glfw:
           - 'include/lvgl/drivers/opengles/lv_opengles_glfw.h'
           - 'src/drivers/opengles/*glfw*'
           - 'env_support/cmake/dependencies/glfw.cmake'
-          - 'docs/src/integration/embedded_linux/drivers/glfw.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/glfw.mdx'
 
 egl:
   - changed-files:
       - any-glob-to-any-file:
           - '**/*_egl.*'
           - '**/*_egl_private.h'
-          - 'docs/src/integration/embedded_linux/drivers/egl.mdx'
+          - 'docs/src/platforms/embedded_linux/drivers/egl.mdx'
           - 'tests/egl_vendor_mesa_only.json'
 
 mipi:
@@ -1324,10 +1324,10 @@ mipi:
           - 'include/lvgl/drivers/display/lv_nv3007.h'
           - 'include/lvgl/drivers/display/lv_st77*.h'
           - 'src/drivers/display/mipi/**'
-          - 'docs/src/integration/external_display_controllers/gen_mipi.mdx'
-          - 'docs/src/integration/external_display_controllers/ili9341.mdx'
-          - 'docs/src/integration/external_display_controllers/nv3007.mdx'
-          - 'docs/src/integration/external_display_controllers/st77*.mdx'
+          - 'docs/src/hardware/external_display_controllers/mipi.mdx'
+          - 'docs/src/hardware/external_display_controllers/ili9341.mdx'
+          - 'docs/src/hardware/external_display_controllers/nv3007.mdx'
+          - 'docs/src/hardware/external_display_controllers/st77*.mdx'
           - 'tests/src/test_cases/test_lcd.c'
 
 lovyangfx:
@@ -1335,7 +1335,7 @@ lovyangfx:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/display/lv_lovyan_gfx.h'
           - 'src/drivers/display/lovyan_gfx/**'
-          - 'docs/src/integration/external_display_controllers/lovyan.mdx'
+          - 'docs/src/hardware/external_display_controllers/lovyan_gfx.mdx'
 
 tft_espi:
   - changed-files:
@@ -1353,34 +1353,34 @@ esp32:
           - 'idf_component.yml'
           - 'component.mk'
           - 'src/draw/espressif/**'
-          - 'docs/src/integration/chip_vendors/espressif/**'
+          - 'docs/src/hardware/chip_vendors/espressif/**'
 
 draw-ppa:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/espressif/ppa/**'
-          - 'docs/src/integration/chip_vendors/espressif/hardware_accelerator_ppa.mdx'
+          - 'docs/src/hardware/gpu/ppa.mdx'
 
 draw-dma2d:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/dma2d/**'
-          - 'docs/src/integration/chip_vendors/stm32/dma2d_gpu.mdx'
-          - 'docs/src/integration/chip_vendors/espressif/hardware_accelerator_dma2d.mdx'
+          - 'docs/src/hardware/gpu/dma2d.mdx'
+          - 'docs/src/hardware/chip_vendors/espressif/hardware_accelerator_dma2d.mdx'
 
 stm32:
   - changed-files:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/display/lv_st_ltdc.h'
           - 'src/drivers/display/st_ltdc/**'
-          - 'docs/src/integration/chip_vendors/stm32/**'
+          - 'docs/src/hardware/chip_vendors/stm32/**'
 
 draw-nema:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/nema_gfx/**'
           - 'libs/nema_gfx/**'
-          - 'docs/src/integration/chip_vendors/stm32/neochrom.mdx'
+          - 'docs/src/hardware/gpu/nema_gfx.mdx'
 
 nxp:
   - changed-files:
@@ -1388,27 +1388,27 @@ nxp:
           - 'include/lvgl/drivers/display/lv_nxp_elcdif.h'
           - 'src/draw/nxp/**'
           - 'src/drivers/display/nxp_elcdif/**'
-          - 'docs/src/integration/chip_vendors/nxp/**'
+          - 'docs/src/hardware/chip_vendors/nxp/**'
 
 draw-g2d:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/nxp/g2d/**'
           - 'env_support/cmake/dependencies/g2d.cmake'
-          - 'docs/src/integration/chip_vendors/nxp/g2d_gpu.mdx'
+          - 'docs/src/hardware/gpu/g2d.mdx'
 
 draw-pxp:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/nxp/pxp/**'
-          - 'docs/src/integration/chip_vendors/nxp/pxp_gpu.mdx'
+          - 'docs/src/hardware/gpu/pxp.mdx'
 
 elcdif:
   - changed-files:
       - any-glob-to-any-file:
           - 'include/lvgl/drivers/display/lv_nxp_elcdif.h'
           - 'src/drivers/display/nxp_elcdif/**'
-          - 'docs/src/integration/chip_vendors/nxp/elcdif.mdx'
+          - 'docs/src/hardware/chip_vendors/nxp/nxp_elcdif.mdx'
 
 draw-vglite:
   - changed-files:
@@ -1416,7 +1416,7 @@ draw-vglite:
           - 'src/draw/vg_lite/**'
           - 'src/libs/vg_lite_driver/**'
           - 'src/debugging/vg_lite_tvg/**'
-          - 'docs/src/integration/chip_vendors/nxp/vg_lite_gpu.mdx'
+          - 'docs/src/hardware/gpu/vg_lite.mdx'
           - 'docs/src/debugging/vg_lite_tvg.mdx'
           - 'tests/ref_imgs_vg_lite/**'
 
@@ -1424,8 +1424,8 @@ draw-dave2d:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/renesas/dave2d/**'
-          - 'docs/src/integration/chip_vendors/renesas/dave2d_gpu.mdx'
-          - 'docs/src/integration/chip_vendors/alif/dave2d_gpu.mdx'
+          - 'docs/src/hardware/gpu/dave2d.mdx'
+          - 'docs/src/hardware/gpu/dave2d.mdx'
 
 renesas:
   - changed-files:
@@ -1433,14 +1433,14 @@ renesas:
           - 'include/lvgl/drivers/display/lv_renesas_glcdc.h'
           - 'src/drivers/display/renesas_glcdc/**'
           - 'src/draw/renesas/**'
-          - 'docs/src/integration/chip_vendors/renesas/**'
+          - 'docs/src/hardware/chip_vendors/renesas/**'
 
 draw-nanovg:
   - changed-files:
       - any-glob-to-any-file:
           - 'src/draw/nanovg/**'
           - 'src/libs/nanovg/**'
-          - 'docs/src/integration/embedded_linux/draw_units/draw_nanovg.mdx'
+          - 'docs/src/hardware/gpu/nanovg.mdx'
           - 'tests/ref_imgs_nanovg/**'
 
 thorvg:
@@ -1454,7 +1454,7 @@ eve:
           - 'include/lvgl/drivers/display/lv_ft81x.h'
           - 'src/drivers/display/ft81x/**'
           - 'src/libs/FT800-FT813/**'
-          - 'docs/src/integration/external_display_controllers/eve/**'
+          - 'docs/src/hardware/external_display_controllers/eve/**'
 
 draw-eve:
   - changed-files:
