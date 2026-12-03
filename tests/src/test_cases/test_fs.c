@@ -824,4 +824,16 @@ void test_fs_memfs_trunc_rejected(void)
     lv_free(data);
 }
 
+void test_fs_memfs_invalid_path(void)
+{
+    /* No "-size" part, so the buffer can't be read from the path */
+    lv_fs_path_ex_t path;
+    lv_snprintf(path.path, sizeof(path.path), "%c:123", LV_FS_MEMFS_LETTER);
+
+    /* Fails without leaking (checked by ASan) and leaves nothing to close */
+    lv_fs_file_t f;
+    TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, lv_fs_open(&f, (const char *)&path, LV_FS_MODE_RD));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&f));
+}
+
 #endif

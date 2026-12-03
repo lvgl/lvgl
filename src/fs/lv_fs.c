@@ -126,6 +126,8 @@ lv_fs_res_t lv_fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mo
             lv_result_t res = lv_fs_get_buffer_from_path(path_ex, &file_p->cache->buffer, &file_p->cache->end);
             if(res == LV_RESULT_INVALID) {
                 LV_LOG_WARN("lv_fs_path_ex_t is invalid");
+                lv_fs_close(file_p);
+                LV_PROFILER_FS_END;
                 return LV_FS_RES_UNKNOWN;
             }
             file_p->cache->start = 0;
