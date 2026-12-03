@@ -1028,46 +1028,33 @@ bool lv_vg_lite_gpu_premultiplies_image_color(vg_lite_buffer_format_t format, vg
 
 vg_lite_blend_t lv_vg_lite_blend_mode(lv_blend_mode_t blend_mode, bool has_pre_mul)
 {
-    if(g_hw_premultiply && blend_mode == LV_BLEND_MODE_SUBTRACTIVE && lv_vg_lite_support_blend_normal()) {
-        return VG_LITE_BLEND_SUBTRACT_LVGL;
-    }
-
     /* With hardware premultiplication the GPU is told by the buffer flags which images are premultiplied */
-    if(!has_pre_mul && !g_hw_premultiply && lv_vg_lite_support_blend_normal()) {
-        switch(blend_mode) {
-            case LV_BLEND_MODE_NORMAL: /**< Simply mix according to the opacity value*/
-                return VG_LITE_BLEND_NORMAL_LVGL;
+    const bool lvgl_modes = lv_vg_lite_support_blend_normal() && !has_pre_mul && !g_hw_premultiply;
+    const bool subtract_lvgl = lv_vg_lite_support_blend_normal() && (g_hw_premultiply || !has_pre_mul);
 
-            case LV_BLEND_MODE_ADDITIVE: /**< Add the respective color channels*/
-                return VG_LITE_BLEND_ADDITIVE_LVGL;
-
-            case LV_BLEND_MODE_SUBTRACTIVE: /**< Subtract the foreground from the background*/
-                return VG_LITE_BLEND_SUBTRACT_LVGL;
-
-            case LV_BLEND_MODE_MULTIPLY: /**< Multiply the foreground and background*/
-                return VG_LITE_BLEND_MULTIPLY_LVGL;
-
-            default:
-                return VG_LITE_BLEND_NONE;
-        }
-    }
-
+    /* The non-normal modes get here only for targets the software renderer can't blend into (see
+     * can_draw_image()); they are right over opaque pixels only */
     switch(blend_mode) {
-        case LV_BLEND_MODE_NORMAL: /**< Simply mix according to the opacity value*/
-            return VG_LITE_BLEND_SRC_OVER;
+        case LV_BLEND_MODE_NORMAL:
+            return lvgl_modes ? VG_LITE_BLEND_NORMAL_LVGL : VG_LITE_BLEND_SRC_OVER;
 
-        case LV_BLEND_MODE_ADDITIVE: /**< Add the respective color channels*/
-            return VG_LITE_BLEND_ADDITIVE;
+        case LV_BLEND_MODE_ADDITIVE:
+            return lvgl_modes ? VG_LITE_BLEND_ADDITIVE_LVGL : VG_LITE_BLEND_ADDITIVE;
 
-        case LV_BLEND_MODE_SUBTRACTIVE: /**< Subtract the foreground from the background*/
-            return VG_LITE_BLEND_SUBTRACT;
+        case LV_BLEND_MODE_SUBTRACTIVE:
+            /* Not VG_LITE_BLEND_SUBTRACT: that is D * (1 - Sa), an eraser */
+            if(subtract_lvgl) return VG_LITE_BLEND_SUBTRACT_LVGL;
+            break;
 
-        case LV_BLEND_MODE_MULTIPLY: /**< Multiply the foreground and background*/
-            return VG_LITE_BLEND_MULTIPLY;
+        case LV_BLEND_MODE_MULTIPLY:
+            return lvgl_modes ? VG_LITE_BLEND_MULTIPLY_LVGL : VG_LITE_BLEND_MULTIPLY;
 
-        default:
-            return VG_LITE_BLEND_NONE;
+        case LV_BLEND_MODE_DIFFERENCE:
+            break;
     }
+
+    LV_LOG_WARN_ONCE("VG-Lite can't draw blend mode %d into this color format: drawn as normal", (int)blend_mode);
+    return lvgl_modes ? VG_LITE_BLEND_NORMAL_LVGL : VG_LITE_BLEND_SRC_OVER;
 }
 
 bool lv_vg_lite_buffer_check(const vg_lite_buffer_t * buffer, bool is_src)
