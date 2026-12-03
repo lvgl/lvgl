@@ -75,6 +75,14 @@ typedef enum {
     LV_FS_SEEK_END = 0x02,      /**< Set the position from the end of the file*/
 } lv_fs_whence_t;
 
+/**
+ * Size and type of a file or directory, see `lv_fs_stat`
+ */
+typedef struct {
+    uint32_t size;  /**< Size in bytes, 0 for a directory */
+    bool is_dir;    /**< true for a directory, false for a file */
+} lv_fs_stat_t;
+
 struct _lv_fs_drv_t;
 typedef struct _lv_fs_drv_t lv_fs_drv_t;
 struct _lv_fs_drv_t {
@@ -83,6 +91,13 @@ struct _lv_fs_drv_t {
     bool (*ready_cb)(lv_fs_drv_t * drv);
 
     void(*remove_cb)(lv_fs_drv_t * drv); /*Optional*/
+
+    /**
+     * Optional. Fill `stat` with the size and type of the file or directory at `path`, without
+     * opening it. Return `LV_FS_RES_NOT_EX` if it doesn't exist.
+     * Without it, `lv_fs_stat` still works through `open_cb` and `dir_open_cb`, just more slowly.
+     */
+    lv_fs_res_t (*stat_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * stat);
 
     /*If `cache_size` is `LV_FS_CACHE_FROM_BUFFER`, the returned pointer is not used (the file handle is the
      *`lv_fs_file_t`), so it must not need to be freed. `open_cb` only accepts the mode, NULL rejects it.*/
@@ -174,6 +189,16 @@ void lv_fs_remove_drive(char letter);
  * @return          true: drive is ready; false: drive is not ready
  */
 bool lv_fs_is_ready(char letter);
+
+/**
+ * Get the size and type of a file or directory without opening it
+ * @param path      path to the file or directory beginning with the driver letter (e.g. S:/folder/file.txt)
+ * @param stat      pointer to a lv_fs_stat_t variable to fill
+ * @return          LV_FS_RES_OK or any error from lv_fs_res_t enum
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
+ *                  (LV_FS_RES_NOT_IMP if the driver can't stat, open files or open directories)
+ */
+lv_fs_res_t lv_fs_stat(const char * path, lv_fs_stat_t * stat);
 
 /**
  * Open a file
@@ -302,10 +327,11 @@ lv_fs_res_t lv_fs_unmap(lv_fs_file_t * file_p, const void * ptr, uint32_t len);
 lv_fs_res_t lv_fs_get_size(lv_fs_file_t * file_p, uint32_t * size_res);
 
 /**
- * Get the size in bytes of a file at the given path.
+ * Get the size in bytes of a file at the given path, 0 for a directory. See `lv_fs_stat`.
  * @param path      the path of the file
  * @param size_res  pointer to store the file size
  * @return          LV_FS_RES_OK or any error from `lv_fs_res_t`
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
  */
 lv_fs_res_t lv_fs_path_get_size(const char * path, uint32_t * size_res);
 

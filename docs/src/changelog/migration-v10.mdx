@@ -1343,6 +1343,12 @@ The `lv_tree` module was previously leaked to the public LVGL API through the SV
 v9.6 moves it to the private API. If you have code that relies on this module, you
 can enable LVGL's private api by including `lvgl_private.h` or simply enabling `LV_USE_PRIVATE_API`
 
+### File system
+
+<ApiLink name="lv_fs_path_get_size" /> returns `LV_FS_RES_NOT_EX` for a path that doesn't exist
+(it was `LV_FS_RES_UNKNOWN`), and `LV_FS_RES_OK` with a size of 0 for a directory. Use
+<ApiLink name="lv_fs_stat" /> to tell files and directories apart.
+
 ---
 
 ## Others
