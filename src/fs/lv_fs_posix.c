@@ -134,7 +134,6 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
 
     int fd = open(buf, flags, 0666);
     if(fd < 0) {
-        LV_LOG_WARN("Could not open file: %s, flags: 0x%x, errno: %d", buf, flags, errno);
         return NULL;
     }
 
@@ -330,7 +329,6 @@ static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
 
     void * dir = opendir(buf);
     if(!dir) {
-        LV_LOG_WARN("Could not open directory: %s, errno: %d", buf, errno);
         return NULL;
     }
 
