@@ -192,6 +192,7 @@ static void xdg_surface_handle_configure(void * data, struct xdg_surface * xdg_s
 
     if(!window->resize_event.requested) {
         LV_LOG_TRACE("resize event not requested. ignoring it");
+        window->resize_event.pending = false;
         window->xdg.configured = true;
         xdg_surface_ack_configure(xdg_surface, serial);
         return;
