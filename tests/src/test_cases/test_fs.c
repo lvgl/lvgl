@@ -17,6 +17,7 @@ static void read_random_drv(char drv_letter, uint32_t cache_size);
 #define STAT_EMPTY_FILE "fs_stat_empty.bin"
 
 static void map_cleanup(void);
+static void map_posix_cleanup(void);
 
 void setUp(void)
 {
@@ -32,6 +33,7 @@ void tearDown(void)
     lv_fs_remove_drive(STAT_DRV_LETTER);
     remove(STAT_EMPTY_FILE);
     map_cleanup();
+    map_posix_cleanup();
 }
 #include <stdio.h>
 #include <errno.h>
@@ -1307,5 +1309,232 @@ void test_fs_unmap_null_is_noop(void)
     TEST_ASSERT_EQUAL_UINT32(1, map_drv_rec.unmap_calls);
     map_close();
 }
+
+#if LV_USE_FS_POSIX
+
+/* Over 64 KiB and not a page multiple: ranges cross 4, 16 and 64 KiB boundaries */
+#define MAP_POSIX_FILE "fs_map_posix.bin"
+#define MAP_POSIX_SIZE (70 * 1024 + 123)
+
+static bool map_posix_created;
+
+/* Differs at any distance a page or allocation-granularity mistake would shift a read by */
+static uint8_t map_posix_byte(uint32_t i)
+{
+    return (uint8_t)(i * 7 + (i >> 8) * 13 + (i >> 16) * 101);
+}
+
+static void map_posix_cleanup(void)
+{
+    if(map_posix_created) remove(MAP_POSIX_FILE);
+    map_posix_created = false;
+}
+
+/* Written with plain stdio, so the expected bytes don't go through the drive under test */
+static lv_fs_file_t * map_posix_open(lv_fs_mode_t mode)
+{
+    FILE * fp = fopen(MAP_POSIX_FILE, "wb");
+    TEST_ASSERT_NOT_NULL(fp);
+    map_posix_created = true;
+    for(uint32_t i = 0; i < MAP_POSIX_SIZE; i++) fputc(map_posix_byte(i), fp);
+    TEST_ASSERT_EQUAL(0, fclose(fp));
+
+    char path[64];
+    lv_snprintf(path, sizeof(path), "%c:%s", LV_FS_POSIX_LETTER, MAP_POSIX_FILE);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&map_file, path, mode));
+    map_file_open = true;
+    return &map_file;
+}
+
+static void map_posix_assert_bytes(const void * ptr, uint32_t offset, uint32_t len)
+{
+    const uint8_t * p = ptr;
+    for(uint32_t i = 0; i < len; i++) {
+        if(p[i] != map_posix_byte(offset + i)) {
+            char msg[64];
+            lv_snprintf(msg, sizeof(msg), "wrong byte at file offset %u", (unsigned)(offset + i));
+            TEST_FAIL_MESSAGE(msg);
+        }
+    }
+}
+
+/* Map, check and unmap one range */
+static void map_posix_check_range(lv_fs_file_t * f, uint32_t offset, uint32_t len)
+{
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, offset, len, &ptr));
+    TEST_ASSERT_NOT_NULL(ptr);
+    map_posix_assert_bytes(ptr, offset, len);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, len));
+}
+
+void test_fs_map_posix_whole_file(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+    map_posix_check_range(f, 0, MAP_POSIX_SIZE);
+    map_close();
+}
+
+void test_fs_map_posix_unaligned(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    /* Short ranges starting on both sides of page and granularity boundaries, crossing them */
+    static const uint32_t offsets[] = {1, 12, 4093, 4095, 4096, 4097, 16381, 16385, 65533, 65536, 65537};
+    for(size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); i++) {
+        map_posix_check_range(f, offsets[i], 4);
+    }
+
+    /* Ranges over several pages, from an unaligned start */
+    map_posix_check_range(f, 12, 8000);
+    map_posix_check_range(f, 4095, 4098);
+    map_posix_check_range(f, 1, MAP_POSIX_SIZE - 1);
+
+    /* Up to the last byte, in the last partial page */
+    map_posix_check_range(f, MAP_POSIX_SIZE - 5, 5);
+    map_posix_check_range(f, MAP_POSIX_SIZE - 1, 1);
+    map_posix_check_range(f, 65537, MAP_POSIX_SIZE - 65537);
+
+    map_close();
+}
+
+void test_fs_map_posix_several_mappings(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    /* Unmapping one mapping leaves the others valid, even of the same range */
+    const void * a = NULL;
+    const void * b = NULL;
+    const void * c = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4097, 100, &a));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 12, 8000, &b));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4097, 100, &c));
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, a, 100));
+    map_posix_assert_bytes(b, 12, 8000);
+    map_posix_assert_bytes(c, 4097, 100);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, b, 8000));
+    map_posix_assert_bytes(c, 4097, 100);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, c, 100));
+
+    map_close();
+}
+
+#ifdef __linux__
+/* Whether the process still has a mapping of the test file */
+static bool map_posix_in_proc_maps(void)
+{
+    FILE * fp = fopen("/proc/self/maps", "r");
+    TEST_ASSERT_NOT_NULL(fp);
+    char line[512];
+    bool found = false;
+    while(!found && fgets(line, sizeof(line), fp)) found = strstr(line, MAP_POSIX_FILE) != NULL;
+    fclose(fp);
+    return found;
+}
+
+void test_fs_map_posix_unmap_releases(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4095, 4098, &ptr));
+    TEST_ASSERT_TRUE(map_posix_in_proc_maps());
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4098));
+
+    /* Checked before close: every page of every mapping is gone after its unmap */
+    for(uint32_t i = 0; i < 200; i++) {
+        uint32_t offset = (i * 4093) % (MAP_POSIX_SIZE - 9000);
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, offset, 8193, &ptr));
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 8193));
+    }
+    TEST_ASSERT_FALSE(map_posix_in_proc_maps());
+
+    map_close();
+}
+#endif
+
+void test_fs_map_posix_keeps_position(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 5000, LV_FS_SEEK_SET));
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4095, 10, &ptr));
+    uint32_t pos = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(5000, pos);
+
+    uint8_t buf[4];
+    uint32_t br = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_read(f, buf, 4, &br));
+    TEST_ASSERT_EQUAL_UINT32(4, br);
+    map_posix_assert_bytes(buf, 5000, 4);
+    map_posix_assert_bytes(ptr, 4095, 10);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 10));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(5004, pos);
+
+    map_close();
+}
+
+void test_fs_map_posix_out_of_range(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    const void * sentinel = f;
+    const void * ptr = sentinel;
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, MAP_POSIX_SIZE - 1, 2, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, MAP_POSIX_SIZE, 1, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 0, MAP_POSIX_SIZE + 1, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_posix_write_only(void)
+{
+    /* A file that can't be read can't be mapped either: an error, the pointer left alone */
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_WR);
+
+    const void * sentinel = f;
+    const void * ptr = sentinel;
+    TEST_ASSERT_NOT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 12, 100, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_posix_sees_writes(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_WR | LV_FS_MODE_RD);
+
+    /* Bytes written through the same handle before mapping, across a page boundary */
+    uint32_t bw = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 4094, LV_FS_SEEK_SET));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_write(f, "LVGL", 4, &bw));
+    TEST_ASSERT_EQUAL_UINT32(4, bw);
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4092, 8, &ptr));
+    const uint8_t * p = ptr;
+    map_posix_assert_bytes(p, 4092, 2);
+    TEST_ASSERT_EQUAL_MEMORY("LVGL", p + 2, 4);
+    map_posix_assert_bytes(p + 6, 4098, 2);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 8));
+
+    map_close();
+}
+
+#else
+
+static void map_posix_cleanup(void)
+{
+}
+
+#endif /*LV_USE_FS_POSIX*/
 
 #endif
