@@ -239,9 +239,9 @@ static void assert_shape_on_gpu(shape_t shape, const char * gpu)
 static void assert_shape(shape_t shape)
 {
 #if LV_USE_DRAW_NANOVG
-    LV_UNUSED(shape);
     TEST_IGNORE_MESSAGE("NanoVG's readback replaces the canvas' content");
-#elif VG_LITE_SIMULATED
+#endif
+#if VG_LITE_SIMULATED
     set_gpu(true, true);
     assert_shape_on_gpu(shape, "hw premultiply, linear ext");
     set_gpu(true, false);
