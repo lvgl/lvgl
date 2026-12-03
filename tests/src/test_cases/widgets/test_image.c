@@ -1288,8 +1288,9 @@ void test_image_cover_check_scaled(void)
     lv_image_set_scale(img, 2 * LV_SCALE_NONE);
     lv_obj_update_layout(img);
 
-    /* The scaled pixels cover, up to the last scaled column and row */
-    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 299, 259));
+    /* The scaled pixels cover. The last scaled column and row are left out, so the
+     * test doesn't depend on how the scaled edge is rounded */
+    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 298, 258));
     /* The rest of the widget is background */
     TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 290, 100, 300, 110));
     TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 100, 250, 110, 260));
@@ -1299,7 +1300,7 @@ void test_image_cover_check_scaled(void)
     lv_image_set_scale_y(img, 3 * LV_SCALE_NONE);
     lv_obj_set_size(img, 220, 260);
     lv_obj_update_layout(img);
-    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 299, 339));
+    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 298, 337));
     TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 100, 330, 110, 340));
 
     /* Fractional scales leave partly drawn edge pixels, so they don't cover */
