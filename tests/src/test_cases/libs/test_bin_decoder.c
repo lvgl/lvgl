@@ -128,6 +128,15 @@ void test_bin_decoder_bin_file(void)
 {
     bin_decoder("A:src/test_files/binimages/cogwheel.ARGB8888.bin", "libs/cogwheel.ARGB8888.png");
 }
+void test_bin_decoder_bin_file_posix(void)
+{
+#if LV_USE_FS_POSIX
+    /* The posix drive maps the file: the pixels start at an unaligned file offset */
+    bin_decoder("B:src/test_files/binimages/cogwheel.ARGB8888.bin", "libs/cogwheel.ARGB8888.png");
+#else
+    TEST_IGNORE_MESSAGE("needs LV_USE_FS_POSIX");
+#endif
+}
 void test_bin_decoder_flush_cache(void)
 {
 #if LV_BIN_DECODER_RAM_LOAD == 1

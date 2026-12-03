@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/mman.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <errno.h>
@@ -49,6 +50,8 @@ static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_
 static lv_fs_res_t fs_write(lv_fs_drv_t * drv, void * file_p, const void * buf, uint32_t btw, uint32_t * bw);
 static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence);
 static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p);
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr);
+static lv_fs_res_t fs_unmap(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len);
 static void * fs_dir_open(lv_fs_drv_t * drv, const char * path);
 static lv_fs_res_t fs_dir_read(lv_fs_drv_t * drv, void * dir_p, char * fn, uint32_t fn_len);
 static lv_fs_res_t fs_dir_close(lv_fs_drv_t * drv, void * dir_p);
@@ -88,6 +91,8 @@ void lv_fs_posix_init(void)
     fs_drv_p->write_cb = fs_write;
     fs_drv_p->seek_cb = fs_seek;
     fs_drv_p->tell_cb = fs_tell;
+    fs_drv_p->map_cb = fs_map;
+    fs_drv_p->unmap_cb = fs_unmap;
 
     fs_drv_p->dir_close_cb = fs_dir_close;
     fs_drv_p->dir_open_cb = fs_dir_open;
@@ -272,6 +277,39 @@ static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p)
     }
 
     *pos_p = (uint32_t)offset;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr)
+{
+    LV_ASSERT(file_p != NULL);
+    LV_UNUSED(drv);
+
+    int fd = FILEP2FD(file_p);
+    /*mmap needs a page-aligned offset*/
+    uint32_t delta = offset % (uint32_t)sysconf(_SC_PAGESIZE);
+    void * base = mmap(NULL, len + delta, PROT_READ, MAP_SHARED, fd, offset - delta);
+    if(base == MAP_FAILED) {
+        /*special case for mmap where ENODEV means the filesystem can't map files*/
+        if(errno == ENODEV) {
+            return LV_FS_RES_NOT_IMP;
+        }
+        return fs_errno_to_res(errno);
+    }
+    *ptr = (const uint8_t *)base + delta;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t fs_unmap(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(file_p);
+
+    uintptr_t delta = (uintptr_t)ptr % (uintptr_t)sysconf(_SC_PAGESIZE);
+    void * base = (void *)((const uint8_t *)ptr - delta);
+    if(munmap(base, len + delta) < 0) {
+        return fs_errno_to_res(errno);
+    }
     return LV_FS_RES_OK;
 }
 
