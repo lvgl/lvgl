@@ -195,6 +195,11 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
             LV_PROFILER_DRAW_END_TAG("wait_for_finish_cb");
         }
         unit_draw(main->fallback, layer, &clip, dsc, draw_coords);
+
+        lv_area_t buf_area;
+        if(layer->draw_buf && lv_draw_layer_get_buf_draw_area(layer, &clip, &buf_area)) {
+            lv_draw_buf_flush_cache(layer->draw_buf, &buf_area);
+        }
     }
     else {
         LV_LOG_WARN("Draw dropped (type %d): no draw unit can draw it", (int)type);
@@ -488,6 +493,29 @@ void lv_draw_layer_dealloc_buf(lv_layer_t * layer)
     lv_draw_buf_destroy(layer->draw_buf);
     layer->draw_buf = NULL;
     layer->buffer_owned = false;
+}
+
+bool lv_draw_layer_get_buf_draw_area(const lv_layer_t * layer, const lv_area_t * clip_area, lv_area_t * buf_area)
+{
+    LV_CHECK_ARG(layer != NULL, return false);
+    LV_CHECK_ARG(clip_area != NULL, return false);
+    LV_CHECK_ARG(buf_area != NULL, return false);
+
+#if LV_DRAW_TRANSFORM_USE_MATRIX
+    lv_area_t phy_area = *clip_area;
+    if(!lv_matrix_is_identity(&layer->matrix)) {
+        phy_area = lv_matrix_transform_area(&layer->matrix, clip_area);
+        /* The transformed corners are truncated */
+        lv_area_increase(&phy_area, 1, 1);
+    }
+    clip_area = &phy_area;
+#endif
+
+    if(!lv_area_intersect(buf_area, clip_area, &layer->phy_clip_area)) return false;
+    if(!lv_area_intersect(buf_area, buf_area, &layer->buf_area)) return false;
+
+    lv_area_move(buf_area, -layer->buf_area.x1, -layer->buf_area.y1);
+    return true;
 }
 
 /**********************

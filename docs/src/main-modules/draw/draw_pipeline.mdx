@@ -138,6 +138,19 @@ finished.
 A Draw Unit that queues copies what it needs from the descriptor: the descriptor, and the
 data it points to, are only valid during the draw callback.
 
+## CPU Cache
+
+A GPU reads and writes the draw buffers in memory, while the CPU (the software renderer
+included) works through its data cache. Where the buffers are in cacheable memory, the cache is
+kept in step through the draw buffer's `flush_cache_cb` (write the CPU's changes back to
+memory) and `invalidate_cache_cb` (drop the cached copy, so the CPU reads what the GPU wrote),
+set with <ApiLink name="lv_draw_buf_handlers_init" /> or in the handlers
+<ApiLink name="lv_draw_buf_get_handlers" /> returns. Code that writes a buffer with the CPU
+calls <ApiLink name="lv_draw_buf_flush_cache" />, and after the fallback has drawn, LVGL flushes
+the part of the layer it could change. A GPU Draw Unit invalidates the cache of what it wrote
+once the GPU has finished, at the latest in its `wait_for_finish_cb`. Without these callbacks
+nothing is done, as needed for buffers in non-cacheable memory.
+
 ## Hierarchy Summary
 
 All of the above have this relationship:

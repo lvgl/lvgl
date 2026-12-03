@@ -17,6 +17,7 @@
 #include "lv_vg_lite_pending.h"
 #include "lv_vg_lite_grad.h"
 #include "../../misc/lv_area_private.h"
+#include "../lv_draw_buf_private.h"
 #include "../../image/lv_image_decoder_private.h"
 #include <math.h>
 
@@ -1526,6 +1527,11 @@ void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u)
 
     LV_VG_LITE_CHECK_ERROR(vg_lite_finish(), {});
 
+    for(uint8_t i = 0; i < u->written_cnt; i++) {
+        lv_draw_buf_invalidate_cache(u->written[i].draw_buf, &u->written[i].area);
+    }
+    u->written_cnt = 0;
+
 #if LV_USE_VECTOR_GRAPHIC
     /* Clear all gradient caches reference */
     lv_vg_lite_pending_remove_all(lv_vg_lite_grad_ctx_get_pending(u->grad_ctx));
@@ -1544,6 +1550,39 @@ void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u)
     u->flush_count = 0;
     u->letter_count = 0;
     LV_PROFILER_DRAW_END;
+}
+
+void lv_vg_lite_add_written_area(struct _lv_draw_vg_lite_unit_t * u, const lv_layer_t * layer,
+                                 const lv_area_t * clip_area)
+{
+    LV_ASSERT_NULL(u);
+    LV_ASSERT_NULL(layer);
+    LV_ASSERT_NULL(clip_area);
+
+    const lv_draw_buf_t * draw_buf = layer->draw_buf;
+    if(draw_buf == NULL || draw_buf->handlers == NULL || draw_buf->handlers->invalidate_cache_cb == NULL) {
+        return;
+    }
+
+    lv_area_t area;
+    if(!lv_draw_layer_get_buf_draw_area(layer, clip_area, &area)) {
+        return;
+    }
+
+    for(uint8_t i = 0; i < u->written_cnt; i++) {
+        if(u->written[i].draw_buf == draw_buf) {
+            lv_area_join(&u->written[i].area, &u->written[i].area, &area);
+            return;
+        }
+    }
+
+    if(u->written_cnt == LV_VG_LITE_WRITTEN_BUF_MAX) {
+        lv_vg_lite_finish(u);
+    }
+
+    u->written[u->written_cnt].draw_buf = draw_buf;
+    u->written[u->written_cnt].area = area;
+    u->written_cnt++;
 }
 
 void lv_vg_lite_set_color_key(const lv_image_colorkey_t * colorkey)

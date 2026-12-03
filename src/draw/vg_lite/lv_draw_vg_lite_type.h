@@ -34,6 +34,8 @@ extern "C" {
  *      DEFINES
  *********************/
 
+#define LV_VG_LITE_WRITTEN_BUF_MAX 4
+
 /**********************
  *      TYPEDEFS
  **********************/
@@ -61,6 +63,14 @@ typedef struct _lv_draw_vg_lite_unit_t {
     vg_lite_matrix_t global_matrix;
     struct _lv_vg_lite_path_t * global_path;
     bool path_in_use;
+
+    /* The parts of the draw buffers the GPU may have written since the last vg_lite_finish(), whose CPU cache
+     * is invalidated after it (coordinates of the draw buffer) */
+    struct {
+        const lv_draw_buf_t * draw_buf;
+        lv_area_t area;
+    } written[LV_VG_LITE_WRITTEN_BUF_MAX];
+    uint8_t written_cnt;
 } lv_draw_vg_lite_unit_t;
 
 /**********************

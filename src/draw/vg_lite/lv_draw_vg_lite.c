@@ -192,11 +192,13 @@ static bool check_arc_is_supported(const lv_draw_arc_dsc_t * dsc)
 }
 
 /**
- * Make `layer` the target of the next VG-Lite draws: target buffer, global matrix and scissor
+ * Make `layer` the target of the next VG-Lite draw: target buffer, global matrix and scissor, and the area whose
+ * CPU cache is invalidated after the GPU has drawn
  */
-static void draw_begin(lv_draw_vg_lite_unit_t * u, lv_layer_t * layer)
+static void draw_begin(lv_draw_vg_lite_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area)
 {
     lv_vg_lite_buffer_from_draw_buf(&u->target_buffer, layer->draw_buf);
+    lv_vg_lite_add_written_area(u, layer, clip_area);
 
     /* Without hardware premultiplication the pixels written into a straight-alpha target are premultiplied anyway
      * (see lv_vg_lite_is_dest_cf_supported()) */
@@ -236,7 +238,7 @@ static void draw_begin(lv_draw_vg_lite_unit_t * u, lv_layer_t * layer)
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_fill(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -244,7 +246,7 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_border(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -252,7 +254,7 @@ static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
 static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_draw_box_shadow_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_box_shadow(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -260,7 +262,7 @@ static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 static void draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_letter_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_letter(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -268,7 +270,7 @@ static void draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
 static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_label(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -276,7 +278,7 @@ static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_img(draw_unit, layer, clip_area, dsc, coords, false);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -284,7 +286,7 @@ static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_layer(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -292,7 +294,7 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                      const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_arc(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -300,7 +302,7 @@ static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_ar
 static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_line_dsc_t * dsc)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_line_iterate(layer, clip_area, dsc, lv_draw_vg_lite_line, draw_unit);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -308,7 +310,7 @@ static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_triangle_dsc_t * dsc)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_triangle(draw_unit, layer, clip_area, dsc);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -316,7 +318,7 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_mask_rect_dsc_t * dsc)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_mask_rect(draw_unit, layer, clip_area, dsc);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -324,7 +326,7 @@ static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
 static void draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_blur(draw_unit, layer, clip_area, dsc, coords);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }
@@ -333,7 +335,7 @@ static void draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 static void draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_vector_dsc_t * dsc)
 {
-    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer);
+    draw_begin((lv_draw_vg_lite_unit_t *)draw_unit, layer, clip_area);
     lv_draw_vg_lite_vector(draw_unit, layer, clip_area, dsc);
     lv_vg_lite_flush((lv_draw_vg_lite_unit_t *)draw_unit);
 }

@@ -127,6 +127,25 @@ in the color format <ApiLink name="lv_draw_layer_get_alpha_cf" /> returns, which
 Because the software renderer may draw into these layers as well, <ApiLink name="LV_USE_DRAW_VG_LITE" /> selects
 <ApiLink name="LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED" />.
 
+## Draw Buffers in Cacheable Memory
+
+The GPU writes the display buffers, canvases and layers in memory, not through the CPU's data
+cache. Place them in non-cacheable memory (as NXP's SDK examples do with the `NonCacheable`
+section, for example through `LV_ATTRIBUTE_LARGE_RAM_ARRAY` for LVGL's builtin
+heap), or set the draw buffers' cache callbacks (see [CPU Cache](/main-modules/draw/draw_pipeline#cpu-cache)):
+
+- `flush_cache_cb` writes the cached lines of the area back to memory (clean), e.g.
+  `DCACHE_CleanByRange()` or `XCACHE_CleanCacheByRange()`;
+- `invalidate_cache_cb` drops the cached lines of the area, e.g. `DCACHE_CleanInvalidateByRange()` or
+  `XCACHE_CleanInvalidateCacheByRange()`. Cleaning too keeps the CPU's writes that share a cache line with the
+  area's edges.
+
+VG-Lite remembers the parts of the buffers it draws into, and invalidates them once the GPU has finished
+(`vg_lite_finish()`): before the software renderer draws, before an area is flushed to the display, when a canvas
+layer or a snapshot is finished, and after a layer is blended. Without cache callbacks, nothing is remembered.
+Without them in cacheable memory, what the CPU reads around GPU drawing (the software renderer's blending,
+snapshots, <ApiLink name="lv_canvas_get_px" />) can be stale, and what it wrote can be lost.
+
 ## VG-Lite Simulator
 
 LVGL integrates a VG-Lite simulator based on ThorVG.

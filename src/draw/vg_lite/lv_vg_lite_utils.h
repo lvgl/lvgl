@@ -313,7 +313,22 @@ void lv_vg_lite_disable_scissor(void);
 
 void lv_vg_lite_flush(struct _lv_draw_vg_lite_unit_t * u);
 
+/**
+ * Wait until the GPU has finished everything submitted so far, then invalidate the CPU cache of what it wrote
+ * (see lv_vg_lite_add_written_area())
+ * @param u     pointer to the VG-Lite draw unit
+ */
 void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u);
+
+/**
+ * Remember the part of a layer that a GPU draw clipped to `clip_area` can write, so lv_vg_lite_finish() invalidates
+ * the CPU cache of it. Nothing to do if the draw buffer has no `invalidate_cache_cb`.
+ * @param u          pointer to the VG-Lite draw unit
+ * @param layer      the layer drawn on
+ * @param clip_area  the clip area of the draw (absolute coordinates)
+ */
+void lv_vg_lite_add_written_area(struct _lv_draw_vg_lite_unit_t * u, const lv_layer_t * layer,
+                                 const lv_area_t * clip_area);
 
 void lv_vg_lite_set_dump_param_enable(bool enable);
 

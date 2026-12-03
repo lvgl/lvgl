@@ -186,6 +186,17 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
 void lv_draw_layer_init_with_buf(lv_layer_t * layer, lv_layer_t * parent_layer, lv_draw_buf_t * draw_buf,
                                  lv_color_format_t color_format, const lv_area_t * area);
 
+/**
+ * Get the part of a layer's draw buffer that a draw clipped to `clip_area` can change, e.g. to maintain the CPU
+ * cache of it. With `LV_DRAW_TRANSFORM_USE_MATRIX` it is the bounding box of the clip area transformed by the layer's
+ * matrix.
+ * @param layer       the layer drawn on, with its draw buffer allocated
+ * @param clip_area   the clip area of the draw (absolute coordinates)
+ * @param buf_area    the result (coordinates of the draw buffer)
+ * @return            false: the draw can't change any pixel of the buffer
+ */
+bool lv_draw_layer_get_buf_draw_area(const lv_layer_t * layer, const lv_area_t * clip_area, lv_area_t * buf_area);
+
 /**********************
  *      MACROS
  **********************/

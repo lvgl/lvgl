@@ -320,6 +320,45 @@ void test_draw_sync_dispatch_waits_for_main_unit_before_fallback(void)
     assert_center_px(REFUSED_COLOR);
 }
 
+static lv_draw_buf_handlers_t flush_recording_handlers;
+static uint32_t flush_cnt;
+static lv_area_t flushed_area;
+
+static void record_flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
+{
+    TEST_ASSERT_EQUAL_PTR(canvas_buf, draw_buf);
+    flush_cnt++;
+    flushed_area = *area;
+}
+
+void test_draw_sync_dispatch_fallback_flushes_cache_of_its_area(void)
+{
+    flush_recording_handlers = *canvas_buf->handlers;
+    flush_recording_handlers.flush_cache_cb = record_flush_cache;
+    const lv_draw_buf_handlers_t * handlers_ori = canvas_buf->handlers;
+    canvas_buf->handlers = &flush_recording_handlers;
+    flush_cnt = 0;
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+
+    const lv_area_t clip = {5, 6, 24, 25};
+    layer._clip_area = clip;
+
+    /* The main unit maintains the cache of what it draws itself */
+    fill(&layer, DRAWN_COLOR, &full_area);
+    TEST_ASSERT_EQUAL_UINT32(0, flush_cnt);
+
+    /* What the fallback wrote through the CPU cache is written back for the main unit */
+    fill(&layer, REFUSED_COLOR, &full_area);
+    TEST_ASSERT_EQUAL_UINT32(1, flush_cnt);
+    assert_area(&clip, &flushed_area);
+
+    layer._clip_area = full_area;
+    lv_canvas_finish_layer(canvas, &layer);
+    canvas_buf->handlers = handlers_ori;
+}
+
 void test_draw_sync_dispatch_drops_what_no_unit_draws(void)
 {
     fake_unit->fallback = NULL;
