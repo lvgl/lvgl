@@ -5,15 +5,16 @@ description: "Which GPU draw unit to use on which chip, how to enable it, and wh
 
 ## How GPU Rendering Works
 
-A GPU [draw unit](/main-modules/draw/draw_units) is enabled with a single option in
-`lv_conf.h` and is created automatically by <ApiLink name="lv_init" />. No drawing code needs
-to be changed.
+A GPU [draw unit](/main-modules/draw/draw_units) is enabled with an option in `lv_conf.h`
+and is created automatically by <ApiLink name="lv_init" />. No drawing code needs to be
+changed. Most GPUs also need some platform setup, such as an SDK driver, a HAL, board
+parameters, or an OpenGL context; see the GPU's own page for it.
 
 - The GPU receives every drawing operation it can handle.
 - Everything else goes to the [software renderer](/hardware/gpu/sw), so <ApiLink name="LV_USE_DRAW_SW" /> should
   normally stay enabled. (EVE, NanoVG, OpenGL ES, and SDL are exceptions: they have no software fallback.)
 - Enable only one GPU draw unit at a time. If more are enabled, only the one created last
-  receives draw tasks.
+  draws.
 
 How draw tasks are assigned is explained in the
 [Draw Pipeline](/main-modules/draw/draw_pipeline#choosing-the-draw-unit).

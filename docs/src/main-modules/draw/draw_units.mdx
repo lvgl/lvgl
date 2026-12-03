@@ -8,7 +8,9 @@ to. It can be a CPU core running the software renderer, a GPU, an external graph
 a custom rendering library.
 
 The built-in draw units are enabled in `lv_conf.h` and created automatically by
-<ApiLink name="lv_init" />. No application code is needed to use them.
+<ApiLink name="lv_init" />, so no drawing code needs to be changed to use them. Some still
+need platform setup, for example an SDK driver, board parameters (EVE), or an OpenGL context
+(NanoVG and OpenGL ES); this is described on each [GPU's page](/hardware/gpu).
 
 ## How a Draw Unit Is Selected
 

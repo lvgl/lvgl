@@ -79,5 +79,7 @@ software renderer (<ApiLink name="LV_USE_DRAW_ARM2D_SYNC" />).
 Vector graphics (for example SVG and [Lottie](/widgets/lottie)) are rendered by the
 [ThorVG](https://github.com/thorvg/thorvg) library. It supports paths of lines, arcs, and
 Bézier curves, strokes with dashes and joins, and fills with colors, images, or gradients.
-Enable <ApiLink name="LV_USE_VECTOR_GRAPHIC" /> and <ApiLink name="LV_USE_THORVG_INTERNAL" />
-to use it.
+Enable <ApiLink name="LV_USE_VECTOR_GRAPHIC" /> and <ApiLink name="LV_USE_THORVG" /> to use
+it. <ApiLink name="LV_USE_THORVG_INTERNAL" /> (on by default) builds the ThorVG copy shipped
+with LVGL; disable it to link an external ThorVG instead. ThorVG needs the ARGB8888 and
+premultiplied ARGB8888 color formats of the software renderer.

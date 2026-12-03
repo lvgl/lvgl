@@ -7,8 +7,11 @@ STMicroelectronics makes the STM32 family of Arm Cortex-M MCUs and Cortex-A MPUs
 Start with the [Overview](/hardware/chip_vendors/stm32/overview) for the development options
 and ready-to-use projects, or [Add LVGL to your STM32
 project](/hardware/chip_vendors/stm32/add_lvgl_to_your_stm32_project) to bring LVGL into an
-existing STM32CubeIDE project. Displays are driven by the [LTDC](/hardware/chip_vendors/stm32/st_ltdc)
-driver, and rendering can be accelerated with the [DMA2D](/hardware/gpu/dma2d) (Chrom-ART)
-or the [NemaGFX](/hardware/gpu/nema_gfx) (NeoChrom) draw units.
+existing STM32CubeIDE project. On STM32 chips that have an LTDC peripheral, the display is
+driven by the [LTDC](/hardware/chip_vendors/stm32/st_ltdc) driver; boards with an SPI or
+parallel display controller use one of the
+[display controller](/hardware/external_display_controllers) drivers instead. Rendering can be
+accelerated with the [DMA2D](/hardware/gpu/dma2d) (Chrom-ART) or the
+[NemaGFX](/hardware/gpu/nema_gfx) (NeoChrom) draw units on the chips that have them.
 
 <DirectoryIndex />

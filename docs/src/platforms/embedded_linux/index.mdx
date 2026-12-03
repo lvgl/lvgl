@@ -60,11 +60,11 @@ and color format changes, multiple displays, hardware acceleration and input. Th
 
 Beyond the CPU-based software renderer, LVGL supports GPU-accelerated draw units on Linux:
 
-- **[NanoVG](/hardware/gpu/nanovg)** (`draw_nanovg`): GPU-accelerated vector graphics including 3D/glTF support via OpenGL; the recommended default for most use cases, supports all LVGL features
+- **[NanoVG](/hardware/gpu/nanovg)** (`draw_nanovg`): GPU-accelerated vector graphics including 3D/glTF support via OpenGL; the recommended default for most use cases, with more features than the OpenGL ES draw unit
 - **[OpenGL](/hardware/gpu/opengles)** (`draw_opengl`): direct OpenGL ES rendering, including 3D/glTF support
 - **[SDL](/hardware/gpu/sdl)** (`draw_sdl`):  SDL2-based rendering
 
-A draw unit needs a driver that provides an OpenGL context, see [OpenGL Overview](/platforms/embedded_linux/opengl) for which drivers do.
+The NanoVG and OpenGL ES draw units need a driver that provides an OpenGL context, see [OpenGL Overview](/platforms/embedded_linux/opengl) for which drivers do. The SDL draw unit works with the [SDL driver](/platforms/pc/sdl).
 
 3D and [glTF](/libs/gltf) content requires one of the GPU draw units; the software renderer cannot draw it
 at all.
@@ -80,8 +80,10 @@ LVGL works with standard Linux distributions and embedded build systems. Dedicat
 
 ### Building and dependencies
 
-Enabling a driver's config symbol is also what pulls its libraries into the build — LVGL resolves them with
-`find_package`, then `pkg-config`, then by fetching sources where that is possible. See
+With CMake, a driver's config symbol also pulls its libraries into the build — LVGL resolves them with
+`find_package`, then `pkg-config`, then by fetching sources where that is possible. This needs the `CONFIG_LV_*`
+variables: enable `LV_BUILD_SET_CONFIG_OPTS` (or Kconfig) to derive them from your configuration, or pass them
+with `-D`. See
 [Dependency Management](/integration/building/cmake) rather than installing packages by hand.
 
 ### Multimedia
