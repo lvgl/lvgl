@@ -22,8 +22,6 @@ extern "C" {
 #define LV_FS_MAX_FN_LENGTH 64
 #define LV_FS_MAX_PATH_LENGTH 256
 
-#define LV_FS_CACHE_FROM_BUFFER   UINT32_MAX
-
 /**********************
  *      TYPEDEFS
  **********************/
@@ -75,6 +73,14 @@ typedef enum {
     LV_FS_SEEK_END = 0x02,      /**< Set the position from the end of the file*/
 } lv_fs_whence_t;
 
+/**
+ * Size and type of a file or directory, see `lv_fs_stat`
+ */
+typedef struct {
+    uint32_t size;  /**< Size in bytes, 0 for a directory */
+    bool is_dir;    /**< true for a directory, false for a file */
+} lv_fs_stat_t;
+
 struct _lv_fs_drv_t;
 typedef struct _lv_fs_drv_t lv_fs_drv_t;
 struct _lv_fs_drv_t {
@@ -84,14 +90,34 @@ struct _lv_fs_drv_t {
 
     void(*remove_cb)(lv_fs_drv_t * drv); /*Optional*/
 
-    /*If `cache_size` is `LV_FS_CACHE_FROM_BUFFER`, the returned pointer is not used (the file handle is the
-     *`lv_fs_file_t`), so it must not need to be freed. `open_cb` only accepts the mode, NULL rejects it.*/
+    /**
+     * Optional. Fill `stat` with the size and type of the file or directory at `path`, without
+     * opening it. Return `LV_FS_RES_NOT_EX` if it doesn't exist.
+     * Without it, `lv_fs_stat` still works through `open_cb` and `dir_open_cb`, just more slowly.
+     */
+    lv_fs_res_t (*stat_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * stat);
+
     void * (*open_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
     lv_fs_res_t (*close_cb)(lv_fs_drv_t * drv, void * file_p);
     lv_fs_res_t (*read_cb)(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
     lv_fs_res_t (*write_cb)(lv_fs_drv_t * drv, void * file_p, const void * buf, uint32_t btw, uint32_t * bw);
     lv_fs_res_t (*seek_cb)(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence);
     lv_fs_res_t (*tell_cb)(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p);
+
+    /**
+     * Optional. Give a read-only pointer to `len` bytes of an open file, starting at `offset`.
+     * Only called on drives that also have `seek_cb` and `tell_cb` (the range is checked against
+     * the file size), with `len` not 0 and the range within the file.
+     * The pointer must stay valid until `unmap_cb` is called with it, or until the file is closed
+     * when there is no `unmap_cb`. Must not change the file position.
+     * Return `LV_FS_RES_NOT_IMP` if this file can't be mapped.
+     */
+    lv_fs_res_t (*map_cb)(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr);
+
+    /**
+     * Optional. Release a mapping made by `map_cb`; `ptr` and `len` are the ones `map_cb` got and gave.
+     */
+    lv_fs_res_t (*unmap_cb)(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len);
 
     void * (*dir_open_cb)(lv_fs_drv_t * drv, const char * path);
     lv_fs_res_t (*dir_read_cb)(lv_fs_drv_t * drv, void * rddir_p, char * fn, uint32_t fn_len);
@@ -159,6 +185,16 @@ void lv_fs_remove_drive(char letter);
  * @return          true: drive is ready; false: drive is not ready
  */
 bool lv_fs_is_ready(char letter);
+
+/**
+ * Get the size and type of a file or directory without opening it
+ * @param path      path to the file or directory beginning with the driver letter (e.g. S:/folder/file.txt)
+ * @param stat      pointer to a lv_fs_stat_t variable to fill
+ * @return          LV_FS_RES_OK or any error from lv_fs_res_t enum
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
+ *                  (LV_FS_RES_NOT_IMP if the driver can't stat, open files or open directories)
+ */
+lv_fs_res_t lv_fs_stat(const char * path, lv_fs_stat_t * stat);
 
 /**
  * Open a file
@@ -248,6 +284,36 @@ lv_fs_res_t lv_fs_seek(lv_fs_file_t * file_p, uint32_t pos, lv_fs_whence_t whenc
 lv_fs_res_t lv_fs_tell(lv_fs_file_t * file_p, uint32_t * pos);
 
 /**
+ * Get a read-only pointer to a range of an open file, without copying it.
+ * The pointer stays valid until `lv_fs_unmap` is called with it which must be called
+ * before `lv_fs_close`.
+ *
+ * A file can have several mappings at once, also overlapping ones.
+ *
+ * The mapped range must not change while it is mapped so on't write or truncate the file until
+ * every mapping of it is released.
+ *
+ * @param file_p    pointer to an open `lv_fs_file_t`
+ * @param offset    start of the range in the file, in bytes
+ * @param len       length of the range in bytes, not 0
+ * @param ptr       set to the start of the range on success, left unchanged on failure
+ * @return          LV_FS_RES_OK on success;
+ *                  LV_FS_RES_NOT_IMP if the drive can't map files: read the range with `lv_fs_read` instead;
+ *                  LV_FS_RES_INV_PARAM if `len` is 0 or the range doesn't fit in the file;
+ *                  another error code from the driver otherwise
+ */
+lv_fs_res_t lv_fs_map(lv_fs_file_t * file_p, uint32_t offset, uint32_t len, const void ** ptr);
+
+/**
+ * Release a mapping made by `lv_fs_map`. The pointer must not be used afterwards.
+ * @param file_p    the file the mapping was made from
+ * @param ptr       the pointer `lv_fs_map` gave @nullable
+ * @param len       the `len` given to `lv_fs_map`
+ * @return          LV_FS_RES_OK on success, or an error code
+ */
+lv_fs_res_t lv_fs_unmap(lv_fs_file_t * file_p, const void * ptr, uint32_t len);
+
+/**
  * Get the size in bytes of an open file.
  * The file read/write position will not be affected.
  * @param file_p    pointer to a lv_fs_file_t variable
@@ -257,10 +323,11 @@ lv_fs_res_t lv_fs_tell(lv_fs_file_t * file_p, uint32_t * pos);
 lv_fs_res_t lv_fs_get_size(lv_fs_file_t * file_p, uint32_t * size_res);
 
 /**
- * Get the size in bytes of a file at the given path.
+ * Get the size in bytes of a file at the given path, 0 for a directory. See `lv_fs_stat`.
  * @param path      the path of the file
  * @param size_res  pointer to store the file size
  * @return          LV_FS_RES_OK or any error from `lv_fs_res_t`
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
  */
 lv_fs_res_t lv_fs_path_get_size(const char * path, uint32_t * size_res);
 

@@ -1,0 +1,35 @@
+---
+title: MEMFS
+description: "MEMFS lets LVGL read a memory buffer as if it were a file."
+---
+
+**MEMFS** lets LVGL read a memory buffer as if it were a file, so a buffer can be passed to
+anything that takes a path: images, fonts, or your own code using `lv_fs_open`.
+
+The "file" is read-only: it can't be written to, and there are no directories.
+
+## Usage
+
+Enable <ApiLink name="LV_USE_FS_MEMFS" /> and set <ApiLink name="LV_FS_MEMFS_LETTER" /> to an 
+upper-case letter in the range ['A'..'Z'].
+
+Turn a buffer into a path with <ApiLink name="lv_fs_make_path_from_buffer" />, then use the
+path object wherever a path is expected. The buffer must stay valid as long as a file opened
+from it is in use; the path object itself is only needed until the file is opened.
+
+```c
+lv_fs_path_ex_t mempath;
+lv_fs_make_path_from_buffer(&mempath, LV_FS_MEMFS_LETTER, my_buf, my_buf_size, "bin");
+
+lv_fs_file_t file;
+lv_fs_res_t res = lv_fs_open(&file, (const char *)&mempath, LV_FS_MODE_RD);
+
+/* or anywhere else a path is accepted */
+lv_font_t * my_font = lv_binfont_create((const char *)&mempath);
+```
+
+The last argument is an optional extension (`NULL` for none), for code that picks a decoder or
+loader by the file's extension.
+
+<ApiLink name="lv_fs_map" /> on a MEMFS file gives a pointer into the buffer itself, without
+copying.

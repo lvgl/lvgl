@@ -14,6 +14,8 @@
 #ifndef WIN32
     #include <dirent.h>
     #include <unistd.h>
+    #include <sys/stat.h>
+    #include <errno.h>
 #else
     #include <windows.h>
 #endif
@@ -41,6 +43,9 @@ typedef struct {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+#ifndef WIN32
+    static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st);
+#endif /*WIN32*/
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
@@ -79,6 +84,9 @@ void lv_fs_stdio_init(void)
     fs_drv_p->letter = LV_FS_STDIO_LETTER;
     fs_drv_p->cache_size = LV_FS_STDIO_CACHE_SIZE;
 
+#ifndef WIN32
+    fs_drv_p->stat_cb = fs_stat;
+#endif
     fs_drv_p->open_cb = fs_open;
     fs_drv_p->close_cb = fs_close;
     fs_drv_p->read_cb = fs_read;
@@ -96,6 +104,31 @@ void lv_fs_stdio_init(void)
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+#ifndef WIN32
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+
+    char buf[LV_FS_MAX_PATH_LEN];
+    lv_snprintf(buf, sizeof(buf), LV_FS_STDIO_PATH "%s", path);
+    struct stat sst;
+    if(stat(buf, &sst) < 0) {
+        switch(errno) {
+            case ENOENT:
+            case ENOTDIR:
+                return LV_FS_RES_NOT_EX;
+            case EACCES:
+                return LV_FS_RES_DENIED;
+            default:
+                return LV_FS_RES_UNKNOWN;
+        }
+    }
+    st->is_dir = S_ISDIR(sst.st_mode);
+    st->size = st->is_dir ? 0 : (uint32_t)sst.st_size;
+    return LV_FS_RES_OK;
+}
+#endif /*WIN32*/
 
 /**
  * Open a file

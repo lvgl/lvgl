@@ -18,6 +18,8 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <errno.h>
@@ -43,12 +45,15 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st);
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
 static lv_fs_res_t fs_write(lv_fs_drv_t * drv, void * file_p, const void * buf, uint32_t btw, uint32_t * bw);
 static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence);
 static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p);
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr);
+static lv_fs_res_t fs_unmap(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len);
 static void * fs_dir_open(lv_fs_drv_t * drv, const char * path);
 static lv_fs_res_t fs_dir_read(lv_fs_drv_t * drv, void * dir_p, char * fn, uint32_t fn_len);
 static lv_fs_res_t fs_dir_close(lv_fs_drv_t * drv, void * dir_p);
@@ -82,12 +87,15 @@ void lv_fs_posix_init(void)
     fs_drv_p->letter = LV_FS_POSIX_LETTER;
     fs_drv_p->cache_size = LV_FS_POSIX_CACHE_SIZE;
 
+    fs_drv_p->stat_cb = fs_stat;
     fs_drv_p->open_cb = fs_open;
     fs_drv_p->close_cb = fs_close;
     fs_drv_p->read_cb = fs_read;
     fs_drv_p->write_cb = fs_write;
     fs_drv_p->seek_cb = fs_seek;
     fs_drv_p->tell_cb = fs_tell;
+    fs_drv_p->map_cb = fs_map;
+    fs_drv_p->unmap_cb = fs_unmap;
 
     fs_drv_p->dir_close_cb = fs_dir_close;
     fs_drv_p->dir_open_cb = fs_dir_open;
@@ -99,6 +107,21 @@ void lv_fs_posix_init(void)
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+    char buf[LV_FS_MAX_PATH_LEN];
+    lv_snprintf(buf, sizeof(buf), LV_FS_POSIX_PATH "%s", path);
+    struct stat sst;
+    if(stat(buf, &sst) < 0) {
+        return fs_errno_to_res(errno);
+    }
+    st->is_dir = S_ISDIR(sst.st_mode);
+    st->size = st->is_dir ? 0 : (uint32_t)sst.st_size;
+    return LV_FS_RES_OK;
+}
 
 /**
  * Open a file
@@ -129,7 +152,6 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
 
     int fd = open(buf, flags, 0666);
     if(fd < 0) {
-        LV_LOG_WARN("Could not open file: %s, flags: 0x%x, errno: %d", buf, flags, errno);
         return NULL;
     }
 
@@ -275,6 +297,39 @@ static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p)
     return LV_FS_RES_OK;
 }
 
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr)
+{
+    LV_ASSERT(file_p != NULL);
+    LV_UNUSED(drv);
+
+    int fd = FILEP2FD(file_p);
+    /*mmap needs a page-aligned offset*/
+    uint32_t delta = offset % (uint32_t)sysconf(_SC_PAGESIZE);
+    void * base = mmap(NULL, len + delta, PROT_READ, MAP_SHARED, fd, offset - delta);
+    if(base == MAP_FAILED) {
+        /*special case for mmap where ENODEV means the filesystem can't map files*/
+        if(errno == ENODEV) {
+            return LV_FS_RES_NOT_IMP;
+        }
+        return fs_errno_to_res(errno);
+    }
+    *ptr = (const uint8_t *)base + delta;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t fs_unmap(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(file_p);
+
+    uintptr_t delta = (uintptr_t)ptr % (uintptr_t)sysconf(_SC_PAGESIZE);
+    void * base = (void *)((const uint8_t *)ptr - delta);
+    if(munmap(base, len + delta) < 0) {
+        return fs_errno_to_res(errno);
+    }
+    return LV_FS_RES_OK;
+}
+
 /**
  * Initialize a 'fs_read_dir_t' variable for directory reading
  * @param drv   pointer to a driver where this function belongs
@@ -292,7 +347,6 @@ static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
 
     void * dir = opendir(buf);
     if(!dir) {
-        LV_LOG_WARN("Could not open directory: %s, errno: %d", buf, errno);
         return NULL;
     }
 
@@ -367,6 +421,7 @@ static lv_fs_res_t fs_errno_to_res(int errno_val)
         case EFAULT: /* Bad address */
             return LV_FS_RES_FS_ERR;
 
+        case ENOTDIR:
         case ENOENT: /* No such file or directory */
             return LV_FS_RES_NOT_EX;
 

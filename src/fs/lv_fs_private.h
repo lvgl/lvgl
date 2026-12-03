@@ -45,6 +45,16 @@ void lv_fs_init(void);
  */
 void lv_fs_deinit(void);
 
+/**
+ * Get the buffer address and size from the part of a buffer path after the driver letter and ':'
+ * (what `lv_fs_make_path_from_buffer` writes there), e.g. what the memfs `open_cb` receives.
+ * @param str       "<address>-<size>", optionally followed by ".<ext>"
+ * @param buffer    set to the address, NULL on failure
+ * @param size      set to the size, 0 on failure
+ * @return          LV_RESULT_OK, or LV_RESULT_INVALID if there is no "-<size>" part
+ */
+lv_result_t lv_fs_parse_buffer_path(const char * str, void ** buffer, uint32_t * size);
+
 /**********************
  *      MACROS
  **********************/

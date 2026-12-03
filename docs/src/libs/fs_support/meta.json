@@ -5,6 +5,7 @@
     "arduino_esp_littlefs",
     "arduino_sd",
     "frogfs",
-    "lfs"
+    "lfs",
+    "memfs"
   ]
 }

@@ -1,40 +1,5 @@
 /**
  * @file lv_fs_memfs.c
- *
- * File System Interface driver for memory-mapped files
- *
- * This driver allows using a memory area as a file that can be read by normal file operations. It can
- * be used, e.g., to store font files in slow flash memory, and load them into RAM on demand.
- *
- * You can enable it in lv_conf.h:
- *
- * #define LV_USE_FS_MEMFS 1
- *
- * The actual implementation uses the built-in cache mechanism of the file system interface.
- *
- * Since this is not an actual file system, file write and directories are not supported.
- *
- * The default drive letter is 'M', but this can be changed in lv_conf.h:
- *
- * #define LV_FS_MEMFS_LETTER 'M'
- *
- * To use it seamlessly with the file system interface a new extended path object has been introduced:
- *
- * lv_fs_path_ex_t mempath;
- *
- * This structure can be initialized with the helper function:
- *
- * lv_fs_make_path_ex(&mempath, (const uint8_t *) & my_mem_buffer, sizeof(my_mem_buffer));
- *
- * Then the "file" can be opened with:
- *
- * lv_fs_file_t file;
- * lv_fs_res_t res = lv_fs_open(&file, (const char *) & mempath, LV_FS_MODE_RD);
- *
- * The path object can be used at any place where a file path is required, e.g.:
- *
- * lv_font_t* my_font = lv_binfont_create((const char *) & mempath);
- *
  */
 
 /*********************
@@ -55,6 +20,12 @@
  *      TYPEDEFS
  **********************/
 
+typedef struct {
+    const uint8_t * buf;
+    uint32_t size;
+    uint32_t pos;
+} memfs_file_t;
+
 /**********************
 *  STATIC PROTOTYPES
 **********************/
@@ -64,6 +35,7 @@ static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
 static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence);
 static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p);
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr);
 
 /**********************
  *  STATIC VARIABLES
@@ -92,7 +64,7 @@ void lv_fs_memfs_init(void)
 
     /*Set up fields...*/
     fs_drv.letter = LV_FS_MEMFS_LETTER;
-    fs_drv.cache_size = LV_FS_CACHE_FROM_BUFFER;
+    fs_drv.cache_size = 0;
 
     fs_drv.open_cb = fs_open;
     fs_drv.close_cb = fs_close;
@@ -100,6 +72,7 @@ void lv_fs_memfs_init(void)
     fs_drv.write_cb = NULL;
     fs_drv.seek_cb = fs_seek;
     fs_drv.tell_cb = fs_tell;
+    fs_drv.map_cb = fs_map;
 
     fs_drv.dir_close_cb = NULL;
     fs_drv.dir_open_cb = NULL;
@@ -130,7 +103,18 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
         return NULL;
     }
 
-    return (void *)path;
+    memfs_file_t * f = lv_malloc(sizeof(*f));
+    if(!f) {
+        return NULL;
+    }
+    void * buffer;
+    if(lv_fs_parse_buffer_path(path, &buffer, &f->size) != LV_RESULT_OK) {
+        lv_free(f);
+        return NULL;
+    }
+    f->pos = 0;
+    f->buf = buffer;
+    return (void *)f;
 }
 
 /**
@@ -143,7 +127,7 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p)
 {
     LV_UNUSED(drv);
-    LV_UNUSED(file_p);
+    lv_free(file_p);
     return LV_FS_RES_OK;
 }
 
@@ -159,47 +143,50 @@ static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p)
  */
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br)
 {
-    LV_ASSERT(br != NULL);
     LV_UNUSED(drv);
-    LV_UNUSED(file_p);
-    LV_UNUSED(buf);
-    LV_UNUSED(btr);
-    *br = 0;
+    LV_ASSERT(br != NULL);
+    LV_ASSERT(file_p != NULL);
+
+    memfs_file_t * f = (memfs_file_t *)file_p;
+    if(f->pos >= f->size) {
+        *br = 0;
+        return LV_FS_RES_OK;
+    }
+
+    uint32_t n = LV_MIN(btr, f->size - f->pos);
+    lv_memcpy(buf, f->buf + f->pos, n);
+    f->pos += n;
+    *br = n;
     return LV_FS_RES_OK;
 }
 
-/**
- * Set the read pointer.
- * @param drv       pointer to a driver where this function belongs
- * @param file_p    pointer to a FILE variable. (opened with fs_open )
- * @param pos       the new position of read pointer
- * @return LV_FS_RES_OK: no error, the file is read
- *         any error from lv_fs_res_t enum
- */
+static lv_fs_res_t fs_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(len);
+    LV_ASSERT(ptr != NULL);
+    LV_ASSERT(file_p != NULL);
+    memfs_file_t * f = (memfs_file_t *)file_p;
+    *ptr = f->buf + offset;
+    return LV_FS_RES_OK;
+}
+
 static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence)
 {
-    /* NOTE: this function is only called to determine the end of the buffer when LV_FS_SEEK_END was given to lv_fs_seek() */
     LV_ASSERT(file_p != NULL);
     LV_UNUSED(drv);
-    lv_fs_file_t * fp = (lv_fs_file_t *)file_p;
+    memfs_file_t * f = (memfs_file_t *)file_p;
     switch(whence) {
-        case LV_FS_SEEK_SET: {
-                fp->cache->file_position = pos;
-                break;
-            }
-        case LV_FS_SEEK_CUR: {
-                fp->cache->file_position += pos;
-                break;
-            }
-        case LV_FS_SEEK_END: {
-                fp->cache->file_position = fp->cache->end - pos;
-                break;
-            }
+        case LV_FS_SEEK_SET:
+            f->pos = pos;
+            break;
+        case LV_FS_SEEK_CUR:
+            f->pos += pos;
+            break;
+        case LV_FS_SEEK_END:
+            f->pos = f->size + pos;
+            break;
     }
-    if(fp->cache->file_position < fp->cache->start)
-        fp->cache->file_position = fp->cache->start;
-    else if(fp->cache->file_position > fp->cache->end)
-        fp->cache->file_position = fp->cache->end;
     return LV_FS_RES_OK;
 }
 
@@ -216,7 +203,8 @@ static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p)
     LV_ASSERT(file_p != NULL);
     LV_ASSERT(pos_p != NULL);
     LV_UNUSED(drv);
-    *pos_p = ((lv_fs_file_t *)file_p)->cache->file_position;
+    memfs_file_t * f = (memfs_file_t *)file_p;
+    *pos_p = f->pos;
     return LV_FS_RES_OK;
 }
 

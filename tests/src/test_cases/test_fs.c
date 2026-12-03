@@ -4,6 +4,7 @@
 
 #include "unity/unity.h"
 #include <string.h>
+#include <stdio.h>
 
 const char * read_exp =
     "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Etiam sed maximus orci. Morbi massa nisi, varius eu convallis ac, venenatis at metus. In in nibh id urna pretium feugiat vitae eu libero. Ut eget fringilla eros. Nunc ullamcorper lectus mauris, vel rhoncus velit volutpat et. Phasellus sed molestie massa. Maecenas quis dui sollicitudin, vulputate nunc ut, dictum quam. Nam a congue lorem. Nulla non facilisis sapien. Ut luctus nulla nibh, sed finibus urna porta non. Duis aliquet augue id urna euismod auctor. Integer pellentesque vulputate enim non mattis. Donec finibus mattis dolor, et feugiat nisi pharetra porta. Mauris ullamcorper cursus magna. Orci varius natoque penatibus et magnis dis parturient montes, nascetur ridiculus mus.";
@@ -11,6 +12,13 @@ const char * read_exp =
 static void read_range(lv_fs_file_t * f, uint32_t from, uint32_t to);
 
 static void read_random_drv(char drv_letter, uint32_t cache_size);
+
+static void map_cleanup(void);
+static void map_posix_cleanup(void);
+static void memfs_cleanup(void);
+
+#define STAT_DRV_LETTER 'K'
+#define STAT_EMPTY_FILE "fs_stat_empty.bin"
 
 void setUp(void)
 {
@@ -23,6 +31,11 @@ void setUp(void)
 void tearDown(void)
 {
     /* Function run after every test */
+    map_cleanup();
+    map_posix_cleanup();
+    memfs_cleanup();
+    lv_fs_remove_drive(STAT_DRV_LETTER);
+    remove(STAT_EMPTY_FILE);
 }
 #include <stdio.h>
 #include <errno.h>
@@ -410,7 +423,7 @@ void test_fs_path_get_size(void)
 
     /* Test with non-existent file */
     res = lv_fs_path_get_size("A:src/test_files/nonexistent.txt", &size);
-    TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, res);
+    TEST_ASSERT_EQUAL(LV_FS_RES_NOT_EX, res);
 
     /* Test with drive 'T' (has cache, but not ready) */
     lv_test_fs_set_ready(false);
@@ -822,6 +835,837 @@ void test_fs_memfs_trunc_rejected(void)
     lv_fs_close(&f);
 
     lv_free(data);
+}
+
+/* memfs files the tests open, closed in tearDown so a failing assert doesn't leak them */
+static lv_fs_file_t memfs_files[2];
+static bool memfs_files_open[2];
+static lv_fs_path_ex_t memfs_path;
+
+static void memfs_cleanup(void)
+{
+    for(size_t i = 0; i < 2; i++) {
+        if(memfs_files_open[i]) lv_fs_close(&memfs_files[i]);
+        memfs_files_open[i] = false;
+    }
+}
+
+/* Open `memfs_files[i]` over `buf`, with `ext` added to the path if not NULL */
+static lv_fs_file_t * memfs_open(size_t i, const void * buf, uint32_t size, const char * ext)
+{
+    lv_fs_make_path_from_buffer(&memfs_path, LV_FS_MEMFS_LETTER, buf, size, ext);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&memfs_files[i], (const char *)&memfs_path, LV_FS_MODE_RD));
+    memfs_files_open[i] = true;
+    return &memfs_files[i];
+}
+
+static void assert_read(lv_fs_file_t * f, uint32_t btr, const char * exp)
+{
+    char buf[16];
+    uint32_t br = UINT32_MAX;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_read(f, buf, btr, &br));
+    TEST_ASSERT_EQUAL_UINT32(lv_strlen(exp), br);
+    if(br) TEST_ASSERT_EQUAL_MEMORY(exp, buf, br);
+}
+
+static void assert_tell(lv_fs_file_t * f, uint32_t exp)
+{
+    uint32_t pos = UINT32_MAX;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(exp, pos);
+}
+
+static const char memfs_digits[10] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+
+void test_fs_memfs_seek_tell(void)
+{
+    lv_fs_file_t * f = memfs_open(0, memfs_digits, sizeof(memfs_digits), NULL);
+    assert_tell(f, 0);
+
+    /* Reads move the position */
+    assert_read(f, 3, "012");
+    assert_tell(f, 3);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 2, LV_FS_SEEK_CUR));
+    assert_tell(f, 5);
+    assert_read(f, 2, "56");
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 0, LV_FS_SEEK_END));
+    assert_tell(f, 10);
+    assert_read(f, 1, "");
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 1, LV_FS_SEEK_SET));
+    assert_read(f, 2, "12");
+}
+
+/* Each open has its own position */
+void test_fs_memfs_independent_handles(void)
+{
+    lv_fs_file_t * a = memfs_open(0, memfs_digits, sizeof(memfs_digits), NULL);
+    lv_fs_file_t * b = memfs_open(1, memfs_digits, sizeof(memfs_digits), NULL);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(a, 7, LV_FS_SEEK_SET));
+    assert_read(b, 2, "01");
+    assert_read(a, 2, "78");
+    assert_tell(b, 2);
+
+    /* Closing one leaves the other usable */
+    memfs_files_open[0] = false;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_close(a));
+    assert_read(b, 3, "234");
+}
+
+/* The extension is not part of the size */
+void test_fs_memfs_path_with_extension(void)
+{
+    lv_fs_file_t * f = memfs_open(0, memfs_digits, sizeof(memfs_digits), "bin");
+
+    uint32_t size = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_get_size(f, &size));
+    TEST_ASSERT_EQUAL_UINT32(10, size);
+    assert_read(f, 16, "0123456789");
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4, 2, &ptr));
+    TEST_ASSERT_EQUAL_PTR(memfs_digits + 4, ptr);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 2));
+}
+
+void test_fs_memfs_empty_buffer(void)
+{
+    lv_fs_file_t * f = memfs_open(0, memfs_digits, 0, NULL);
+
+    uint32_t size = UINT32_MAX;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_get_size(f, &size));
+    TEST_ASSERT_EQUAL_UINT32(0, size);
+    assert_read(f, 4, "");
+}
+
+/* lv_fs_get_buffer_from_path gives back what lv_fs_make_path_from_buffer was given */
+void test_fs_buffer_path_round_trip(void)
+{
+    const char * exts[] = {NULL, "bin"};
+    for(size_t i = 0; i < 2; i++) {
+        lv_fs_path_ex_t path;
+        lv_fs_make_path_from_buffer(&path, LV_FS_MEMFS_LETTER, memfs_digits, sizeof(memfs_digits), exts[i]);
+
+        void * buf = NULL;
+        uint32_t size = 0;
+        TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_fs_get_buffer_from_path(&path, &buf, &size));
+        TEST_ASSERT_EQUAL_PTR(memfs_digits, buf);
+        TEST_ASSERT_EQUAL_UINT32(sizeof(memfs_digits), size);
+    }
+
+    /* No "-size" part */
+    lv_fs_path_ex_t path;
+    lv_snprintf(path.path, sizeof(path.path), "%c:123", LV_FS_MEMFS_LETTER);
+    void * buf;
+    uint32_t size;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_fs_get_buffer_from_path(&path, &buf, &size));
+}
+
+/* What the map tests hold, released in tearDown so a failing assert doesn't leak it */
+static lv_fs_file_t map_file;
+static bool map_file_open;
+static uint8_t * map_buf;
+static lv_fs_drv_t map_drv;
+static bool map_drv_registered;
+
+static void map_cleanup(void)
+{
+    if(map_file_open) lv_fs_close(&map_file);
+    map_file_open = false;
+    if(map_buf) lv_free(map_buf);
+    map_buf = NULL;
+    if(map_drv_registered) lv_fs_remove_drive(map_drv.letter);
+    map_drv_registered = false;
+}
+
+static lv_fs_file_t * map_open(const char * path)
+{
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&map_file, path, LV_FS_MODE_RD));
+    map_file_open = true;
+    return &map_file;
+}
+
+static void map_close(void)
+{
+    map_file_open = false;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_close(&map_file));
+}
+
+/* Open a 10 byte memfs file over an exact-size heap buffer, so ASan catches a mapping past its end */
+static lv_fs_file_t * map_open_memfs_digits(void)
+{
+    map_buf = lv_malloc(10);
+    lv_memcpy(map_buf, "0123456789", 10);
+
+    lv_fs_path_ex_t path;
+    lv_fs_make_path_from_buffer(&path, LV_FS_MEMFS_LETTER, map_buf, 10, NULL);
+    return map_open((const char *)&path);
+}
+
+void test_fs_map_memfs(void)
+{
+    lv_fs_file_t * f = map_open_memfs_digits();
+
+    /* A buffer-backed file maps to the buffer itself: no copy */
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 3, 4, &ptr));
+    TEST_ASSERT_EQUAL_PTR(map_buf + 3, ptr);
+    TEST_ASSERT_EQUAL_MEMORY("3456", ptr, 4);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4));
+
+    /* The whole file and its last byte */
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 0, 10, &ptr));
+    TEST_ASSERT_EQUAL_MEMORY("0123456789", ptr, 10);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 10));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 9, 1, &ptr));
+    TEST_ASSERT_EQUAL_MEMORY("9", ptr, 1);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 1));
+
+    map_close();
+}
+
+void test_fs_map_keeps_position(void)
+{
+    lv_fs_file_t * f = map_open_memfs_digits();
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 2, LV_FS_SEEK_SET));
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 5, 5, &ptr));
+
+    uint32_t pos = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(2, pos);
+
+    /* Reads go on from the position, the mapping stays valid meanwhile */
+    char buf[3];
+    uint32_t br = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_read(f, buf, 3, &br));
+    TEST_ASSERT_EQUAL_UINT32(3, br);
+    TEST_ASSERT_EQUAL_MEMORY("234", buf, 3);
+    TEST_ASSERT_EQUAL_MEMORY("56789", ptr, 5);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 5));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(5, pos);
+
+    map_close();
+}
+
+void test_fs_map_overlapping(void)
+{
+    lv_fs_file_t * f = map_open_memfs_digits();
+
+    /* Several mappings of one file live at the same time */
+    const void * a = NULL;
+    const void * b = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 0, 6, &a));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4, 6, &b));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, a, 6));
+    TEST_ASSERT_EQUAL_MEMORY("456789", b, 6);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, b, 6));
+
+    map_close();
+}
+
+void test_fs_map_out_of_range(void)
+{
+    lv_fs_file_t * f = map_open_memfs_digits();
+
+    /* Rejected ranges leave the pointer alone */
+    const void * sentinel = f;
+    const void * ptr = sentinel;
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 0, 11, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 9, 2, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 10, 1, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, UINT32_MAX, 1, &ptr));
+    /* offset + len wraps around to a small number */
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 5, UINT32_MAX - 1, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, UINT32_MAX, 2, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_not_implemented(void)
+{
+    /* Drives without map support say so and leave the pointer alone; the file stays readable */
+    const char * paths[] = {"A:src/test_files/readtest.txt", "T:src/test_files/readtest.txt"};
+    for(size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        lv_fs_file_t * f = map_open(paths[i]);
+
+        const void * sentinel = f;
+        const void * ptr = sentinel;
+        TEST_ASSERT_EQUAL(LV_FS_RES_NOT_IMP, lv_fs_map(f, 0, 5, &ptr));
+        TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+        char buf[5];
+        uint32_t br = 0;
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_read(f, buf, 5, &br));
+        TEST_ASSERT_EQUAL_UINT32(5, br);
+        TEST_ASSERT_EQUAL_MEMORY(read_exp, buf, 5);
+
+        map_close();
+    }
+}
+
+/* A drive whose file is a static buffer, recording what reaches its map callbacks */
+static const uint8_t map_drv_data[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'};
+static uint32_t map_drv_pos;
+static struct {
+    uint32_t map_calls;
+    uint32_t unmap_calls;
+    void * file_p;
+    uint32_t offset;
+    uint32_t len;
+    const void * ptr;
+    lv_fs_res_t map_res;
+} map_drv_rec;
+
+static void * map_drv_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(path);
+    LV_UNUSED(mode);
+    map_drv_pos = 0;
+    return &map_drv_pos;
+}
+
+static lv_fs_res_t map_drv_close(lv_fs_drv_t * drv, void * file_p)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(file_p);
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t map_drv_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br)
+{
+    LV_UNUSED(drv);
+    uint32_t * pos = file_p;
+    uint32_t n = LV_MIN(btr, sizeof(map_drv_data) - *pos);
+    lv_memcpy(buf, map_drv_data + *pos, n);
+    *pos += n;
+    if(br) *br = n;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t map_drv_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence)
+{
+    LV_UNUSED(drv);
+    uint32_t * cur = file_p;
+    if(whence == LV_FS_SEEK_SET) *cur = pos;
+    else if(whence == LV_FS_SEEK_CUR) *cur += pos;
+    else *cur = sizeof(map_drv_data) + pos;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t map_drv_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p)
+{
+    LV_UNUSED(drv);
+    *pos_p = *(uint32_t *)file_p;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t map_drv_map(lv_fs_drv_t * drv, void * file_p, uint32_t offset, uint32_t len, const void ** ptr)
+{
+    LV_UNUSED(drv);
+    map_drv_rec.map_calls++;
+    map_drv_rec.file_p = file_p;
+    map_drv_rec.offset = offset;
+    map_drv_rec.len = len;
+    if(map_drv_rec.map_res != LV_FS_RES_OK) return map_drv_rec.map_res;
+    *ptr = map_drv_data + offset;
+    return LV_FS_RES_OK;
+}
+
+static lv_fs_res_t map_drv_unmap(lv_fs_drv_t * drv, void * file_p, const void * ptr, uint32_t len)
+{
+    LV_UNUSED(drv);
+    map_drv_rec.unmap_calls++;
+    map_drv_rec.file_p = file_p;
+    map_drv_rec.ptr = ptr;
+    map_drv_rec.len = len;
+    return LV_FS_RES_OK;
+}
+
+static void map_drv_register(void)
+{
+    lv_fs_drv_init(&map_drv);
+    map_drv.letter = 'R';
+    map_drv.open_cb = map_drv_open;
+    map_drv.close_cb = map_drv_close;
+    map_drv.read_cb = map_drv_read;
+    map_drv.seek_cb = map_drv_seek;
+    map_drv.tell_cb = map_drv_tell;
+    map_drv.map_cb = map_drv_map;
+    map_drv.unmap_cb = map_drv_unmap;
+    lv_fs_drv_register(&map_drv);
+    map_drv_registered = true;
+    lv_memzero(&map_drv_rec, sizeof(map_drv_rec));
+}
+
+void test_fs_map_driver_callbacks(void)
+{
+    map_drv_register();
+    lv_fs_file_t * f = map_open("R:file");
+
+    /* map and unmap reach the driver with its own file handle */
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 3, 5, &ptr));
+    TEST_ASSERT_EQUAL_UINT32(1, map_drv_rec.map_calls);
+    TEST_ASSERT_EQUAL_PTR(&map_drv_pos, map_drv_rec.file_p);
+    TEST_ASSERT_EQUAL_UINT32(3, map_drv_rec.offset);
+    TEST_ASSERT_EQUAL_UINT32(5, map_drv_rec.len);
+    TEST_ASSERT_EQUAL_PTR(map_drv_data + 3, ptr);
+
+    map_drv_rec.file_p = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 5));
+    TEST_ASSERT_EQUAL_UINT32(1, map_drv_rec.unmap_calls);
+    TEST_ASSERT_EQUAL_PTR(&map_drv_pos, map_drv_rec.file_p);
+    TEST_ASSERT_EQUAL_PTR(map_drv_data + 3, map_drv_rec.ptr);
+    TEST_ASSERT_EQUAL_UINT32(5, map_drv_rec.len);
+
+    /* A driver error comes back as is, the pointer is left alone */
+    map_drv_rec.map_res = LV_FS_RES_HW_ERR;
+    const void * sentinel = f;
+    ptr = sentinel;
+    TEST_ASSERT_EQUAL(LV_FS_RES_HW_ERR, lv_fs_map(f, 0, 4, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_driver_without_unmap(void)
+{
+    /* unmap_cb is optional: unmapping a mapping of such a drive succeeds */
+    map_drv_register();
+    map_drv.unmap_cb = NULL;
+    lv_fs_file_t * f = map_open("R:file");
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 0, 16, &ptr));
+    TEST_ASSERT_EQUAL_MEMORY(map_drv_data, ptr, 16);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 16));
+
+    map_close();
+}
+
+void test_fs_unmap_null_is_noop(void)
+{
+    /* Like free(NULL): after unmapping, the caller sets its pointer to NULL and can then
+     * unmap it again from another cleanup path without effect */
+    lv_fs_file_t * f = map_open_memfs_digits();
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 2, 4, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4));
+    ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4));
+    map_close();
+    map_cleanup();
+
+    /* The driver only sees the real unmap */
+    map_drv_register();
+    f = map_open("R:file");
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 2, 4, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4));
+    ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4));
+    TEST_ASSERT_EQUAL_UINT32(1, map_drv_rec.unmap_calls);
+    map_close();
+}
+
+#if LV_USE_FS_POSIX
+
+/* Over 64 KiB and not a page multiple: ranges cross 4, 16 and 64 KiB boundaries */
+#define MAP_POSIX_FILE "fs_map_posix.bin"
+#define MAP_POSIX_SIZE (70 * 1024 + 123)
+
+static bool map_posix_created;
+
+/* Differs at any distance a page or allocation-granularity mistake would shift a read by */
+static uint8_t map_posix_byte(uint32_t i)
+{
+    return (uint8_t)(i * 7 + (i >> 8) * 13 + (i >> 16) * 101);
+}
+
+static void map_posix_cleanup(void)
+{
+    if(map_posix_created) remove(MAP_POSIX_FILE);
+    map_posix_created = false;
+}
+
+/* Written with plain stdio, so the expected bytes don't go through the drive under test */
+static lv_fs_file_t * map_posix_open(lv_fs_mode_t mode)
+{
+    FILE * fp = fopen(MAP_POSIX_FILE, "wb");
+    TEST_ASSERT_NOT_NULL(fp);
+    map_posix_created = true;
+    for(uint32_t i = 0; i < MAP_POSIX_SIZE; i++) fputc(map_posix_byte(i), fp);
+    TEST_ASSERT_EQUAL(0, fclose(fp));
+
+    char path[64];
+    lv_snprintf(path, sizeof(path), "%c:%s", LV_FS_POSIX_LETTER, MAP_POSIX_FILE);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&map_file, path, mode));
+    map_file_open = true;
+    return &map_file;
+}
+
+static void map_posix_assert_bytes(const void * ptr, uint32_t offset, uint32_t len)
+{
+    const uint8_t * p = ptr;
+    for(uint32_t i = 0; i < len; i++) {
+        if(p[i] != map_posix_byte(offset + i)) {
+            char msg[64];
+            lv_snprintf(msg, sizeof(msg), "wrong byte at file offset %u", (unsigned)(offset + i));
+            TEST_FAIL_MESSAGE(msg);
+        }
+    }
+}
+
+/* Map, check and unmap one range */
+static void map_posix_check_range(lv_fs_file_t * f, uint32_t offset, uint32_t len)
+{
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, offset, len, &ptr));
+    TEST_ASSERT_NOT_NULL(ptr);
+    map_posix_assert_bytes(ptr, offset, len);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, len));
+}
+
+void test_fs_map_posix_whole_file(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+    map_posix_check_range(f, 0, MAP_POSIX_SIZE);
+    map_close();
+}
+
+void test_fs_map_posix_unaligned(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    /* Short ranges starting on both sides of page and granularity boundaries, crossing them */
+    static const uint32_t offsets[] = {1, 12, 4093, 4095, 4096, 4097, 16381, 16385, 65533, 65536, 65537};
+    for(size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); i++) {
+        map_posix_check_range(f, offsets[i], 4);
+    }
+
+    /* Ranges over several pages, from an unaligned start */
+    map_posix_check_range(f, 12, 8000);
+    map_posix_check_range(f, 4095, 4098);
+    map_posix_check_range(f, 1, MAP_POSIX_SIZE - 1);
+
+    /* Up to the last byte, in the last partial page */
+    map_posix_check_range(f, MAP_POSIX_SIZE - 5, 5);
+    map_posix_check_range(f, MAP_POSIX_SIZE - 1, 1);
+    map_posix_check_range(f, 65537, MAP_POSIX_SIZE - 65537);
+
+    map_close();
+}
+
+void test_fs_map_posix_several_mappings(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    /* Unmapping one mapping leaves the others valid, even of the same range */
+    const void * a = NULL;
+    const void * b = NULL;
+    const void * c = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4097, 100, &a));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 12, 8000, &b));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4097, 100, &c));
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, a, 100));
+    map_posix_assert_bytes(b, 12, 8000);
+    map_posix_assert_bytes(c, 4097, 100);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, b, 8000));
+    map_posix_assert_bytes(c, 4097, 100);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, c, 100));
+
+    map_close();
+}
+
+#ifdef __linux__
+/* Whether the process still has a mapping of the test file */
+static bool map_posix_in_proc_maps(void)
+{
+    FILE * fp = fopen("/proc/self/maps", "r");
+    TEST_ASSERT_NOT_NULL(fp);
+    char line[512];
+    bool found = false;
+    while(!found && fgets(line, sizeof(line), fp)) found = strstr(line, MAP_POSIX_FILE) != NULL;
+    fclose(fp);
+    return found;
+}
+
+void test_fs_map_posix_unmap_releases(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4095, 4098, &ptr));
+    TEST_ASSERT_TRUE(map_posix_in_proc_maps());
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 4098));
+
+    /* Checked before close: every page of every mapping is gone after its unmap */
+    for(uint32_t i = 0; i < 200; i++) {
+        uint32_t offset = (i * 4093) % (MAP_POSIX_SIZE - 9000);
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, offset, 8193, &ptr));
+        TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 8193));
+    }
+    TEST_ASSERT_FALSE(map_posix_in_proc_maps());
+
+    map_close();
+}
+#endif
+
+void test_fs_map_posix_keeps_position(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 5000, LV_FS_SEEK_SET));
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4095, 10, &ptr));
+    uint32_t pos = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(5000, pos);
+
+    uint8_t buf[4];
+    uint32_t br = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_read(f, buf, 4, &br));
+    TEST_ASSERT_EQUAL_UINT32(4, br);
+    map_posix_assert_bytes(buf, 5000, 4);
+    map_posix_assert_bytes(ptr, 4095, 10);
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 10));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_tell(f, &pos));
+    TEST_ASSERT_EQUAL_UINT32(5004, pos);
+
+    map_close();
+}
+
+void test_fs_map_posix_out_of_range(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_RD);
+
+    const void * sentinel = f;
+    const void * ptr = sentinel;
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, MAP_POSIX_SIZE - 1, 2, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, MAP_POSIX_SIZE, 1, &ptr));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_map(f, 0, MAP_POSIX_SIZE + 1, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_posix_write_only(void)
+{
+    /* A file that can't be read can't be mapped either: an error, the pointer left alone */
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_WR);
+
+    const void * sentinel = f;
+    const void * ptr = sentinel;
+    TEST_ASSERT_NOT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 12, 100, &ptr));
+    TEST_ASSERT_EQUAL_PTR(sentinel, ptr);
+
+    map_close();
+}
+
+void test_fs_map_posix_sees_writes(void)
+{
+    lv_fs_file_t * f = map_posix_open(LV_FS_MODE_WR | LV_FS_MODE_RD);
+
+    /* Bytes written through the same handle before mapping, across a page boundary */
+    uint32_t bw = 0;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_seek(f, 4094, LV_FS_SEEK_SET));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_write(f, "LVGL", 4, &bw));
+    TEST_ASSERT_EQUAL_UINT32(4, bw);
+
+    const void * ptr = NULL;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_map(f, 4092, 8, &ptr));
+    const uint8_t * p = ptr;
+    map_posix_assert_bytes(p, 4092, 2);
+    TEST_ASSERT_EQUAL_MEMORY("LVGL", p + 2, 4);
+    map_posix_assert_bytes(p + 6, 4098, 2);
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_unmap(f, ptr, 8));
+
+    map_close();
+}
+
+#else
+
+static void map_posix_cleanup(void)
+{
+}
+
+#endif /*LV_USE_FS_POSIX*/
+
+void test_fs_memfs_invalid_path(void)
+{
+    /* No "-size" part, so the buffer can't be read from the path */
+    lv_fs_path_ex_t path;
+    lv_snprintf(path.path, sizeof(path.path), "%c:123", LV_FS_MEMFS_LETTER);
+
+    /* Fails without leaking (checked by ASan) and leaves nothing to close, whatever `f` held */
+    lv_fs_file_t f;
+    lv_memset(&f, 0xAB, sizeof(f));
+    TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, lv_fs_open(&f, (const char *)&path, LV_FS_MODE_RD));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&f));
+}
+
+/*Drive 'K' for lv_fs_stat: `stat_cb` answers with `stat_answer`/`stat_res`, opening anything fails
+ *and is counted, so a test can check that the answer came from `stat_cb` alone*/
+static lv_fs_drv_t stat_drv;
+static uint32_t stat_calls;
+static uint32_t open_calls;
+static char stat_path[64];
+static lv_fs_stat_t stat_answer;
+static lv_fs_res_t stat_res;
+
+static lv_fs_res_t fake_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    stat_calls++;
+    lv_strlcpy(stat_path, path, sizeof(stat_path));
+    if(stat_res == LV_FS_RES_OK) *st = stat_answer;
+    return stat_res;
+}
+
+static void * fake_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(path);
+    LV_UNUSED(mode);
+    open_calls++;
+    return NULL;
+}
+
+static void * fake_dir_open(lv_fs_drv_t * drv, const char * path)
+{
+    LV_UNUSED(drv);
+    LV_UNUSED(path);
+    open_calls++;
+    return NULL;
+}
+
+static void stat_drv_register(void)
+{
+    stat_calls = 0;
+    open_calls = 0;
+    stat_res = LV_FS_RES_OK;
+
+    lv_fs_drv_init(&stat_drv);
+    stat_drv.letter = STAT_DRV_LETTER;
+    stat_drv.stat_cb = fake_stat;
+    stat_drv.open_cb = fake_open;
+    stat_drv.dir_open_cb = fake_dir_open;
+    lv_fs_drv_register(&stat_drv);
+}
+
+/*Check a stat result; `st` is poisoned first so fields lv_fs_stat didn't write show up*/
+static void assert_stat(const char * path, bool is_dir, uint32_t size)
+{
+    lv_fs_stat_t st;
+    lv_memset(&st, 0xAB, sizeof(st));
+    TEST_ASSERT_EQUAL_MESSAGE(LV_FS_RES_OK, lv_fs_stat(path, &st), path);
+    TEST_ASSERT_EQUAL_MESSAGE(is_dir, st.is_dir, path);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(size, st.size, path);
+}
+
+static void assert_stat_res(const char * path, lv_fs_res_t res)
+{
+    lv_fs_stat_t st;
+    TEST_ASSERT_EQUAL_MESSAGE(res, lv_fs_stat(path, &st), path);
+}
+
+/*A: stdio, B: posix, T: no stat_cb, so the fallback (over stdio)*/
+void test_fs_stat_real_drivers(void)
+{
+    FILE * f = fopen(STAT_EMPTY_FILE, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    fclose(f);
+
+    const char letters[] = {'A', 'B', 'T'};
+    for(size_t i = 0; i < sizeof(letters); i++) {
+        char path[64];
+        lv_snprintf(path, sizeof(path), "%c:src/test_files/readtest.txt", letters[i]);
+        assert_stat(path, false, 745);
+        lv_snprintf(path, sizeof(path), "%c:" STAT_EMPTY_FILE, letters[i]);
+        assert_stat(path, false, 0);
+        lv_snprintf(path, sizeof(path), "%c:src/test_files", letters[i]);
+        assert_stat(path, true, 0);
+        lv_snprintf(path, sizeof(path), "%c:src/test_files/nonexistent.txt", letters[i]);
+        assert_stat_res(path, LV_FS_RES_NOT_EX);
+        lv_snprintf(path, sizeof(path), "%c:src/nonexistent_dir/", letters[i]);
+        assert_stat_res(path, LV_FS_RES_NOT_EX);
+    }
+}
+
+/*memfs has no directory callbacks: the fallback still finds files*/
+void test_fs_stat_memfs(void)
+{
+    static const uint8_t data[10];
+    lv_fs_path_ex_t path;
+    lv_fs_make_path_from_buffer(&path, LV_FS_MEMFS_LETTER, data, sizeof(data), NULL);
+    lv_fs_stat_t st;
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_stat((const char *)&path, &st));
+    TEST_ASSERT_FALSE(st.is_dir);
+    TEST_ASSERT_EQUAL_UINT32(sizeof(data), st.size);
+}
+
+void test_fs_stat_errors(void)
+{
+    assert_stat_res("Z:src/test_files/readtest.txt", LV_FS_RES_NOT_EX);
+
+    lv_test_fs_set_ready(false);
+    assert_stat_res("T:src/test_files/readtest.txt", LV_FS_RES_HW_ERR);
+
+    /*No stat_cb and nothing to open with*/
+    stat_drv_register();
+    stat_drv.stat_cb = NULL;
+    stat_drv.open_cb = NULL;
+    stat_drv.dir_open_cb = NULL;
+    assert_stat_res("K:file.bin", LV_FS_RES_NOT_IMP);
+}
+
+/*With stat_cb, it alone answers, also with an error*/
+void test_fs_stat_uses_stat_cb(void)
+{
+    stat_drv_register();
+
+    stat_answer = (lv_fs_stat_t) {
+        .size = 1234, .is_dir = false
+    };
+    assert_stat("K:some/where.bin", false, 1234);
+    TEST_ASSERT_EQUAL_STRING("some/where.bin", stat_path); /*Without the drive letter*/
+
+    stat_answer = (lv_fs_stat_t) {
+        .size = 0, .is_dir = true
+    };
+    assert_stat("K:some", true, 0);
+
+    stat_res = LV_FS_RES_HW_ERR;
+    assert_stat_res("K:some", LV_FS_RES_HW_ERR);
+
+    TEST_ASSERT_EQUAL_UINT32(3, stat_calls);
+    TEST_ASSERT_EQUAL_UINT32(0, open_calls);
+}
+
+void test_fs_path_get_size_uses_stat_cb(void)
+{
+    uint32_t size = 0;
+    stat_drv_register();
+    stat_answer = (lv_fs_stat_t) {
+        .size = 99, .is_dir = false
+    };
+
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_path_get_size("K:file.bin", &size));
+    TEST_ASSERT_EQUAL_UINT32(99, size);
+    TEST_ASSERT_EQUAL_UINT32(0, open_calls);
 }
 
 #endif

@@ -93,6 +93,7 @@ drv.letter = 'S';                         /* An uppercase letter to identify the
 drv.cache_size = my_cache_size;           /* Cache size for reading in bytes. 0 to not cache. */
 
 drv.ready_cb = my_ready_cb;               /* Callback to tell if the drive is ready to use */
+drv.stat_cb = my_stat_cb;                 /* Callback to get the size and type of a file or directory */
 drv.open_cb = my_open_cb;                 /* Callback to open a file */
 drv.close_cb = my_close_cb;               /* Callback to close a file */
 drv.read_cb = my_read_cb;                 /* Callback to read a file */
@@ -145,6 +146,10 @@ lv_fs_res_t (*write_cb)(lv_fs_drv_t * drv, void * file_p, const void * buf, uint
 For `file_p`, LVGL passes the return value of `open_cb`, `buf` is
 the data to write, `btw` is the number of "bytes to write", `bw` is the number of
 "bytes written" (written to during the function call).
+
+`stat_cb` fills an <ApiLink name="lv_fs_stat_t" /> for `path` (after the drive letter, as in
+`open_cb`) without opening it, and returns <ApiLink name="LV_FS_RES_NOT_EX" /> if nothing is there.
+Without it, <ApiLink name="lv_fs_stat" /> still works by opening the file or directory, only more slowly.
 
 For a list of prototypes for these callbacks see
 [lv_fs_template.c](https://github.com/lvgl/lvgl/blob/master/examples/porting/lv_port_fs_template.c).
@@ -238,6 +243,15 @@ tail behind.
 res = lv_fs_open(&f, "S:folder/file.txt", LV_FS_MODE_WR | LV_FS_MODE_TRUNC);
 ```
 
+To check whether a file or directory exists, and get its size and type, without opening it:
+
+```c
+lv_fs_stat_t st;
+res = lv_fs_stat("S:folder/file.txt", &st);
+if(res == LV_FS_RES_NOT_EX) my_missing_file_handling();
+else if(res == LV_FS_RES_OK && !st.is_dir) printf("%u bytes\n", (unsigned)st.size);
+```
+
 This example shows how to read a directory's content. It's up to the
 driver how to mark directories in the result but it can be a good
 practice to insert a `'/'` in front of each directory name.
@@ -266,6 +280,33 @@ while(1) {
 
 lv_fs_dir_close(&dir);
 ```
+
+## Mapping Files
+
+<ApiLink name="lv_fs_map" /> gives a read-only pointer to a range of an open file instead of
+copying it into a buffer. Drives that can't do this return <ApiLink name="LV_FS_RES_NOT_IMP" />;
+read the range with <ApiLink name="lv_fs_read" /> instead.
+
+```c
+const void * data;
+res = lv_fs_map(&f, offset, len, &data);
+if(res == LV_FS_RES_OK) {
+    use_data(data, len);
+    lv_fs_unmap(&f, data, len);
+}
+else if(res == LV_FS_RES_NOT_IMP) {
+    /*Fall back to lv_fs_read()*/
+}
+else {
+    my_error_handling();
+}
+```
+
+- The pointer stays valid until <ApiLink name="lv_fs_unmap" /> is called with it. Unmap every
+  mapping before closing the file.
+- A file can have several mappings at once. Mapping doesn't move the file position.
+- The range must lie within the file and `len` must not be 0.
+- Don't write to or truncate a file while it has mappings.
 
 ## Use Drives for Images
 
