@@ -75,6 +75,52 @@ bool lv_fs_is_ready(char letter)
     return drv->ready_cb(drv);
 }
 
+lv_fs_res_t lv_fs_stat(const char * path, lv_fs_stat_t * stat)
+{
+    LV_CHECK_ARG(path != NULL, return LV_FS_RES_INV_PARAM);
+    LV_CHECK_ARG(stat != NULL, return LV_FS_RES_INV_PARAM);
+
+    resolved_path_t resolved_path = lv_fs_resolve_path(path);
+    lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
+    if(drv == NULL) {
+        LV_LOG_WARN("Can't stat file (%s): unknown driver letter", path);
+        return LV_FS_RES_NOT_EX;
+    }
+    if(drv->ready_cb && !drv->ready_cb(drv)) {
+        LV_LOG_WARN("Can't stat file (%s): driver not ready", path);
+        return LV_FS_RES_HW_ERR;
+    }
+
+    /* driver already implements stat so we rely on it*/
+    if(drv->stat_cb) {
+        return drv->stat_cb(drv, resolved_path.real_path, stat);
+    }
+
+    if(drv->dir_open_cb == NULL && drv->open_cb == NULL) {
+        return LV_FS_RES_NOT_IMP;
+    }
+
+    /*Else fallback to trying to open the directory/file*/
+    lv_fs_dir_t dir;
+    lv_fs_res_t res = fs_dir_open(&dir, path);
+    if(res == LV_FS_RES_OK) {
+        stat->is_dir = true;
+        stat->size = 0;
+        lv_fs_dir_close(&dir);
+        return res;
+    }
+
+    lv_fs_file_t file;
+    res = fs_open(&file, path, LV_FS_MODE_RD);
+    if(res == LV_FS_RES_OK) {
+        stat->is_dir = false;
+        res = lv_fs_get_size(&file, &stat->size);
+        lv_fs_close(&file);
+        return res;
+    }
+    return res == LV_FS_RES_UNKNOWN ? LV_FS_RES_NOT_EX : res;
+}
+
 lv_fs_res_t lv_fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mode)
 {
     LV_CHECK_ARG(file_p != NULL, return LV_FS_RES_INV_PARAM);
@@ -336,24 +382,12 @@ lv_fs_res_t lv_fs_path_get_size(const char * path, uint32_t * size_res)
     LV_CHECK_ARG(path != NULL, return LV_FS_RES_INV_PARAM);
     LV_CHECK_ARG(size_res != NULL, return LV_FS_RES_INV_PARAM);
 
-    lv_fs_file_t file;
-    lv_fs_res_t ret = lv_fs_open(&file, path, LV_FS_MODE_RD);
-    if(ret != LV_FS_RES_OK) {
-        return ret;
+    lv_fs_stat_t st;
+    lv_fs_res_t res = lv_fs_stat(path, &st);
+    if(res == LV_FS_RES_OK) {
+        *size_res = st.size;
     }
-
-    ret = lv_fs_seek(&file, 0, LV_FS_SEEK_END);
-
-    if(ret == LV_FS_RES_OK) {
-        ret = lv_fs_tell(&file, size_res);
-    }
-
-    lv_fs_res_t close_res = lv_fs_close(&file);
-    if(ret == LV_FS_RES_OK) {
-        ret = close_res;
-    }
-
-    return ret;
+    return res;
 }
 
 lv_fs_res_t lv_fs_load_to_buf(void * buf, uint32_t buf_size, const char * path)
