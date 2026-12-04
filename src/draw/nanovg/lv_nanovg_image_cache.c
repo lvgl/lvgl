@@ -163,22 +163,18 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
         return image_handle;
     }
 
-    lv_cache_entry_t * cache_node_entry = lv_cache_acquire(u->image_cache, &item, NULL);
-    if(cache_node_entry == NULL) {
-        /* check if the cache is full */
-        size_t free_size = lv_cache_get_free_size(u->image_cache, NULL);
-        if(free_size == 0) {
-            LV_LOG_INFO("image cache is full, release all pending cache entries");
-            lv_nanovg_end_frame(u);
-        }
-
+    lv_cache_entry_t * cache_node_entry = lv_cache_acquire_or_create(u->image_cache, &item, NULL);
+    if(cache_node_entry == NULL && lv_cache_get_free_size(u->image_cache, NULL) == 0) {
+        LV_LOG_INFO("image cache is full, release all pending cache entries");
+        lv_nanovg_end_frame(u);
         cache_node_entry = lv_cache_acquire_or_create(u->image_cache, &item, NULL);
-        if(cache_node_entry == NULL) {
-            LV_LOG_ERROR("image cache creating failed");
-            lv_image_decoder_close(&decoder_dsc);
-            LV_PROFILER_DRAW_END;
-            return -1;
-        }
+    }
+
+    if(cache_node_entry == NULL) {
+        LV_LOG_ERROR("image cache creating failed");
+        lv_image_decoder_close(&decoder_dsc);
+        LV_PROFILER_DRAW_END;
+        return -1;
     }
 
     lv_image_decoder_close(&decoder_dsc);
