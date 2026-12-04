@@ -399,6 +399,13 @@ void test_draw_buf_map_area(void)
     lv_draw_buf_unmap(&mapping);
 }
 
+void test_draw_buf_get_header(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(16, 8, LV_COLOR_FORMAT_ARGB8888);
+
+    TEST_ASSERT_EQUAL_PTR(&buf->header, lv_draw_buf_get_header(buf));
+}
+
 /*The pixels of an indexed buffer start after its palette*/
 void test_draw_buf_map_skips_the_palette(void)
 {

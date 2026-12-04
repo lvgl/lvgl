@@ -379,6 +379,13 @@ lv_result_t lv_draw_buf_premultiply(lv_draw_buf_t * draw_buf);
 
 
 /**
+ * Get the header of a draw buffer: size, color format, stride and flags
+ * @param draw_buf  pointer to a draw buffer
+ * @return          the header, NULL if `draw_buf` is NULL
+ */
+const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf);
+
+/**
  * Check if a draw buffer has a given flag.
  * @param draw_buf  pointer to a draw buffer
  * @param flag      the flag to check
