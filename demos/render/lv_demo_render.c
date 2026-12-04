@@ -794,10 +794,11 @@ static void canvas_draw_buf_reshape(lv_draw_buf_t * draw_buf)
 {
 #if LV_USE_DRAW_VG_LITE
     /* VG-Lite requires automatic stride calculation */
+    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
     lv_draw_buf_t * buf = lv_draw_buf_reshape(draw_buf,
-                                              draw_buf->header.cf,
-                                              draw_buf->header.w,
-                                              draw_buf->header.h,
+                                              header->cf,
+                                              header->w,
+                                              header->h,
                                               LV_STRIDE_AUTO);
     LV_ASSERT_MSG(buf == draw_buf, "Reshape failed");
 #else
