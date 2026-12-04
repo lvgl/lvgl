@@ -309,7 +309,7 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
     }
 
     if(rotation == LV_ROTATION_0) {
-        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf);
+        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf, NULL);
         return ddata;
     }
 
@@ -319,7 +319,7 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
         LV_LOG_ERROR("DMABUF creation failed");
         return NULL;
     }
-    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL);
+    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL, NULL);
 
     return ddata;
 }

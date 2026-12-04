@@ -439,25 +439,18 @@ void lv_display_set_draw_buf_handlers(lv_display_t * disp, const lv_draw_buf_han
     if(disp->buf_3) disp->buf_3->handlers = handlers;
 }
 
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2)
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2, lv_draw_buf_t * buf3)
 {
     LV_CHECK_ARG(disp != NULL, return);
     LV_CHECK_ARG(buf1 != NULL, return);
+    LV_CHECK_ARG_MSG(buf2 != NULL || buf3 == NULL, return, "buf2 is required when buf3 is set");
 
     disp->buf_1 = buf1;
     disp->buf_2 = buf2;
+    disp->buf_3 = buf3;
     disp->buf_act = disp->buf_1;
 
     disp->stride_is_auto = 0;
-}
-
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3)
-{
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG_MSG(disp->buf_1 != NULL, return, "buf1 should already exist in order to provide a third buffer");
-    LV_CHECK_ARG_MSG(disp->buf_2 != NULL, return, "buf2 should already exist in order to provide a third buffer");
-
-    disp->buf_3 = buf3;
 }
 
 void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
@@ -505,7 +498,7 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
     if(buf2) {
         lv_draw_buf_init(&disp->_static_buf2, w, h, cf, stride, buf2, buf_size);
     }
-    lv_display_set_draw_buffers(disp, &disp->_static_buf1, buf2 ? &disp->_static_buf2 : NULL);
+    lv_display_set_draw_buffers(disp, &disp->_static_buf1, buf2 ? &disp->_static_buf2 : NULL, NULL);
     lv_display_set_render_mode(disp, render_mode);
     disp->stride_is_auto = is_auto_stride;
 }

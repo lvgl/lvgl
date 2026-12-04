@@ -160,7 +160,6 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
         }
 
         lv_draw_buf_init(&dsc->buf2, w, h, color_format, stride, dsc->mem2, data_size);
-        lv_display_set_draw_buffers(disp, &dsc->buf1, &dsc->buf2);
 
         bool triple_buffer = dsc->pinfo.yres_virtual >= (dsc->vinfo.yres * 3);
         if(triple_buffer) {
@@ -169,8 +168,8 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
             }
 
             lv_draw_buf_init(&dsc->buf3, w, h, color_format, stride, dsc->mem3, data_size);
-            lv_display_set_3rd_draw_buffer(disp, &dsc->buf3);
         }
+        lv_display_set_draw_buffers(disp, &dsc->buf1, &dsc->buf2, triple_buffer ? &dsc->buf3 : NULL);
     }
     else {
         dsc->mem_off_screen = malloc(data_size);
@@ -183,7 +182,7 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
 
         LV_LOG_USER("Use off-screen mode, memory: %p, size: %" LV_PRIu32, dsc->mem_off_screen, data_size);
         lv_draw_buf_init(&dsc->buf2, w, h, color_format, stride, dsc->mem_off_screen, data_size);
-        lv_display_set_draw_buffers(disp, &dsc->buf2, NULL);
+        lv_display_set_draw_buffers(disp, &dsc->buf2, NULL, NULL);
     }
 
     lv_display_set_color_format(disp, color_format);

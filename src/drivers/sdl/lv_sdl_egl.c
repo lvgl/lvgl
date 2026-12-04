@@ -97,7 +97,7 @@ static lv_result_t init_display(lv_display_t * display)
         draw_buf.handlers = lv_draw_nanovg_get_draw_buf_handlers();
 #endif
 
-        lv_display_set_draw_buffers(display, &draw_buf, NULL);
+        lv_display_set_draw_buffers(display, &draw_buf, NULL, NULL);
         lv_display_set_render_mode(display, LV_DISPLAY_RENDER_MODE_FULL);
     }
     else {

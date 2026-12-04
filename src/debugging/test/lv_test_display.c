@@ -58,7 +58,7 @@ lv_display_t * lv_test_display_create(int32_t hor_res, int32_t ver_res)
     lv_draw_buf_init(draw_buf, hor_res, ver_res, LV_COLOR_FORMAT_XRGB8888, LV_STRIDE_AUTO, lv_draw_buf_align(buf,
                                                                                                              LV_COLOR_FORMAT_XRGB8888), buf_size);
     draw_buf->unaligned_data = buf;
-    lv_display_set_draw_buffers(disp, draw_buf, NULL);
+    lv_display_set_draw_buffers(disp, draw_buf, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
 
     lv_display_set_flush_cb(disp, dummy_flush_cb);
@@ -91,7 +91,7 @@ static void buf_changed_event_cb(lv_event_t * e)
 
     lv_draw_buf_init(draw_buf, hor_res, ver_res, cf, LV_STRIDE_AUTO, lv_draw_buf_align(buf, cf), buf_size);
     draw_buf->unaligned_data = buf;
-    lv_display_set_draw_buffers(disp, draw_buf, NULL);
+    lv_display_set_draw_buffers(disp, draw_buf, NULL, NULL);
 }
 
 static void delete_event_cb(lv_event_t * e)
