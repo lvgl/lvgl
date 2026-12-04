@@ -407,6 +407,18 @@ void test_draw_buf_map_skips_the_palette(void)
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
     TEST_ASSERT_EQUAL_PTR(buf->data + 256 * sizeof(lv_color32_t), mapping.data);
+    TEST_ASSERT_EQUAL_PTR(buf->data, mapping.palette);
+
+    lv_draw_buf_unmap(&mapping);
+}
+
+void test_draw_buf_map_no_palette(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(16, 8, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_mapping_t mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_NULL(mapping.palette);
 
     lv_draw_buf_unmap(&mapping);
 }

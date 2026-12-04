@@ -596,7 +596,9 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
 
     LV_CHECK_ARG(draw_buf->data != NULL, return LV_RESULT_INVALID);
     lv_draw_buf_invalidate_cache(draw_buf, area);
-
+    if(LV_COLOR_FORMAT_IS_INDEXED(draw_buf->header.cf)) {
+        mapping->palette = (lv_color32_t *)draw_buf->data;
+    }
     mapping->data = goto_xy(draw_buf->data, area->x1, area->y1, draw_buf->header.stride, draw_buf->header.cf);
     mapping->stride = draw_buf->header.stride;
     mapping->cf = draw_buf->header.cf;
