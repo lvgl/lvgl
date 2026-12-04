@@ -39,6 +39,7 @@ typedef struct {
     uint32_t is_open : 1;
     uint32_t is_auto_pause : 1;
     uint32_t cur_frame_index;
+    lv_draw_buf_mapping_t frame_mapping;    /*The draw buffer while a frame is decoded into it*/
 } lv_gif_t;
 
 /**********************
@@ -49,7 +50,7 @@ static void lv_gif_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
 static void gif_draw_raw_cb(GIFDRAW * pDraw);
 static void gif_previous_close(lv_gif_t * gifobj);
 static void gif_initialize(lv_gif_t * gifobj);
-static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf);
+static void gif_disposal_last_frame(GIFIMAGE * gif, const lv_draw_buf_mapping_t * mapping);
 static void gif_next_frame_task_cb(lv_timer_t * t);
 
 /**********************
@@ -304,18 +305,17 @@ static void lv_gif_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     gifobj->timer = NULL;
 }
 
-static inline void gif_blend_to_rgb565(GIFDRAW * pDraw, lv_draw_buf_t * draw_buf)
+static inline void gif_blend_to_rgb565(GIFDRAW * pDraw, const lv_draw_buf_mapping_t * mapping)
 {
     LV_ASSERT(pDraw != NULL);
-    LV_ASSERT(draw_buf != NULL);
+    LV_ASSERT(mapping != NULL);
     LV_PROFILER_DECODER_BEGIN;
 
     uint8_t pixel;
     uint8_t * src = pDraw->pPixels;
     uint8_t * end = src + pDraw->iWidth;
     uint16_t * pal = pDraw->pPalette;
-    uint16_t * dst = (uint16_t *)((uint8_t *)draw_buf->data + ((pDraw->iY + pDraw->y) * draw_buf->header.stride + pDraw->iX
-                                                               * 2));
+    uint16_t * dst = (uint16_t *)(mapping->data + ((pDraw->iY + pDraw->y) * mapping->stride + pDraw->iX * 2));
 
     while(src < end) {
         pixel = *src++;
@@ -328,17 +328,17 @@ static inline void gif_blend_to_rgb565(GIFDRAW * pDraw, lv_draw_buf_t * draw_buf
     LV_PROFILER_DECODER_END;
 }
 
-static inline void gif_blend_to_rgb888(GIFDRAW * pDraw, lv_draw_buf_t * draw_buf)
+static inline void gif_blend_to_rgb888(GIFDRAW * pDraw, const lv_draw_buf_mapping_t * mapping)
 {
     LV_ASSERT(pDraw != NULL);
-    LV_ASSERT(draw_buf != NULL);
+    LV_ASSERT(mapping != NULL);
     LV_PROFILER_DECODER_BEGIN;
 
     uint8_t pixel;
     uint8_t * src = pDraw->pPixels;
     uint8_t * end = src + pDraw->iWidth;
     uint8_t * pal = pDraw->pPalette24;
-    uint8_t * dst = (uint8_t *)draw_buf->data + ((pDraw->iY + pDraw->y) * draw_buf->header.stride + pDraw->iX * 3);
+    uint8_t * dst = mapping->data + ((pDraw->iY + pDraw->y) * mapping->stride + pDraw->iX * 3);
 
     while(src < end) {
         pixel = *src++;
@@ -355,17 +355,17 @@ static inline void gif_blend_to_rgb888(GIFDRAW * pDraw, lv_draw_buf_t * draw_buf
     LV_PROFILER_DECODER_END;
 }
 
-static inline void gif_blend_to_argb8888(GIFDRAW * pDraw, lv_draw_buf_t * draw_buf)
+static inline void gif_blend_to_argb8888(GIFDRAW * pDraw, const lv_draw_buf_mapping_t * mapping)
 {
     LV_ASSERT(pDraw != NULL);
-    LV_ASSERT(draw_buf != NULL);
+    LV_ASSERT(mapping != NULL);
     LV_PROFILER_DECODER_BEGIN;
 
     uint8_t pixel;
     uint8_t * src = pDraw->pPixels;
     uint8_t * end = src + pDraw->iWidth;
     uint8_t * pal = pDraw->pPalette24;
-    uint8_t * dst = (uint8_t *)draw_buf->data + ((pDraw->iY + pDraw->y) * draw_buf->header.stride + pDraw->iX * 4);
+    uint8_t * dst = mapping->data + ((pDraw->iY + pDraw->y) * mapping->stride + pDraw->iX * 4);
 
     while(src < end) {
         pixel = *src++;
@@ -391,13 +391,13 @@ static void gif_draw_raw_cb(GIFDRAW * pDraw)
     switch(pDraw->ucPaletteType) {
         case GIF_PALETTE_RGB565_LE:
         case GIF_PALETTE_RGB565_BE:
-            gif_blend_to_rgb565(pDraw, gifobj->draw_buf);
+            gif_blend_to_rgb565(pDraw, &gifobj->frame_mapping);
             break;
         case GIF_PALETTE_RGB888:
-            gif_blend_to_rgb888(pDraw, gifobj->draw_buf);
+            gif_blend_to_rgb888(pDraw, &gifobj->frame_mapping);
             break;
         case GIF_PALETTE_RGB8888:
-            gif_blend_to_argb8888(pDraw, gifobj->draw_buf);
+            gif_blend_to_argb8888(pDraw, &gifobj->frame_mapping);
             break;
         default:
             LV_LOG_WARN("Unsupported palette type: %d", pDraw->ucPaletteType);
@@ -517,10 +517,10 @@ static void gif_initialize(lv_gif_t * gifobj)
  *   - The coordinates and dimensions (iX, iY, iWidth, iHeight) are within the bounds of the draw buffer.
  *   - The palette type and background color are valid for the current GIF frame.
  */
-static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf)
+static void gif_disposal_last_frame(GIFIMAGE * gif, const lv_draw_buf_mapping_t * mapping)
 {
     LV_ASSERT(gif != NULL);
-    LV_ASSERT(draw_buf != NULL);
+    LV_ASSERT(mapping != NULL);
     LV_PROFILER_DECODER_BEGIN;
 
     int x = gif->iX;
@@ -532,7 +532,7 @@ static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf)
 
     /* Bounds validation to prevent out-of-bounds access */
     if(x < 0 || y < 0 || w <= 0 || h <= 0 ||
-       x + w > draw_buf->header.w || y + h > draw_buf->header.h) {
+       x + w > lv_area_get_width(&mapping->area) || y + h > lv_area_get_height(&mapping->area)) {
         LV_PROFILER_DECODER_END;
         return;
     }
@@ -552,7 +552,7 @@ static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf)
                     if(gif->ucGIFBits & 1) color = 0;
 
                     for(i = y; i < y + h; i++) {
-                        uint8_t * dst = draw_buf->data + draw_buf->header.stride * i;
+                        uint8_t * dst = mapping->data + mapping->stride * i;
                         for(j = x; j < x + w; j++) {
                             *(uint16_t *)(dst + 2 * j) = color;
                         }
@@ -572,7 +572,7 @@ static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf)
                     }
 
                     for(i = y; i < y + h; i++) {
-                        uint8_t * dst = draw_buf->data + draw_buf->header.stride * i;
+                        uint8_t * dst = mapping->data + mapping->stride * i;
                         for(j = x; j < x + w; j++) {
                             dst[3 * j] = r;
                             dst[3 * j + 1] = g;
@@ -590,7 +590,7 @@ static void gif_disposal_last_frame(GIFIMAGE * gif, lv_draw_buf_t * draw_buf)
                     }
 
                     for(i = y; i < y + h; i++) {
-                        uint8_t * dst = draw_buf->data + draw_buf->header.stride * i;
+                        uint8_t * dst = mapping->data + mapping->stride * i;
                         for(j = x; j < x + w; j++) {
                             *(lv_color32_t *)(dst + 4 * j) = bg_color;
                         }
@@ -632,11 +632,19 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
     GIFIMAGE * gif = &gifobj->gif;
     int ms_delay_next;
 
-    gif_disposal_last_frame(gif, gifobj->draw_buf);
+    /*Disposal and frame update only the changed rectangle, the rest stays: read-write*/
+    if(lv_draw_buf_map(gifobj->draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &gifobj->frame_mapping) != LV_RESULT_OK) {
+        LV_PROFILER_DECODER_END;
+        return;
+    }
+
+    gif_disposal_last_frame(gif, &gifobj->frame_mapping);
 
     LV_PROFILER_DECODER_BEGIN_TAG("GIF_playFrame");
     int has_next = GIF_playFrame(gif, &ms_delay_next, gifobj);
     LV_PROFILER_DECODER_END_TAG("GIF_playFrame");
+
+    lv_draw_buf_unmap(&gifobj->frame_mapping);
 
     if(has_next <= 0) {
         gifobj->cur_frame_index = 0;
@@ -663,7 +671,6 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
         lv_timer_set_period(gifobj->timer, ms_delay_next);
     }
 
-    lv_draw_buf_flush_cache(gifobj->draw_buf, NULL);
     lv_image_cache_drop(lv_image_get_src(obj));
     lv_obj_invalidate(obj);
 
