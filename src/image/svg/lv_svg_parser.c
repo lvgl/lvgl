@@ -475,6 +475,9 @@ static const char * _parse_number(const char * str, const char * str_end, float 
 
     char * end = NULL;
     *val = strtof(str, &end);
+    if(end == str) { // not a number, e.g. a lone sign or dot
+        return NULL;
+    }
     return end;
 }
 

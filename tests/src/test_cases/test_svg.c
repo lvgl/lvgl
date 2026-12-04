@@ -105,6 +105,27 @@ void test_svg_color_out_of_range(void)
     lv_svg_node_delete(svg);
 }
 
+void test_svg_number_without_digits(void)
+{
+    /* A sign or dot without digits must end the list instead of being read again and again */
+    static const char * const inputs[] = {
+        "<svg><path d=\"M+ 1\"/></svg>",
+        "<svg><path d=\"M 0 0 L - 1\"/></svg>",
+        "<svg><path d=\"M 0 0 L .\"/></svg>",
+        "<svg><polyline points=\"1 1 +\"/></svg>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_node_t * shape = LV_SVG_NODE_CHILD(svg, 0);
+        lv_svg_attr_t * attr = lv_array_at(&shape->attrs, 0);
+        lv_svg_attr_values_list_t * list = attr->value.val;
+        TEST_ASSERT_LESS_OR_EQUAL(2, list->length);
+        lv_svg_node_delete(svg);
+    }
+}
+
 void test_svg_file_header_size(void)
 {
     lv_image_header_t header;
