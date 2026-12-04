@@ -126,6 +126,18 @@ void test_svg_number_without_digits(void)
     }
 }
 
+void test_svg_number_after_close_path(void)
+{
+    /* A number after "Z" must end the path instead of adding "Z" again and again */
+    const char * svg_str = "<svg><path d=\"M 0 0 L 1 1 Z 0\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_attr_t * attr = lv_array_at(&LV_SVG_NODE_CHILD(svg, 0)->attrs, 0);
+    lv_svg_attr_values_list_t * list = attr->value.val;
+    TEST_ASSERT_EQUAL(3, list->length);
+    lv_svg_node_delete(svg);
+}
+
 void test_svg_values_on_non_animation_element(void)
 {
     const char * svg_str = "<svg><rect width=\"9\" height=\"9\" values=\"1;2\"/></svg>";

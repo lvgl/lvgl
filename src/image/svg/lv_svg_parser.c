@@ -1001,6 +1001,9 @@ static void _process_path_value(lv_svg_node_t * node, lv_svg_attr_type_t type, c
                 else if(cur_cmd == 'm') {
                     ch = 'l';
                 }
+                else if(cur_cmd == 'Z' || cur_cmd == 'z') {
+                    break; /* "Z" takes no numbers, so it can't be repeated */
+                }
                 else {
                     ch = cur_cmd;
                 }
