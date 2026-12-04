@@ -36,6 +36,7 @@ static void draw_buf_free(const lv_draw_buf_handlers_t * handler, void * buf);
 static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format);
 static uint32_t _calculate_draw_buf_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area);
+static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
 /**********************
  *  STATIC VARIABLES
@@ -428,15 +429,7 @@ void * lv_draw_buf_goto_xy(const lv_draw_buf_t * buf, uint32_t x, uint32_t y)
                             x, y, (uint32_t)buf->header.w, (uint32_t)buf->header.h);
     LV_CHECK_ARG(buf->data != NULL, return NULL);
 
-    uint8_t * data = buf->data;
-
-    /*Skip palette*/
-    data += LV_COLOR_INDEXED_PALETTE_SIZE(buf->header.cf) * sizeof(lv_color32_t);
-    data += buf->header.stride * y;
-
-    if(x == 0) return data;
-
-    return data + x * lv_color_format_get_bpp(buf->header.cf) / 8;
+    return goto_xy(buf->data, x, y, buf->header.stride, buf->header.cf);
 }
 
 lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
@@ -586,6 +579,58 @@ void lv_draw_buf_clear_flag(lv_draw_buf_t * draw_buf, lv_image_flags_t flag)
     draw_buf->header.flags &= ~flag;
 }
 
+lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv_draw_buf_access_t access,
+                            lv_draw_buf_mapping_t * mapping)
+{
+    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
+    lv_memzero(mapping, sizeof(*mapping));
+    lv_area_t full;
+    lv_area_set(&full, 0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1);
+    if(!area) {
+        area = &full;
+    }
+    else {
+        LV_CHECK_ARG(lv_area_is_in(area, &full, 0), return LV_RESULT_INVALID);
+    }
+
+    LV_CHECK_ARG(draw_buf->data != NULL, return LV_RESULT_INVALID);
+    lv_draw_buf_invalidate_cache(draw_buf, area);
+
+    mapping->data = goto_xy(draw_buf->data, area->x1, area->y1, draw_buf->header.stride, draw_buf->header.cf);
+    mapping->stride = draw_buf->header.stride;
+    mapping->cf = draw_buf->header.cf;
+    mapping->area = *area;
+    mapping->access = access;
+    mapping->buf = draw_buf;
+    mapping->priv = NULL;
+    return LV_RESULT_OK;
+}
+
+void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
+{
+    if(!mapping || !mapping->buf) {
+        return;
+    }
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
+        mapping->buf->write_count++;
+        lv_draw_buf_flush_cache(mapping->buf, &mapping->area);
+    }
+    lv_memzero(mapping, sizeof(*mapping));
+}
+
+void * lv_draw_buf_mapping_goto_xy(const lv_draw_buf_mapping_t * mapping, int32_t x, int32_t y)
+{
+    LV_CHECK_ARG(mapping != NULL, return NULL);
+    LV_CHECK_ARG(mapping->buf != NULL, return NULL);
+    LV_CHECK_ARG(x >= mapping->area.x1 && x <= mapping->area.x2 &&
+                 y >= mapping->area.y1 && y <= mapping->area.y2, return NULL);
+    const uint32_t bpp = lv_color_format_get_bpp(mapping->cf);
+    uint8_t * row = mapping->data + (y - mapping->area.y1) * mapping->stride;
+    return row + (x * bpp) / 8 - (mapping->area.x1 * bpp) / 8;
+}
+
+
 /**********************
  *   STATIC FUNCTIONS
  **********************/
@@ -728,4 +773,15 @@ static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * f
 {
     const lv_image_header_t * header = &draw_buf->header;
     lv_area_set(full_area, 0, 0, header->w - 1, header->h - 1);
+}
+
+static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf)
+{
+    LV_ASSERT(data != NULL);
+    data += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    data += stride * y;
+    if(x == 0) {
+        return data;
+    }
+    return data + x * lv_color_format_get_bpp(cf) / 8;
 }

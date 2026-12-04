@@ -96,7 +96,28 @@ struct _lv_draw_buf_t {
     uint8_t * data;
     void * unaligned_data;    /**< Unaligned address of `data`, used internally by lvgl */
     const lv_draw_buf_handlers_t * handlers; /**< draw buffer alloc/free ops. */
+    uint32_t write_count;     /**< Changes each time the CPU ends a write mapping. Used internally by lvgl */
 };
+
+/** How the CPU uses a mapped area of a draw buffer */
+typedef enum {
+    LV_DRAW_BUF_ACCESS_READ  = 0x01,    /**< The CPU only reads the area */
+    LV_DRAW_BUF_ACCESS_WRITE = 0x02,    /**< The CPU writes every pixel of the area and doesn't read it */
+    LV_DRAW_BUF_ACCESS_RW    = 0x03,    /**< The CPU reads and writes the area */
+} lv_draw_buf_access_t;
+
+/** A CPU view of an area of a draw buffer, valid until `lv_draw_buf_unmap()` */
+typedef struct {
+    uint8_t * data;               /**< The byte holding the first pixel of `area`. NULL in an empty mapping */
+    uint32_t stride;              /**< Bytes between the start of two rows */
+    lv_area_t area;               /**< The mapped area, in buffer coordinates */
+    lv_color_format_t cf;         /**< Color format of the pixels */
+
+    /* Used internally by lvgl */
+    lv_draw_buf_t * buf;
+    lv_draw_buf_access_t access;
+    void * priv;
+} lv_draw_buf_mapping_t;
 
 /**********************
  * GLOBAL PROTOTYPES
@@ -306,6 +327,36 @@ void * lv_draw_buf_goto_xy(const lv_draw_buf_t * buf, uint32_t x, uint32_t y);
  * Return true if x and y exist in the draw buffer
  */
 bool lv_draw_buf_is_position_valid(const lv_draw_buf_t * buf, uint32_t x, uint32_t y);
+
+/**
+ * Give the CPU access to an area of a draw buffer until `lv_draw_buf_unmap()`.
+ * With READ or RW access the CPU sees the buffer's current content.
+ * @param draw_buf  pointer to a draw buffer
+ * @param area      the area to map, in buffer coordinates. It must lie inside the buffer. @nullable
+ *                  When NULL the whole buffer is mapped
+ * @param access    how the CPU uses the area. With `LV_DRAW_BUF_ACCESS_WRITE` every pixel of the area
+ *                  must be written
+ * @param mapping   receives the view. It's empty (`data` is NULL) on failure
+ * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the area doesn't lie inside the buffer
+ */
+lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv_draw_buf_access_t access,
+                            lv_draw_buf_mapping_t * mapping);
+
+/**
+ * End the CPU access started by `lv_draw_buf_map()`. After a WRITE or RW mapping, LVGL sees
+ * what the CPU wrote. The mapping is empty afterwards.
+ * @param mapping   pointer to a mapping. An empty mapping is ignored
+ */
+void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping);
+
+/**
+ * Get a pixel's address in a mapping.
+ * @param mapping   pointer to a mapping
+ * @param x         X coordinate in the buffer
+ * @param y         Y coordinate in the buffer
+ * @return          the byte holding the pixel, or NULL if the pixel is outside the mapped area
+ */
+void * lv_draw_buf_mapping_goto_xy(const lv_draw_buf_mapping_t * mapping, int32_t x, int32_t y);
 
 /**
  * Adjust the stride of a draw buf in place.
