@@ -452,8 +452,15 @@ static void barcode_update(lv_obj_t * obj)
     /*Clear to palette index 0, so only the dark bars need to be set*/
     lv_draw_buf_clear(new_buf, NULL);
 
-    uint8_t * buf = lv_draw_buf_goto_xy(new_buf, 0, 0);
-    const uint32_t stride = new_buf->header.stride;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(new_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(new_buf);
+        lv_free(pattern);
+        barcode_free_buf(obj);
+        return;
+    }
+    uint8_t * buf = mapping.data;
+    const uint32_t stride = mapping.stride;
     for(int32_t bar = 0; bar < bar_count; bar++) {
         if(pattern[bar] == 0) continue;
 
@@ -463,6 +470,7 @@ static void barcode_update(lv_obj_t * obj)
             else buf[px * stride] |= 0x80;
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     lv_free(pattern);
 

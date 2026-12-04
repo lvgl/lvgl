@@ -270,17 +270,23 @@ static void lottie_update(lv_lottie_t * lottie, int32_t v)
     lv_obj_t * obj = (lv_obj_t *) lottie;
 
     lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(obj);
+    lv_draw_buf_mapping_t mapping = {0};
     if(draw_buf) {
         lv_draw_buf_clear(draw_buf, NULL);
 
         /*Drop old cached image*/
         lv_image_cache_drop(lv_image_get_src(obj));
+
+        if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+            return;
+        }
     }
 
     tvg_animation_set_frame(lottie->tvg_anim, v);
     tvg_canvas_update(lottie->tvg_canvas);
     tvg_canvas_draw(lottie->tvg_canvas);
     tvg_canvas_sync(lottie->tvg_canvas);
+    lv_draw_buf_unmap(&mapping);
 
     lv_obj_invalidate(obj);
 }
