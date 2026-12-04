@@ -9,6 +9,7 @@
 
 #include "lv_draw_vg_lite.h"
 #include "../sw/lv_draw_sw_private.h"
+#include "../sw/blend/lv_draw_sw_blend.h"
 
 #if LV_USE_DRAW_VG_LITE
 
@@ -173,6 +174,29 @@ void lv_draw_vg_lite_deinit(void)
 static bool check_image_is_supported(const lv_draw_image_dsc_t * dsc)
 {
     return lv_vg_lite_is_src_cf_supported(dsc->header.cf);
+}
+
+static bool check_blend_mode_is_supported(const lv_layer_t * layer, lv_blend_mode_t blend_mode)
+{
+    switch(blend_mode) {
+        case LV_BLEND_MODE_NORMAL:
+            return true;
+
+        case LV_BLEND_MODE_ADDITIVE:
+        case LV_BLEND_MODE_SUBTRACTIVE:
+        case LV_BLEND_MODE_MULTIPLY:
+        case LV_BLEND_MODE_DIFFERENCE:
+            /* The GPU has no difference mode, and its other modes don't compute SW's formulas: they clamp after
+             * applying the source alpha, and the *_LVGL ones write opaque pixels */
+#if LV_USE_DRAW_SW
+            if(lv_draw_sw_blend_is_dest_cf_supported(layer->color_format)) return false;
+#else
+            LV_UNUSED(layer);
+#endif
+            return true;
+    }
+
+    return true;
 }
 
 static bool check_arc_is_supported(const lv_draw_arc_dsc_t * dsc)
@@ -368,10 +392,10 @@ static bool can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 static bool can_draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_box_shadow_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(dsc);
 #if LV_VG_LITE_USE_BOX_SHADOW
-    return is_dest_supported(layer);
+    return is_dest_supported(layer) && lv_draw_vg_lite_box_shadow_is_supported(dsc, layer->color_format);
 #else
+    LV_UNUSED(dsc);
     LV_UNUSED(layer);
     return false;
 #endif
@@ -394,14 +418,14 @@ static bool can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
 static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    return is_dest_supported(layer) && check_image_is_supported(dsc);
+    return is_dest_supported(layer) && check_image_is_supported(dsc)
+           && check_blend_mode_is_supported(layer, dsc->blend_mode);
 }
 
 static bool can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(dsc);
-    return is_dest_supported(layer);
+    return is_dest_supported(layer) && check_blend_mode_is_supported(layer, dsc->blend_mode);
 }
 
 static bool can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
