@@ -115,7 +115,7 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
 
     lv_display_set_driver_data(disp, ctx);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
-    lv_display_set_draw_buffers(disp, ctx->draw_buf, NULL);
+    lv_display_set_draw_buffers(disp, ctx->draw_buf, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(disp, flush_cb);
 
