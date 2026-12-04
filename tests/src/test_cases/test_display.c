@@ -243,8 +243,7 @@ void test_display_triple_buffer(void)
     lv_draw_buf_t * buf2 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
     lv_draw_buf_t * buf3 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
-    lv_display_set_draw_buffers(disp, buf1, buf2);
-    lv_display_set_3rd_draw_buffer(disp, buf3);
+    lv_display_set_draw_buffers(disp, buf1, buf2, buf3);
 
     lv_obj_invalidate(lv_display_get_screen_active(disp));
     lv_display_refr_timer(lv_display_get_refr_timer(disp));
@@ -283,7 +282,7 @@ void test_display_wait_flush(void)
 {
     lv_display_t * disp = lv_display_create(80, 60);
     lv_draw_buf_t * buf = lv_draw_buf_create(80, 60, LV_COLOR_FORMAT_DEFAULT, 0);
-    lv_display_set_draw_buffers(disp, buf, NULL);
+    lv_display_set_draw_buffers(disp, buf, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(disp, async_flush_cb);
     lv_display_set_flush_wait_cb(disp, async_flush_wait_cb);
@@ -338,7 +337,7 @@ void test_display_deleted_during_event(void)
     lv_display_t * disp = lv_display_create(480, 320);
     lv_display_set_flush_cb(disp, never_called);
     lv_draw_buf_t * buf1 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
-    lv_display_set_draw_buffers(disp, buf1, NULL);
+    lv_display_set_draw_buffers(disp, buf1, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
     int called = 0;
     lv_display_add_event_cb(disp, refr_event_handler, LV_EVENT_REFR_START, &called);
