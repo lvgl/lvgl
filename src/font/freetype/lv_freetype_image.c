@@ -205,12 +205,22 @@ static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void
     }
     lv_draw_buf_clear(data->draw_buf, NULL);
 
-    for(int y = 0; y < box_h; ++y) {
-        lv_memcpy((uint8_t *)(data->draw_buf->data) + y * stride, glyph_bitmap->bitmap.buffer + y * pitch,
-                  pitch);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(data->draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_WARN("Could not map the draw buffer");
+        lv_draw_buf_destroy(data->draw_buf);
+        data->draw_buf = NULL;
+        FT_Done_Glyph(glyph);
+        lv_mutex_unlock(&dsc->cache_node->face_lock);
+        LV_PROFILER_FONT_END;
+        return false;
     }
 
-    lv_draw_buf_flush_cache(data->draw_buf, NULL);
+    for(int y = 0; y < box_h; ++y) {
+        lv_memcpy(mapping.data + y * mapping.stride, glyph_bitmap->bitmap.buffer + y * pitch, pitch);
+    }
+
+    lv_draw_buf_unmap(&mapping);
     FT_Done_Glyph(glyph);
     lv_mutex_unlock(&dsc->cache_node->face_lock);
     LV_PROFILER_FONT_END;
