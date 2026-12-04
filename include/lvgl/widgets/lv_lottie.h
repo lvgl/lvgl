@@ -55,6 +55,16 @@ void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf);
 void lv_lottie_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
 
 /**
+ * Create a draw buffer for the animation. It also defines the size of the animation.
+ * The widget owns the buffer: it's freed when the widget is deleted or gets another buffer.
+ * @param obj       pointer to a lottie widget
+ * @param w         width of the animation and buffer
+ * @param h         height of the animation and buffer
+ * @return          the new draw buffer, or NULL on failure (the current buffer is kept)
+ */
+lv_draw_buf_t * lv_lottie_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h);
+
+/**
  * Set the source for the animation as an array
  * @param obj       pointer to a lottie widget
  * @param src       the lottie animation converted to an nul terminated array
