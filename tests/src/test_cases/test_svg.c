@@ -105,13 +105,30 @@ void test_svg_color_out_of_range(void)
     lv_svg_node_delete(svg);
 }
 
+void test_svg_file_header_size(void)
+{
+    lv_image_header_t header;
+
+    /* The size comes from the width and height of the <svg> tag */
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/circle_general_attributes.svg", &header));
+    TEST_ASSERT_EQUAL(400, header.w);
+    TEST_ASSERT_EQUAL(400, header.h);
+}
+
 void test_svg_file_header_that_does_not_parse(void)
 {
     lv_image_header_t header;
+
+    /* Both fall back to the default size */
     TEST_ASSERT_EQUAL(LV_RESULT_OK,
                       lv_image_decoder_get_info("A:src/test_assets/svg/header_not_parsed.svg", &header));
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.w);
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.h);
     TEST_ASSERT_EQUAL(LV_RESULT_OK,
                       lv_image_decoder_get_info("A:src/test_assets/svg/header_without_end.svg", &header));
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.w);
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.h);
 }
 
 void testNodeTree(void)
