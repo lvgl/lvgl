@@ -37,8 +37,21 @@ The animations are rendered in ARGB8888 format, therefore the buffer's size shou
 To keep the buffer size and the animation size consistent,
 the size of the Widget (i.e. the size of the animation) is set to the dimensions of the buffer internally.
 
-The buffer can be set with either <ApiLink name="lv_lottie_set_buffer" display="lv_lottie_set_buffer(lottie, w, h, buf)" />
+The simplest way is to let the Widget allocate the buffer with
+<ApiLink name="lv_lottie_create_draw_buf" display="lv_lottie_create_draw_buf(lottie, w, h)" />:
+
+```c
+lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
+lv_lottie_create_draw_buf(lottie, 64, 64);
+```
+
+The Widget owns this buffer: it's freed when the Widget is deleted or gets another buffer.
+It returns `NULL` if the allocation fails, and the Widget keeps its current buffer.
+
+To use your own buffer instead, set it with either
+<ApiLink name="lv_lottie_set_buffer" display="lv_lottie_set_buffer(lottie, w, h, buf)" />
 or <ApiLink name="lv_lottie_set_draw_buf" display="lv_lottie_set_draw_buf(lottie, draw_buf)" />.
+The Widget never frees a buffer you give it.
 
 When a draw buffer is used, it must be already initialized by the user with <ApiLink name="LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED" /> color format.
 
