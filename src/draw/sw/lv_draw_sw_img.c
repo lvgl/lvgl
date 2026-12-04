@@ -60,16 +60,17 @@ static uint32_t max_buf_size(const lv_layer_t * layer);
 
 #if LV_DRAW_SW_COMPLEX
 static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                        const lv_image_decoder_dsc_t * decoder_dsc,
+                        const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
                         const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
 #endif /*LV_DRAW_SW_COMPLEX*/
 
 static void recolor_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                         const lv_image_decoder_dsc_t * decoder_dsc,
+                         const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
                          const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
 
 static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                                  const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
+                                  const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
+                                  lv_draw_image_sup_t * sup,
                                   const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
 
 static void recolor(lv_area_t relative_area, uint8_t * src_buf, uint8_t * dest_buf, int32_t src_stride,
@@ -160,8 +161,13 @@ void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_
 
     bool radius = draw_dsc->clip_radius > 0;
 
-    const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
+    lv_draw_buf_t * decoded = (lv_draw_buf_t *)decoder_dsc->decoded;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        LV_LOG_WARN("Couldn't map the image");
+        return;
+    }
+    const uint8_t * src_buf = mapping.data;
     const lv_image_header_t * header = &decoded->header;
     uint32_t img_stride = decoded->header.stride;
     lv_color_format_t cf = decoded->header.cf;
@@ -174,17 +180,17 @@ void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_
 
     if(!transformed && !radius && cf == LV_COLOR_FORMAT_A8) {
         lv_area_t clipped_coords;
-        if(!lv_area_intersect(&clipped_coords, img_coords, clipped_img_area)) return;
+        if(lv_area_intersect(&clipped_coords, img_coords, clipped_img_area)) {
+            blend_dsc.mask_buf = (lv_opa_t *)src_buf;
+            blend_dsc.mask_area = img_coords;
+            blend_dsc.mask_stride = img_stride;
+            blend_dsc.src_buf = NULL;
+            blend_dsc.color = draw_dsc->recolor;
+            blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
 
-        blend_dsc.mask_buf = (lv_opa_t *)src_buf;
-        blend_dsc.mask_area = img_coords;
-        blend_dsc.mask_stride = img_stride;
-        blend_dsc.src_buf = NULL;
-        blend_dsc.color = draw_dsc->recolor;
-        blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
-
-        blend_dsc.blend_area = img_coords;
-        lv_draw_sw_blend(layer, clipped_img_area, &blend_dsc);
+            blend_dsc.blend_area = img_coords;
+            lv_draw_sw_blend(layer, clipped_img_area, &blend_dsc);
+        }
     }
     else if(!transformed && !radius && cf == LV_COLOR_FORMAT_RGB565A8 && draw_dsc->recolor_opa <= LV_OPA_MIN &&
             draw_dsc->colorkey == NULL) {
@@ -223,12 +229,12 @@ void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_
         lv_draw_sw_blend(layer, clipped_img_area, &blend_dsc);
     }
     else if(!transformed && !radius && draw_dsc->recolor_opa > LV_OPA_MIN && draw_dsc->colorkey == NULL) {
-        recolor_only(layer, draw_dsc, decoder_dsc, img_coords,  clipped_img_area);
+        recolor_only(layer, draw_dsc, decoder_dsc, src_buf, img_coords,  clipped_img_area);
     }
 #if LV_DRAW_SW_COMPLEX
     /*Handle masked RGB565, RGB888, XRGB888, or ARGB8888 images*/
     else if(!transformed && radius && draw_dsc->recolor_opa <= LV_OPA_MIN && draw_dsc->colorkey == NULL) {
-        radius_only(layer, draw_dsc, decoder_dsc, img_coords,  clipped_img_area);
+        radius_only(layer, draw_dsc, decoder_dsc, src_buf, img_coords,  clipped_img_area);
     }
 #endif /*LV_DRAW_SW_COMPLEX*/
     /* check whether it is possible to accelerate the operation in synchronous mode */
@@ -241,13 +247,14 @@ void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_
                                                   layer,            /* target buffer, buffer width, buffer height, buffer stride */
                                                   draw_dsc)) {      /* opa, recolour_opa and colour */
         /*In the other cases every pixel need to be checked one-by-one*/
-        transform_and_recolor(layer, draw_dsc, decoder_dsc, sup, img_coords, clipped_img_area);
+        transform_and_recolor(layer, draw_dsc, decoder_dsc, src_buf, sup, img_coords, clipped_img_area);
 
     }
+    lv_draw_buf_unmap(&mapping);
 }
 #if LV_DRAW_SW_COMPLEX
 static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                        const lv_image_decoder_dsc_t * decoder_dsc,
+                        const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
                         const lv_area_t * img_coords, const lv_area_t * clipped_img_area)
 {
 
@@ -266,7 +273,7 @@ static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc
     blend_dsc.blend_mode = draw_dsc->blend_mode;
     blend_dsc.src_stride = img_stride;
     blend_dsc.src_area = img_coords;
-    blend_dsc.src_buf = decoded->data;
+    blend_dsc.src_buf = src_buf;
     blend_dsc.src_color_format = cf;
 
     lv_area_t blend_area = *clipped_img_area;
@@ -294,7 +301,7 @@ static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc
     int32_t image_h = lv_area_get_height(img_coords);
     while(blend_area.y1 <= y_last) {
         if(cf_ori == LV_COLOR_FORMAT_RGB565A8) {
-            const uint8_t * mask_start = decoded->data + img_stride * image_h;
+            const uint8_t * mask_start = src_buf + img_stride * image_h;
             int32_t y_ofs = blend_area.y1 - img_coords->y1;
             int32_t x_ofs = blend_area.x1 - img_coords->x1;
             lv_memcpy(mask_buf, mask_start + y_ofs * img_stride / 2  + x_ofs, blend_w);
@@ -302,7 +309,7 @@ static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc
         else if(cf_ori == LV_COLOR_FORMAT_A8) {
             int32_t y_ofs = blend_area.y1 - img_coords->y1;
             int32_t x_ofs = blend_area.x1 - img_coords->x1;
-            lv_memcpy(mask_buf, decoded->data + y_ofs * img_stride + x_ofs, blend_w);
+            lv_memcpy(mask_buf, src_buf + y_ofs * img_stride + x_ofs, blend_w);
         }
         else {
             lv_memset(mask_buf, 0xff, blend_w);
@@ -329,7 +336,7 @@ static void radius_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc
 #endif /*LV_DRAW_SW_COMPLEX*/
 
 static void recolor_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                         const lv_image_decoder_dsc_t * decoder_dsc,
+                         const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
                          const lv_area_t * img_coords, const lv_area_t * clipped_img_area)
 {
     lv_area_t blend_area = *clipped_img_area;
@@ -367,7 +374,7 @@ static void recolor_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_ds
     blend_dsc.src_color_format = cf;
     if(cf == LV_COLOR_FORMAT_RGB565A8) {
         blend_dsc.mask_area = img_coords;
-        blend_dsc.mask_buf = decoded->data + img_stride * src_h;
+        blend_dsc.mask_buf = src_buf + img_stride * src_h;
         blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
         blend_dsc.src_color_format = LV_COLOR_FORMAT_RGB565;
         blend_dsc.mask_stride = img_stride / 2;
@@ -380,7 +387,7 @@ static void recolor_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_ds
         relative_area = blend_area;
         lv_area_move(&relative_area, -img_coords->x1, -img_coords->y1);
 
-        recolor(relative_area, decoded->data, tmp_buf, img_stride, blend_dsc.src_color_format, draw_dsc);
+        recolor(relative_area, (uint8_t *)src_buf, tmp_buf, img_stride, blend_dsc.src_color_format, draw_dsc);
 
         lv_draw_sw_blend(layer, clipped_img_area, &blend_dsc);
 
@@ -394,11 +401,11 @@ static void recolor_only(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_ds
     }
 
     lv_free(tmp_buf);
-
 }
 
 static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
-                                  const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
+                                  const lv_image_decoder_dsc_t * decoder_dsc, const uint8_t * src_buf,
+                                  lv_draw_image_sup_t * sup,
                                   const lv_area_t * img_coords, const lv_area_t * clipped_img_area)
 
 {
@@ -476,7 +483,6 @@ static void transform_and_recolor(lv_layer_t * layer, const lv_draw_image_dsc_t 
     blend_area.y2 = blend_area.y1 + buf_h - 1;
 
     blend_dsc.src_area = &blend_area;
-    const uint8_t * src_buf = decoded->data;
     if(cf_final == LV_COLOR_FORMAT_RGB565A8) {
         /*RGB565A8 images will blended as RGB565 + mask
          *Therefore the stride can be different. */
@@ -936,7 +942,6 @@ static void recolor(lv_area_t relative_area, uint8_t * src_buf, uint8_t * dest_b
 static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
 {
     lv_layer_t * layer_to_draw = (lv_layer_t *)draw_dsc->src;
-    lv_draw_buf_t * image_draw_buf = layer_to_draw->draw_buf;
     lv_image_decoder_dsc_t mask_decoder_dsc;
     lv_area_t mask_area;
     uint32_t mask_stride;
@@ -999,13 +1004,30 @@ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
     side_area.x2 = layer_to_draw->draw_buf->header.w - 1;
     lv_draw_buf_clear(layer_to_draw->draw_buf, &side_area);
 
+    lv_draw_buf_t * img_buf = layer_to_draw->draw_buf;
+    lv_draw_buf_t * mask_buf = (lv_draw_buf_t *)mask_decoder_dsc.decoded;
+    lv_draw_buf_mapping_t img_map;
+    lv_draw_buf_mapping_t mask_map;
+    if(lv_draw_buf_map(img_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &img_map) != LV_RESULT_OK) {
+        lv_image_decoder_close(&mask_decoder_dsc);
+        LV_LOG_WARN("Couldn't map the layer. The mask is not applied.");
+        return true;
+    }
+
+    if(lv_draw_buf_map(mask_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mask_map) != LV_RESULT_OK) {
+        lv_draw_buf_unmap(&img_map);
+        lv_image_decoder_close(&mask_decoder_dsc);
+        LV_LOG_WARN("Couldn't map the mask. The mask is not applied.");
+        return true;
+    }
+
     /*Seek to the first of the image and mask on the masked area*/
-    uint8_t * img_start = lv_draw_buf_goto_xy(image_draw_buf,
-                                              masked_area.x1 - image_area.x1,
-                                              masked_area.y1 - image_area.y1);
-    uint8_t * mask_start = lv_draw_buf_goto_xy(mask_decoder_dsc.decoded,
-                                               masked_area.x1 - mask_area.x1,
-                                               masked_area.y1 - mask_area.y1);
+    uint8_t * img_start = lv_draw_buf_mapping_goto_xy(&img_map,
+                                                      masked_area.x1 - image_area.x1,
+                                                      masked_area.y1 - image_area.y1);
+    uint8_t * mask_start = lv_draw_buf_mapping_goto_xy(&mask_map,
+                                                       masked_area.x1 - mask_area.x1,
+                                                       masked_area.y1 - mask_area.y1);
 
     int32_t h = lv_area_get_height(&masked_area);
     int32_t w = lv_area_get_width(&masked_area);
@@ -1024,12 +1046,13 @@ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
                 img_start[x * 4 + c] = LV_OPA_MIX2(mask_start[x], img_start[x * 4 + c]);
             }
         }
-        img_start += layer_to_draw->draw_buf->header.stride;
+        img_start += img_map.stride;
         mask_start += mask_stride;
     }
 
+    lv_draw_buf_unmap(&img_map);
+    lv_draw_buf_unmap(&mask_map);
     lv_image_decoder_close(&mask_decoder_dsc);
-
     return true;
 }
 
