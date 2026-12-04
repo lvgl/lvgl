@@ -260,6 +260,7 @@ static struct _lv_svg_draw_dsc * _lv_svg_draw_dsc_pop(struct _lv_svg_draw_dsc * 
 {
     if(!dsc) return NULL;
     struct _lv_svg_draw_dsc * cur = dsc->next;
+    _deinit_draw_dsc(&(dsc->dsc));
     lv_free(dsc);
     return cur;
 }
