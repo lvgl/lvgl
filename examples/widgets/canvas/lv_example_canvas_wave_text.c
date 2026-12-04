@@ -60,16 +60,12 @@ static void timer_cb(lv_timer_t * timer)
  */
 void lv_example_canvas_wave_text(void)
 {
-    /*Create a buffer for the canvas*/
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
     lv_obj_set_size(canvas, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     lv_obj_center(canvas);
 
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    lv_canvas_create_draw_buf(canvas, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_ARGB8888);
 
     lv_timer_create(timer_cb, 16, canvas);
 }
