@@ -327,21 +327,23 @@ static void path_data_print_cb(void * user_data, uint8_t op_code, const float * 
             LV_LOG("%s,\n", op_str);
             break;
         case 2:
-            LV_LOG("%s, %f, %f,\n", op_str, data[0], data[1]);
+            LV_LOG("%s, %f, %f,\n", op_str, (double)data[0], (double)data[1]);
             break;
         case 4:
-            LV_LOG("%s, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3]);
+            LV_LOG("%s, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3]);
             break;
         case 5:
-            LV_LOG("%s, %f, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3], data[4]);
+            LV_LOG("%s, %f, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3],
+                   (double)data[4]);
             break;
         case 6:
-            LV_LOG("%s, %f, %f, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3], data[4], data[5]);
+            LV_LOG("%s, %f, %f, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3],
+                   (double)data[4], (double)data[5]);
             break;
         default: {
                 LV_LOG("%s, ", op_str);
                 for(uint32_t i = 0; i < len; i++) {
-                    LV_LOG("%f, ", data[i]);
+                    LV_LOG("%f, ", (double)data[i]);
                 }
                 LV_LOG("\n");
             }
@@ -361,8 +363,8 @@ void lv_vg_lite_path_dump_info(const vg_lite_path_t * path)
     LV_LOG_USER("address: %p", (void *)path->path);
     LV_LOG_USER("length: %d", (int)len);
     LV_LOG_USER("bounding box: (%0.2f, %0.2f) - (%0.2f, %0.2f)",
-                path->bounding_box[0], path->bounding_box[1],
-                path->bounding_box[2], path->bounding_box[3]);
+                (double)path->bounding_box[0], (double)path->bounding_box[1],
+                (double)path->bounding_box[2], (double)path->bounding_box[3]);
     LV_LOG_USER("format: %d", (int)path->format);
     LV_LOG_USER("quality: %d", (int)path->quality);
     LV_LOG_USER("path_changed: %d", (int)path->path_changed);
@@ -393,27 +395,27 @@ void lv_vg_lite_stroke_dump_info(const vg_lite_stroke_t * stroke)
     /* Stroke parameters */
     LV_LOG_USER("cap_style: 0x%X", (int)stroke->cap_style);
     LV_LOG_USER("join_style: 0x%X", (int)stroke->join_style);
-    LV_LOG_USER("line_width: %f", stroke->line_width);
-    LV_LOG_USER("miter_limit: %f", stroke->miter_limit);
+    LV_LOG_USER("line_width: %f", (double)stroke->line_width);
+    LV_LOG_USER("miter_limit: %f", (double)stroke->miter_limit);
 
     LV_LOG_USER("dash_pattern: %p", (void *)stroke->dash_pattern);
     LV_LOG_USER("pattern_count: %d", (int)stroke->pattern_count);
     if(stroke->dash_pattern) {
         for(int i = 0; i < (int)stroke->pattern_count; i++) {
-            LV_LOG_USER("dash_pattern[%d]: %f", i, stroke->dash_pattern[i]);
+            LV_LOG_USER("dash_pattern[%d]: %f", i, (double)stroke->dash_pattern[i]);
         }
     }
 
-    LV_LOG_USER("dash_phase: %f", stroke->dash_phase);
-    LV_LOG_USER("dash_length: %f", stroke->dash_length);
+    LV_LOG_USER("dash_phase: %f", (double)stroke->dash_phase);
+    LV_LOG_USER("dash_length: %f", (double)stroke->dash_length);
     LV_LOG_USER("dash_index: %d", (int)stroke->dash_index);
-    LV_LOG_USER("half_width: %f", stroke->half_width);
+    LV_LOG_USER("half_width: %f", (double)stroke->half_width);
 
     /* Total length of stroke dash patterns. */
-    LV_LOG_USER("pattern_length: %f", stroke->pattern_length);
+    LV_LOG_USER("pattern_length: %f", (double)stroke->pattern_length);
 
     /* For fast checking. */
-    LV_LOG_USER("miter_square: %f", stroke->miter_square);
+    LV_LOG_USER("miter_square: %f", (double)stroke->miter_square);
 
     /* Temp storage of stroke subPath. */
     LV_LOG_USER("path_points: %p", (void *)stroke->path_points);
@@ -444,17 +446,17 @@ void lv_vg_lite_stroke_dump_info(const vg_lite_stroke_t * stroke)
 
     /* Swing area handling. */
     LV_LOG_USER("swing_handling: %d", (int)stroke->swing_handling);
-    LV_LOG_USER("swing_deltax: %f", stroke->swing_deltax);
-    LV_LOG_USER("swing_deltay: %f", stroke->swing_deltay);
+    LV_LOG_USER("swing_deltax: %f", (double)stroke->swing_deltax);
+    LV_LOG_USER("swing_deltay: %f", (double)stroke->swing_deltay);
     LV_LOG_USER("swing_start: %p", (void *)stroke->swing_start);
     LV_LOG_USER("swing_stroke: %p", (void *)stroke->swing_stroke);
-    LV_LOG_USER("swing_length: %f", stroke->swing_length);
-    LV_LOG_USER("swing_centlen: %f", stroke->swing_centlen);
+    LV_LOG_USER("swing_length: %f", (double)stroke->swing_length);
+    LV_LOG_USER("swing_centlen: %f", (double)stroke->swing_centlen);
     LV_LOG_USER("swing_count: %d", (int)stroke->swing_count);
     LV_LOG_USER("need_swing: %d", (int)stroke->need_swing);
     LV_LOG_USER("swing_ccw: %d", (int)stroke->swing_ccw);
 
-    LV_LOG_USER("stroke_length: %f", stroke->stroke_length);
+    LV_LOG_USER("stroke_length: %f", (double)stroke->stroke_length);
     LV_LOG_USER("stroke_size: %d", (int)stroke->stroke_size);
 
     LV_LOG_USER("fattened: %d", (int)stroke->fattened);
@@ -477,7 +479,7 @@ void lv_vg_lite_matrix_dump_info(const vg_lite_matrix_t * matrix)
 {
     for(int i = 0; i < 3; i++) {
         LV_LOG_USER("| %f, %f, %f |",
-                    (matrix)->m[i][0], (matrix)->m[i][1], (matrix)->m[i][2]);
+                    (double)(matrix)->m[i][0], (double)(matrix)->m[i][1], (double)(matrix)->m[i][2]);
     }
 }
 
