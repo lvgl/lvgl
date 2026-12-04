@@ -23,6 +23,8 @@
 
 #define DEFAULT_TILE_CNT 1
 
+#define LV_DISPLAY_SCREEN_LAYER_COUNT (3)
+
 /**********************
  *      TYPEDEFS
  **********************/
@@ -151,9 +153,12 @@ lv_display_t * lv_display_create(int32_t hor_res, int32_t ver_res)
 #endif
 
     disp->bottom_layer = lv_obj_create(NULL); /*Create bottom layer on the display*/
-    disp->act_scr   = lv_obj_create(NULL); /*Create a default screen on the display*/
     disp->top_layer = lv_obj_create(NULL); /*Create top layer on the display*/
     disp->sys_layer = lv_obj_create(NULL); /*Create sys layer on the display*/
+
+    /* IMPORTANT: act_scr should be the last so that other parts of the code can rely on
+     * user screens starting at disp->screens + 3*/
+    disp->act_scr = lv_obj_create(NULL); /*Create a default screen on the display*/
     lv_obj_remove_style_all(disp->bottom_layer);
     lv_obj_remove_style_all(disp->top_layer);
     lv_obj_remove_style_all(disp->sys_layer);
@@ -213,20 +218,18 @@ void lv_display_delete(lv_display_t * disp)
         indev = lv_indev_get_next(indev);
     }
 
-    /* Delete screen and other obj */
-    if(disp->sys_layer) {
-        lv_obj_delete(disp->sys_layer);
-        disp->sys_layer = NULL;
-    }
-    if(disp->top_layer) {
-        lv_obj_delete(disp->top_layer);
-        disp->top_layer = NULL;
-    }
+    /* set the layers to NULL first so obj delete allows their deletion*/
+    lv_obj_t * layer = disp->sys_layer;
+    disp->sys_layer = NULL;
+    lv_obj_delete(layer);
 
-    if(disp->bottom_layer) {
-        lv_obj_delete(disp->bottom_layer);
-        disp->bottom_layer = NULL;
-    }
+    layer = disp->top_layer;
+    disp->top_layer = NULL;
+    lv_obj_delete(layer);
+
+    layer = disp->bottom_layer;
+    disp->bottom_layer = NULL;
+    lv_obj_delete(layer);
 
     disp->act_scr = NULL;
 
@@ -724,6 +727,20 @@ lv_obj_t * lv_display_get_layer_bottom(lv_display_t * disp)
     return disp->bottom_layer;
 }
 
+uint32_t lv_display_get_screen_count(const lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return 0);
+    return disp->screen_cnt - LV_DISPLAY_SCREEN_LAYER_COUNT;
+}
+
+lv_obj_t * lv_display_get_screen(const lv_display_t * disp, uint32_t idx)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    LV_CHECK_ARG(idx < disp->screen_cnt - LV_DISPLAY_SCREEN_LAYER_COUNT, return NULL);
+
+    return disp->screens[idx + LV_DISPLAY_SCREEN_LAYER_COUNT];
+}
+
 #if LV_USE_OBJ_NAME
 
 lv_obj_t * lv_display_get_screen_by_name(const lv_display_t * disp, const char * screen_name)
@@ -1014,18 +1031,24 @@ void lv_display_set_theme(lv_display_t * disp, lv_theme_t * th)
 
     disp->theme = th;
 
-    if(disp->screen_cnt == 4 &&
-       lv_obj_get_child_count(disp->screens[0]) == 0 &&
-       lv_obj_get_child_count(disp->screens[1]) == 0 &&
-       lv_obj_get_child_count(disp->screens[2]) == 0) {
-        lv_theme_apply(disp->screens[0]);
+    /*Only re-theme a fresh display: the three layers and the default screen, all empty*/
+    if(disp->screen_cnt != LV_DISPLAY_SCREEN_LAYER_COUNT + 1) {
+        return;
+    }
+    if(lv_obj_get_child_count(disp->bottom_layer) != 0 ||
+       lv_obj_get_child_count(disp->top_layer) != 0 ||
+       lv_obj_get_child_count(disp->act_scr) != 0) {
+        return;
+    }
 
-        if(!th) {
-            /* When th is NULL, clear all styles */
-            for(uint32_t i = 1; i < disp->screen_cnt; i++) {
-                lv_theme_apply(disp->screens[i]);
-            }
-        }
+    if(th) {
+        lv_theme_apply(disp->bottom_layer);
+        return;
+    }
+
+    /*No theme: clear the theme styles from the layers too*/
+    for(uint32_t i = 0; i < disp->screen_cnt; i++) {
+        lv_theme_apply(disp->screens[i]);
     }
 }
 
