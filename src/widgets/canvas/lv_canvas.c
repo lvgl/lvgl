@@ -80,6 +80,11 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
     if(res != LV_RESULT_OK) {
         return;
     }
+
+    lv_draw_buf_t * old_buf = canvas->draw_buf;
+    bool old_owned = canvas->draw_buf_owned;
+
+    canvas->draw_buf_owned = false;
     canvas->draw_buf = &canvas->static_buf;
 
     const void * src = lv_image_get_src(obj);
@@ -89,6 +94,24 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
 
     lv_image_set_src(obj, canvas->draw_buf);
     lv_image_cache_drop(canvas->draw_buf);
+
+    if(old_owned) {
+        lv_draw_buf_destroy(old_buf);
+    }
+}
+
+lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create(w, h, cf, LV_STRIDE_AUTO);
+    if(!draw_buf) {
+        return NULL;
+    }
+    lv_canvas_set_draw_buf(obj, draw_buf);
+
+    lv_canvas_t * canvas = (lv_canvas_t *)obj;
+    canvas->draw_buf_owned = true;
+    return draw_buf;
 }
 
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
@@ -98,7 +121,15 @@ void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
     LV_CHECK_ARG_MSG(draw_buf->handlers != NULL, return, "draw_buf has no handlers, is it initialized?");
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
+    if(draw_buf == canvas->draw_buf) {
+        return;
+    }
+
+    lv_draw_buf_t * old_buf = canvas->draw_buf;
+    bool old_owned = canvas->draw_buf_owned;
+
     canvas->draw_buf = draw_buf;
+    canvas->draw_buf_owned = false;
 
     const void * src = lv_image_get_src(obj);
     if(src) {
@@ -107,6 +138,9 @@ void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
 
     lv_image_set_src(obj, draw_buf);
     lv_image_cache_drop(draw_buf);
+    if(old_owned) {
+        lv_draw_buf_destroy(old_buf);
+    }
 }
 
 void lv_canvas_set_px(lv_obj_t * obj, int32_t x, int32_t y, lv_color_t color, lv_opa_t opa)
@@ -435,7 +469,14 @@ static void lv_canvas_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
 
-    if(canvas->draw_buf == &canvas->static_buf) lv_image_cache_drop(&canvas->static_buf);
+    if(canvas->draw_buf == &canvas->static_buf || canvas->draw_buf_owned) {
+        lv_image_cache_drop(canvas->draw_buf);
+    }
+
+    if(canvas->draw_buf_owned) {
+        lv_draw_buf_destroy(canvas->draw_buf);
+        canvas->draw_buf_owned = false;
+    }
     canvas->draw_buf = NULL;
 }
 #endif
