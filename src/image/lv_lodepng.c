@@ -35,7 +35,7 @@
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
 static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
-static void convert_color_depth(uint8_t * img_p, uint32_t px_cnt);
+static void convert_color_depth(uint8_t * img_p, uint32_t stride, uint32_t w, uint32_t h);
 static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_size);
 /**********************
  *  STATIC VARIABLES
@@ -262,24 +262,33 @@ static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_si
     }
 
     /*Convert the image to LVGLv9's BGRA8888 */
-    convert_color_depth(decoded->data,  png_width * png_height);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        return NULL;
+    }
+    convert_color_depth(mapping.data, mapping.stride, png_width, png_height);
+    lv_draw_buf_unmap(&mapping);
 
     return decoded;
 }
 
 /**
  * Convert subpixel order from LodePNG to LVGL
- * @param img_p the LodePNG RGBA8888 image to be converted in-place to LVGL BGRA8888
- * @param px_cnt number of pixels in `img`
+ * @param img_p     the LodePNG RGBA8888 image to be converted in-place to LVGL BGRA8888
+ * @param stride    bytes between the start of two rows
+ * @param w         width in pixels
+ * @param h         height in pixels
  */
-static void convert_color_depth(uint8_t * img_p, uint32_t px_cnt)
+static void convert_color_depth(uint8_t * img_p, uint32_t stride, uint32_t w, uint32_t h)
 {
-    lv_color32_t * img_argb = (lv_color32_t *)img_p;
-    uint32_t i;
-    for(i = 0; i < px_cnt; i++) {
-        uint8_t blue = img_argb[i].blue;
-        img_argb[i].blue = img_argb[i].red;
-        img_argb[i].red = blue;
+    for(uint32_t y = 0; y < h; y++) {
+        lv_color32_t * img_argb = (lv_color32_t *)(img_p + y * stride);
+        for(uint32_t x = 0; x < w; x++) {
+            uint8_t blue = img_argb[x].blue;
+            img_argb[x].blue = img_argb[x].red;
+            img_argb[x].red = blue;
+        }
     }
 }
 
