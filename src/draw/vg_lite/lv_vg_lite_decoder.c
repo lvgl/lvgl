@@ -210,6 +210,7 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
 
     if(header->flags & LV_IMAGE_FLAGS_COMPRESSED) {
         lv_image_src_t src_type = lv_image_src_get_type(dsc->src);
+        LV_UNUSED(src_type);
         LV_LOG_WARN("NOT Supported compressed flags: %d, format: %d, type: %d, src: %p (%s)",
                     header->flags, header->cf, src_type, dsc->src, src_type == LV_IMAGE_SRC_FILE ? (const char *)dsc->src : "variable");
         return LV_RESULT_INVALID;
