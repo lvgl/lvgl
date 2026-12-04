@@ -118,9 +118,15 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
     }
 
     LV_ASSERT(draw_buf != NULL);
-    uint8_t * bitmap_out = draw_buf->data;
     int32_t gsize = (int32_t) gdsc->box_w * gdsc->box_h;
     if(gsize == 0) return NULL;
+
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_WARN("Couldn't map the glyph buffer");
+        return NULL;
+    }
+    uint8_t * bitmap_out = mapping.data;
 
     uint32_t stride_in = g_dsc->stride;
 
@@ -130,19 +136,23 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
 
         uint32_t bitmap_len;
         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
-        if(bitmap_in == NULL) return NULL;
+        if(bitmap_in == NULL) {
+            lv_draw_buf_unmap(&mapping);
+            return NULL;
+        }
 
         /*The reader walks box_w * box_h pixels; make sure they fit the glyph's data.*/
         uint64_t needed = ((uint64_t)gdsc->box_w * gdsc->box_h * fdsc->bpp + 7) / 8;
         if(bitmap_len != 0 && needed > bitmap_len) {
             LV_LOG_WARN("Glyph %" LV_PRIu32 " bitmap overruns its data", gid);
             glyph_bitmap_release(fdsc);
+            lv_draw_buf_unmap(&mapping);
             return NULL;
         }
 
         uint8_t * bitmap_out_tmp = bitmap_out;
         int32_t x, y;
-        uint32_t stride_out = lv_draw_buf_width_to_stride(gdsc->box_w, LV_COLOR_FORMAT_A8);
+        uint32_t stride_out = mapping.stride;
         /*Whole source bytes are read at a time, so a pixel costs a shift and a table lookup
          *instead of walking a compare chain. `shift` carries the bit position between rows,
          *because without a stride the rows are packed continuously.*/
@@ -206,7 +216,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
 
         glyph_bitmap_release(fdsc);
 
-        lv_draw_buf_flush_cache(draw_buf, NULL);
+        lv_draw_buf_unmap(&mapping);
         return draw_buf;
     }
     /*Handle compressed bitmap*/
@@ -215,16 +225,20 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
         bool prefilter = fdsc->bitmap_format == LV_FONT_FMT_TXT_COMPRESSED;
         uint32_t bitmap_len;
         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
-        if(bitmap_in == NULL) return NULL;
+        if(bitmap_in == NULL) {
+            lv_draw_buf_unmap(&mapping);
+            return NULL;
+        }
 
         decompress(bitmap_in, bitmap_len, bitmap_out, gdsc->box_w, gdsc->box_h,
                    (uint8_t)fdsc->bpp, prefilter);
         glyph_bitmap_release(fdsc);
 
-        lv_draw_buf_flush_cache(draw_buf, NULL);
+        lv_draw_buf_unmap(&mapping);
         return draw_buf;
 #else /*!LV_USE_FONT_COMPRESSED*/
         LV_LOG_WARN("Compressed fonts is used but LV_USE_FONT_COMPRESSED is not enabled in lv_conf.h");
+        lv_draw_buf_unmap(&mapping);
         return NULL;
 #endif
     }
