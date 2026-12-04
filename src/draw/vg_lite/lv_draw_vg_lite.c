@@ -368,10 +368,10 @@ static bool can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 static bool can_draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_box_shadow_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(dsc);
 #if LV_VG_LITE_USE_BOX_SHADOW
-    return is_dest_supported(layer);
+    return is_dest_supported(layer) && lv_draw_vg_lite_box_shadow_is_supported(dsc, layer->color_format);
 #else
+    LV_UNUSED(dsc);
     LV_UNUSED(layer);
     return false;
 #endif
