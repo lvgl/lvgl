@@ -202,7 +202,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     }
 
     lcd->disp = disp;
-    lv_display_set_draw_buffers(lcd->disp, draw_buf, draw_buf_2);
+    lv_display_set_draw_buffers(lcd->disp, draw_buf, draw_buf_2, NULL);
     lv_display_set_render_mode(lcd->disp, render_mode);
     lv_display_set_flush_cb(lcd->disp, flush_cb);
     lv_display_add_event_cb(lcd->disp, rounder_cb, LV_EVENT_INVALIDATE_AREA, lcd);

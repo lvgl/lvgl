@@ -283,16 +283,11 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
  * Use this function when an existing lv_draw_buf_t is available.
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer @nullable
+ * @param buf2              second buffer @nullable. Required when buf3 is set
+ * @param buf3              third buffer @nullable
  */
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2);
-
-/**
- * Set the third draw buffer for a display.
- * @param disp              pointer to a display
- * @param buf3              third buffer @nullable. Use NULL to stop using triple buffering
- */
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3);
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2,
+                                 lv_draw_buf_t * buf3);
 
 /**
  * Set display render mode
