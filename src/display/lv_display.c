@@ -41,6 +41,9 @@ typedef enum {
 static bool old_screen_deleted(lv_load_screen_result_t res);
 static bool new_screen_deleted(lv_load_screen_result_t res);
 
+static void delete_draw_buffers(lv_display_t * display);
+static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_t buf_size,
+                             lv_display_render_mode_t render_mode);
 static lv_obj_tree_walk_res_t invalidate_layout_cb(lv_obj_t * obj, void * user_data);
 static void update_resolution(lv_display_t * disp);
 static void screen_event_delete_cb(lv_event_t * e);
@@ -248,6 +251,7 @@ void lv_display_delete(lv_display_t * disp)
     }
 #endif
 
+    delete_draw_buffers(disp);
     lv_free(disp);
 
     if(was_default) lv_display_set_default(lv_ll_get_head(disp_ll_p));
@@ -442,12 +446,52 @@ void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_d
     LV_CHECK_ARG(buf1 != NULL, return);
     LV_CHECK_ARG_MSG(buf2 != NULL || buf3 == NULL, return, "buf2 is required when buf3 is set");
 
+    delete_draw_buffers(disp);
     disp->buf_1 = buf1;
     disp->buf_2 = buf2;
     disp->buf_3 = buf3;
     disp->buf_act = disp->buf_1;
 
     disp->stride_is_auto = 0;
+}
+
+lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode)
+{
+    LV_CHECK_ARG(display != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(count >= 1 && count <= 3, return LV_RESULT_INVALID);
+    lv_color_format_t cf = lv_display_get_color_format(display);
+    uint32_t w = lv_display_get_original_horizontal_resolution(display);
+    uint32_t h = lv_display_get_original_vertical_resolution(display);
+    LV_CHECK_ARG_MSG(w != 0 && h != 0, return LV_RESULT_INVALID, "display resolution is 0");
+
+    uint32_t stride = lv_draw_buf_width_to_stride(w, cf);
+    /*0: size the buffers for the whole screen*/
+    if(buf_size == 0) buf_size = stride * h;
+
+    uint32_t rows = get_buf_rows(display, stride, buf_size, render_mode);
+    LV_CHECK_ARG_MSG(rows != 0, return LV_RESULT_INVALID, "invalid buffer size");
+
+    lv_draw_buf_t * bufs[3] = {NULL};
+    for(uint32_t i = 0; i < count; i++) {
+        bufs[i] = lv_draw_buf_create(w, rows, cf, LV_STRIDE_AUTO);
+        if(!bufs[i]) {
+            for(uint32_t j = 0; j < i; j++) {
+                lv_draw_buf_destroy(bufs[j]);
+            }
+            return LV_RESULT_INVALID;
+        }
+    }
+
+    lv_display_set_draw_buffers(display, bufs[0], bufs[1], bufs[2]);
+    lv_display_set_render_mode(display, render_mode);
+    /*Recompute the stride on reshape, like for lv_display_set_buffers()*/
+    display->stride_is_auto = 1;
+
+    display->buf_1_owned = 1;
+    display->buf_2_owned = bufs[1] != NULL;
+    display->buf_3_owned = bufs[2] != NULL;
+    return LV_RESULT_OK;
 }
 
 void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
@@ -466,9 +510,8 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
 
     lv_color_format_t cf = lv_display_get_color_format(disp);
     uint32_t w = lv_display_get_original_horizontal_resolution(disp);
-    uint32_t h = lv_display_get_original_vertical_resolution(disp);
-
-    LV_CHECK_ARG_MSG(w != 0 && h != 0, return, "display resolution is 0");
+    LV_CHECK_ARG_MSG(w != 0 && lv_display_get_original_vertical_resolution(disp) != 0, return,
+                     "display resolution is 0");
 
     /* buf1 or buf2 is not aligned according to LV_DRAW_BUF_ALIGN */
     LV_CHECK_ARG_FORMAT_MSG(buf1 == lv_draw_buf_align(buf1, cf), return, "buf1 is not properly aligned: %p", buf1);
@@ -480,16 +523,8 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
         stride = lv_draw_buf_width_to_stride(w, cf);
     }
 
-    if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
-        LV_CHECK_ARG_FORMAT_MSG(stride != 0, return, "stride is 0, check your color format %d and width: %" LV_PRIu32, cf, w);
-        /* for partial mode, we calculate the height based on the buf_size and stride */
-        h = buf_size / stride;
-        LV_CHECK_ARG_MSG(h, return, "the buffer is too small");
-    }
-    else {
-        LV_CHECK_ARG_FORMAT_MSG(stride * h <= buf_size, return, "%s mode requires screen sized buffer(s)",
-                                render_mode == LV_DISPLAY_RENDER_MODE_FULL ? "FULL" : "DIRECT");
-    }
+    uint32_t h = get_buf_rows(disp, stride, buf_size, render_mode);
+    LV_CHECK_ARG_MSG(h != 0, return, "invalid buffer size");
 
     lv_draw_buf_init(&disp->_static_buf1, w, h, cf, stride, buf1, buf_size);
     if(buf2) {
@@ -1510,4 +1545,44 @@ static void disp_event_cb(lv_event_t * e)
     if(disp->refr_timer) {
         lv_timer_resume(disp->refr_timer);
     }
+}
+
+static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_t buf_size,
+                             lv_display_render_mode_t render_mode)
+{
+    if(stride == 0) {
+        LV_LOG_WARN("stride is 0, check the color format and the width");
+        return 0;
+    }
+
+    if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
+        uint32_t rows = buf_size / stride;
+        if(rows == 0) LV_LOG_WARN("the buffer is too small");
+        return rows;
+    }
+
+    uint32_t h = lv_display_get_original_vertical_resolution(disp);
+    if(stride * h > buf_size) {
+        LV_LOG_WARN("%s mode requires screen sized buffer(s)",
+                    render_mode == LV_DISPLAY_RENDER_MODE_FULL ? "FULL" : "DIRECT");
+        return 0;
+    }
+    return h;
+}
+
+static void delete_draw_buffers(lv_display_t * display)
+{
+    if(display->buf_1_owned) {
+        lv_draw_buf_destroy(display->buf_1);
+    }
+    if(display->buf_2_owned) {
+        lv_draw_buf_destroy(display->buf_2);
+    }
+    if(display->buf_3_owned) {
+        lv_draw_buf_destroy(display->buf_3);
+    }
+    display->buf_1_owned = 0;
+    display->buf_2_owned = 0;
+    display->buf_3_owned = 0;
+    display->buf_1 = display->buf_2 = display->buf_3 = NULL;
 }
