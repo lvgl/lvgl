@@ -188,7 +188,8 @@
   "lv_canvas": {
     "_auto": {
       "fields": {
-        "draw_buf": "pointer"
+        "draw_buf": "pointer",
+        "draw_buf_owned": "bool"
       }
     },
     "summary_tpl": "",

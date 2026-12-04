@@ -71,6 +71,17 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
 
 /**
+ * Create a draw buffer for the canvas. The canvas owns it: it's freed when the canvas is deleted
+ * or gets another buffer.
+ * @param obj       pointer to a canvas object
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format. `LV_COLOR_FORMAT...`
+ * @return          the new draw buffer, or NULL on failure (the current buffer is kept)
+ */
+lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf);
+
+/**
  * Set a pixel's color and opacity
  * @param obj   pointer to a canvas
  * @param x     X coordinate of the pixel
