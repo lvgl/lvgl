@@ -148,13 +148,19 @@ lv_result_t lv_opengles_pbuffer_read_to_draw_buf(lv_display_t * display, lv_draw
         return LV_RESULT_INVALID;
     }
 
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the draw buffer for readback");
+        return LV_RESULT_INVALID;
+    }
+
     GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, ctx->fbo));
 
     /* OpenGL's origin is bottom-left and LVGL's is top-left,
      * so the rows are read back in reverse.
      */
     for(int32_t y = 0; y < h; y++) {
-        uint8_t * row = lv_draw_buf_goto_xy(draw_buf, 0, h - 1 - y);
+        uint8_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, h - 1 - y);
         GL_CALL(glReadPixels(0, y, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, row));
 
         /* GL returns RGBA byte order
@@ -168,6 +174,7 @@ lv_result_t lv_opengles_pbuffer_read_to_draw_buf(lv_display_t * display, lv_draw
             px += 4;
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     return LV_RESULT_OK;
 }
