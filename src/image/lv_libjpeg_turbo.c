@@ -269,6 +269,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     uint32_t row_stride;     /* physical row width in output buffer */
 
     lv_draw_buf_t * decoded = NULL;
+    lv_draw_buf_mapping_t mapping = {0};
 
     /* In this example we want to open the input file before doing anything else,
      * so that the setjmp() error recovery below can assume the file is open.
@@ -295,6 +296,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     if(setjmp(jerr.jb)) {
         LV_LOG_WARN("decoding error");
         if(decoded) {
+            lv_draw_buf_unmap(&mapping);
             lv_draw_buf_destroy(decoded);
         }
 
@@ -368,6 +370,10 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
 
     /* Allocate the decoded draw buffer */
     decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, width, height, fm, LV_STRIDE_AUTO);
+    if(decoded != NULL && lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        decoded = NULL;
+    }
     if(decoded != NULL) {
         uint32_t line_index = 0;
         /* while (scan lines remain to be read) */
@@ -388,10 +394,11 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
             }
 
             /* Assume put_scanline_someplace wants a pointer and sample count. */
-            process_buffer_orientation(image_orientation, decoded->data, &image_header, line_index, buffer[0],
-                                       decoded->header.stride);
+            process_buffer_orientation(image_orientation, mapping.data, &image_header, line_index, buffer[0],
+                                       mapping.stride);
             line_index++;
         }
+        lv_draw_buf_unmap(&mapping);
     }
 
     /* Finish decompression */

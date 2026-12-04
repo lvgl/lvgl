@@ -269,13 +269,21 @@ static lv_draw_buf_t * decode_png(lv_image_decoder_dsc_t * dsc)
         return NULL;
     }
 
-    void * palette = decoded->data;
-    void * map = decoded->data + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("can't map the draw buffer");
+        lv_draw_buf_destroy(decoded);
+        if(dsc->src_type == LV_IMAGE_SRC_FILE) lv_free(png_data);
+        png_image_free(&image);
+        LV_PROFILER_DECODER_END;
+        return NULL;
+    }
 
     /*Start decoding*/
     LV_PROFILER_DECODER_BEGIN_TAG("png_image_finish_read");
-    ret = png_image_finish_read(&image, NULL, map, decoded->header.stride, palette);
+    ret = png_image_finish_read(&image, NULL, mapping.data, mapping.stride, mapping.palette);
     LV_PROFILER_DECODER_END_TAG("png_image_finish_read");
+    lv_draw_buf_unmap(&mapping);
     LV_PROFILER_DECODER_BEGIN_TAG("png_image_free");
     png_image_free(&image);
     LV_PROFILER_DECODER_END_TAG("png_image_free");
