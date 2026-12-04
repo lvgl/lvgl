@@ -20,11 +20,12 @@ static void generate_mask(lv_draw_buf_t * mask)
     rect_dsc.bg_grad.stops[1].color = lv_color_white();
     rect_dsc.bg_grad.stops[0].opa = LV_OPA_COVER;
     rect_dsc.bg_grad.stops[1].opa = LV_OPA_COVER;
-    lv_area_t a = {0, 0, mask->header.w - 1, mask->header.h / 2 - 10};
+    const lv_image_header_t * header = lv_draw_buf_get_header(mask);
+    lv_area_t a = {0, 0, header->w - 1, header->h / 2 - 10};
     lv_draw_rect(&layer, &rect_dsc, &a);
 
-    a.y1 = mask->header.h / 2 + 10;
-    a.y2 = mask->header.h - 1;
+    a.y1 = header->h / 2 + 10;
+    a.y2 = header->h - 1;
     rect_dsc.bg_grad.stops[0].color = lv_color_white();
     rect_dsc.bg_grad.stops[1].color = lv_color_black();
     lv_draw_rect(&layer, &rect_dsc, &a);

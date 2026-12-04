@@ -561,6 +561,12 @@ void lv_draw_buf_to_image(const lv_draw_buf_t * buf, lv_image_dsc_t * img)
     lv_memcpy((void *)img, buf, sizeof(lv_image_dsc_t));
 }
 
+const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf)
+{
+    LV_CHECK_ARG(draw_buf != NULL, return NULL);
+    return &draw_buf->header;
+}
+
 bool lv_draw_buf_has_flag(const lv_draw_buf_t * draw_buf, lv_image_flags_t flag)
 {
     LV_CHECK_ARG(draw_buf != NULL, return false);
