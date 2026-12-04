@@ -116,6 +116,9 @@ struct _lv_display_t {
     uint32_t antialiasing : 1;       /**< 1: anti-aliasing is enabled on this display.*/
     uint32_t tile_cnt     : 8;       /**< Divide the display buffer into these number of tiles */
     uint32_t stride_is_auto : 1;     /**< 1: The stride of the buffers was not set explicitly. */
+    uint32_t buf_1_owned : 1;        /**< 1: `buf_1` was created by the display, which frees it. */
+    uint32_t buf_2_owned : 1;        /**< 1: `buf_2` was created by the display, which frees it. */
+    uint32_t buf_3_owned : 1;        /**< 1: `buf_3` was created by the display, which frees it. */
 
 
     /** 1: The current screen rendering is in progress*/
@@ -187,7 +190,6 @@ struct _lv_display_t {
 #if LV_USE_MEM_MONITOR
     lv_obj_t * mem_label;
 #endif
-
 };
 
 /**********************

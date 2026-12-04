@@ -8,6 +8,9 @@
 
 #define TEST_DPX_CALC(dpi, n)   ((n) == 0 ? 0 :LV_MAX((( (dpi) * (n) + 80) / 160), 1)) /*+80 for rounding*/
 
+static lv_display_t * g_disp;
+static lv_draw_buf_t * g_user_buf[2];
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -22,6 +25,13 @@ void tearDown(void)
     lv_obj_clean(lv_layer_top());
     lv_obj_clean(lv_layer_sys());
     lv_obj_clean(lv_layer_bottom());
+
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    for(uint32_t i = 0; i < 2; i++) {
+        lv_draw_buf_destroy(g_user_buf[i]);
+        g_user_buf[i] = NULL;
+    }
 }
 
 struct display_area_test_set {
@@ -675,6 +685,135 @@ void test_display_rotate_point(void)
     TEST_ASSERT_EQUAL_INT32(480 - 10 - 1, point.y);
 
     lv_display_delete(disp);
+}
+
+void test_display_create_draw_buffers_full_screen(void)
+{
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+
+    TEST_ASSERT_EQUAL(LV_DISPLAY_RENDER_MODE_DIRECT, lv_display_get_render_mode(g_disp));
+    TEST_ASSERT_TRUE(lv_display_is_double_buffered(g_disp));
+    TEST_ASSERT_NULL(g_disp->buf_3);
+    uint32_t full_size = lv_draw_buf_width_to_stride(80, LV_COLOR_FORMAT_RGB565) * 60;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_1->data_size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_2->data_size);
+
+    /*The buffers are usable for rendering*/
+    lv_obj_invalidate(lv_display_get_screen_active(g_disp));
+    lv_display_refr_timer(lv_display_get_refr_timer(g_disp));
+}
+
+void test_display_create_draw_buffers_partial_size(void)
+{
+    const uint32_t buf_size = lv_draw_buf_width_to_stride(80, LV_COLOR_FORMAT_RGB565) * 10;
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 1, buf_size,
+                                                                   LV_DISPLAY_RENDER_MODE_PARTIAL));
+
+    TEST_ASSERT_EQUAL(LV_DISPLAY_RENDER_MODE_PARTIAL, lv_display_get_render_mode(g_disp));
+    TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
+    TEST_ASSERT_EQUAL_UINT32(10, g_disp->buf_1->header.h);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(buf_size, lv_display_get_draw_buf_size(g_disp));
+
+    lv_obj_invalidate(lv_display_get_screen_active(g_disp));
+    lv_display_refr_timer(lv_display_get_refr_timer(g_disp));
+}
+
+void test_display_create_draw_buffers_triple(void)
+{
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 3, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+    TEST_ASSERT_NOT_NULL(g_disp->buf_3);
+
+    /*The buffers rotate like with a third buffer passed to lv_display_set_draw_buffers()*/
+    lv_draw_buf_t * bufs[3] = {g_disp->buf_1, g_disp->buf_2, g_disp->buf_3};
+    for(uint32_t i = 1; i <= 3; i++) {
+        lv_obj_invalidate(lv_display_get_screen_active(g_disp));
+        lv_display_refr_timer(lv_display_get_refr_timer(g_disp));
+        TEST_ASSERT_EQUAL_PTR(bufs[i % 3], lv_display_get_buf_active(g_disp));
+    }
+}
+
+void test_display_created_draw_buffers_are_freed_on_delete(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_display_t * disp = lv_display_create(80, 60);
+    lv_display_set_flush_cb(disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(disp, 3, 0, LV_DISPLAY_RENDER_MODE_FULL));
+    lv_display_delete(disp);
+
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_display_create_draw_buffers_again_frees_the_previous_ones(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 1, 0, LV_DISPLAY_RENDER_MODE_FULL));
+    TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
+
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_display_set_draw_buffers_frees_the_created_ones_but_not_its_own(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+
+    lv_color_format_t cf = lv_display_get_color_format(g_disp);
+    g_user_buf[0] = lv_draw_buf_create(80, 60, cf, LV_STRIDE_AUTO);
+    g_user_buf[1] = lv_draw_buf_create(80, 60, cf, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_user_buf[0]);
+    TEST_ASSERT_NOT_NULL(g_user_buf[1]);
+    lv_display_set_draw_buffers(g_disp, g_user_buf[0], g_user_buf[1], NULL);
+    TEST_ASSERT_EQUAL_PTR(g_user_buf[0], g_disp->buf_1);
+
+    /*The display doesn't free buffers it was given*/
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_EQUAL_UINT32(80, g_user_buf[0]->header.w);
+
+    lv_draw_buf_destroy(g_user_buf[0]);
+    lv_draw_buf_destroy(g_user_buf[1]);
+    g_user_buf[0] = NULL;
+    g_user_buf[1] = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_display_set_buffers_frees_the_created_ones(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+    lv_display_set_buffers(g_disp, lv_draw_buf_align(user_buf, LV_COLOR_FORMAT_RGB565), NULL,
+                           sizeof(user_buf) - LV_DRAW_BUF_ALIGN, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
+
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
 }
 
 #endif

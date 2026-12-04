@@ -290,6 +290,18 @@ void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_d
                                  lv_draw_buf_t * buf3);
 
 /**
+ * Create the draw buffers of a display. The display owns them: they're freed when the display is
+ * deleted or gets other buffers.
+ * @param disp              pointer to a display
+ * @param count             number of buffers, 1 to 3
+ * @param buf_size          size of each buffer in bytes, 0 for the whole screen
+ * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  LV_RESULT_OK on success, LV_RESULT_INVALID on failure (the current buffers are kept)
+ */
+lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode);
+
+/**
  * Set display render mode
  * @param disp              pointer to a display
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
