@@ -1449,7 +1449,7 @@ static void _process_paint_attrs(lv_svg_node_t * node, lv_svg_attr_type_t type, 
     else if(type == LV_SVG_ATTR_GRADIENT_STOP_OFFSET) {
         float val = 0.0f;
         val_start = _parse_number(val_start, val_end, &val);
-        attr->value.fval = val;
+        attr->value.fval = LV_CLAMP(0.0f, val, 1.0f);
     }
 }
 
@@ -2015,6 +2015,9 @@ static void _anim_values_cb(lv_svg_node_t * node, lv_svg_attr_t * attr, const ch
         val_start = _parse_number(val_start, val_end, &point->x);
         val_start = _parse_number(val_start, val_end, &point->y);
     }
+    else {
+        return; // "values" on an element that is not an animation
+    }
     ctx->list->length = ctx->list_count;
 }
 
@@ -2183,6 +2186,7 @@ static void _process_attr_tag(_lv_svg_parser_t * parser, lv_svg_node_t * node, _
         LV_ASSERT_MALLOC(str);
         lv_memcpy(str, tok_attr->value_start, value_len);
         str[value_len] = '\0';
+        lv_free(node->xml_id); // the element may have both id and xml:id
         node->xml_id = str;
         return;
     }

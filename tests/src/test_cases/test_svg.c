@@ -126,6 +126,43 @@ void test_svg_number_without_digits(void)
     }
 }
 
+void test_svg_values_on_non_animation_element(void)
+{
+    const char * svg_str = "<svg><rect width=\"9\" height=\"9\" values=\"1;2\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_gradient_stop_offset_is_clamped(void)
+{
+    const char * svg_str = "<svg><linearGradient><stop offset=\"2\"/><stop offset=\"-1\"/>"
+                           "</linearGradient></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_node_t * grad = LV_SVG_NODE_CHILD(svg, 0);
+    lv_svg_attr_t * attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 0)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 1)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, attr->value.fval);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_id_and_xml_id_do_not_leak(void)
+{
+    size_t alloc_cnt = lv_test_get_allocation_count();
+    const char * svg_str = "<svg><rect id=\"a\" xml:id=\"b\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    TEST_ASSERT_EQUAL_STRING("b", LV_SVG_NODE_CHILD(svg, 0)->xml_id);
+    lv_svg_node_delete(svg);
+    TEST_ASSERT_NO_MEM_LEAK(alloc_cnt);
+}
+
 void test_svg_file_header_size(void)
 {
     lv_image_header_t header;
