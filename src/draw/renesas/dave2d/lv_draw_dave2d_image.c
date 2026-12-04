@@ -251,10 +251,10 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
                   (d2_s32)(img_stride / lv_color_format_get_size(cf)),
                   header->w,  header->h, lv_draw_dave2d_lv_colour_fmt_to_d2_fmt(cf));
 
-    /*Filter only a transformed image: at 1:1 bilinear filtering would only blur it*/
+    /*Filter only a transformed image with antialiasing: at 1:1 bilinear filtering would only blur it*/
     bool img_transformed = draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE ||
                            draw_dsc->scale_y != LV_SCALE_NONE;
-    d2_settexturemode(u->d2_handle, img_transformed ? d2_tm_filter : 0);
+    d2_settexturemode(u->d2_handle, img_transformed && draw_dsc->antialias ? d2_tm_filter : 0);
     d2_setfillmode(u->d2_handle, d2_fm_texture);
 
     d2_s32 dxu = D2_FIX16(1);
