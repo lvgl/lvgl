@@ -9,6 +9,7 @@ static const char lottie_30_fps[] =
     "{\"v\":\"5.7.4\",\"fr\":30,\"ip\":0,\"op\":60,\"w\":1,\"h\":1,\"layers\":[]}";
 extern const uint8_t test_lottie_approve[];
 extern const size_t test_lottie_approve_size;
+static lv_draw_buf_t * g_draw_buf;
 
 /*Due to different floating point precision
  *the rendered images are slightly different on different architectures
@@ -26,6 +27,8 @@ void setUp(void)
 void tearDown(void)
 {
     lv_obj_clean(lv_screen_active());
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
 }
 
 void test_lottie_simple(void)
@@ -318,6 +321,69 @@ void test_lottie_no_jump_when_visible_again(void)
     lv_test_fast_forward(750);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/lottie_3.png");
 
+}
+
+void test_lottie_create_draw_buf(void)
+{
+    lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
+    lv_draw_buf_t * draw_buf = lv_lottie_create_draw_buf(lottie, 64, 48);
+
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(lottie));
+    TEST_ASSERT_EQUAL_UINT32(64, draw_buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(48, draw_buf->header.h);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, draw_buf->header.cf);
+    TEST_ASSERT_TRUE(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED));
+}
+
+void test_lottie_create_draw_buf_again_frees_the_previous_one(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
+    TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
+    lv_draw_buf_t * draw_buf = lv_lottie_create_draw_buf(lottie, 32, 40);
+
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(lottie));
+    TEST_ASSERT_EQUAL_UINT32(32, draw_buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(40, draw_buf->header.h);
+
+    lv_obj_delete(lottie);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_lottie_set_draw_buf_frees_the_created_one_but_not_the_users(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
+    TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
+    g_draw_buf = lv_draw_buf_create(32, 40, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_lottie_set_draw_buf(lottie, g_draw_buf);
+    TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(lottie));
+
+    /*The widget doesn't free a buffer it was given*/
+    lv_obj_delete(lottie);
+    TEST_ASSERT_EQUAL_UINT32(32, g_draw_buf->header.w);
+
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_lottie_set_buffer_frees_the_created_one(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
+    TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
+    lv_lottie_set_buffer(lottie, 100, 100, lv_draw_buf_align(buf, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED));
+    TEST_ASSERT_EQUAL_UINT32(100, lv_canvas_get_draw_buf(lottie)->header.w);
+
+    lv_obj_delete(lottie);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
 }
 
 #endif
