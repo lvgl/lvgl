@@ -11,7 +11,19 @@ arcs, and more straight into the canvas.
 
 ## Buffer
 
-The Canvas needs a buffer in which to store the drawn image. Assign one with
+The Canvas needs a buffer in which to store the drawn image. The simplest way is to let
+the Canvas allocate it with
+<ApiLink name="lv_canvas_create_draw_buf" display="lv_canvas_create_draw_buf(canvas, width, height, LV_COLOR_FORMAT_...)" />:
+
+```c
+lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
+lv_canvas_create_draw_buf(canvas, 100, 50, LV_COLOR_FORMAT_ARGB8888);
+```
+
+The Canvas owns this buffer: it's freed when the Canvas is deleted or gets another
+buffer. It returns `NULL` if the allocation fails, and the Canvas keeps its current buffer.
+
+To use your own memory instead, assign it with
 <ApiLink name="lv_canvas_set_buffer" display="lv_canvas_set_buffer(canvas, buffer, width, height, LV_COLOR_FORMAT_...)" />.
 
 `buffer` must remain valid for the entire lifecycle of the canvas. It can be
@@ -22,6 +34,10 @@ allocated with <ApiLink name="lv_malloc" /> or declared as a static array:
 - `static uint8_t buffer[LV_CANVAS_BUF_SIZE(width, height, bits_per_pixel, stride_in_bytes)]`
 
 When using <ApiLink name="lv_malloc" />, free the buffer on the <ApiLink name="LV_EVENT_DELETE" /> event.
+
+A draw buffer you created yourself can be assigned with
+<ApiLink name="lv_canvas_set_draw_buf" display="lv_canvas_set_draw_buf(canvas, draw_buf)" />.
+The Canvas never frees a buffer you give it.
 
 Canvas supports all color formats such as
 <ApiLink name="LV_COLOR_FORMAT_ARGB8888" /> or <ApiLink name="LV_COLOR_FORMAT_I2" />. See the full

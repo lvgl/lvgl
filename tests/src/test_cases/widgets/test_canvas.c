@@ -934,4 +934,83 @@ void test_canvas_finish_layer_waits_for_the_draw_units(void)
     TEST_ASSERT_FALSE(deferred_draw_unit_has_pending());
 }
 
+void test_canvas_create_draw_buf(void)
+{
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_RGB565);
+
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(40, buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(30, buf->header.h);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_RGB565, buf->header.cf);
+}
+
+void test_canvas_create_draw_buf_again_frees_the_previous_one(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 20, 10, LV_COLOR_FORMAT_L8);
+
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(20, buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_L8, buf->header.cf);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_with_the_created_one_keeps_it(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(buf);
+    lv_canvas_set_draw_buf(canvas, buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas still owns it, so deleting the canvas frees it*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_frees_the_created_one_but_not_the_users(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    g_draw_buf = lv_draw_buf_create(20, 10, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_canvas_set_draw_buf(canvas, g_draw_buf);
+    TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas doesn't free a buffer it was given*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_EQUAL_UINT32(20, g_draw_buf->header.w);
+
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_frees_the_created_one(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf[LV_DRAW_BUF_SIZE(20, 10, LV_COLOR_FORMAT_ARGB8888)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    lv_canvas_set_buffer(canvas, lv_draw_buf_align(user_buf, LV_COLOR_FORMAT_ARGB8888), 20, 10,
+                         LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_UINT32(20, lv_canvas_get_draw_buf(canvas)->header.w);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
 #endif
