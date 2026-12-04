@@ -214,18 +214,28 @@ static lv_draw_buf_t * decode_webp_file(lv_image_decoder_dsc_t * dsc, const char
         return NULL;
     }
 
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("map draw buffer failed: %s", filename);
+        lv_draw_buf_destroy(decoded);
+        lv_free(data);
+        LV_PROFILER_DECODER_END;
+        return NULL;
+    }
+
     WebPDecoderConfig config;
     WebPInitDecoderConfig(&config);
 
     config.output.colorspace = MODE_BGRA;
-    config.output.u.RGBA.rgba = (uint8_t *) decoded->data;
-    config.output.u.RGBA.stride = decoded->header.stride;
-    config.output.u.RGBA.size = decoded->data_size;
+    config.output.u.RGBA.rgba = mapping.data;
+    config.output.u.RGBA.stride = mapping.stride;
+    config.output.u.RGBA.size = (size_t)mapping.stride * decoded->header.h;
     config.output.is_external_memory = 1;
 
     LV_PROFILER_DECODER_BEGIN_TAG("WebPDecode");
     int status = WebPDecode(data, data_size, &config);
     LV_PROFILER_DECODER_END_TAG("WebPDecode");
+    lv_draw_buf_unmap(&mapping);
 
     if(status != VP8_STATUS_OK) {
         LV_LOG_ERROR("decode webp failed: %s, status: %d", filename, status);

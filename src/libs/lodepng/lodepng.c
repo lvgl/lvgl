@@ -5806,8 +5806,15 @@ static void decodeGeneric(unsigned char ** out, unsigned * w, unsigned * h,
     }
     if(!state->error) {
         lv_draw_buf_t * decoded = (lv_draw_buf_t *)*out;
-        lodepng_memset(decoded->data, 0, outsize);
-        state->error = postProcessScanlines(decoded->data, scanlines, *w, *h, &state->info_png);
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+            state->error = 83; /*alloc fail*/
+        }
+        else {
+            lodepng_memset(mapping.data, 0, outsize);
+            state->error = postProcessScanlines(mapping.data, scanlines, *w, *h, &state->info_png);
+            lv_draw_buf_unmap(&mapping);
+        }
     }
     lodepng_free(scanlines);
 }
@@ -5843,8 +5850,21 @@ unsigned lodepng_decode(unsigned char ** out, unsigned * w, unsigned * h,
             state->error = 83; /*alloc fail*/
         }
         else {
-            state->error = lodepng_convert(new_buf->data, old_buf->data,
-                                            &state->info_raw, &state->info_png.color, *w, *h);
+            lv_draw_buf_mapping_t new_mapping;
+            lv_draw_buf_mapping_t old_mapping;
+            if(lv_draw_buf_map(new_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &new_mapping) != LV_RESULT_OK) {
+                state->error = 83; /*alloc fail*/
+            }
+            else if(lv_draw_buf_map(old_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &old_mapping) != LV_RESULT_OK) {
+                lv_draw_buf_unmap(&new_mapping);
+                state->error = 83; /*alloc fail*/
+            }
+            else {
+                state->error = lodepng_convert(new_mapping.data, old_mapping.data,
+                                                &state->info_raw, &state->info_png.color, *w, *h);
+                lv_draw_buf_unmap(&old_mapping);
+                lv_draw_buf_unmap(&new_mapping);
+            }
 
             if (state->error) {
                 lv_draw_buf_destroy(new_buf);

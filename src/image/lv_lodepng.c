@@ -262,7 +262,13 @@ static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_si
     }
 
     /*Convert the image to LVGLv9's BGRA8888 */
-    convert_color_depth(decoded->data,  png_width * png_height);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        return NULL;
+    }
+    convert_color_depth(mapping.data,  png_width * png_height);
+    lv_draw_buf_unmap(&mapping);
 
     return decoded;
 }
