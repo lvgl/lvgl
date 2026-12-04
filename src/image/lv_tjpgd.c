@@ -241,6 +241,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
         jd->rsc = 0;
         if(decoded == NULL) {
             decoded = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
+            decoded->handlers = lv_draw_buf_get_image_handlers();
             dsc->decoded = decoded;
         }
         else {

@@ -322,8 +322,16 @@ static void _set_paint_fill_pattern(Tvg_Paint * obj, Tvg_Canvas * canvas, const 
         }
     }
 
+    lv_draw_buf_mapping_t img_mapping;
+    lv_draw_buf_t * img_buf = (lv_draw_buf_t *)decoder_dsc.decoded;
+    if(lv_draw_buf_map(img_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &img_mapping) != LV_RESULT_OK) {
+        lv_image_decoder_close(&decoder_dsc);
+        LV_LOG_ERROR("Failed to map image");
+        return;
+    }
     Tvg_Paint * img = tvg_picture_new();
-    tvg_picture_load_raw(img, (uint32_t *)decoder_dsc.decoded->data, header->w, header->h, true);
+    tvg_picture_load_raw(img, (uint32_t *)img_mapping.data, header->w, header->h, true);
+    lv_draw_buf_unmap(&img_mapping);
     Tvg_Paint * clip_path = tvg_paint_duplicate(obj);
     tvg_paint_set_composite_method(img, clip_path, TVG_COMPOSITE_METHOD_CLIP_PATH);
     tvg_paint_set_opacity(img, LV_UDIV255(p->opa * opa));
