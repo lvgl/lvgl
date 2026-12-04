@@ -142,7 +142,7 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
             uint8_t * ptr = buf;
             uint8_t * ptr_end = buf + file_size - 1;
             while(ptr < ptr_end) {
-                if(*ptr == '<') {
+                if(*ptr == '<' && ptr_end - ptr >= 3) {
                     if(lv_strncmp((char *)(ptr + 1), "svg", 3) == 0) {
                         svg_start = ptr;
                     }
@@ -155,9 +155,9 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
             }
 
             if(svg_start && svg_end) {
-                lv_svg_node_t * svg_doc = lv_svg_load_data((char *)svg_start, svg_end - svg_start);
+                lv_svg_node_t * svg_doc = lv_svg_load_data((char *)svg_start, svg_end - svg_start + 1);
                 lv_svg_render_obj_t * svg_header = lv_svg_render_create(svg_doc);
-                if(svg_header->tag == LV_SVG_TAG_SVG) {
+                if(svg_header && svg_header->tag == LV_SVG_TAG_SVG) {
                     lv_area_t bounds;
                     svg_header->clz->get_bounds(svg_header, &bounds);
                     width = lv_area_get_width(&bounds) - 1;

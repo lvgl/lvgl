@@ -569,7 +569,10 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
 
         for(int i = 0; i < 3; i++) {
             str = _parse_number(str, ptr, &vals[i]);
-            if(!str) valid_color = false;
+            if(!str) {
+                valid_color = false;
+                break;
+            }
 
             if(*str == '%') {
                 vals[i] *= 2.56f;
@@ -603,7 +606,10 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
 
         for(int i = 0; i < 3; i++) {
             str = _parse_number(str, ptr, &vals[i]);
-            if(!str) valid_color = false;
+            if(!str) {
+                valid_color = false;
+                break;
+            }
 
             if(*str == '%') {
                 vals[i] *= 2.56f;

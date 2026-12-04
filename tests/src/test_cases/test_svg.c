@@ -41,6 +41,52 @@ void testNode(void)
     lv_svg_node_delete(svg);
 }
 
+void test_svg_parser_stays_inside_truncated_data(void)
+{
+    static const char * const inputs[] = {
+        "<svg width=\"1",
+        "<svg width=1",
+        "<svg><!-- comment",
+        "<?xml version",
+        "<!DOCTYPE svg",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        /* Copy without the terminating zero so that reading past the end is caught */
+        uint32_t len = lv_strlen(inputs[i]);
+        char * data = lv_malloc(len);
+        TEST_ASSERT_NOT_NULL(data);
+        lv_memcpy(data, inputs[i], len);
+        lv_svg_node_t * svg = lv_svg_load_data(data, len);
+        lv_svg_node_delete(svg);
+        lv_free(data);
+    }
+}
+
+void test_svg_color_with_missing_components(void)
+{
+    static const char * const inputs[] = {
+        "<svg><rect width=\"9\" height=\"9\" fill=\"rgb(1)\"/></svg>",
+        "<svg><rect width=\"9\" height=\"9\" fill=\"rgba(1,2)\"/></svg>",
+        "<svg><rect width=\"9\" height=\"9\" stroke=\"rgb()\"/></svg>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_node_delete(svg);
+    }
+}
+
+void test_svg_file_header_that_does_not_parse(void)
+{
+    lv_image_header_t header;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/header_not_parsed.svg", &header));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/header_without_end.svg", &header));
+}
+
 void testNodeTree(void)
 {
     lv_svg_node_t * root = lv_svg_node_create(NULL);
