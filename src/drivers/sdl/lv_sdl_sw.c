@@ -272,6 +272,8 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
             uint32_t height = lv_area_get_height(area);
             lv_draw_rgb565_swap(px_map, width * height);
         }
+        uint32_t px_map_stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
+
         /*Update values in a special OLED I1 --> ARGB8888 case
           We render everything in I1, but display it in ARGB8888*/
         if(cf == LV_COLOR_FORMAT_I1) {
@@ -288,10 +290,12 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
             }
             /* skip the palette */
             px_map += LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I1) * 4;
-            const uint32_t i1_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_I1);
-            const uint32_t argb8888_stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_ARGB8888);
-            lv_draw_i1_to_argb8888(px_map, argb_px_map, width, height, i1_stride, argb8888_stride, 0xFF000000u, 0xFFFFFFFFu);
+            /*The converted rows are packed: argb_px_map has no room for padding*/
+            const uint32_t argb8888_stride = width * 4;
+            lv_draw_i1_to_argb8888(px_map, argb_px_map, width, height, px_map_stride, argb8888_stride, 0xFF000000u,
+                                   0xFFFFFFFFu);
             px_map = (uint8_t *)argb_px_map;
+            px_map_stride = argb8888_stride;
         }
 
         lv_area_t rotated_area = *area;
@@ -299,7 +303,6 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
 
         int32_t px_map_w = lv_area_get_width(area);
         int32_t px_map_h = lv_area_get_height(area);
-        uint32_t px_map_stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
         uint32_t px_size = lv_color_format_get_size(cf);
 
         int32_t fb_stride = lv_draw_buf_width_to_stride(display->hor_res, cf);
