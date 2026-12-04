@@ -588,13 +588,13 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
             else if(a >= 0.0f && a <= 1.0f) {
                 a *= 255.0f;
             }
-            alpha = (uint8_t)a;
+            alpha = (uint8_t)LV_CLAMP(0.0f, a, 255.0f);
         }
 
         if(valid_color) {
-            r = (uint8_t)vals[0];
-            g = (uint8_t)vals[1];
-            b = (uint8_t)vals[2];
+            r = (uint8_t)LV_CLAMP(0.0f, vals[0], 255.0f);
+            g = (uint8_t)LV_CLAMP(0.0f, vals[1], 255.0f);
+            b = (uint8_t)LV_CLAMP(0.0f, vals[2], 255.0f);
         }
         // make color
         *val = (alpha << 24) + (r << 16) + (g << 8) + b;
@@ -617,9 +617,9 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
         }
 
         if(valid_color) {
-            r = (uint8_t)vals[0];
-            g = (uint8_t)vals[1];
-            b = (uint8_t)vals[2];
+            r = (uint8_t)LV_CLAMP(0.0f, vals[0], 255.0f);
+            g = (uint8_t)LV_CLAMP(0.0f, vals[1], 255.0f);
+            b = (uint8_t)LV_CLAMP(0.0f, vals[2], 255.0f);
         }
         // make color
         *val = (r << 16) + (g << 8) + b;
@@ -2375,6 +2375,7 @@ static bool _process_begin_tag(_lv_svg_parser_t * parser, lv_svg_tag_t tag, cons
 
     if(!parser->doc_root) { // root node
         parser->doc_root = node;
+        parser->cur_node = node;
     }
     if(!token->flat) { // FIXME: not leaf node
         parser->cur_node = node;

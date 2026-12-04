@@ -78,6 +78,33 @@ void test_svg_color_with_missing_components(void)
     }
 }
 
+void test_svg_self_closing_root(void)
+{
+    static const char * const inputs[] = {
+        "<svg />",
+        "<svg /></svg>",
+        "<svg /><rect width=\"9\" height=\"9\"/>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        TEST_ASSERT_EQUAL(LV_SVG_TAG_SVG, svg->type);
+        lv_svg_node_delete(svg);
+    }
+}
+
+void test_svg_color_out_of_range(void)
+{
+    const char * svg_str = "<svg><rect fill=\"rgb(300, -5, 1000)\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_node_t * rect = LV_SVG_NODE_CHILD(svg, 0);
+    lv_svg_attr_t * attr = lv_array_at(&rect->attrs, 0);
+    TEST_ASSERT_EQUAL_HEX32(0xFF00FF, attr->value.uval);
+    lv_svg_node_delete(svg);
+}
+
 void test_svg_file_header_that_does_not_parse(void)
 {
     lv_image_header_t header;
