@@ -140,6 +140,44 @@ jobs:
           python scripts/static_checks/check_arg_checks.py
 
       # ------------------------------------------------------------------
+      # Nothing in the public API may change unnoticed.
+      #
+      # Compares the declared signatures, enum members, struct fields and
+      # typedefs against the merge base and reports source-breaking changes.
+      # During v10 development breaking changes are expected, so they are
+      # reported but do not fail: drop --allow-breaking once v10 is out.
+      # ------------------------------------------------------------------
+      - name: "Check: public API has no breaking change"
+        id: api-diff
+        continue-on-error: true
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.base_ref }}"
+          else
+            BASE_REF="master"
+          fi
+
+          git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          if ! git rev-parse --verify --quiet "origin/$BASE_REF" >/dev/null; then
+            echo "origin/$BASE_REF not available, nothing to compare against"
+            exit 0
+          fi
+
+          BASE_SHA="$(git merge-base HEAD "origin/$BASE_REF")"
+          rm -rf /tmp/lvgl-base
+          git worktree add --detach --force /tmp/lvgl-base "$BASE_SHA" >/dev/null
+          echo "base: merge base with $BASE_REF @ $(git rev-parse --short "$BASE_SHA")"
+
+          REPORT_ARGS=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            REPORT_ARGS="--report reports/api.json"
+          fi
+          python scripts/static_checks/check_api_diff.py compare \
+            --root . --base /tmp/lvgl-base --allow-breaking $REPORT_ARGS
+
+
+      # ------------------------------------------------------------------
       # Final gate
       # ------------------------------------------------------------------
       - name: "Gate: report the results and fail if any check failed"
@@ -156,7 +194,8 @@ jobs:
                    labeler-labels=${{ steps.labeler-labels.outcome }}
                    comments=${{ steps.comments.outcome }}
                    file-template=${{ steps.file-template.outcome }}
-                   arg-checks=${{ steps.arg-checks.outcome }}"
+                   arg-checks=${{ steps.arg-checks.outcome }}
+                   api-diff=${{ steps.api-diff.outcome }}"
 
           failed=""
           skipped=""
