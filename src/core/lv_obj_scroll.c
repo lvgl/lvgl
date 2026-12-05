@@ -484,11 +484,7 @@ bool lv_obj_is_scrolling(const lv_obj_t * obj)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return false);
 
-    lv_indev_t * indev = lv_indev_get_next(NULL);
-    while(indev) {
-        if(lv_indev_get_scroll_obj(indev) == obj) return true;
-        indev = lv_indev_get_next(indev);
-    }
+    if(lv_obj_get_scrolling_indev(obj)) return true;
 
     if(lv_anim_get((lv_obj_t *)obj, scroll_x_anim) != NULL ||
        lv_anim_get((lv_obj_t *)obj, scroll_y_anim) != NULL) {
@@ -516,7 +512,25 @@ void lv_obj_update_snap(lv_obj_t * obj, lv_anim_enable_t anim_en)
     lv_indev_scroll_get_snap_dist(obj, &p);
     if(p.x == LV_COORD_MAX || p.x == LV_COORD_MIN) p.x = 0;
     if(p.y == LV_COORD_MAX || p.y == LV_COORD_MIN) p.y = 0;
+
+    lv_obj_t * snap_child = lv_indev_scroll_get_snap_child(obj, 0, 0);
     lv_obj_scroll_by(obj, p.x, p.y, anim_en);
+    if(snap_child) lv_obj_send_event(obj, LV_EVENT_SCROLL_SNAP_CHANGED, snap_child);
+}
+
+lv_indev_t * lv_obj_get_scrolling_indev(const lv_obj_t * obj)
+{
+    lv_indev_t * indev = lv_indev_get_next(NULL);
+    while(indev) {
+        if(lv_indev_get_scroll_obj(indev) == obj) return indev;
+        indev = lv_indev_get_next(indev);
+    }
+    return NULL;
+}
+
+bool lv_obj_is_snap_target(const lv_obj_t * child)
+{
+    return lv_obj_is_snappable(child) && !lv_obj_is_hidden(child) && !lv_obj_is_floating(child);
 }
 
 void lv_obj_get_scrollbar_area(lv_obj_t * obj, lv_area_t * hor_area, lv_area_t * ver_area)
@@ -534,14 +548,8 @@ void lv_obj_get_scrollbar_area(lv_obj_t * obj, lv_area_t * hor_area, lv_area_t *
     if(sm == LV_SCROLLBAR_MODE_OFF)  return;
 
     /*If there is no indev scrolling this object but `mode==active` return*/
-    lv_indev_t * indev = lv_indev_get_next(NULL);
-    if(sm == LV_SCROLLBAR_MODE_ACTIVE) {
-        while(indev) {
-            if(lv_indev_get_scroll_obj(indev) == obj) break;
-            indev = lv_indev_get_next(indev);
-        }
-        if(indev == NULL)  return;
-    }
+    lv_indev_t * indev = lv_obj_get_scrolling_indev(obj);
+    if(sm == LV_SCROLLBAR_MODE_ACTIVE && indev == NULL) return;
 
     int32_t st = lv_obj_get_scroll_top(obj);
     int32_t sb = lv_obj_get_scroll_bottom(obj);
@@ -889,4 +897,8 @@ static void scroll_area_into_view(const lv_area_t * area, lv_obj_t * child, lv_p
     scroll_value->x += anim_en ? x_scroll : 0;
     scroll_value->y += anim_en ? y_scroll : 0;
     lv_obj_scroll_by(parent, x_scroll, y_scroll, anim_en);
+
+    if((snap_x != LV_SCROLL_SNAP_NONE || snap_y != LV_SCROLL_SNAP_NONE) && lv_obj_is_snap_target(child)) {
+        lv_obj_send_event(parent, LV_EVENT_SCROLL_SNAP_CHANGED, child);
+    }
 }

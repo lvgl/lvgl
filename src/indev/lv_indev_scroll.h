@@ -54,6 +54,16 @@ int32_t lv_indev_scroll_throw_predict(lv_indev_t * indev, lv_dir_t dir);
  */
 void lv_indev_scroll_get_snap_dist(lv_obj_t * obj, lv_point_t * p);
 
+/**
+ * Get the snappable child closest to the snap position, considering both
+ * horizontal and vertical snapping.
+ * @param obj       the object whose children should be checked
+ * @param ofs_x     check as if the children were moved by this amount horizontally
+ * @param ofs_y     check as if the children were moved by this amount vertically
+ * @return          the closest child or NULL if there is no snapping or snappable child
+ */
+lv_obj_t * lv_indev_scroll_get_snap_child(const lv_obj_t * obj, int32_t ofs_x, int32_t ofs_y);
+
 /**********************
  *      MACROS
  **********************/

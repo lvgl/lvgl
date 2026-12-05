@@ -1617,6 +1617,10 @@ static void update_children_coordinates(lv_obj_t * obj)
         lv_obj_readjust_scroll(obj, LV_ANIM_OFF);
     }
 
+    if(obj->child_coords_changed) {
+        lv_obj_send_event(obj, LV_EVENT_CHILD_CHANGED, NULL);
+    }
+
     if(obj->size_changed) {
         lv_obj_send_event(obj, LV_EVENT_SIZE_CHANGED, NULL);
     }
