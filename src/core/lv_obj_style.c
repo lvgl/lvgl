@@ -31,6 +31,7 @@
  *Before changing such a property the old area needs to be invalidated,
  *else the already drawn pixels are left on the screen.*/
 #define DRAW_AREA_FLAGS (LV_STYLE_PROP_FLAG_TRANSFORM | LV_STYLE_PROP_FLAG_EXT_DRAW_UPDATE)
+#define LAYOUT_FLAGS (LV_STYLE_PROP_FLAG_LAYOUT_UPDATE | LV_STYLE_PROP_FLAG_PARENT_LAYOUT_UPDATE)
 
 /**********************
  *      TYPEDEFS
@@ -77,6 +78,7 @@ static bool calculate_has_blur(lv_obj_t * obj);
 static void full_cache_refresh(lv_obj_t * obj, lv_part_t part);
 static void fade_anim_cb(void * obj, int32_t v);
 static void fade_in_anim_completed(lv_anim_t * a);
+static uint32_t style_get_flags(const lv_style_t * style, uint32_t stop_flags);
 static bool style_has_flag(const lv_style_t * style, uint32_t flag);
 static lv_style_res_t get_selector_style_prop(const lv_obj_t * obj, lv_style_selector_t selector, lv_style_prop_t prop,
                                               lv_style_value_t * value_act);
@@ -572,10 +574,6 @@ lv_style_state_cmp_t lv_obj_style_state_compare(lv_obj_t * obj, lv_state_t state
 {
     LV_CHECK_ARG(obj != NULL, return LV_STYLE_STATE_CMP_SAME);
 
-    /*TODO
-     *Optimize by iterating the style props, and ORing the style prop flags.
-     *Based on the flags we can decide what to invalidate/update */
-
     lv_style_state_cmp_t res = LV_STYLE_STATE_CMP_SAME;
 
     /*Accumulate which part the differing styles belong to: the lone differing
@@ -607,49 +605,17 @@ lv_style_state_cmp_t lv_obj_style_state_compare(lv_obj_t * obj, lv_state_t state
                 diff_part = LV_PART_ANY;
             }
 
-            const lv_style_t * style = obj->styles[i].style;
-            lv_style_value_t v;
-            /*If there is layout difference on the main part, return immediately. There is no more serious difference*/
-            bool layout_diff = false;
-            if(lv_style_get_prop_internal(style, LV_STYLE_PAD_TOP, &v))layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_PAD_BOTTOM, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_PAD_LEFT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_PAD_RIGHT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_PAD_COLUMN, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_PAD_ROW, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_LAYOUT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSLATE_X, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSLATE_Y, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_WIDTH, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_HEIGHT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_MIN_WIDTH, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_MAX_WIDTH, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_MIN_HEIGHT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_MAX_HEIGHT, &v)) layout_diff = true;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_BORDER_WIDTH, &v)) layout_diff = true;
-
-            if(layout_diff) {
+            /*OR the flags of all props in the style, stopping early on a layout
+             *change as there is no more serious difference*/
+            uint32_t flags = style_get_flags(obj->styles[i].style, LAYOUT_FLAGS);
+            if(flags & LAYOUT_FLAGS) {
                 /*Returning early, so the full set of changed parts is unknown:
                  *report LV_PART_ANY rather than a possibly-incomplete part.*/
                 if(changed_part) *changed_part = LV_PART_ANY;
                 return LV_STYLE_STATE_CMP_DIFF_LAYOUT;
             }
 
-            /*Check for draw pad changes*/
-            if(lv_style_get_prop_internal(style, LV_STYLE_TRANSFORM_WIDTH, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSFORM_HEIGHT, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSFORM_ROTATION, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSFORM_SCALE_X, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_TRANSFORM_SCALE_Y, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_OUTLINE_OPA, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_OUTLINE_PAD, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_OUTLINE_WIDTH, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_SHADOW_WIDTH, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_SHADOW_OPA, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_SHADOW_OFFSET_X, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_SHADOW_OFFSET_Y, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_SHADOW_SPREAD, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
-            else if(lv_style_get_prop_internal(style, LV_STYLE_LINE_WIDTH, &v)) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
+            if(flags & LV_STYLE_PROP_FLAG_EXT_DRAW_UPDATE) res = LV_STYLE_STATE_CMP_DIFF_DRAW_PAD;
             else if(res == LV_STYLE_STATE_CMP_SAME) res = LV_STYLE_STATE_CMP_DIFF_REDRAW;
         }
     }
@@ -1541,27 +1507,31 @@ static void fade_in_anim_completed(lv_anim_t * a)
     lv_obj_remove_local_style_prop(a->var, LV_STYLE_OPA, 0);
 }
 
-static bool style_has_flag(const lv_style_t * style, uint32_t flag)
+static uint32_t style_get_flags(const lv_style_t * style, uint32_t stop_flags)
 {
+    uint32_t flags = 0;
     if(lv_style_is_const_internal(style)) {
         lv_style_const_prop_t * props = style->values_and_props;
         uint32_t i;
         for(i = 0; props[i].prop != LV_STYLE_PROP_INV; i++) {
-            if(lv_style_prop_has_flag(props[i].prop, flag)) {
-                return true;
-            }
+            flags |= lv_style_prop_lookup_flags(props[i].prop);
+            if(flags & stop_flags) break;
         }
     }
     else {
         lv_style_prop_t * props = (lv_style_prop_t *)style->values_and_props + style->prop_cnt * sizeof(lv_style_value_t);
         uint32_t i;
         for(i = 0; i < style->prop_cnt; i++) {
-            if(lv_style_prop_has_flag(props[i], flag)) {
-                return true;
-            }
+            flags |= lv_style_prop_lookup_flags(props[i]);
+            if(flags & stop_flags) break;
         }
     }
-    return false;
+    return flags;
+}
+
+static bool style_has_flag(const lv_style_t * style, uint32_t flag)
+{
+    return style_get_flags(style, flag) & flag;
 }
 
 static lv_style_res_t get_selector_style_prop(const lv_obj_t * obj, lv_style_selector_t selector, lv_style_prop_t prop,
