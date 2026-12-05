@@ -320,13 +320,13 @@ void test_bin_decoder_auto_stride_too_wide(void)
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_image_decoder_get_info(src, &header));
 }
 
-/*The compressed image tests need LZ4 and loading the whole image to RAM.
+/*The compressed image tests need LZ4 (or RLE for the RLE test) and loading the whole image to RAM.
  *The test functions are always defined (the runner calls every `test_*`), and skipped if unsupported.*/
 #define BIN_DECODER_COMPRESSED_TEST (LV_USE_LZ4 && LV_BIN_DECODER_RAM_LOAD)
-#define BIN_DECODER_COMPRESSED_RLE_TEST (BIN_DECODER_COMPRESSED_TEST && LV_USE_RLE)
+#define BIN_DECODER_COMPRESSED_RLE_TEST (LV_USE_RLE && LV_BIN_DECODER_RAM_LOAD)
 #define BIN_DECODER_COMPRESSED_SKIP_MSG "Needs LV_USE_LZ4 and LV_BIN_DECODER_RAM_LOAD"
 
-#if BIN_DECODER_COMPRESSED_TEST
+#if BIN_DECODER_COMPRESSED_TEST || BIN_DECODER_COMPRESSED_RLE_TEST
 
 #define COMPRESSED_A8_LZ4 "A:test_images/stride_align1/LZ4/test_A8.bin"
 #define COMPRESSED_A8_RLE "A:test_images/stride_align1/RLE/test_A8.bin"
@@ -400,6 +400,7 @@ static void test_short_path(const char * image_path)
     lv_free(ref);
 }
 
+#if BIN_DECODER_COMPRESSED_TEST
 static lv_image_dsc_t * create_variable_dsc(uint8_t * file_data, uint32_t file_size, uint32_t data_size)
 {
     lv_image_dsc_t * dsc = lv_malloc_zeroed(sizeof(lv_image_dsc_t));
@@ -420,6 +421,7 @@ static void free_variable_dsc(lv_image_dsc_t * dsc)
 }
 
 #endif /*BIN_DECODER_COMPRESSED_TEST*/
+#endif /*BIN_DECODER_COMPRESSED_TEST || BIN_DECODER_COMPRESSED_RLE_TEST*/
 
 void test_bin_decoder_compressed_file_short_path_lz4(void)
 {
@@ -435,7 +437,7 @@ void test_bin_decoder_compressed_file_short_path_rle(void)
 #if BIN_DECODER_COMPRESSED_RLE_TEST
     test_short_path(COMPRESSED_A8_RLE);
 #else
-    TEST_IGNORE_MESSAGE("Needs LV_USE_LZ4, LV_USE_RLE and LV_BIN_DECODER_RAM_LOAD");
+    TEST_IGNORE_MESSAGE("Needs LV_USE_RLE and LV_BIN_DECODER_RAM_LOAD");
 #endif
 }
 
