@@ -36,7 +36,7 @@ void test_ap_strlen_ascii_only(void)
 
 void test_ap_strlen_single_arabic_char(void)
 {
-    /* U+0622 ARABIC LETTER ALEF WITH MADDA ABOVE – LV_AP_ALPHABET_BASE_CODE */
+    /* U+0622 ARABIC LETTER ALEF WITH MADDA ABOVE */
     const char * txt = "\xD8\xA2"; /* UTF-8 for U+0622 */
     size_t result = lv_text_ap_strlen(txt);
     TEST_ASSERT_EQUAL_SIZE_T(3, result);
@@ -198,12 +198,107 @@ void test_ap_proc_teh_marbuta_between_letters_is_final(void)
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x94\xEF\xBA\x8F", out);
 }
 
-void test_ap_proc_alef_maksura_before_letter_is_isolated(void)
+void test_ap_proc_alef_maksura_joins_to_next(void)
 {
-    /* "ىة": alef maksura isolated U+FEEF, teh marbuta isolated U+FE93 */
+    /* "ىة": alef maksura initial U+FBE8, teh marbuta final U+FE94 */
     char out[16] = {0};
     lv_text_ap_proc("\xD9\x89\xD8\xA9", out);
-    TEST_ASSERT_EQUAL_STRING("\xEF\xBB\xAF\xEF\xBA\x93", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xAF\xA8\xEF\xBA\x94", out);
+
+    /* "بىب": beh initial U+FE91, alef maksura medial U+FBE9, beh final U+FE90 */
+    char twice[16] = {0};
+    lv_text_ap_proc("\xD8\xA8\xD9\x89\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xAF\xA9\xEF\xBA\x90", out);
+
+    /* Its initial and medial forms are read back as the letter */
+    lv_text_ap_proc(out, twice);
+    TEST_ASSERT_EQUAL_STRING(out, twice);
+    lv_text_ap_proc("\xEF\xAF\xA8\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xAF\xA8\xEF\xBA\x90", out);
+}
+
+void test_ap_proc_lam_alef_through_mark(void)
+{
+    /* "لَا": the ligature U+FEFB, then the fatha U+064E; the alef is not repeated */
+    char out[16] = {0};
+    lv_text_ap_proc("\xD9\x84\xD9\x8E\xD8\xA7", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBB\xBB\xD9\x8E", out);
+    TEST_ASSERT_EQUAL_SIZE_T(5, lv_text_ap_strlen("\xD9\x84\xD9\x8E\xD8\xA7"));
+}
+
+void test_ap_proc_joins_through_stacked_marks(void)
+{
+    /* "بَّب": beh initial U+FE91, shadda U+0651, fatha U+064E, beh final U+FE90 */
+    char out[16] = {0};
+    lv_text_ap_proc("\xD8\xA8\xD9\x91\xD9\x8E\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xD9\x91\xD9\x8E\xEF\xBA\x90", out);
+
+    /* The same through a superscript alef U+0670 */
+    lv_text_ap_proc("\xD8\xA8\xD9\xB0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xD9\xB0\xEF\xBA\x90", out);
+}
+
+void test_ap_proc_zwj_and_zwnj(void)
+{
+    /* Beh before a zero width joiner U+200D takes its initial form U+FE91 */
+    char out[16] = {0};
+    lv_text_ap_proc("\xD8\xA8\xE2\x80\x8D", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE2\x80\x8D", out);
+
+    /* A zero width non-joiner U+200C keeps two behs isolated U+FE8F */
+    lv_text_ap_proc("\xD8\xA8\xE2\x80\x8C\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x8F\xE2\x80\x8C\xEF\xBA\x8F", out);
+}
+
+void test_ap_proc_urdu_letters(void)
+{
+    /* "ہب": heh goal initial U+FBA8, beh final U+FE90 */
+    char out[16] = {0};
+    lv_text_ap_proc("\xDB\x81\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xAE\xA8\xEF\xBA\x90", out);
+
+    /* "نں": noon ghunna has a final form U+FB9F... */
+    lv_text_ap_proc("\xD9\x86\xDA\xBA", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBB\xA7\xEF\xAE\x9F", out);
+
+    /* ...but no initial one: in "ںب" it stays U+06BA, and the beh still joins to it */
+    lv_text_ap_proc("\xDA\xBA\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xDA\xBA\xEF\xBA\x90", out);
+}
+
+void test_ap_proc_shaped_text_can_be_shaped_again(void)
+{
+    /* "سلام" */
+    const char * input = "\xD8\xB3\xD9\x84\xD8\xA7\xD9\x85";
+    char once[32] = {0};
+    char twice[32] = {0};
+    lv_text_ap_proc(input, once);
+    lv_text_ap_proc(once, twice);
+    TEST_ASSERT_EQUAL_STRING(once, twice);
+
+    /* A meem typed after the shaped "سلا", as a text area does: seen keeps its
+     * initial form U+FEB3 before the ligature U+FEFC, then meem isolated U+FEE1 */
+    lv_text_ap_proc("\xEF\xBA\xB3\xEF\xBB\xBC\xD9\x85", once);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC\xEF\xBB\xA1", once);
+}
+
+void test_ap_proc_keeps_invalid_utf8(void)
+{
+    char out[16] = {0};
+    lv_text_ap_proc("\xD8\xA8\xFF\xFE\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x8F\xFF\xFE\xEF\xBA\x8F", out);
+}
+
+void test_ap_label_refreshes_its_own_text(void)
+{
+    /* Write "بب" into the label's buffer, which "abcdef" made large enough */
+    lv_obj_t * label = lv_label_create(lv_screen_active());
+    lv_label_set_text(label, "abcdef");
+    lv_strcpy(lv_label_get_text(label), "\xD8\xA8\xD8\xA8");
+    lv_label_set_text(label, NULL);
+
+    /* Beh initial U+FE91, beh final U+FE90 */
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x90", lv_label_get_text(label));
 }
 
 #endif /*LV_BUILD_TEST*/
