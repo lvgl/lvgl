@@ -41,7 +41,7 @@ static void transform_point_array(const lv_obj_t * obj, lv_point_t * p, size_t p
 static bool is_transformed(const lv_obj_t * obj);
 static lv_result_t invalidate_area_core(const lv_obj_t * obj, lv_area_t * area_tmp);
 static lv_result_t obj_invalidate_area_internal(const lv_obj_t * obj, const lv_area_t * area);
-static void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y);
+static void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y, bool * scrollbar_invalidated);
 static bool style_width_is_content(lv_obj_t * obj);
 static bool style_height_is_content(lv_obj_t * obj);
 
@@ -762,7 +762,7 @@ static void update_content_size(lv_obj_t * obj)
     }
 }
 
-static void update_align(lv_obj_t * obj)
+static void update_align(lv_obj_t * obj, bool * scrollbar_invalidated)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
 
@@ -773,7 +773,7 @@ static void update_align(lv_obj_t * obj)
     int32_t y = lv_obj_get_style_y_internal(obj, LV_PART_MAIN);
 
     if(parent == NULL) {
-        obj_move_to(obj, x, y);
+        obj_move_to(obj, x, y, scrollbar_invalidated);
         return;
     }
 
@@ -873,7 +873,7 @@ static void update_align(lv_obj_t * obj)
             break;
     }
 
-    obj_move_to(obj, x, y);
+    obj_move_to(obj, x, y, scrollbar_invalidated);
 }
 
 void lv_obj_transform_point(const lv_obj_t * obj, lv_point_t * p, lv_obj_point_transform_flag_t flags)
@@ -1477,7 +1477,7 @@ static void update_coordinates(lv_obj_t * obj)
     /*It clears `coords_invalid` and `update_children_coords` on the way out*/
     update_children_coordinates(obj);
 
-    update_align(obj);
+    update_align(obj, NULL);
 }
 
 /**
@@ -1601,12 +1601,14 @@ static void update_children_coordinates(lv_obj_t * obj)
     }
 
     /*Content size is known, align the children*/
+    bool scrollbar_invalidated = false;
     for(uint32_t i = 0; i < child_cnt; i++) {
         lv_obj_t * child = obj->spec_attr->children[i];
 
         /*Size is set, set the position if defined by align, x, y (not layout)*/
-        update_align(child);
+        update_align(child, &scrollbar_invalidated);
     }
+    if(scrollbar_invalidated) lv_obj_scrollbar_invalidate(obj);
 
     /*If the widget was scrolled to the end and due to a layout change
      *the content got smaller make sure that the widget is scrolled inside
@@ -1723,7 +1725,7 @@ void lv_obj_move_children_by(lv_obj_t * obj, int32_t x_diff, int32_t y_diff, boo
     }
 }
 
-void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y)
+static void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y, bool * scrollbar_invalidated)
 {
     /*Convert x and y to absolute coordinates*/
     lv_obj_t * parent = obj->parent;
@@ -1752,12 +1754,21 @@ void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y)
      *occur without position change*/
     if(diff.x == 0 && diff.y == 0) return;
 
-    /*Check if the object is inside the parent or not*/
-    lv_area_t parent_fit_area;
-    bool on1 = false;
+    bool invalidate_scrollbar = false;
     if(parent) {
+        lv_area_t parent_fit_area;
         lv_obj_get_content_coords(parent, &parent_fit_area);
-        on1 = lv_area_is_in(&obj->coords, &parent_fit_area, 0);
+        bool on1 = lv_area_is_in(&obj->coords, &parent_fit_area, 0);
+        lv_area_t new_coords = obj->coords;
+        lv_area_move(&new_coords, diff.x, diff.y);
+        bool on2 = lv_area_is_in(&new_coords, &parent_fit_area, 0);
+
+        /*If the child is outside before or after the move, preserve the old scrollbar area.*/
+        invalidate_scrollbar = !on1 || !on2;
+        if(invalidate_scrollbar && scrollbar_invalidated && !*scrollbar_invalidated) {
+            lv_obj_scrollbar_invalidate(parent);
+            *scrollbar_invalidated = true;
+        }
     }
 
     obj->coords.x1 += diff.x;
@@ -1767,10 +1778,5 @@ void obj_move_to(lv_obj_t * obj, int32_t x, int32_t y)
 
     lv_obj_move_children_by(obj, diff.x, diff.y, false);
 
-    /*Invalidate if the object wasn't inside the parent before the move
-     *or isn't inside it now. If it stayed inside, the scrollbars cannot change.*/
-    if(parent) {
-        bool on2 = lv_area_is_in(&obj->coords, &parent_fit_area, 0);
-        if(!on1 || !on2) lv_obj_scrollbar_invalidate(parent);
-    }
+    if(invalidate_scrollbar && !scrollbar_invalidated) lv_obj_scrollbar_invalidate(parent);
 }
