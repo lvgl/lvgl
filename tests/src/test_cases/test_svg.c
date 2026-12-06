@@ -40,6 +40,24 @@ void testNode(void)
     lv_svg_node_delete(svg);
 }
 
+void test_stroke_dasharray_does_not_leak(void)
+{
+    const char * svg_str = "<svg><g stroke-dasharray=\"1,2\">"
+                           "<rect width=\"10\" height=\"10\" stroke-dasharray=\"3,4\"/>"
+                           "<rect width=\"5\" height=\"5\"/></g></svg>";
+
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    TEST_ASSERT_NOT_NULL(draw_list);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
 void testNodeTree(void)
 {
     lv_svg_node_t * root = lv_svg_node_create(NULL);
