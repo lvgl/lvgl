@@ -34,6 +34,7 @@ static bool unit_can_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, lv_dra
 static bool unit_can_draw_type(lv_draw_unit_t * draw_unit, lv_layer_t * layer, lv_draw_dsc_t * dsc);
 static void unit_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       lv_draw_dsc_t * dsc, const lv_area_t * coords);
+static lv_result_t map_layer(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_dsc_type_t type);
 
 #if LV_LOG_LEVEL <= LV_LOG_LEVEL_INFO
 static inline uint32_t get_layer_size_kb(uint32_t size_byte)
@@ -194,7 +195,17 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
             LV_PROFILER_DRAW_END_TAG(main->name);
             LV_PROFILER_DRAW_END_TAG("wait_for_finish_cb");
         }
-        unit_draw(main->fallback, layer, &clip, dsc, draw_coords);
+
+        if(map_layer(layer, &clip, type) == LV_RESULT_OK) {
+            unit_draw(main->fallback, layer, &clip, dsc, draw_coords);
+            /* TODO: keep the mapping across consecutive fallback draws
+             * it needs some consideration as there's no single hook that gets called when the last layer is rendered
+             * so unmapping here is simpler for now*/
+            lv_draw_buf_unmap(&layer->draw_buf_mapping);
+        }
+        else {
+            LV_LOG_WARN("Fallback draw skipped: can't map the layer");
+        }
     }
     else {
         LV_LOG_WARN("Draw dropped (type %d): no draw unit can draw it", (int)type);
@@ -378,6 +389,9 @@ void * lv_draw_layer_go_to_xy(lv_layer_t * layer, int32_t x, int32_t y)
 {
     LV_CHECK_ARG(layer != NULL, return NULL);
 
+    if(layer->draw_buf_mapping.buf) {
+        return lv_draw_buf_mapping_goto_xy(&layer->draw_buf_mapping, x, y);
+    }
     return lv_draw_buf_goto_xy(layer->draw_buf, x, y);
 }
 
@@ -702,4 +716,23 @@ static void unit_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 #endif
     }
     LV_PROFILER_DRAW_END_TAG(draw_unit->name);
+}
+
+static lv_result_t map_layer(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_dsc_type_t type)
+{
+#if LV_USE_VECTOR_GRAPHIC
+    if(type == LV_DRAW_DSC_TYPE_VECTOR) {
+        /* SW vector gives ThorVG the whole layer buffer as its target (start address, full width, height
+         * and stride), so map all of it: with only the clip mapped, the start address would be outside
+         * the mapping */
+        return lv_draw_buf_map(layer->draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+    }
+#else
+    LV_UNUSED(type);
+#endif/*LV_USE_VECTOR_GRAPHIC*/
+
+    /* draw_buf map area is relative to draw buf's area */
+    lv_area_t map_area = *clip_area;
+    lv_area_move(&map_area, -layer->buf_area.x1, -layer->buf_area.y1);
+    return lv_draw_buf_map(layer->draw_buf, &map_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
 }
