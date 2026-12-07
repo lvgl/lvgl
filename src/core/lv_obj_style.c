@@ -277,6 +277,25 @@ void lv_obj_refresh_style(lv_obj_t * obj, lv_part_t part, lv_style_prop_t prop)
 
     LV_PROFILER_STYLE_BEGIN;
 
+#if LV_OBJ_STYLE_CACHE
+    /*A property might have been added to or removed from a style after the style was attached to
+     *the widget. Keep the cached property bits in sync, otherwise the lookup would skip the style.*/
+    if(prop == LV_STYLE_PROP_INV || prop == LV_STYLE_PROP_ANY) {
+        full_cache_refresh(obj, part);
+    }
+    else if(part == LV_PART_MAIN) {
+        obj->style_main_prop_is_set |= STYLE_PROP_SHIFTED(prop);
+    }
+    else if(part == LV_PART_ANY) {
+        uint32_t prop_shifted = STYLE_PROP_SHIFTED(prop);
+        obj->style_main_prop_is_set |= prop_shifted;
+        obj->style_other_prop_is_set |= prop_shifted;
+    }
+    else {
+        obj->style_other_prop_is_set |= STYLE_PROP_SHIFTED(prop);
+    }
+#endif
+
     lv_obj_invalidate(obj);
 
     bool is_layout_refr = lv_style_prop_has_flag(prop, LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
