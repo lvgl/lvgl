@@ -26,18 +26,65 @@ typedef struct {
     lv_point_t pivot;
 } point_transform_dsc_t;
 
+/**
+ * A run of a row walk: destination pixels next to each other whose source coordinates
+ * (see `transform_coord()`) are produced by stepping. The run's first coordinate is
+ * computed in 64 bits; after it `step` is added to the remaining fraction in 32 bits,
+ * which is exact while |step| * (pixels - 1) <= INT32_MAX - 255.
+ */
+typedef struct {
+    int32_t xq;     /**< x coordinate of the run's first pixel without its fraction */
+    int32_t yq;     /**< y coordinate of the run's first pixel without its fraction */
+    uint32_t xa;    /**< that x fraction (0..255) plus `xs_step` for each pixel since the first */
+    uint32_t ya;    /**< that y fraction (0..255) plus `ys_step` for each pixel since the first */
+    int32_t end;    /**< the first x after the run */
+} transform_walk_t;
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
 /**
- * The source coordinate of the `x`-th destination pixel of a row.
- * `step` is up to 2^24 (scale 1) and `x` can reach the image's own width, so the
+ * The source coordinate of the `x`-th destination pixel of a row. It gives the per-row
+ * base, and the row walks step to the same values (see `transform_walk_start()`).
+ * `step` is about 2^24 at scale 1 and `x` can reach the image's own width, so the
  * product needs 64 bits. The sum is narrowed only at the end: the fast walks only
  * run where `transform_safe_interval()` proved it lies inside the image.
  */
 static inline int32_t transform_coord(int32_t base, int32_t step, int32_t x)
 {
     return (int32_t)(base + (((int64_t)step * x) >> 8));
+}
+
+/**
+ * Start a run at the destination pixel `x` (`x + x_offs` in the image's own space).
+ * It ends at `x_to`, or earlier where 32 bit steps could overflow: where the run spans
+ * more than about 32767 source pixels on either axis (over 128 pixels at scale 1).
+ */
+static inline void transform_walk_start(transform_walk_t * tw, int32_t x, int32_t x_to, int32_t x_offs,
+                                        int32_t xs_base, int32_t xs_step, int32_t ys_base, int32_t ys_step)
+{
+    int64_t xp = (int64_t)xs_step * (x + x_offs);
+    int64_t yp = (int64_t)ys_step * (x + x_offs);
+    tw->xq = (int32_t)(xs_base + (xp >> 8));
+    tw->yq = (int32_t)(ys_base + (yp >> 8));
+    tw->xa = (uint32_t)(xp & 0xFF);
+    tw->ya = (uint32_t)(yp & 0xFF);
+
+    uint32_t sx = xs_step < 0 ? 0u - (uint32_t)xs_step : (uint32_t)xs_step;
+    uint32_t sy = ys_step < 0 ? 0u - (uint32_t)ys_step : (uint32_t)ys_step;
+    uint32_t s = LV_MAX(sx, sy);
+    const uint32_t limit = (uint32_t)INT32_MAX - 255;
+    if(s == 0 || (uint64_t)s * (uint32_t)(x_to - x - 1) <= limit) tw->end = x_to;
+    else tw->end = x + (int32_t)(limit / s) + 1;
+}
+
+/**
+ * The source coordinate of a run's current pixel, from one axis' `xq`/`xa` or `yq`/`ya`.
+ * Unsigned addition wraps like the narrowing in `transform_coord()`.
+ */
+static inline int32_t transform_walk_coord(int32_t q, uint32_t a)
+{
+    return (int32_t)((uint32_t)q + (uint32_t)((int32_t)a >> 8));
 }
 
 /**
@@ -488,90 +535,93 @@ static void rgb888_row_checked(const uint8_t * src, int32_t src_w, int32_t src_h
                                lv_color32_t * dest_c32, bool aa, uint32_t px_size)
 {
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        /*Fully out of the image*/
-        if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-            dest_c32[x].alpha = 0x00;
-            continue;
-        }
-
-        /*Get the direction the hor and ver neighbor
-         *`fract` will be in range of 0x00..0xFF and `next` (+/-1) indicates the direction*/
-        int32_t xs_fract = xs_ups & 0xFF;
-        int32_t ys_fract = ys_ups & 0xFF;
-
-        int32_t x_next;
-        int32_t y_next;
-        if(xs_fract < 0x80) {
-            x_next = -1;
-            xs_fract = 0x7F - xs_fract;
-        }
-        else {
-            x_next = 1;
-            xs_fract = xs_fract - 0x80;
-        }
-        if(ys_fract < 0x80) {
-            y_next = -1;
-            ys_fract = 0x7F - ys_fract;
-        }
-        else {
-            y_next = 1;
-            ys_fract = ys_fract - 0x80;
-        }
-
-        const uint8_t * src_u8 = &src[ys_int * src_stride + xs_int * px_size];
-
-        dest_c32[x].red = src_u8[2];
-        dest_c32[x].green = src_u8[1];
-        dest_c32[x].blue = src_u8[0];
-        dest_c32[x].alpha = 0xff;
-
-        if(aa &&
-           xs_int + x_next >= 0 &&
-           xs_int + x_next <= src_w - 1 &&
-           ys_int + y_next >= 0 &&
-           ys_int + y_next <= src_h - 1) {
-            const uint8_t * px_hor_u8 = src_u8 + (int32_t)(x_next * px_size);
-            lv_color32_t px_hor;
-            px_hor.red = px_hor_u8[2];
-            px_hor.green = px_hor_u8[1];
-            px_hor.blue = px_hor_u8[0];
-            px_hor.alpha = 0xff;
-
-            const uint8_t * px_ver_u8 = src_u8 + (int32_t)(y_next * src_stride);
-            lv_color32_t px_ver;
-            px_ver.red = px_ver_u8[2];
-            px_ver.green = px_ver_u8[1];
-            px_ver.blue = px_ver_u8[0];
-            px_ver.alpha = 0xff;
-
-            if(!lv_color32_eq(dest_c32[x], px_ver)) {
-                px_ver.alpha = ys_fract;
-                dest_c32[x] = lv_color_mix32_inlined(px_ver, dest_c32[x]);
+            /*Fully out of the image*/
+            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
+                dest_c32[x].alpha = 0x00;
+                continue;
             }
 
-            if(!lv_color32_eq(dest_c32[x], px_hor)) {
-                px_hor.alpha = xs_fract;
-                dest_c32[x] = lv_color_mix32_inlined(px_hor, dest_c32[x]);
-            }
-        }
-        /*Partially out of the image*/
-        else {
-            lv_opa_t a = 0xff;
+            /*Get the direction the hor and ver neighbor
+             *`fract` will be in range of 0x00..0xFF and `next` (+/-1) indicates the direction*/
+            int32_t xs_fract = xs_ups & 0xFF;
+            int32_t ys_fract = ys_ups & 0xFF;
 
-            if((xs_int == 0 && x_next < 0) || (xs_int == src_w - 1 && x_next > 0))  {
-                dest_c32[x].alpha = (a * (0xFF - xs_fract)) >> 8;
+            int32_t x_next;
+            int32_t y_next;
+            if(xs_fract < 0x80) {
+                x_next = -1;
+                xs_fract = 0x7F - xs_fract;
             }
-            else if((ys_int == 0 && y_next < 0) || (ys_int == src_h - 1 && y_next > 0))  {
-                dest_c32[x].alpha = (a * (0xFF - ys_fract)) >> 8;
+            else {
+                x_next = 1;
+                xs_fract = xs_fract - 0x80;
+            }
+            if(ys_fract < 0x80) {
+                y_next = -1;
+                ys_fract = 0x7F - ys_fract;
+            }
+            else {
+                y_next = 1;
+                ys_fract = ys_fract - 0x80;
+            }
+
+            const uint8_t * src_u8 = &src[ys_int * src_stride + xs_int * px_size];
+
+            dest_c32[x].red = src_u8[2];
+            dest_c32[x].green = src_u8[1];
+            dest_c32[x].blue = src_u8[0];
+            dest_c32[x].alpha = 0xff;
+
+            if(aa &&
+               xs_int + x_next >= 0 &&
+               xs_int + x_next <= src_w - 1 &&
+               ys_int + y_next >= 0 &&
+               ys_int + y_next <= src_h - 1) {
+                const uint8_t * px_hor_u8 = src_u8 + (int32_t)(x_next * px_size);
+                lv_color32_t px_hor;
+                px_hor.red = px_hor_u8[2];
+                px_hor.green = px_hor_u8[1];
+                px_hor.blue = px_hor_u8[0];
+                px_hor.alpha = 0xff;
+
+                const uint8_t * px_ver_u8 = src_u8 + (int32_t)(y_next * src_stride);
+                lv_color32_t px_ver;
+                px_ver.red = px_ver_u8[2];
+                px_ver.green = px_ver_u8[1];
+                px_ver.blue = px_ver_u8[0];
+                px_ver.alpha = 0xff;
+
+                if(!lv_color32_eq(dest_c32[x], px_ver)) {
+                    px_ver.alpha = ys_fract;
+                    dest_c32[x] = lv_color_mix32_inlined(px_ver, dest_c32[x]);
+                }
+
+                if(!lv_color32_eq(dest_c32[x], px_hor)) {
+                    px_hor.alpha = xs_fract;
+                    dest_c32[x] = lv_color_mix32_inlined(px_hor, dest_c32[x]);
+                }
+            }
+            /*Partially out of the image*/
+            else {
+                lv_opa_t a = 0xff;
+
+                if((xs_int == 0 && x_next < 0) || (xs_int == src_w - 1 && x_next > 0))  {
+                    dest_c32[x].alpha = (a * (0xFF - xs_fract)) >> 8;
+                }
+                else if((ys_int == 0 && y_next < 0) || (ys_int == src_h - 1 && y_next > 0))  {
+                    dest_c32[x].alpha = (a * (0xFF - ys_fract)) >> 8;
+                }
             }
         }
     }
@@ -584,45 +634,48 @@ static void rgb888_row_bilinear(const uint8_t * src, int32_t src_stride,
 {
     lv_draw_sw_word_t * dest_w = (lv_draw_sw_word_t *)dest_c32;
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs) - 0x80;
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs) - 0x80;
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa) - 0x80;
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya) - 0x80;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        const uint8_t * p = src + ys_int * src_stride + xs_int * px_size;
-        uint32_t p00, p01, p10, p11;
-        if(px_size == 4) {
-            const lv_draw_sw_word_t * w = (const lv_draw_sw_word_t *)p;
-            const lv_draw_sw_word_t * w2 = (const lv_draw_sw_word_t *)(p + src_stride);
-            p00 = w[0].u32;
-            p01 = w[1].u32;
-            p10 = w2[0].u32;
-            p11 = w2[1].u32;
-        }
-        else {
-            const uint8_t * p2 = p + src_stride;
-            p00 = p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16);
-            p01 = p[3] | ((uint32_t)p[4] << 8) | ((uint32_t)p[5] << 16);
-            p10 = p2[0] | ((uint32_t)p2[1] << 8) | ((uint32_t)p2[2] << 16);
-            p11 = p2[3] | ((uint32_t)p2[4] << 8) | ((uint32_t)p2[5] << 16);
-        }
+            const uint8_t * p = src + ys_int * src_stride + xs_int * px_size;
+            uint32_t p00, p01, p10, p11;
+            if(px_size == 4) {
+                const lv_draw_sw_word_t * w = (const lv_draw_sw_word_t *)p;
+                const lv_draw_sw_word_t * w2 = (const lv_draw_sw_word_t *)(p + src_stride);
+                p00 = w[0].u32;
+                p01 = w[1].u32;
+                p10 = w2[0].u32;
+                p11 = w2[1].u32;
+            }
+            else {
+                const uint8_t * p2 = p + src_stride;
+                p00 = p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16);
+                p01 = p[3] | ((uint32_t)p[4] << 8) | ((uint32_t)p[5] << 16);
+                p10 = p2[0] | ((uint32_t)p2[1] << 8) | ((uint32_t)p2[2] << 16);
+                p11 = p2[3] | ((uint32_t)p2[4] << 8) | ((uint32_t)p2[5] << 16);
+            }
 
-        /*True bilinear interpolation. The red and blue channels are interpolated together
-         *in one 32 bit value with a single multiplication each.
-         *The 16 bit lanes can't overflow as their max value is 255 * 256 < 65536*/
-        uint32_t fx = xs_ups & 0xFF;
-        uint32_t fx_inv = 256 - fx;
-        uint32_t t_rb = (((p00 & 0xFF00FF) * fx_inv + (p01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-        uint32_t t_g = (((p00 & 0xFF00) * fx_inv + (p01 & 0xFF00) * fx) >> 8) & 0xFF00;
-        uint32_t b_rb = (((p10 & 0xFF00FF) * fx_inv + (p11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-        uint32_t b_g = (((p10 & 0xFF00) * fx_inv + (p11 & 0xFF00) * fx) >> 8) & 0xFF00;
-        uint32_t fy = ys_ups & 0xFF;
-        uint32_t fy_inv = 256 - fy;
-        uint32_t rb = ((t_rb * fy_inv + b_rb * fy) >> 8) & 0xFF00FF;
-        uint32_t g = ((t_g * fy_inv + b_g * fy) >> 8) & 0xFF00;
-        dest_w[x].u32 = rb | g | 0xFF000000;
+            /*True bilinear interpolation. The red and blue channels are interpolated together
+             *in one 32 bit value with a single multiplication each.
+             *The 16 bit lanes can't overflow as their max value is 255 * 256 < 65536*/
+            uint32_t fx = xs_ups & 0xFF;
+            uint32_t fx_inv = 256 - fx;
+            uint32_t t_rb = (((p00 & 0xFF00FF) * fx_inv + (p01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+            uint32_t t_g = (((p00 & 0xFF00) * fx_inv + (p01 & 0xFF00) * fx) >> 8) & 0xFF00;
+            uint32_t b_rb = (((p10 & 0xFF00FF) * fx_inv + (p11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+            uint32_t b_g = (((p10 & 0xFF00) * fx_inv + (p11 & 0xFF00) * fx) >> 8) & 0xFF00;
+            uint32_t fy = ys_ups & 0xFF;
+            uint32_t fy_inv = 256 - fy;
+            uint32_t rb = ((t_rb * fy_inv + b_rb * fy) >> 8) & 0xFF00FF;
+            uint32_t g = ((t_g * fy_inv + b_g * fy) >> 8) & 0xFF00;
+            dest_w[x].u32 = rb | g | 0xFF000000;
+        }
     }
 }
 
@@ -653,15 +706,18 @@ static void transform_rgb888(const uint8_t * src, int32_t src_w, int32_t src_h, 
     }
     else {
         int32_t x;
-        for(x = fast_from; x < fast_to; x++) {
-            int32_t x_abs = x + x_start;
-            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
-            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
-            const uint8_t * src_u8 = &src[ys_int * src_stride + xs_int * px_size];
-            dest_c32[x].red = src_u8[2];
-            dest_c32[x].green = src_u8[1];
-            dest_c32[x].blue = src_u8[0];
-            dest_c32[x].alpha = 0xff;
+        for(x = fast_from; x < fast_to;) {
+            transform_walk_t tw;
+            transform_walk_start(&tw, x, fast_to, x_start, xs_ups, xs_step, ys_ups, ys_step);
+            for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+                int32_t xs_int = (transform_walk_coord(tw.xq, tw.xa)) >> 8;
+                int32_t ys_int = (transform_walk_coord(tw.yq, tw.ya)) >> 8;
+                const uint8_t * src_u8 = &src[ys_int * src_stride + xs_int * px_size];
+                dest_c32[x].red = src_u8[2];
+                dest_c32[x].green = src_u8[1];
+                dest_c32[x].blue = src_u8[0];
+                dest_c32[x].alpha = 0xff;
+            }
         }
     }
 
@@ -681,44 +737,47 @@ static void argb8888_row_checked(const uint8_t * src, int32_t src_w, int32_t src
 {
     lv_draw_sw_word_t * dest_w = (lv_draw_sw_word_t *)dest_c32;
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        /*Fully out of the image*/
-        if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-            dest_w[x].u32 = 0x00000000;
-            continue;
-        }
-
-        if(!aa) {
-            dest_w[x].u32 = ((const lv_draw_sw_word_t *)(src + ys_int * src_stride + xs_int * 4))->u32;
-            continue;
-        }
-
-        /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
-         *so the edge fades out on its own and needs no dedicated handling.*/
-        int32_t xs_ofs = xs_ups - 0x80;
-        int32_t ys_ofs = ys_ups - 0x80;
-        int32_t x0 = xs_ofs >> 8;
-        int32_t y0 = ys_ofs >> 8;
-        uint32_t p[4] = {0, 0, 0, 0};
-        int32_t i;
-        for(i = 0; i < 4; i++) {
-            int32_t sx = x0 + (i & 1);
-            int32_t sy = y0 + (i >> 1);
-            if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
-                p[i] = ((const lv_draw_sw_word_t *)(src + sy * src_stride + sx * 4))->u32;
+            /*Fully out of the image*/
+            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
+                dest_w[x].u32 = 0x00000000;
+                continue;
             }
-        }
 
-        dest_w[x].u32 = argb8888_bilinear_premul(p[0], p[1], p[2], p[3],
-                                                 xs_ofs & 0xFF, ys_ofs & 0xFF);
+            if(!aa) {
+                dest_w[x].u32 = ((const lv_draw_sw_word_t *)(src + ys_int * src_stride + xs_int * 4))->u32;
+                continue;
+            }
+
+            /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
+             *so the edge fades out on its own and needs no dedicated handling.*/
+            int32_t xs_ofs = xs_ups - 0x80;
+            int32_t ys_ofs = ys_ups - 0x80;
+            int32_t x0 = xs_ofs >> 8;
+            int32_t y0 = ys_ofs >> 8;
+            uint32_t p[4] = {0, 0, 0, 0};
+            int32_t i;
+            for(i = 0; i < 4; i++) {
+                int32_t sx = x0 + (i & 1);
+                int32_t sy = y0 + (i >> 1);
+                if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
+                    p[i] = ((const lv_draw_sw_word_t *)(src + sy * src_stride + sx * 4))->u32;
+                }
+            }
+
+            dest_w[x].u32 = argb8888_bilinear_premul(p[0], p[1], p[2], p[3],
+                                                     xs_ofs & 0xFF, ys_ofs & 0xFF);
+        }
     }
 }
 
@@ -728,50 +787,53 @@ static void argb8888_row_fast(const uint8_t * src, int32_t src_stride,
 {
     lv_draw_sw_word_t * dest_w = (lv_draw_sw_word_t *)dest_c32;
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        int32_t xs_ups_ofs = xs_ups - 0x80;
-        int32_t ys_ups_ofs = ys_ups - 0x80;
-        int32_t xs_int = xs_ups_ofs >> 8;
-        int32_t ys_int = ys_ups_ofs >> 8;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            int32_t xs_ups_ofs = xs_ups - 0x80;
+            int32_t ys_ups_ofs = ys_ups - 0x80;
+            int32_t xs_int = xs_ups_ofs >> 8;
+            int32_t ys_int = ys_ups_ofs >> 8;
 
-        const uint8_t * pb = src + ys_int * src_stride + xs_int * 4;
-        const lv_draw_sw_word_t * p = (const lv_draw_sw_word_t *)pb;
-        const lv_draw_sw_word_t * p2 = (const lv_draw_sw_word_t *)(pb + src_stride);
-        uint32_t p00 = p[0].u32;
-        uint32_t p01 = p[1].u32;
-        uint32_t p10 = p2[0].u32;
-        uint32_t p11 = p2[1].u32;
+            const uint8_t * pb = src + ys_int * src_stride + xs_int * 4;
+            const lv_draw_sw_word_t * p = (const lv_draw_sw_word_t *)pb;
+            const lv_draw_sw_word_t * p2 = (const lv_draw_sw_word_t *)(pb + src_stride);
+            uint32_t p00 = p[0].u32;
+            uint32_t p01 = p[1].u32;
+            uint32_t p10 = p2[0].u32;
+            uint32_t p11 = p2[1].u32;
 
-        if(p00 == p01 && p00 == p10 && p00 == p11) {
-            /*Flat neighborhood: the filter is the identity. Real UI images are mostly flat,
-             *so this fires often and predicts well.*/
-            dest_w[x].u32 = argb8888_premul(p00);
-        }
-        else if(((p00 & p01 & p10 & p11) >> 24) == 0xFF) {
-            /*All the 4 neighbors are opaque: use true bilinear interpolation.
-             *The red and blue channels are interpolated together in one 32 bit value
-             *with a single multiplication each. The 16 bit lanes can't overflow
-             *as their max value is 255 * 256 < 65536*/
-            uint32_t fx = xs_ups_ofs & 0xFF;
-            uint32_t fx_inv = 256 - fx;
-            uint32_t t_rb = (((p00 & 0xFF00FF) * fx_inv + (p01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-            uint32_t t_g = (((p00 & 0xFF00) * fx_inv + (p01 & 0xFF00) * fx) >> 8) & 0xFF00;
-            uint32_t b_rb = (((p10 & 0xFF00FF) * fx_inv + (p11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-            uint32_t b_g = (((p10 & 0xFF00) * fx_inv + (p11 & 0xFF00) * fx) >> 8) & 0xFF00;
-            uint32_t fy = ys_ups_ofs & 0xFF;
-            uint32_t fy_inv = 256 - fy;
-            uint32_t rb = ((t_rb * fy_inv + b_rb * fy) >> 8) & 0xFF00FF;
-            uint32_t g = ((t_g * fy_inv + b_g * fy) >> 8) & 0xFF00;
-            dest_w[x].u32 = rb | g | 0xFF000000;
-        }
-        else {
-            /*Non opaque pixels are involved: filter in premultiplied space, where a
-             *transparent neighbor simply carries no weight*/
-            dest_w[x].u32 = argb8888_bilinear_premul(p00, p01, p10, p11,
-                                                     xs_ups_ofs & 0xFF, ys_ups_ofs & 0xFF);
+            if(p00 == p01 && p00 == p10 && p00 == p11) {
+                /*Flat neighborhood: the filter is the identity. Real UI images are mostly flat,
+                 *so this fires often and predicts well.*/
+                dest_w[x].u32 = argb8888_premul(p00);
+            }
+            else if(((p00 & p01 & p10 & p11) >> 24) == 0xFF) {
+                /*All the 4 neighbors are opaque: use true bilinear interpolation.
+                 *The red and blue channels are interpolated together in one 32 bit value
+                 *with a single multiplication each. The 16 bit lanes can't overflow
+                 *as their max value is 255 * 256 < 65536*/
+                uint32_t fx = xs_ups_ofs & 0xFF;
+                uint32_t fx_inv = 256 - fx;
+                uint32_t t_rb = (((p00 & 0xFF00FF) * fx_inv + (p01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+                uint32_t t_g = (((p00 & 0xFF00) * fx_inv + (p01 & 0xFF00) * fx) >> 8) & 0xFF00;
+                uint32_t b_rb = (((p10 & 0xFF00FF) * fx_inv + (p11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+                uint32_t b_g = (((p10 & 0xFF00) * fx_inv + (p11 & 0xFF00) * fx) >> 8) & 0xFF00;
+                uint32_t fy = ys_ups_ofs & 0xFF;
+                uint32_t fy_inv = 256 - fy;
+                uint32_t rb = ((t_rb * fy_inv + b_rb * fy) >> 8) & 0xFF00FF;
+                uint32_t g = ((t_g * fy_inv + b_g * fy) >> 8) & 0xFF00;
+                dest_w[x].u32 = rb | g | 0xFF000000;
+            }
+            else {
+                /*Non opaque pixels are involved: filter in premultiplied space, where a
+                 *transparent neighbor simply carries no weight*/
+                dest_w[x].u32 = argb8888_bilinear_premul(p00, p01, p10, p11,
+                                                         xs_ups_ofs & 0xFF, ys_ups_ofs & 0xFF);
+            }
         }
     }
 }
@@ -803,11 +865,14 @@ static void transform_argb8888(const uint8_t * src, int32_t src_w, int32_t src_h
     }
     else {
         int32_t x;
-        for(x = fast_from; x < fast_to; x++) {
-            int32_t x_abs = x + x_start;
-            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
-            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
-            dest_w[x].u32 = ((const lv_draw_sw_word_t *)(src + ys_int * src_stride + xs_int * 4))->u32;
+        for(x = fast_from; x < fast_to;) {
+            transform_walk_t tw;
+            transform_walk_start(&tw, x, fast_to, x_start, xs_ups, xs_step, ys_ups, ys_step);
+            for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+                int32_t xs_int = (transform_walk_coord(tw.xq, tw.xa)) >> 8;
+                int32_t ys_int = (transform_walk_coord(tw.yq, tw.ya)) >> 8;
+                dest_w[x].u32 = ((const lv_draw_sw_word_t *)(src + ys_int * src_stride + xs_int * 4))->u32;
+            }
         }
     }
 
@@ -841,106 +906,109 @@ static void transform_argb8888_premultiplied(const uint8_t * src, int32_t src_w,
     int32_t w = x_end - x_start;
 
     int32_t x;
-    for(x = 0; x < w; x++) {
-        int32_t x_abs = x + x_start;
-        xs_ups = transform_coord(xs_ups_start, xs_step, x_abs);
-        ys_ups = transform_coord(ys_ups_start, ys_step, x_abs);
-        if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+    for(x = 0; x < w;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, w, x_start, xs_ups_start, xs_step, ys_ups_start, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        /*Fully out of the image*/
-        if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-            dest_w[x].u32 = 0x00000000;
-            continue;
-        }
-
-        /*Get the direction the hor and ver neighbor
-         *`fract` will be in range of 0x00..0xFF and `next` (+/-1) indicates the direction*/
-        int32_t xs_fract = xs_ups & 0xFF;
-        int32_t ys_fract = ys_ups & 0xFF;
-
-        int32_t x_next;
-        int32_t y_next;
-        if(xs_fract < 0x80) {
-            x_next = -1;
-            xs_fract = 0x7F - xs_fract;
-        }
-        else {
-            x_next = 1;
-            xs_fract = xs_fract - 0x80;
-        }
-        if(ys_fract < 0x80) {
-            y_next = -1;
-            ys_fract = 0x7F - ys_fract;
-        }
-        else {
-            y_next = 1;
-            ys_fract = ys_fract - 0x80;
-        }
-
-        const lv_color32_t * src_c32 = (const lv_color32_t *)(src + ys_int * src_stride + xs_int * 4);
-
-        dest_c32[x] = src_c32[0];
-
-        if(aa &&
-           xs_int + x_next >= 0 &&
-           xs_int + x_next <= src_w - 1 &&
-           ys_int + y_next >= 0 &&
-           ys_int + y_next <= src_h - 1) {
-
-            lv_color32_t px_hor = src_c32[x_next];
-            lv_color32_t px_ver = *(const lv_color32_t *)((uint8_t *)src_c32 + y_next * src_stride);
-
-            /*Have the non-premultiplied colors first, mix them as needed,
-             *and premultiply again*/
-            dest_c32[x] = unpremultiply(dest_c32[x]);
-            px_hor = unpremultiply(px_hor);
-            px_ver = unpremultiply(px_ver);
-
-            if(px_ver.alpha == 0) {
-                dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - ys_fract)) >> 8;
-
-            }
-            else if(!lv_color32_eq(dest_c32[x], px_ver)) {
-                if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_ver.alpha * ys_fract) + (dest_c32[x].alpha * (0xFF - ys_fract))) >> 8;
-                px_ver.alpha = ys_fract;
-                dest_c32[x] = lv_color_mix32_inlined(px_ver, dest_c32[x]);
+            /*Fully out of the image*/
+            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
+                dest_w[x].u32 = 0x00000000;
+                continue;
             }
 
-            if(px_hor.alpha == 0) {
-                dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - xs_fract)) >> 8;
+            /*Get the direction the hor and ver neighbor
+             *`fract` will be in range of 0x00..0xFF and `next` (+/-1) indicates the direction*/
+            int32_t xs_fract = xs_ups & 0xFF;
+            int32_t ys_fract = ys_ups & 0xFF;
+
+            int32_t x_next;
+            int32_t y_next;
+            if(xs_fract < 0x80) {
+                x_next = -1;
+                xs_fract = 0x7F - xs_fract;
             }
-            else if(!lv_color32_eq(dest_c32[x], px_hor)) {
-                if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_hor.alpha * xs_fract) + (dest_c32[x].alpha * (0xFF - xs_fract))) >> 8;
-                px_hor.alpha = xs_fract;
-                dest_c32[x] = lv_color_mix32_inlined(px_hor, dest_c32[x]);
+            else {
+                x_next = 1;
+                xs_fract = xs_fract - 0x80;
+            }
+            if(ys_fract < 0x80) {
+                y_next = -1;
+                ys_fract = 0x7F - ys_fract;
+            }
+            else {
+                y_next = 1;
+                ys_fract = ys_fract - 0x80;
             }
 
-            dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
-            dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
-            dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
+            const lv_color32_t * src_c32 = (const lv_color32_t *)(src + ys_int * src_stride + xs_int * 4);
 
-        }
-        /*Partially out of the image*/
-        else {
-            if((xs_int == 0 && x_next < 0) || (xs_int == src_w - 1 && x_next > 0))  {
+            dest_c32[x] = src_c32[0];
+
+            if(aa &&
+               xs_int + x_next >= 0 &&
+               xs_int + x_next <= src_w - 1 &&
+               ys_int + y_next >= 0 &&
+               ys_int + y_next <= src_h - 1) {
+
+                lv_color32_t px_hor = src_c32[x_next];
+                lv_color32_t px_ver = *(const lv_color32_t *)((uint8_t *)src_c32 + y_next * src_stride);
+
+                /*Have the non-premultiplied colors first, mix them as needed,
+                 *and premultiply again*/
                 dest_c32[x] = unpremultiply(dest_c32[x]);
-                lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - xs_fract)) >> 7;
-                dest_c32[x].alpha = alpha;
+                px_hor = unpremultiply(px_hor);
+                px_ver = unpremultiply(px_ver);
+
+                if(px_ver.alpha == 0) {
+                    dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - ys_fract)) >> 8;
+
+                }
+                else if(!lv_color32_eq(dest_c32[x], px_ver)) {
+                    if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_ver.alpha * ys_fract) + (dest_c32[x].alpha * (0xFF - ys_fract))) >> 8;
+                    px_ver.alpha = ys_fract;
+                    dest_c32[x] = lv_color_mix32_inlined(px_ver, dest_c32[x]);
+                }
+
+                if(px_hor.alpha == 0) {
+                    dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - xs_fract)) >> 8;
+                }
+                else if(!lv_color32_eq(dest_c32[x], px_hor)) {
+                    if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_hor.alpha * xs_fract) + (dest_c32[x].alpha * (0xFF - xs_fract))) >> 8;
+                    px_hor.alpha = xs_fract;
+                    dest_c32[x] = lv_color_mix32_inlined(px_hor, dest_c32[x]);
+                }
+
                 dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
                 dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
                 dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
 
             }
-            else if((ys_int == 0 && y_next < 0) || (ys_int == src_h - 1 && y_next > 0))  {
-                dest_c32[x] = unpremultiply(dest_c32[x]);
-                lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - ys_fract)) >> 7;
-                dest_c32[x].alpha = alpha;
-                dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
-                dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
-                dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
+            /*Partially out of the image*/
+            else {
+                if((xs_int == 0 && x_next < 0) || (xs_int == src_w - 1 && x_next > 0))  {
+                    dest_c32[x] = unpremultiply(dest_c32[x]);
+                    lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - xs_fract)) >> 7;
+                    dest_c32[x].alpha = alpha;
+                    dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
+                    dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
+                    dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
+
+                }
+                else if((ys_int == 0 && y_next < 0) || (ys_int == src_h - 1 && y_next > 0))  {
+                    dest_c32[x] = unpremultiply(dest_c32[x]);
+                    lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - ys_fract)) >> 7;
+                    dest_c32[x].alpha = alpha;
+                    dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
+                    dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
+                    dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
+                }
             }
         }
     }
@@ -957,83 +1025,86 @@ static void rgb565a8_row_fast(const uint8_t * src, int32_t src_stride,
                               uint16_t * cbuf, uint8_t * abuf, bool src_has_a8)
 {
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        int32_t xs_ups_ofs = xs_ups - 0x80;
-        int32_t ys_ups_ofs = ys_ups - 0x80;
-        int32_t xs_int = xs_ups_ofs >> 8;
-        int32_t ys_int = ys_ups_ofs >> 8;
-        uint32_t fx = xs_ups_ofs & 0xFF;
-        uint32_t fy = ys_ups_ofs & 0xFF;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            int32_t xs_ups_ofs = xs_ups - 0x80;
+            int32_t ys_ups_ofs = ys_ups - 0x80;
+            int32_t xs_int = xs_ups_ofs >> 8;
+            int32_t ys_int = ys_ups_ofs >> 8;
+            uint32_t fx = xs_ups_ofs & 0xFF;
+            uint32_t fy = ys_ups_ofs & 0xFF;
 
-        uint32_t alpha_out = 0xFF;
-        if(src_has_a8) {
-            const lv_opa_t * pa = src_alpha + ys_int * alpha_stride + xs_int;
-            uint32_t a00 = pa[0];
-            uint32_t a01 = pa[1];
-            uint32_t a10 = pa[alpha_stride];
-            uint32_t a11 = pa[alpha_stride + 1];
-            if(a00 == a01 && a00 == a10 && a00 == a11) {
-                /*Uniform alpha: the weighting cancels out, so the plain interpolation below is
-                 *already exact. Covers opaque interiors and fully transparent areas alike.*/
-                alpha_out = a00;
-                if(a00 == 0) {
-                    abuf[x] = 0;
-                    cbuf[x] = 0;
+            uint32_t alpha_out = 0xFF;
+            if(src_has_a8) {
+                const lv_opa_t * pa = src_alpha + ys_int * alpha_stride + xs_int;
+                uint32_t a00 = pa[0];
+                uint32_t a01 = pa[1];
+                uint32_t a10 = pa[alpha_stride];
+                uint32_t a11 = pa[alpha_stride + 1];
+                if(a00 == a01 && a00 == a10 && a00 == a11) {
+                    /*Uniform alpha: the weighting cancels out, so the plain interpolation below is
+                     *already exact. Covers opaque interiors and fully transparent areas alike.*/
+                    alpha_out = a00;
+                    if(a00 == 0) {
+                        abuf[x] = 0;
+                        cbuf[x] = 0;
+                        continue;
+                    }
+                }
+                else {
+                    /*Mixed alpha: weight the colors with their alpha so a transparent neighbor
+                     *cannot bleed its color in, then normalize back to a straight color*/
+                    uint32_t t[4];
+                    uint32_t a = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
+                    abuf[x] = (uint8_t)a;
+                    if(a == 0) {
+                        cbuf[x] = 0;
+                        continue;
+                    }
+                    const uint8_t * pcb = src + ys_int * src_stride + xs_int * 2;
+                    const lv_draw_sw_halfword_t * pc = (const lv_draw_sw_halfword_t *)pcb;
+                    const lv_draw_sw_halfword_t * pc2 = (const lv_draw_sw_halfword_t *)(pcb + src_stride);
+                    uint16_t s00 = pc[0].u16;
+                    uint16_t s01 = pc[1].u16;
+                    uint16_t s10 = pc2[0].u16;
+                    uint16_t s11 = pc2[1].u16;
+                    uint32_t w00 = (s00 | ((uint32_t)s00 << 16)) & 0x7E0F81F;
+                    uint32_t w01 = (s01 | ((uint32_t)s01 << 16)) & 0x7E0F81F;
+                    uint32_t w10 = (s10 | ((uint32_t)s10 << 16)) & 0x7E0F81F;
+                    uint32_t w11 = (s11 | ((uint32_t)s11 << 16)) & 0x7E0F81F;
+                    uint32_t acc = ((w00 * t[0] + w01 * t[1] + w10 * t[2] + w11 * t[3]) >> 5) & 0x7E0F81F;
+                    cbuf[x] = (uint16_t)(acc | (acc >> 16));
                     continue;
                 }
             }
-            else {
-                /*Mixed alpha: weight the colors with their alpha so a transparent neighbor
-                 *cannot bleed its color in, then normalize back to a straight color*/
-                uint32_t t[4];
-                uint32_t a = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
-                abuf[x] = (uint8_t)a;
-                if(a == 0) {
-                    cbuf[x] = 0;
-                    continue;
-                }
-                const uint8_t * pcb = src + ys_int * src_stride + xs_int * 2;
-                const lv_draw_sw_halfword_t * pc = (const lv_draw_sw_halfword_t *)pcb;
-                const lv_draw_sw_halfword_t * pc2 = (const lv_draw_sw_halfword_t *)(pcb + src_stride);
-                uint16_t s00 = pc[0].u16;
-                uint16_t s01 = pc[1].u16;
-                uint16_t s10 = pc2[0].u16;
-                uint16_t s11 = pc2[1].u16;
-                uint32_t w00 = (s00 | ((uint32_t)s00 << 16)) & 0x7E0F81F;
-                uint32_t w01 = (s01 | ((uint32_t)s01 << 16)) & 0x7E0F81F;
-                uint32_t w10 = (s10 | ((uint32_t)s10 << 16)) & 0x7E0F81F;
-                uint32_t w11 = (s11 | ((uint32_t)s11 << 16)) & 0x7E0F81F;
-                uint32_t acc = ((w00 * t[0] + w01 * t[1] + w10 * t[2] + w11 * t[3]) >> 5) & 0x7E0F81F;
-                cbuf[x] = (uint16_t)(acc | (acc >> 16));
-                continue;
-            }
+            abuf[x] = (uint8_t)alpha_out;
+
+            /*All the 4 neighbors are opaque: use true bilinear interpolation.
+             *The RGB565 colors are expanded to 32 bits (0x07E0F81F mask) so all channels
+             *can be interpolated with a single multiplication. 5 bit weights are used
+             *so the 11 bit lanes can't overflow (63 * 32 < 2048).*/
+            const uint8_t * pb = src + ys_int * src_stride + xs_int * 2;
+            const lv_draw_sw_halfword_t * p = (const lv_draw_sw_halfword_t *)pb;
+            const lv_draw_sw_halfword_t * p2 = (const lv_draw_sw_halfword_t *)(pb + src_stride);
+            uint16_t q00 = p[0].u16;
+            uint16_t q01 = p[1].u16;
+            uint16_t q10 = p2[0].u16;
+            uint16_t q11 = p2[1].u16;
+            uint32_t e00 = (q00 | ((uint32_t)q00 << 16)) & 0x7E0F81F;
+            uint32_t e01 = (q01 | ((uint32_t)q01 << 16)) & 0x7E0F81F;
+            uint32_t e10 = (q10 | ((uint32_t)q10 << 16)) & 0x7E0F81F;
+            uint32_t e11 = (q11 | ((uint32_t)q11 << 16)) & 0x7E0F81F;
+            uint32_t fx5 = (fx + 4) >> 3;
+            uint32_t fy5 = (fy + 4) >> 3;
+            uint32_t top = ((e00 * (32 - fx5) + e01 * fx5) >> 5) & 0x7E0F81F;
+            uint32_t bot = ((e10 * (32 - fx5) + e11 * fx5) >> 5) & 0x7E0F81F;
+            uint32_t res = ((top * (32 - fy5) + bot * fy5) >> 5) & 0x7E0F81F;
+            cbuf[x] = (uint16_t)(res | (res >> 16));
         }
-        abuf[x] = (uint8_t)alpha_out;
-
-        /*All the 4 neighbors are opaque: use true bilinear interpolation.
-         *The RGB565 colors are expanded to 32 bits (0x07E0F81F mask) so all channels
-         *can be interpolated with a single multiplication. 5 bit weights are used
-         *so the 11 bit lanes can't overflow (63 * 32 < 2048).*/
-        const uint8_t * pb = src + ys_int * src_stride + xs_int * 2;
-        const lv_draw_sw_halfword_t * p = (const lv_draw_sw_halfword_t *)pb;
-        const lv_draw_sw_halfword_t * p2 = (const lv_draw_sw_halfword_t *)(pb + src_stride);
-        uint16_t q00 = p[0].u16;
-        uint16_t q01 = p[1].u16;
-        uint16_t q10 = p2[0].u16;
-        uint16_t q11 = p2[1].u16;
-        uint32_t e00 = (q00 | ((uint32_t)q00 << 16)) & 0x7E0F81F;
-        uint32_t e01 = (q01 | ((uint32_t)q01 << 16)) & 0x7E0F81F;
-        uint32_t e10 = (q10 | ((uint32_t)q10 << 16)) & 0x7E0F81F;
-        uint32_t e11 = (q11 | ((uint32_t)q11 << 16)) & 0x7E0F81F;
-        uint32_t fx5 = (fx + 4) >> 3;
-        uint32_t fy5 = (fy + 4) >> 3;
-        uint32_t top = ((e00 * (32 - fx5) + e01 * fx5) >> 5) & 0x7E0F81F;
-        uint32_t bot = ((e10 * (32 - fx5) + e11 * fx5) >> 5) & 0x7E0F81F;
-        uint32_t res = ((top * (32 - fy5) + bot * fy5) >> 5) & 0x7E0F81F;
-        cbuf[x] = (uint16_t)(res | (res >> 16));
     }
 }
 
@@ -1044,60 +1115,63 @@ static void rgb565a8_row_checked(const uint8_t * src, int32_t src_w, int32_t src
                                  uint16_t * cbuf, uint8_t * abuf, bool src_has_a8, bool aa)
 {
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        /*Fully out of the image*/
-        if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-            cbuf[x] = 0;
-            abuf[x] = 0x00;
-            continue;
-        }
-
-        if(!aa) {
-            uint16_t c = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
-            cbuf[x] = c;
-            abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
-            continue;
-        }
-
-        /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
-         *so the edge fades out on its own and needs no dedicated handling.*/
-        int32_t xs_ofs = xs_ups - 0x80;
-        int32_t ys_ofs = ys_ups - 0x80;
-        int32_t x0 = xs_ofs >> 8;
-        int32_t y0 = ys_ofs >> 8;
-
-        uint32_t e[4] = {0, 0, 0, 0};
-        uint32_t a[4] = {0, 0, 0, 0};
-        int32_t i;
-        for(i = 0; i < 4; i++) {
-            int32_t sx = x0 + (i & 1);
-            int32_t sy = y0 + (i >> 1);
-            if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
-                uint16_t c = ((const lv_draw_sw_halfword_t *)(src + sy * src_stride + sx * 2))->u16;
-                uint16_t cc = c;
-                e[i] = (cc | ((uint32_t)cc << 16)) & 0x7E0F81F;
-                a[i] = src_has_a8 ? src_alpha[sy * alpha_stride + sx] : 0xFF;
+            /*Fully out of the image*/
+            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
+                cbuf[x] = 0;
+                abuf[x] = 0x00;
+                continue;
             }
-        }
 
-        uint32_t t[4];
-        uint32_t av = transform_alpha_weights(a[0], a[1], a[2], a[3], xs_ofs & 0xFF, ys_ofs & 0xFF, t);
-        abuf[x] = (uint8_t)av;
-        if(av == 0) {
-            cbuf[x] = 0;
-            continue;
-        }
+            if(!aa) {
+                uint16_t c = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
+                cbuf[x] = c;
+                abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+                continue;
+            }
 
-        uint32_t acc = ((e[0] * t[0] + e[1] * t[1] + e[2] * t[2] + e[3] * t[3]) >> 5) & 0x7E0F81F;
-        cbuf[x] = (uint16_t)(acc | (acc >> 16));
+            /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
+             *so the edge fades out on its own and needs no dedicated handling.*/
+            int32_t xs_ofs = xs_ups - 0x80;
+            int32_t ys_ofs = ys_ups - 0x80;
+            int32_t x0 = xs_ofs >> 8;
+            int32_t y0 = ys_ofs >> 8;
+
+            uint32_t e[4] = {0, 0, 0, 0};
+            uint32_t a[4] = {0, 0, 0, 0};
+            int32_t i;
+            for(i = 0; i < 4; i++) {
+                int32_t sx = x0 + (i & 1);
+                int32_t sy = y0 + (i >> 1);
+                if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
+                    uint16_t c = ((const lv_draw_sw_halfword_t *)(src + sy * src_stride + sx * 2))->u16;
+                    uint16_t cc = c;
+                    e[i] = (cc | ((uint32_t)cc << 16)) & 0x7E0F81F;
+                    a[i] = src_has_a8 ? src_alpha[sy * alpha_stride + sx] : 0xFF;
+                }
+            }
+
+            uint32_t t[4];
+            uint32_t av = transform_alpha_weights(a[0], a[1], a[2], a[3], xs_ofs & 0xFF, ys_ofs & 0xFF, t);
+            abuf[x] = (uint8_t)av;
+            if(av == 0) {
+                cbuf[x] = 0;
+                continue;
+            }
+
+            uint32_t acc = ((e[0] * t[0] + e[1] * t[1] + e[2] * t[2] + e[3] * t[3]) >> 5) & 0x7E0F81F;
+            cbuf[x] = (uint16_t)(acc | (acc >> 16));
+        }
     }
 }
 
@@ -1131,12 +1205,15 @@ static void transform_rgb565a8(const uint8_t * src, int32_t src_w, int32_t src_h
     }
     else {
         int32_t x;
-        for(x = fast_from; x < fast_to; x++) {
-            int32_t x_abs = x + x_start;
-            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
-            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
-            cbuf[x] = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
-            abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+        for(x = fast_from; x < fast_to;) {
+            transform_walk_t tw;
+            transform_walk_start(&tw, x, fast_to, x_start, xs_ups, xs_step, ys_ups, ys_step);
+            for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+                int32_t xs_int = (transform_walk_coord(tw.xq, tw.xa)) >> 8;
+                int32_t ys_int = (transform_walk_coord(tw.yq, tw.ya)) >> 8;
+                cbuf[x] = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
+                abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+            }
         }
     }
 
@@ -1157,83 +1234,86 @@ static void rgb565a8_swapped_row_fast(const uint8_t * src, int32_t src_stride,
                                       uint16_t * cbuf, uint8_t * abuf, bool src_has_a8)
 {
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        int32_t xs_ups_ofs = xs_ups - 0x80;
-        int32_t ys_ups_ofs = ys_ups - 0x80;
-        int32_t xs_int = xs_ups_ofs >> 8;
-        int32_t ys_int = ys_ups_ofs >> 8;
-        uint32_t fx = xs_ups_ofs & 0xFF;
-        uint32_t fy = ys_ups_ofs & 0xFF;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            int32_t xs_ups_ofs = xs_ups - 0x80;
+            int32_t ys_ups_ofs = ys_ups - 0x80;
+            int32_t xs_int = xs_ups_ofs >> 8;
+            int32_t ys_int = ys_ups_ofs >> 8;
+            uint32_t fx = xs_ups_ofs & 0xFF;
+            uint32_t fy = ys_ups_ofs & 0xFF;
 
-        uint32_t alpha_out = 0xFF;
-        if(src_has_a8) {
-            const lv_opa_t * pa = src_alpha + ys_int * alpha_stride + xs_int;
-            uint32_t a00 = pa[0];
-            uint32_t a01 = pa[1];
-            uint32_t a10 = pa[alpha_stride];
-            uint32_t a11 = pa[alpha_stride + 1];
-            if(a00 == a01 && a00 == a10 && a00 == a11) {
-                /*Uniform alpha: the weighting cancels out, so the plain interpolation below is
-                 *already exact. Covers opaque interiors and fully transparent areas alike.*/
-                alpha_out = a00;
-                if(a00 == 0) {
-                    abuf[x] = 0;
-                    cbuf[x] = 0;
+            uint32_t alpha_out = 0xFF;
+            if(src_has_a8) {
+                const lv_opa_t * pa = src_alpha + ys_int * alpha_stride + xs_int;
+                uint32_t a00 = pa[0];
+                uint32_t a01 = pa[1];
+                uint32_t a10 = pa[alpha_stride];
+                uint32_t a11 = pa[alpha_stride + 1];
+                if(a00 == a01 && a00 == a10 && a00 == a11) {
+                    /*Uniform alpha: the weighting cancels out, so the plain interpolation below is
+                     *already exact. Covers opaque interiors and fully transparent areas alike.*/
+                    alpha_out = a00;
+                    if(a00 == 0) {
+                        abuf[x] = 0;
+                        cbuf[x] = 0;
+                        continue;
+                    }
+                }
+                else {
+                    /*Mixed alpha: weight the colors with their alpha so a transparent neighbor
+                     *cannot bleed its color in, then normalize back to a straight color*/
+                    uint32_t t[4];
+                    uint32_t a = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
+                    abuf[x] = (uint8_t)a;
+                    if(a == 0) {
+                        cbuf[x] = 0;
+                        continue;
+                    }
+                    const uint8_t * pcb = src + ys_int * src_stride + xs_int * 2;
+                    const lv_draw_sw_halfword_t * pc = (const lv_draw_sw_halfword_t *)pcb;
+                    const lv_draw_sw_halfword_t * pc2 = (const lv_draw_sw_halfword_t *)(pcb + src_stride);
+                    uint16_t s00 = lv_color_swap_16(pc[0].u16);
+                    uint16_t s01 = lv_color_swap_16(pc[1].u16);
+                    uint16_t s10 = lv_color_swap_16(pc2[0].u16);
+                    uint16_t s11 = lv_color_swap_16(pc2[1].u16);
+                    uint32_t w00 = (s00 | ((uint32_t)s00 << 16)) & 0x7E0F81F;
+                    uint32_t w01 = (s01 | ((uint32_t)s01 << 16)) & 0x7E0F81F;
+                    uint32_t w10 = (s10 | ((uint32_t)s10 << 16)) & 0x7E0F81F;
+                    uint32_t w11 = (s11 | ((uint32_t)s11 << 16)) & 0x7E0F81F;
+                    uint32_t acc = ((w00 * t[0] + w01 * t[1] + w10 * t[2] + w11 * t[3]) >> 5) & 0x7E0F81F;
+                    cbuf[x] = (uint16_t)(acc | (acc >> 16));
                     continue;
                 }
             }
-            else {
-                /*Mixed alpha: weight the colors with their alpha so a transparent neighbor
-                 *cannot bleed its color in, then normalize back to a straight color*/
-                uint32_t t[4];
-                uint32_t a = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
-                abuf[x] = (uint8_t)a;
-                if(a == 0) {
-                    cbuf[x] = 0;
-                    continue;
-                }
-                const uint8_t * pcb = src + ys_int * src_stride + xs_int * 2;
-                const lv_draw_sw_halfword_t * pc = (const lv_draw_sw_halfword_t *)pcb;
-                const lv_draw_sw_halfword_t * pc2 = (const lv_draw_sw_halfword_t *)(pcb + src_stride);
-                uint16_t s00 = lv_color_swap_16(pc[0].u16);
-                uint16_t s01 = lv_color_swap_16(pc[1].u16);
-                uint16_t s10 = lv_color_swap_16(pc2[0].u16);
-                uint16_t s11 = lv_color_swap_16(pc2[1].u16);
-                uint32_t w00 = (s00 | ((uint32_t)s00 << 16)) & 0x7E0F81F;
-                uint32_t w01 = (s01 | ((uint32_t)s01 << 16)) & 0x7E0F81F;
-                uint32_t w10 = (s10 | ((uint32_t)s10 << 16)) & 0x7E0F81F;
-                uint32_t w11 = (s11 | ((uint32_t)s11 << 16)) & 0x7E0F81F;
-                uint32_t acc = ((w00 * t[0] + w01 * t[1] + w10 * t[2] + w11 * t[3]) >> 5) & 0x7E0F81F;
-                cbuf[x] = (uint16_t)(acc | (acc >> 16));
-                continue;
-            }
+            abuf[x] = (uint8_t)alpha_out;
+
+            /*All the 4 neighbors are opaque: use true bilinear interpolation.
+             *The RGB565 colors are expanded to 32 bits (0x07E0F81F mask) so all channels
+             *can be interpolated with a single multiplication. 5 bit weights are used
+             *so the 11 bit lanes can't overflow (63 * 32 < 2048).*/
+            const uint8_t * pb = src + ys_int * src_stride + xs_int * 2;
+            const lv_draw_sw_halfword_t * p = (const lv_draw_sw_halfword_t *)pb;
+            const lv_draw_sw_halfword_t * p2 = (const lv_draw_sw_halfword_t *)(pb + src_stride);
+            uint16_t c00 = lv_color_swap_16(p[0].u16);
+            uint16_t c01 = lv_color_swap_16(p[1].u16);
+            uint16_t c10 = lv_color_swap_16(p2[0].u16);
+            uint16_t c11 = lv_color_swap_16(p2[1].u16);
+            uint32_t e00 = (c00 | ((uint32_t)c00 << 16)) & 0x7E0F81F;
+            uint32_t e01 = (c01 | ((uint32_t)c01 << 16)) & 0x7E0F81F;
+            uint32_t e10 = (c10 | ((uint32_t)c10 << 16)) & 0x7E0F81F;
+            uint32_t e11 = (c11 | ((uint32_t)c11 << 16)) & 0x7E0F81F;
+            uint32_t fx5 = (fx + 4) >> 3;
+            uint32_t fy5 = (fy + 4) >> 3;
+            uint32_t top = ((e00 * (32 - fx5) + e01 * fx5) >> 5) & 0x7E0F81F;
+            uint32_t bot = ((e10 * (32 - fx5) + e11 * fx5) >> 5) & 0x7E0F81F;
+            uint32_t res = ((top * (32 - fy5) + bot * fy5) >> 5) & 0x7E0F81F;
+            cbuf[x] = (uint16_t)(res | (res >> 16));
         }
-        abuf[x] = (uint8_t)alpha_out;
-
-        /*All the 4 neighbors are opaque: use true bilinear interpolation.
-         *The RGB565 colors are expanded to 32 bits (0x07E0F81F mask) so all channels
-         *can be interpolated with a single multiplication. 5 bit weights are used
-         *so the 11 bit lanes can't overflow (63 * 32 < 2048).*/
-        const uint8_t * pb = src + ys_int * src_stride + xs_int * 2;
-        const lv_draw_sw_halfword_t * p = (const lv_draw_sw_halfword_t *)pb;
-        const lv_draw_sw_halfword_t * p2 = (const lv_draw_sw_halfword_t *)(pb + src_stride);
-        uint16_t c00 = lv_color_swap_16(p[0].u16);
-        uint16_t c01 = lv_color_swap_16(p[1].u16);
-        uint16_t c10 = lv_color_swap_16(p2[0].u16);
-        uint16_t c11 = lv_color_swap_16(p2[1].u16);
-        uint32_t e00 = (c00 | ((uint32_t)c00 << 16)) & 0x7E0F81F;
-        uint32_t e01 = (c01 | ((uint32_t)c01 << 16)) & 0x7E0F81F;
-        uint32_t e10 = (c10 | ((uint32_t)c10 << 16)) & 0x7E0F81F;
-        uint32_t e11 = (c11 | ((uint32_t)c11 << 16)) & 0x7E0F81F;
-        uint32_t fx5 = (fx + 4) >> 3;
-        uint32_t fy5 = (fy + 4) >> 3;
-        uint32_t top = ((e00 * (32 - fx5) + e01 * fx5) >> 5) & 0x7E0F81F;
-        uint32_t bot = ((e10 * (32 - fx5) + e11 * fx5) >> 5) & 0x7E0F81F;
-        uint32_t res = ((top * (32 - fy5) + bot * fy5) >> 5) & 0x7E0F81F;
-        cbuf[x] = (uint16_t)(res | (res >> 16));
     }
 }
 
@@ -1244,60 +1324,63 @@ static void rgb565a8_swapped_row_checked(const uint8_t * src, int32_t src_w, int
                                          uint16_t * cbuf, uint8_t * abuf, bool src_has_a8, bool aa)
 {
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
-        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
-        if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups = transform_walk_coord(tw.xq, tw.xa);
+            int32_t ys_ups = transform_walk_coord(tw.yq, tw.ya);
+            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
-        int32_t xs_int = xs_ups >> 8;
-        int32_t ys_int = ys_ups >> 8;
+            int32_t xs_int = xs_ups >> 8;
+            int32_t ys_int = ys_ups >> 8;
 
-        /*Fully out of the image*/
-        if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-            cbuf[x] = 0;
-            abuf[x] = 0x00;
-            continue;
-        }
-
-        if(!aa) {
-            uint16_t c = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
-            cbuf[x] = lv_color_swap_16(c);
-            abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
-            continue;
-        }
-
-        /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
-         *so the edge fades out on its own and needs no dedicated handling.*/
-        int32_t xs_ofs = xs_ups - 0x80;
-        int32_t ys_ofs = ys_ups - 0x80;
-        int32_t x0 = xs_ofs >> 8;
-        int32_t y0 = ys_ofs >> 8;
-
-        uint32_t e[4] = {0, 0, 0, 0};
-        uint32_t a[4] = {0, 0, 0, 0};
-        int32_t i;
-        for(i = 0; i < 4; i++) {
-            int32_t sx = x0 + (i & 1);
-            int32_t sy = y0 + (i >> 1);
-            if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
-                uint16_t c = ((const lv_draw_sw_halfword_t *)(src + sy * src_stride + sx * 2))->u16;
-                uint16_t cc = lv_color_swap_16(c);
-                e[i] = (cc | ((uint32_t)cc << 16)) & 0x7E0F81F;
-                a[i] = src_has_a8 ? src_alpha[sy * alpha_stride + sx] : 0xFF;
+            /*Fully out of the image*/
+            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
+                cbuf[x] = 0;
+                abuf[x] = 0x00;
+                continue;
             }
-        }
 
-        uint32_t t[4];
-        uint32_t av = transform_alpha_weights(a[0], a[1], a[2], a[3], xs_ofs & 0xFF, ys_ofs & 0xFF, t);
-        abuf[x] = (uint8_t)av;
-        if(av == 0) {
-            cbuf[x] = 0;
-            continue;
-        }
+            if(!aa) {
+                uint16_t c = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
+                cbuf[x] = lv_color_swap_16(c);
+                abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+                continue;
+            }
 
-        uint32_t acc = ((e[0] * t[0] + e[1] * t[1] + e[2] * t[2] + e[3] * t[3]) >> 5) & 0x7E0F81F;
-        cbuf[x] = (uint16_t)(acc | (acc >> 16));
+            /*Sample the 2x2 neighborhood. Taps outside the image count as fully transparent,
+             *so the edge fades out on its own and needs no dedicated handling.*/
+            int32_t xs_ofs = xs_ups - 0x80;
+            int32_t ys_ofs = ys_ups - 0x80;
+            int32_t x0 = xs_ofs >> 8;
+            int32_t y0 = ys_ofs >> 8;
+
+            uint32_t e[4] = {0, 0, 0, 0};
+            uint32_t a[4] = {0, 0, 0, 0};
+            int32_t i;
+            for(i = 0; i < 4; i++) {
+                int32_t sx = x0 + (i & 1);
+                int32_t sy = y0 + (i >> 1);
+                if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
+                    uint16_t c = ((const lv_draw_sw_halfword_t *)(src + sy * src_stride + sx * 2))->u16;
+                    uint16_t cc = lv_color_swap_16(c);
+                    e[i] = (cc | ((uint32_t)cc << 16)) & 0x7E0F81F;
+                    a[i] = src_has_a8 ? src_alpha[sy * alpha_stride + sx] : 0xFF;
+                }
+            }
+
+            uint32_t t[4];
+            uint32_t av = transform_alpha_weights(a[0], a[1], a[2], a[3], xs_ofs & 0xFF, ys_ofs & 0xFF, t);
+            abuf[x] = (uint8_t)av;
+            if(av == 0) {
+                cbuf[x] = 0;
+                continue;
+            }
+
+            uint32_t acc = ((e[0] * t[0] + e[1] * t[1] + e[2] * t[2] + e[3] * t[3]) >> 5) & 0x7E0F81F;
+            cbuf[x] = (uint16_t)(acc | (acc >> 16));
+        }
     }
 }
 
@@ -1331,12 +1414,15 @@ static void transform_rgb565a8_swapped(const uint8_t * src, int32_t src_w, int32
     }
     else {
         int32_t x;
-        for(x = fast_from; x < fast_to; x++) {
-            int32_t x_abs = x + x_start;
-            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
-            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
-            cbuf[x] = lv_color_swap_16(((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16);
-            abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+        for(x = fast_from; x < fast_to;) {
+            transform_walk_t tw;
+            transform_walk_start(&tw, x, fast_to, x_start, xs_ups, xs_step, ys_ups, ys_step);
+            for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+                int32_t xs_int = (transform_walk_coord(tw.xq, tw.xa)) >> 8;
+                int32_t ys_int = (transform_walk_coord(tw.yq, tw.ya)) >> 8;
+                cbuf[x] = lv_color_swap_16(((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16);
+                abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
+            }
         }
     }
 
@@ -1358,43 +1444,46 @@ static void transform_a8(const uint8_t * src, int32_t src_w, int32_t src_h, int3
     int32_t w = x_end - x_start;
 
     int32_t x;
-    for(x = 0; x < w; x++) {
-        int32_t x_abs = x + x_start;
-        int32_t xu = transform_coord(xs_ups_start, xs_step, x_abs);
-        int32_t yu = transform_coord(ys_ups_start, ys_step, x_abs);
-        if(xu > xs_clamp_ups) xu = xs_clamp_ups;
+    for(x = 0; x < w;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, w, x_start, xs_ups_start, xs_step, ys_ups_start, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xu = transform_walk_coord(tw.xq, tw.xa);
+            int32_t yu = transform_walk_coord(tw.yq, tw.ya);
+            if(xu > xs_clamp_ups) xu = xs_clamp_ups;
 
-        int32_t xi = xu >> 8;
-        int32_t yi = yu >> 8;
-        if(xi < 0 || xi >= src_w || yi < 0 || yi >= src_h) {
-            abuf[x] = 0x00;
-            continue;
+            int32_t xi = xu >> 8;
+            int32_t yi = yu >> 8;
+            if(xi < 0 || xi >= src_w || yi < 0 || yi >= src_h) {
+                abuf[x] = 0x00;
+                continue;
+            }
+
+            if(!aa) {
+                abuf[x] = src[yi * src_stride + xi];
+                continue;
+            }
+
+            int32_t xo = xu - 0x80;
+            int32_t yo = yu - 0x80;
+            int32_t x0 = xo >> 8;
+            int32_t y0 = yo >> 8;
+            uint32_t a[4] = {0, 0, 0, 0};
+            int32_t i;
+            for(i = 0; i < 4; i++) {
+                int32_t sx = x0 + (i & 1);
+                int32_t sy = y0 + (i >> 1);
+                if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) a[i] = src[sy * src_stride + sx];
+            }
+
+            /*An alpha only image carries no color, so nothing can bleed and plain bilinear
+             *interpolation is already the correct filter*/
+            uint32_t fx = xo & 0xFF;
+            uint32_t fy = yo & 0xFF;
+            uint32_t top = a[0] * (256 - fx) + a[1] * fx;
+            uint32_t bot = a[2] * (256 - fx) + a[3] * fx;
+            abuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
         }
-
-        if(!aa) {
-            abuf[x] = src[yi * src_stride + xi];
-            continue;
-        }
-
-        int32_t xo = xu - 0x80;
-        int32_t yo = yu - 0x80;
-        int32_t x0 = xo >> 8;
-        int32_t y0 = yo >> 8;
-        uint32_t a[4] = {0, 0, 0, 0};
-        int32_t i;
-        for(i = 0; i < 4; i++) {
-            int32_t sx = x0 + (i & 1);
-            int32_t sy = y0 + (i >> 1);
-            if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) a[i] = src[sy * src_stride + sx];
-        }
-
-        /*An alpha only image carries no color, so nothing can bleed and plain bilinear
-         *interpolation is already the correct filter*/
-        uint32_t fx = xo & 0xFF;
-        uint32_t fy = yo & 0xFF;
-        uint32_t top = a[0] * (256 - fx) + a[1] * fx;
-        uint32_t bot = a[2] * (256 - fx) + a[3] * fx;
-        abuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
     }
 }
 
@@ -1411,54 +1500,57 @@ static void al88_row_fast(const uint8_t * src, int32_t src_stride,
 {
     int32_t px_size = src_has_a8 ? 2 : 1;
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xs_ups_ofs = transform_coord(xs_base, xs_step, x_abs) - 0x80;
-        int32_t ys_ups_ofs = transform_coord(ys_base, ys_step, x_abs) - 0x80;
-        int32_t xs_int = xs_ups_ofs >> 8;
-        int32_t ys_int = ys_ups_ofs >> 8;
-        uint32_t fx = xs_ups_ofs & 0xFF;
-        uint32_t fy = ys_ups_ofs & 0xFF;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xs_ups_ofs = transform_walk_coord(tw.xq, tw.xa) - 0x80;
+            int32_t ys_ups_ofs = transform_walk_coord(tw.yq, tw.ya) - 0x80;
+            int32_t xs_int = xs_ups_ofs >> 8;
+            int32_t ys_int = ys_ups_ofs >> 8;
+            uint32_t fx = xs_ups_ofs & 0xFF;
+            uint32_t fy = ys_ups_ofs & 0xFF;
 
-        const uint8_t * p = src + ys_int * src_stride + xs_int * px_size;
-        const uint8_t * p2 = p + src_stride;
-        uint32_t l00 = p[0];
-        uint32_t l01 = p[px_size];
-        uint32_t l10 = p2[0];
-        uint32_t l11 = p2[px_size];
-        uint32_t a00, a01, a10, a11;
-        if(src_has_a8) {
-            a00 = p[1];
-            a01 = p[px_size + 1];
-            a10 = p2[1];
-            a11 = p2[px_size + 1];
-        }
-        else {
-            a00 = a01 = a10 = a11 = 0xFF;
-        }
+            const uint8_t * p = src + ys_int * src_stride + xs_int * px_size;
+            const uint8_t * p2 = p + src_stride;
+            uint32_t l00 = p[0];
+            uint32_t l01 = p[px_size];
+            uint32_t l10 = p2[0];
+            uint32_t l11 = p2[px_size];
+            uint32_t a00, a01, a10, a11;
+            if(src_has_a8) {
+                a00 = p[1];
+                a01 = p[px_size + 1];
+                a10 = p2[1];
+                a11 = p2[px_size + 1];
+            }
+            else {
+                a00 = a01 = a10 = a11 = 0xFF;
+            }
 
-        if(a00 == a01 && a00 == a10 && a00 == a11) {
-            /*Uniform alpha: the weighting cancels, plain bilinear on the luminance is exact*/
-            abuf[x] = (uint8_t)a00;
-            if(a00 == 0) {
-                cbuf[x] = 0;
-                continue;
+            if(a00 == a01 && a00 == a10 && a00 == a11) {
+                /*Uniform alpha: the weighting cancels, plain bilinear on the luminance is exact*/
+                abuf[x] = (uint8_t)a00;
+                if(a00 == 0) {
+                    cbuf[x] = 0;
+                    continue;
+                }
+                uint32_t top = l00 * (256 - fx) + l01 * fx;
+                uint32_t bot = l10 * (256 - fx) + l11 * fx;
+                cbuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
             }
-            uint32_t top = l00 * (256 - fx) + l01 * fx;
-            uint32_t bot = l10 * (256 - fx) + l11 * fx;
-            cbuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
-        }
-        else {
-            /*Mixed alpha: weight the luminance with alpha so a transparent neighbor cannot
-             *bleed in, then normalize back*/
-            uint32_t t[4];
-            uint32_t av = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
-            abuf[x] = (uint8_t)av;
-            if(av == 0) {
-                cbuf[x] = 0;
-                continue;
+            else {
+                /*Mixed alpha: weight the luminance with alpha so a transparent neighbor cannot
+                 *bleed in, then normalize back*/
+                uint32_t t[4];
+                uint32_t av = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
+                abuf[x] = (uint8_t)av;
+                if(av == 0) {
+                    cbuf[x] = 0;
+                    continue;
+                }
+                cbuf[x] = (uint8_t)((l00 * t[0] + l01 * t[1] + l10 * t[2] + l11 * t[3]) >> 5);
             }
-            cbuf[x] = (uint8_t)((l00 * t[0] + l01 * t[1] + l10 * t[2] + l11 * t[3]) >> 5);
         }
     }
 }
@@ -1472,82 +1564,85 @@ static void al88_row_checked(const uint8_t * src, int32_t src_w, int32_t src_h, 
 {
     int32_t px_size = src_has_a8 ? 2 : 1;
     int32_t x;
-    for(x = x_from; x < x_to; x++) {
-        int32_t x_abs = x + x_offs;
-        int32_t xu = transform_coord(xs_base, xs_step, x_abs);
-        int32_t yu = transform_coord(ys_base, ys_step, x_abs);
-        if(xu > xs_clamp_ups) xu = xs_clamp_ups;
+    for(x = x_from; x < x_to;) {
+        transform_walk_t tw;
+        transform_walk_start(&tw, x, x_to, x_offs, xs_base, xs_step, ys_base, ys_step);
+        for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+            int32_t xu = transform_walk_coord(tw.xq, tw.xa);
+            int32_t yu = transform_walk_coord(tw.yq, tw.ya);
+            if(xu > xs_clamp_ups) xu = xs_clamp_ups;
 
-        int32_t xi = xu >> 8;
-        int32_t yi = yu >> 8;
-        if(xi < 0 || xi >= src_w || yi < 0 || yi >= src_h) {
-            cbuf[x] = 0x00;
-            abuf[x] = 0x00;
-            continue;
-        }
-
-        if(!aa) {
-            const uint8_t * pn = src + yi * src_stride + xi * px_size;
-            cbuf[x] = pn[0];
-            abuf[x] = src_has_a8 ? pn[1] : 0xFF;
-            continue;
-        }
-
-        int32_t xo = xu - 0x80;
-        int32_t yo = yu - 0x80;
-        int32_t x0 = xo >> 8;
-        int32_t y0 = yo >> 8;
-        uint32_t fx = xo & 0xFF;
-        uint32_t fy = yo & 0xFF;
-
-        uint32_t l00 = 0, l01 = 0, l10 = 0, l11 = 0;
-        uint32_t a00 = 0, a01 = 0, a10 = 0, a11 = 0;
-        bool y0_in = y0 >= 0 && y0 < src_h;
-        bool y1_in = y0 + 1 >= 0 && y0 + 1 < src_h;
-        bool x0_in = x0 >= 0 && x0 < src_w;
-        bool x1_in = x0 + 1 >= 0 && x0 + 1 < src_w;
-        if(y0_in) {
-            const uint8_t * pr = src + y0 * src_stride;
-            if(x0_in) {
-                l00 = pr[x0 * px_size];
-                a00 = src_has_a8 ? pr[x0 * px_size + 1] : 0xFF;
-            }
-            if(x1_in) {
-                l01 = pr[(x0 + 1) * px_size];
-                a01 = src_has_a8 ? pr[(x0 + 1) * px_size + 1] : 0xFF;
-            }
-        }
-        if(y1_in) {
-            const uint8_t * pr = src + (y0 + 1) * src_stride;
-            if(x0_in) {
-                l10 = pr[x0 * px_size];
-                a10 = src_has_a8 ? pr[x0 * px_size + 1] : 0xFF;
-            }
-            if(x1_in) {
-                l11 = pr[(x0 + 1) * px_size];
-                a11 = src_has_a8 ? pr[(x0 + 1) * px_size + 1] : 0xFF;
-            }
-        }
-
-        if(a00 == a01 && a00 == a10 && a00 == a11) {
-            abuf[x] = (uint8_t)a00;
-            if(a00 == 0) {
-                cbuf[x] = 0;
+            int32_t xi = xu >> 8;
+            int32_t yi = yu >> 8;
+            if(xi < 0 || xi >= src_w || yi < 0 || yi >= src_h) {
+                cbuf[x] = 0x00;
+                abuf[x] = 0x00;
                 continue;
             }
-            uint32_t top = l00 * (256 - fx) + l01 * fx;
-            uint32_t bot = l10 * (256 - fx) + l11 * fx;
-            cbuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
-        }
-        else {
-            uint32_t t[4];
-            uint32_t av = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
-            abuf[x] = (uint8_t)av;
-            if(av == 0) {
-                cbuf[x] = 0;
+
+            if(!aa) {
+                const uint8_t * pn = src + yi * src_stride + xi * px_size;
+                cbuf[x] = pn[0];
+                abuf[x] = src_has_a8 ? pn[1] : 0xFF;
                 continue;
             }
-            cbuf[x] = (uint8_t)((l00 * t[0] + l01 * t[1] + l10 * t[2] + l11 * t[3]) >> 5);
+
+            int32_t xo = xu - 0x80;
+            int32_t yo = yu - 0x80;
+            int32_t x0 = xo >> 8;
+            int32_t y0 = yo >> 8;
+            uint32_t fx = xo & 0xFF;
+            uint32_t fy = yo & 0xFF;
+
+            uint32_t l00 = 0, l01 = 0, l10 = 0, l11 = 0;
+            uint32_t a00 = 0, a01 = 0, a10 = 0, a11 = 0;
+            bool y0_in = y0 >= 0 && y0 < src_h;
+            bool y1_in = y0 + 1 >= 0 && y0 + 1 < src_h;
+            bool x0_in = x0 >= 0 && x0 < src_w;
+            bool x1_in = x0 + 1 >= 0 && x0 + 1 < src_w;
+            if(y0_in) {
+                const uint8_t * pr = src + y0 * src_stride;
+                if(x0_in) {
+                    l00 = pr[x0 * px_size];
+                    a00 = src_has_a8 ? pr[x0 * px_size + 1] : 0xFF;
+                }
+                if(x1_in) {
+                    l01 = pr[(x0 + 1) * px_size];
+                    a01 = src_has_a8 ? pr[(x0 + 1) * px_size + 1] : 0xFF;
+                }
+            }
+            if(y1_in) {
+                const uint8_t * pr = src + (y0 + 1) * src_stride;
+                if(x0_in) {
+                    l10 = pr[x0 * px_size];
+                    a10 = src_has_a8 ? pr[x0 * px_size + 1] : 0xFF;
+                }
+                if(x1_in) {
+                    l11 = pr[(x0 + 1) * px_size];
+                    a11 = src_has_a8 ? pr[(x0 + 1) * px_size + 1] : 0xFF;
+                }
+            }
+
+            if(a00 == a01 && a00 == a10 && a00 == a11) {
+                abuf[x] = (uint8_t)a00;
+                if(a00 == 0) {
+                    cbuf[x] = 0;
+                    continue;
+                }
+                uint32_t top = l00 * (256 - fx) + l01 * fx;
+                uint32_t bot = l10 * (256 - fx) + l11 * fx;
+                cbuf[x] = (uint8_t)((top * (256 - fy) + bot * fy) >> 16);
+            }
+            else {
+                uint32_t t[4];
+                uint32_t av = transform_alpha_weights(a00, a01, a10, a11, fx, fy, t);
+                abuf[x] = (uint8_t)av;
+                if(av == 0) {
+                    cbuf[x] = 0;
+                    continue;
+                }
+                cbuf[x] = (uint8_t)((l00 * t[0] + l01 * t[1] + l10 * t[2] + l11 * t[3]) >> 5);
+            }
         }
     }
 }
@@ -1576,13 +1671,16 @@ static void transform_al88(const uint8_t * src, int32_t src_w, int32_t src_h, in
     }
     else {
         int32_t x;
-        for(x = fast_from; x < fast_to; x++) {
-            int32_t x_abs = x + x_start;
-            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
-            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
-            const uint8_t * pn = src + ys_int * src_stride + xs_int * px_size;
-            cbuf[x] = pn[0];
-            abuf[x] = src_has_a8 ? pn[1] : 0xFF;
+        for(x = fast_from; x < fast_to;) {
+            transform_walk_t tw;
+            transform_walk_start(&tw, x, fast_to, x_start, xs_ups, xs_step, ys_ups, ys_step);
+            for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
+                int32_t xs_int = (transform_walk_coord(tw.xq, tw.xa)) >> 8;
+                int32_t ys_int = (transform_walk_coord(tw.yq, tw.ya)) >> 8;
+                const uint8_t * pn = src + ys_int * src_stride + xs_int * px_size;
+                cbuf[x] = pn[0];
+                abuf[x] = src_has_a8 ? pn[1] : 0xFF;
+            }
         }
     }
 
