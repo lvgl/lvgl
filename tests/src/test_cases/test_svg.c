@@ -151,6 +151,7 @@ void test_svg_values_on_non_animation_element(void)
 void test_svg_gradient_stop_offset_is_clamped(void)
 {
     const char * svg_str = "<svg><linearGradient><stop offset=\"2\"/><stop offset=\"-1\"/>"
+                           "<stop offset=\"50%\"/><stop offset=\"150%\"/>"
                            "</linearGradient></svg>";
     lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
     TEST_ASSERT_NOT_NULL(svg);
@@ -159,6 +160,10 @@ void test_svg_gradient_stop_offset_is_clamped(void)
     TEST_ASSERT_EQUAL_FLOAT(1.0f, attr->value.fval);
     attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 1)->attrs, 0);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 2)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 3)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, attr->value.fval);
     lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
     lv_svg_render_delete(draw_list);
     lv_svg_node_delete(svg);

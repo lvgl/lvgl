@@ -1452,6 +1452,9 @@ static void _process_paint_attrs(lv_svg_node_t * node, lv_svg_attr_type_t type, 
     else if(type == LV_SVG_ATTR_GRADIENT_STOP_OFFSET) {
         float val = 0.0f;
         val_start = _parse_number(val_start, val_end, &val);
+        if(val_start && val_start < val_end && *val_start == '%') {
+            val *= 0.01f;
+        }
         attr->value.fval = LV_CLAMP(0.0f, val, 1.0f);
     }
 }
