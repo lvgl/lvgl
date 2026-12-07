@@ -97,6 +97,9 @@ struct _lv_draw_buf_t {
     void * unaligned_data;    /**< Unaligned address of `data`, used internally by lvgl */
     const lv_draw_buf_handlers_t * handlers; /**< draw buffer alloc/free ops. */
     uint32_t write_count;     /**< Changes each time the CPU ends a write mapping. Used internally by lvgl */
+    const lv_draw_buf_interface_t * ifc;    /**< Who owns the memory and how to map it. Used internally by lvgl */
+    uint16_t map_count;       /**< Live mappings. Used internally by lvgl */
+    uint16_t write_map_count; /**< Live WRITE and RW mappings. Used internally by lvgl */
 };
 
 /** How the CPU uses a mapped area of a draw buffer */

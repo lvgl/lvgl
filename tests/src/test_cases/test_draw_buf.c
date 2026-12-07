@@ -37,10 +37,68 @@ static lv_draw_buf_t * create_recording_buf(uint32_t w, uint32_t h, lv_color_for
     return g_buf;
 }
 
+/*An interface that records its calls in order: 'F' finish, 'M' map, 'U' unmap*/
+static char g_calls[8];
+static uint32_t g_call_count;
+static lv_result_t g_map_result;
+static const lv_draw_buf_interface_t * g_map_ifc;
+static lv_area_t g_map_area;
+static lv_draw_buf_access_t g_map_access;
+static lv_draw_buf_access_t g_finish_access;
+
+static void record_call(char c)
+{
+    if(g_call_count < sizeof(g_calls) - 1) g_calls[g_call_count++] = c;
+}
+
+static lv_result_t record_map_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                 lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    record_call('M');
+    g_map_ifc = ifc;
+    g_map_area = *area;
+    g_map_access = access;
+    if(g_map_result != LV_RESULT_OK) return g_map_result;
+    mapping->data = lv_draw_buf_goto_xy(buf, area->x1, area->y1);
+    mapping->stride = buf->header.stride;
+    return LV_RESULT_OK;
+}
+
+static void record_unmap_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(mapping);
+    record_call('U');
+}
+
+static void record_finish_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(buf);
+    record_call('F');
+    g_finish_access = access;
+}
+
+static const lv_draw_buf_interface_t g_recording_ifc = {
+    .map_cb = record_map_cb,
+    .unmap_cb = record_unmap_cb,
+    .finish_cb = record_finish_cb,
+};
+
+static lv_draw_buf_t * create_recording_ifc_buf(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(40, 30, LV_COLOR_FORMAT_ARGB8888);
+    buf->ifc = &g_recording_ifc;
+    return buf;
+}
+
 void setUp(void)
 {
     g_invalidate_count = 0;
     g_flush_count = 0;
+    lv_memzero(g_calls, sizeof(g_calls));
+    g_call_count = 0;
+    g_map_result = LV_RESULT_OK;
 }
 
 void tearDown(void)
@@ -530,5 +588,105 @@ void test_draw_buf_map_write_then_read(void)
     TEST_ASSERT_NOT_NULL(px);
     TEST_ASSERT_EQUAL_HEX32(0xff336699, *px);
     lv_draw_buf_unmap(&mapping);
+}
+
+/*Until the handlers go, buffers made with them take today's map behaviour through a built-in interface*/
+void test_draw_buf_handlers_buffers_use_the_handlers_interface(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(4, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, buf->ifc);
+
+    static uint8_t data[LV_DRAW_BUF_SIZE(4, 4, LV_COLOR_FORMAT_ARGB8888)];
+    lv_draw_buf_t init_buf;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_init(&init_buf, 4, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                                                     data, sizeof(data)));
+    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, init_buf.ifc);
+}
+
+void test_draw_buf_map_goes_through_the_interface(void)
+{
+    lv_draw_buf_t * buf = create_recording_ifc_buf();
+    lv_area_t area = {5, 7, 14, 20};
+    lv_draw_buf_mapping_t mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &g_map_area));
+    TEST_ASSERT_EQUAL(LV_DRAW_BUF_ACCESS_RW, g_map_access);
+    TEST_ASSERT_EQUAL_PTR(&g_recording_ifc, g_map_ifc);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(buf, 5, 7), mapping.data);
+    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &mapping.area));
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_ARGB8888, mapping.cf);
+    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
+
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_STRING("FMU", g_calls);
+    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
+}
+
+/*The owner unit's queued work is waited for before the memory is made visible*/
+void test_draw_buf_map_finishes_before_mapping(void)
+{
+    lv_draw_buf_t * buf = create_recording_ifc_buf();
+    lv_draw_buf_mapping_t mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_STRING("FM", g_calls);
+    TEST_ASSERT_EQUAL(LV_DRAW_BUF_ACCESS_READ, g_finish_access);
+
+    lv_draw_buf_unmap(&mapping);
+}
+
+void test_draw_buf_map_fails_when_the_interface_fails(void)
+{
+    lv_draw_buf_t * buf = create_recording_ifc_buf();
+    lv_draw_buf_mapping_t mapping;
+    g_map_result = LV_RESULT_INVALID;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_NULL(mapping.buf);
+    TEST_ASSERT_NULL(mapping.data);
+    TEST_ASSERT_EQUAL_UINT16(0, buf->map_count);
+    TEST_ASSERT_EQUAL_UINT16(0, buf->write_map_count);
+}
+
+void test_draw_buf_cpu_interface_maps_without_cache_operations(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(40, 30, LV_COLOR_FORMAT_ARGB8888);
+    buf->ifc = &lv_draw_buf_cpu_interface;
+    lv_area_t area = {5, 7, 14, 20};
+    lv_draw_buf_mapping_t mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(buf, 5, 7), mapping.data);
+    TEST_ASSERT_EQUAL_UINT32(buf->header.stride, mapping.stride);
+
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
+    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
+}
+
+/*Two mappings of separate areas: overlapping ones with a write are undefined*/
+void test_draw_buf_map_counts_live_mappings(void)
+{
+    lv_draw_buf_t * buf = create_recording_ifc_buf();
+    lv_area_t top = {0, 0, 39, 9};
+    lv_area_t bottom = {0, 10, 39, 29};
+    lv_draw_buf_mapping_t read_mapping;
+    lv_draw_buf_mapping_t rw_mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &top, LV_DRAW_BUF_ACCESS_READ, &read_mapping));
+    TEST_ASSERT_EQUAL_UINT16(1, buf->map_count);
+    TEST_ASSERT_EQUAL_UINT16(0, buf->write_map_count);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &bottom, LV_DRAW_BUF_ACCESS_RW, &rw_mapping));
+    TEST_ASSERT_EQUAL_UINT16(2, buf->map_count);
+    TEST_ASSERT_EQUAL_UINT16(1, buf->write_map_count);
+
+    lv_draw_buf_unmap(&rw_mapping);
+    TEST_ASSERT_EQUAL_UINT16(1, buf->map_count);
+    TEST_ASSERT_EQUAL_UINT16(0, buf->write_map_count);
+
+    lv_draw_buf_unmap(&read_mapping);
+    TEST_ASSERT_EQUAL_UINT16(0, buf->map_count);
 }
 #endif
