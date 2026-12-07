@@ -32,6 +32,16 @@ typedef struct {
  *  STATIC PROTOTYPES
  **********************/
 /**
+ * The source coordinate of the `x`-th destination pixel of a row.
+ * `step` is up to 2^24 (a large downscale) and `x` can reach the image's own
+ * width, so the product needs 64 bits even though the result fits in 32.
+ */
+static inline int32_t transform_coord(int32_t base, int32_t step, int32_t x)
+{
+    return base + (int32_t)(((int64_t)step * x) >> 8);
+}
+
+/**
  * Find the sub-range of [x_from, x_to) where lo <= base + ((step * x) >> 8) <= hi.
  * As the coordinate is a linear (monotonic) function of `x` the result is an interval.
  */
@@ -483,8 +493,8 @@ static void rgb888_row_checked(const uint8_t * src, int32_t src_w, int32_t src_h
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
         int32_t xs_int = xs_ups >> 8;
@@ -579,8 +589,8 @@ static void rgb888_row_bilinear(const uint8_t * src, int32_t src_stride,
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8) - 0x80;
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8) - 0x80;
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs) - 0x80;
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs) - 0x80;
         int32_t xs_int = xs_ups >> 8;
         int32_t ys_int = ys_ups >> 8;
 
@@ -648,8 +658,8 @@ static void transform_rgb888(const uint8_t * src, int32_t src_w, int32_t src_h, 
         int32_t x;
         for(x = fast_from; x < fast_to; x++) {
             int32_t x_abs = x + x_start;
-            int32_t xs_int = (xs_ups + ((xs_step * x_abs) >> 8)) >> 8;
-            int32_t ys_int = (ys_ups + ((ys_step * x_abs) >> 8)) >> 8;
+            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
+            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
             const uint8_t * src_u8 = &src[ys_int * src_stride + xs_int * px_size];
             dest_c32[x].red = src_u8[2];
             dest_c32[x].green = src_u8[1];
@@ -676,8 +686,8 @@ static void argb8888_row_checked(const uint8_t * src, int32_t src_w, int32_t src
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
         int32_t xs_int = xs_ups >> 8;
@@ -723,8 +733,8 @@ static void argb8888_row_fast(const uint8_t * src, int32_t src_stride,
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         int32_t xs_ups_ofs = xs_ups - 0x80;
         int32_t ys_ups_ofs = ys_ups - 0x80;
         int32_t xs_int = xs_ups_ofs >> 8;
@@ -798,8 +808,8 @@ static void transform_argb8888(const uint8_t * src, int32_t src_w, int32_t src_h
         int32_t x;
         for(x = fast_from; x < fast_to; x++) {
             int32_t x_abs = x + x_start;
-            int32_t xs_int = (xs_ups + ((xs_step * x_abs) >> 8)) >> 8;
-            int32_t ys_int = (ys_ups + ((ys_step * x_abs) >> 8)) >> 8;
+            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
+            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
             dest_w[x].u32 = ((const lv_draw_sw_word_t *)(src + ys_int * src_stride + xs_int * 4))->u32;
         }
     }
@@ -836,8 +846,8 @@ static void transform_argb8888_premultiplied(const uint8_t * src, int32_t src_w,
     int32_t x;
     for(x = 0; x < w; x++) {
         int32_t x_abs = x + x_start;
-        xs_ups = xs_ups_start + ((xs_step * x_abs) >> 8);
-        ys_ups = ys_ups_start + ((ys_step * x_abs) >> 8);
+        xs_ups = transform_coord(xs_ups_start, xs_step, x_abs);
+        ys_ups = transform_coord(ys_ups_start, ys_step, x_abs);
         if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
         int32_t xs_int = xs_ups >> 8;
@@ -952,8 +962,8 @@ static void rgb565a8_row_fast(const uint8_t * src, int32_t src_stride,
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         int32_t xs_ups_ofs = xs_ups - 0x80;
         int32_t ys_ups_ofs = ys_ups - 0x80;
         int32_t xs_int = xs_ups_ofs >> 8;
@@ -1039,8 +1049,8 @@ static void rgb565a8_row_checked(const uint8_t * src, int32_t src_w, int32_t src
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
         int32_t xs_int = xs_ups >> 8;
@@ -1126,8 +1136,8 @@ static void transform_rgb565a8(const uint8_t * src, int32_t src_w, int32_t src_h
         int32_t x;
         for(x = fast_from; x < fast_to; x++) {
             int32_t x_abs = x + x_start;
-            int32_t xs_int = (xs_ups + ((xs_step * x_abs) >> 8)) >> 8;
-            int32_t ys_int = (ys_ups + ((ys_step * x_abs) >> 8)) >> 8;
+            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
+            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
             cbuf[x] = ((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16;
             abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
         }
@@ -1152,8 +1162,8 @@ static void rgb565a8_swapped_row_fast(const uint8_t * src, int32_t src_stride,
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         int32_t xs_ups_ofs = xs_ups - 0x80;
         int32_t ys_ups_ofs = ys_ups - 0x80;
         int32_t xs_int = xs_ups_ofs >> 8;
@@ -1239,8 +1249,8 @@ static void rgb565a8_swapped_row_checked(const uint8_t * src, int32_t src_w, int
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t ys_ups = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xs_ups = transform_coord(xs_base, xs_step, x_abs);
+        int32_t ys_ups = transform_coord(ys_base, ys_step, x_abs);
         if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
 
         int32_t xs_int = xs_ups >> 8;
@@ -1326,8 +1336,8 @@ static void transform_rgb565a8_swapped(const uint8_t * src, int32_t src_w, int32
         int32_t x;
         for(x = fast_from; x < fast_to; x++) {
             int32_t x_abs = x + x_start;
-            int32_t xs_int = (xs_ups + ((xs_step * x_abs) >> 8)) >> 8;
-            int32_t ys_int = (ys_ups + ((ys_step * x_abs) >> 8)) >> 8;
+            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
+            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
             cbuf[x] = lv_color_swap_16(((const lv_draw_sw_halfword_t *)(src + ys_int * src_stride + xs_int * 2))->u16);
             abuf[x] = src_has_a8 ? src_alpha[ys_int * alpha_stride + xs_int] : 0xFF;
         }
@@ -1353,8 +1363,8 @@ static void transform_a8(const uint8_t * src, int32_t src_w, int32_t src_h, int3
     int32_t x;
     for(x = 0; x < w; x++) {
         int32_t x_abs = x + x_start;
-        int32_t xu = xs_ups_start + ((xs_step * x_abs) >> 8);
-        int32_t yu = ys_ups_start + ((ys_step * x_abs) >> 8);
+        int32_t xu = transform_coord(xs_ups_start, xs_step, x_abs);
+        int32_t yu = transform_coord(ys_ups_start, ys_step, x_abs);
         if(xu > xs_clamp_ups) xu = xs_clamp_ups;
 
         int32_t xi = xu >> 8;
@@ -1406,8 +1416,8 @@ static void al88_row_fast(const uint8_t * src, int32_t src_stride,
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xs_ups_ofs = xs_base + ((xs_step * x_abs) >> 8) - 0x80;
-        int32_t ys_ups_ofs = ys_base + ((ys_step * x_abs) >> 8) - 0x80;
+        int32_t xs_ups_ofs = transform_coord(xs_base, xs_step, x_abs) - 0x80;
+        int32_t ys_ups_ofs = transform_coord(ys_base, ys_step, x_abs) - 0x80;
         int32_t xs_int = xs_ups_ofs >> 8;
         int32_t ys_int = ys_ups_ofs >> 8;
         uint32_t fx = xs_ups_ofs & 0xFF;
@@ -1467,8 +1477,8 @@ static void al88_row_checked(const uint8_t * src, int32_t src_w, int32_t src_h, 
     int32_t x;
     for(x = x_from; x < x_to; x++) {
         int32_t x_abs = x + x_offs;
-        int32_t xu = xs_base + ((xs_step * x_abs) >> 8);
-        int32_t yu = ys_base + ((ys_step * x_abs) >> 8);
+        int32_t xu = transform_coord(xs_base, xs_step, x_abs);
+        int32_t yu = transform_coord(ys_base, ys_step, x_abs);
         if(xu > xs_clamp_ups) xu = xs_clamp_ups;
 
         int32_t xi = xu >> 8;
@@ -1571,8 +1581,8 @@ static void transform_al88(const uint8_t * src, int32_t src_w, int32_t src_h, in
         int32_t x;
         for(x = fast_from; x < fast_to; x++) {
             int32_t x_abs = x + x_start;
-            int32_t xs_int = (xs_ups + ((xs_step * x_abs) >> 8)) >> 8;
-            int32_t ys_int = (ys_ups + ((ys_step * x_abs) >> 8)) >> 8;
+            int32_t xs_int = (transform_coord(xs_ups, xs_step, x_abs)) >> 8;
+            int32_t ys_int = (transform_coord(ys_ups, ys_step, x_abs)) >> 8;
             const uint8_t * pn = src + ys_int * src_stride + xs_int * px_size;
             cbuf[x] = pn[0];
             abuf[x] = src_has_a8 ? pn[1] : 0xFF;
@@ -1596,7 +1606,9 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
      *    floor(t / 256) >= k  <=>  t >= 256 * k
      *    floor(t / 256) <= k  <=>  t <= 256 * k + 255  */
     /*Multiply instead of shifting: the difference can be negative and
-     *left shifting a negative value is undefined behavior*/
+     *left shifting a negative value is undefined behavior.
+     *Both ends are clamped to [x_from, x_to] while they are still 64 bit:
+     *an end far outside that range would wrap when narrowed to int32_t.*/
     int64_t lo_n = (int64_t)(lo - base) * 256;
     int64_t hi_n = (int64_t)(hi - base) * 256 + 255;
 
@@ -1606,8 +1618,10 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
     else if(step > 0) {
         int64_t from = lo_n > 0 ? (lo_n + step - 1) / step : -((-lo_n) / step);     /* ceil(lo_n / step) */
         int64_t to = hi_n >= 0 ? hi_n / step : -((-hi_n + step - 1) / step);        /* floor(hi_n / step) */
+        if(from < x_from) from = x_from;
         if(from > x_to) from = x_to;
-        if(to < x_from - 1) to = x_from - 1;
+        if(to < (int64_t)x_from - 1) to = (int64_t)x_from - 1;
+        if(to > x_to) to = x_to;
         if((int32_t)from > xa) xa = (int32_t)from;
         if((int32_t)(to + 1) < xb) xb = (int32_t)(to + 1);
     }
@@ -1615,8 +1629,10 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
         int64_t step_p = -(int64_t)step;
         int64_t to = lo_n <= 0 ? (-lo_n) / step_p : -((lo_n + step_p - 1) / step_p);     /* floor(lo_n / step) */
         int64_t from = hi_n <= 0 ? ((-hi_n) + step_p - 1) / step_p : -(hi_n / step_p);   /* ceil(hi_n / step) */
+        if(from < x_from) from = x_from;
         if(from > x_to) from = x_to;
-        if(to < x_from - 1) to = x_from - 1;
+        if(to < (int64_t)x_from - 1) to = (int64_t)x_from - 1;
+        if(to > x_to) to = x_to;
         if((int32_t)from > xa) xa = (int32_t)from;
         if((int32_t)(to + 1) < xb) xb = (int32_t)(to + 1);
     }
