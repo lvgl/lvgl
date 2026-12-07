@@ -23,8 +23,6 @@ typedef struct {
     int32_t scale_x;
     int32_t scale_y;
     int32_t angle;
-    int32_t pivot_x_256;
-    int32_t pivot_y_256;
     lv_point_t pivot;
 } point_transform_dsc_t;
 
@@ -33,12 +31,13 @@ typedef struct {
  **********************/
 /**
  * The source coordinate of the `x`-th destination pixel of a row.
- * `step` is up to 2^24 (a large downscale) and `x` can reach the image's own
- * width, so the product needs 64 bits even though the result fits in 32.
+ * `step` is up to 2^24 (scale 1) and `x` can reach the image's own width, so the
+ * product needs 64 bits. The sum is narrowed only at the end: the fast walks only
+ * run where `transform_safe_interval()` proved it lies inside the image.
  */
 static inline int32_t transform_coord(int32_t base, int32_t step, int32_t x)
 {
-    return base + (int32_t)(((int64_t)step * x) >> 8);
+    return (int32_t)(base + (((int64_t)step * x) >> 8));
 }
 
 /**
@@ -167,8 +166,6 @@ void lv_draw_sw_transform(const lv_area_t * dest_area, const void * src_buf,
     tr_dsc.cosma = (c1 * (10 - angle_rem) + c2 * angle_rem) / 10;
     tr_dsc.sinma = tr_dsc.sinma >> (LV_TRIGO_SHIFT - 10);
     tr_dsc.cosma = tr_dsc.cosma >> (LV_TRIGO_SHIFT - 10);
-    tr_dsc.pivot_x_256 = tr_dsc.pivot.x * 256;
-    tr_dsc.pivot_y_256 = tr_dsc.pivot.y * 256;
 
     int32_t dest_w = lv_area_get_width(dest_area);
     int32_t dest_h = lv_area_get_height(dest_area);
@@ -237,8 +234,8 @@ void lv_draw_sw_transform(const lv_area_t * dest_area, const void * src_buf,
 
     int64_t xin0 = -(int64_t)tr_dsc.pivot.x;
     int64_t yin0 = -(int64_t)tr_dsc.pivot.y;
-    int32_t x0_ups = (int32_t)(((cosma * xin0 - sinma * yin0) * 64) / tr_dsc.scale_x) + tr_dsc.pivot_x_256 + 0x80;
-    int32_t y0_ups = (int32_t)(((sinma * xin0 + cosma * yin0) * 64) / tr_dsc.scale_y) + tr_dsc.pivot_y_256 + 0x80;
+    int32_t x0_ups = (int32_t)(((cosma * xin0 - sinma * yin0) * 64) / tr_dsc.scale_x - xin0 * 256 + 0x80);
+    int32_t y0_ups = (int32_t)(((sinma * xin0 + cosma * yin0) * 64) / tr_dsc.scale_y - yin0 * 256 + 0x80);
 
     /*If scaled only, keep the source coordinates inside the image to avoid
      *fading out the last column/row due to the rounding of the steps.
@@ -257,8 +254,8 @@ void lv_draw_sw_transform(const lv_area_t * dest_area, const void * src_buf,
     int32_t y;
     for(y = 0; y < dest_h; y++) {
         int32_t y_abs = dest_area->y1 + y;
-        xs_ups = x0_ups + (int32_t)(((int64_t)sxy * y_abs) >> 8);
-        ys_ups = y0_ups + (int32_t)(((int64_t)syy * y_abs) >> 8);
+        xs_ups = transform_coord(x0_ups, sxy, y_abs);
+        ys_ups = transform_coord(y0_ups, syy, y_abs);
         /*If scaled only, `ys` is constant in the row (syx == 0) so it can be clamped here*/
         if(ys_ups > ys_clamp_ups) ys_ups = ys_clamp_ups;
         xs_step_256 = sxx;
@@ -1605,12 +1602,13 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
      * As `>> 8` is a floor operation:
      *    floor(t / 256) >= k  <=>  t >= 256 * k
      *    floor(t / 256) <= k  <=>  t <= 256 * k + 255  */
-    /*Multiply instead of shifting: the difference can be negative and
+    /*Subtract in 64 bit: `base` can be anywhere in the int32_t range.
+     *Multiply instead of shifting: the difference can be negative and
      *left shifting a negative value is undefined behavior.
      *Both ends are clamped to [x_from, x_to] while they are still 64 bit:
      *an end far outside that range would wrap when narrowed to int32_t.*/
-    int64_t lo_n = (int64_t)(lo - base) * 256;
-    int64_t hi_n = (int64_t)(hi - base) * 256 + 255;
+    int64_t lo_n = ((int64_t)lo - base) * 256;
+    int64_t hi_n = ((int64_t)hi - base) * 256 + 255;
 
     if(step == 0) {
         if(lo_n > 0 || hi_n < 0) xb = xa;
@@ -1623,7 +1621,7 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
         if(to < (int64_t)x_from - 1) to = (int64_t)x_from - 1;
         if(to > x_to) to = x_to;
         if((int32_t)from > xa) xa = (int32_t)from;
-        if((int32_t)(to + 1) < xb) xb = (int32_t)(to + 1);
+        if(to + 1 < xb) xb = (int32_t)(to + 1);
     }
     else {
         int64_t step_p = -(int64_t)step;
@@ -1634,7 +1632,7 @@ static void transform_safe_interval(int32_t base, int32_t step, int32_t lo, int3
         if(to < (int64_t)x_from - 1) to = (int64_t)x_from - 1;
         if(to > x_to) to = x_to;
         if((int32_t)from > xa) xa = (int32_t)from;
-        if((int32_t)(to + 1) < xb) xb = (int32_t)(to + 1);
+        if(to + 1 < xb) xb = (int32_t)(to + 1);
     }
 
     if(xb < xa) xb = xa;
