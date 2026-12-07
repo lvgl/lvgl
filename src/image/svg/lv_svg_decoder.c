@@ -252,6 +252,7 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     draw_buf->unaligned_data = (void *)draw_list;
     draw_buf->data_size = lv_svg_render_get_size(draw_list);
     draw_buf->handlers = &_svg_draw_buf_handler;
+    draw_buf->ifc = &lv_draw_buf_handlers_interface;
 
     dsc->decoded = draw_buf;
 

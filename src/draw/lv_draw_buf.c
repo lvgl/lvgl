@@ -38,9 +38,31 @@ static uint32_t _calculate_draw_buf_size(uint32_t w, uint32_t h, lv_color_format
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area);
 static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
+static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+static void fill_view(lv_draw_buf_t * buf, const lv_area_t * area, lv_draw_buf_mapping_t * mapping);
+
+static lv_result_t cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+static void cpu_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+
 /**********************
  *  STATIC VARIABLES
  **********************/
+
+const lv_draw_buf_interface_t lv_draw_buf_handlers_interface = {
+    .map_cb = handlers_map,
+    .unmap_cb = handlers_unmap,
+    .finish_cb = NULL,
+};
+
+const lv_draw_buf_interface_t lv_draw_buf_cpu_interface = {
+    .map_cb = cpu_map,
+    .unmap_cb = cpu_unmap,
+    .finish_cb = NULL,
+};
 
 /**********************
  *      MACROS
@@ -264,6 +286,7 @@ lv_result_t lv_draw_buf_init(lv_draw_buf_t * draw_buf, uint32_t w, uint32_t h, l
     draw_buf->unaligned_data = data;
     draw_buf->handlers = &default_handlers;
     draw_buf->data_size = data_size;
+    draw_buf->ifc = &lv_draw_buf_handlers_interface;
     if(data != NULL && lv_draw_buf_align(data, cf) != draw_buf->unaligned_data) {
         LV_LOG_INFO("Data is not aligned, ignored");
     }
@@ -311,6 +334,7 @@ lv_draw_buf_t * lv_draw_buf_create_ex(const lv_draw_buf_handlers_t * handlers, u
     draw_buf->unaligned_data = buf;
     draw_buf->data_size = size;
     draw_buf->handlers = handlers;
+    draw_buf->ifc = &lv_draw_buf_handlers_interface;
     LV_PROFILER_DRAW_END;
     return draw_buf;
 }
@@ -600,18 +624,24 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
         LV_CHECK_ARG(lv_area_is_in(area, &full, 0), return LV_RESULT_INVALID);
     }
 
-    LV_CHECK_ARG(draw_buf->data != NULL, return LV_RESULT_INVALID);
-    lv_draw_buf_invalidate_cache(draw_buf, area);
-    if(LV_COLOR_FORMAT_IS_INDEXED(draw_buf->header.cf)) {
-        mapping->palette = (lv_color32_t *)draw_buf->data;
+    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
+    if(ifc->finish_cb) {
+        ifc->finish_cb(ifc, draw_buf, access);
     }
-    mapping->data = goto_xy(draw_buf->data, area->x1, area->y1, draw_buf->header.stride, draw_buf->header.cf);
-    mapping->stride = draw_buf->header.stride;
-    mapping->cf = draw_buf->header.cf;
+
+    LV_ASSERT(ifc->map_cb != NULL);
+    if(ifc->map_cb(ifc, draw_buf, area, access, mapping) != LV_RESULT_OK) {
+        lv_memzero(mapping, sizeof(*mapping));
+        return LV_RESULT_INVALID;
+    }
     mapping->area = *area;
     mapping->access = access;
     mapping->buf = draw_buf;
-    mapping->priv = NULL;
+    mapping->cf = draw_buf->header.cf;
+    draw_buf->map_count++;
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
+        draw_buf->write_map_count++;
+    }
     return LV_RESULT_OK;
 }
 
@@ -620,10 +650,17 @@ void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
     if(!mapping || !mapping->buf) {
         return;
     }
+    lv_draw_buf_t * draw_buf = mapping->buf;
+
+    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
+    LV_ASSERT(ifc->unmap_cb != NULL);
+    ifc->unmap_cb(ifc, mapping);
+
     if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
-        mapping->buf->write_count++;
-        lv_draw_buf_flush_cache(mapping->buf, &mapping->area);
+        draw_buf->write_count++;
+        draw_buf->write_map_count--;
     }
+    draw_buf->map_count--;
     lv_memzero(mapping, sizeof(*mapping));
 }
 
@@ -792,4 +829,45 @@ static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride
         return data;
     }
     return data + x * lv_color_format_get_bpp(cf) / 8;
+}
+
+static void fill_view(lv_draw_buf_t * buf, const lv_area_t * area, lv_draw_buf_mapping_t * mapping)
+{
+    if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
+        mapping->palette = (lv_color32_t *) buf->data;
+    }
+    mapping->data = goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
+    mapping->stride = buf->header.stride;
+}
+
+static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(access);
+    LV_CHECK_ARG(buf->data != NULL, return LV_RESULT_INVALID);   /* moved out of the core */
+    lv_draw_buf_invalidate_cache(buf, area);
+    fill_view(buf, area, mapping);
+    return LV_RESULT_OK;
+}
+
+static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) lv_draw_buf_flush_cache(mapping->buf, &mapping->area);
+}
+
+static lv_result_t cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(access);
+    fill_view(buf, area, mapping);
+    return LV_RESULT_OK;
+}
+
+static void cpu_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(mapping);
 }

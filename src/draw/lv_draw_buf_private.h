@@ -35,6 +35,48 @@ struct _lv_draw_buf_handlers_t {
     lv_draw_buf_clear_cb_t buf_clear_cb;
 };
 
+/**
+ * How a draw buffer's memory is reached. One instance per draw unit; buffers keep a pointer to it.
+ * `map_cb` and `unmap_cb` are required. Every callback gets the interface first, for its `ctx`.
+ */
+struct _lv_draw_buf_interface_t {
+    /**
+     * Make an area of the buffer visible to the CPU. Called by `lv_draw_buf_map()` after `finish_cb`.
+     * Fill `data`, `palette`, `stride` and, if needed, `priv`.
+     * @param ifc       this interface
+     * @param buf       the buffer
+     * @param area      the area to map, in buffer coordinates, inside the buffer
+     * @param access    how the CPU uses the area
+     * @param mapping   the mapping to fill
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the area can't be mapped
+     */
+    lv_result_t (*map_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                          lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+    /**
+     * End a mapping made by `map_cb`: after WRITE or RW, make what the CPU wrote visible to the owner unit.
+     * Called by `lv_draw_buf_unmap()` with the mapping still filled.
+     * @param ifc       this interface
+     * @param mapping   the mapping
+     */
+    void (*unmap_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+
+    /**
+     * Wait until the owner unit's queued work that conflicts with `access` is done: READ waits for queued writes
+     * of the buffer, WRITE and RW for any queued use of it. Waiting for all queued work is correct; tracking
+     * per buffer is the unit's business, e.g. in its `ctx`.
+     * Called by `lv_draw_buf_map()` before `map_cb`. NULL: the unit never queues work.
+     * @param ifc       this interface
+     * @param buf       the buffer
+     * @param access    how the CPU is about to use the buffer
+     */
+    void (*finish_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
+
+    /** The interface's own state, e.g. its draw unit or allocator. The interface is passed as const,
+     *  the state `ctx` points to isn't */
+    void * ctx;
+};
+
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
@@ -43,6 +85,18 @@ struct _lv_draw_buf_handlers_t {
  * Called internally to initialize the draw_buf_handlers in lv_global
  */
 void lv_draw_buf_init_handlers(void);
+
+/**
+ * The interface of buffers made with draw buffer handlers (`lv_draw_buf_create_ex()`, `lv_draw_buf_init()`):
+ * map invalidates the area through `invalidate_cache_cb`, unmap after WRITE or RW flushes it through
+ * `flush_cache_cb`. Goes away with the handlers.
+ */
+extern const lv_draw_buf_interface_t lv_draw_buf_handlers_interface;
+
+/**
+ * Plain CPU memory that no other unit reads or writes: map is a view of the memory, with no cache operations.
+ */
+extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
 /**
  * TODO(v10): the draw buffer should describe its own storage well enough that the

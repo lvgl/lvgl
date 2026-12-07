@@ -13,6 +13,7 @@
 
 #include "lv_image_decoder_private.h"
 #include "../libs/tjpgd/tjpgd.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "../fs/lv_fs_private.h"
 #include <string.h>
 
@@ -242,6 +243,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
         if(decoded == NULL) {
             decoded = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
             decoded->handlers = lv_draw_buf_get_image_handlers();
+            decoded->ifc = &lv_draw_buf_handlers_interface;
             dsc->decoded = decoded;
         }
         else {
