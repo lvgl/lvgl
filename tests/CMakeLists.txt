@@ -190,6 +190,9 @@ if(CONFIG_LV_USE_DRAW_VG_LITE AND NON_AMD64_BUILD)
     # On 32-bit systems the output of ThorVG's anti-aliasing algorithm deviates
     # slightly
     target_compile_definitions(lvgl PUBLIC REF_IMG_TOLERANCE=9)
+elseif(CONFIG_LV_USE_DRAW_NANOVG AND NON_AMD64_BUILD)
+    # llvmpipe's highp float math differs between i386 and amd64 by a few LSBs
+    target_compile_definitions(lvgl PUBLIC REF_IMG_TOLERANCE=2)
 endif()
 
 ############################# BUILD TESTS #############################

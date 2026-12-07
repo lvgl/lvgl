@@ -253,12 +253,12 @@ static bool stroke_create_cb(stroke_item_t * item, void * user_data)
         lv_vg_lite_path_dump_info(vg_path);
         LV_LOG_USER("Cap: 0x%X", (int)lv_stroke_cap_to_vg(item->lv.cap));
         LV_LOG_USER("Join: 0x%X", (int)lv_stroke_join_to_vg(item->lv.join));
-        LV_LOG_USER("Width: %f", item->lv.width);
+        LV_LOG_USER("Width: %f", (double)item->lv.width);
         LV_LOG_USER("Miter limit: %d", item->lv.miter_limit);
         if(vg_dash_pattern)
         {
             for(uint32_t i = 0; i < size; i++) {
-                LV_LOG_USER("Dash pattern[%" LV_PRIu32 "]: %f", i, vg_dash_pattern[i]);
+                LV_LOG_USER("Dash pattern[%" LV_PRIu32 "]: %f", i, (double)vg_dash_pattern[i]);
             }
         }
     });
@@ -270,6 +270,8 @@ static bool stroke_create_cb(stroke_item_t * item, void * user_data)
 
     const vg_lite_pointer * ori_path = vg_path->path;
     const vg_lite_uint32_t ori_path_length = vg_path->path_length;
+    LV_UNUSED(ori_path);
+    LV_UNUSED(ori_path_length);
 
     LV_PROFILER_DRAW_BEGIN_TAG("vg_lite_update_stroke");
     LV_VG_LITE_CHECK_ERROR(err = vg_lite_update_stroke(vg_path), {

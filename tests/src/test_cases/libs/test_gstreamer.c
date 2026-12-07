@@ -158,6 +158,10 @@ void test_gstreamer_videotestsrc(void)
     lv_gstreamer_play(player);
     TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_START], 1, 3000));
 
+    /* The first frame can arrive before the pipeline reaches PLAYING */
+    for(uint32_t i = 0; i < 3000 && lv_gstreamer_get_state(player) != LV_GSTREAMER_STATE_PLAYING; i++) {
+        pump(1);
+    }
     TEST_ASSERT_EQUAL(LV_GSTREAMER_STATE_PLAYING, lv_gstreamer_get_state(player));
 
     /* The widget adopts the size of the video */

@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <errno.h>
@@ -43,6 +44,7 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st);
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
@@ -82,6 +84,7 @@ void lv_fs_posix_init(void)
     fs_drv_p->letter = LV_FS_POSIX_LETTER;
     fs_drv_p->cache_size = LV_FS_POSIX_CACHE_SIZE;
 
+    fs_drv_p->stat_cb = fs_stat;
     fs_drv_p->open_cb = fs_open;
     fs_drv_p->close_cb = fs_close;
     fs_drv_p->read_cb = fs_read;
@@ -99,6 +102,26 @@ void lv_fs_posix_init(void)
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+    char buf[LV_FS_MAX_PATH_LEN];
+    lv_snprintf(buf, sizeof(buf), LV_FS_POSIX_PATH "%s", path);
+    struct stat sst;
+    if(stat(buf, &sst) < 0) {
+        return fs_errno_to_res(errno);
+    }
+    st->is_dir = S_ISDIR(sst.st_mode);
+    if(st->is_dir) {
+        st->size = 0;
+    }
+    else {
+        st->size = (uint64_t)sst.st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)sst.st_size;
+    }
+    return LV_FS_RES_OK;
+}
 
 /**
  * Open a file
@@ -129,7 +152,6 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
 
     int fd = open(buf, flags, 0666);
     if(fd < 0) {
-        LV_LOG_WARN("Could not open file: %s, flags: 0x%x, errno: %d", buf, flags, errno);
         return NULL;
     }
 
@@ -292,7 +314,6 @@ static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
 
     void * dir = opendir(buf);
     if(!dir) {
-        LV_LOG_WARN("Could not open directory: %s, errno: %d", buf, errno);
         return NULL;
     }
 
@@ -367,6 +388,7 @@ static lv_fs_res_t fs_errno_to_res(int errno_val)
         case EFAULT: /* Bad address */
             return LV_FS_RES_FS_ERR;
 
+        case ENOTDIR:
         case ENOENT: /* No such file or directory */
             return LV_FS_RES_NOT_EX;
 

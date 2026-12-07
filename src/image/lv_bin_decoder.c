@@ -146,6 +146,21 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
             header->magic = LV_IMAGE_HEADER_MAGIC;
         }
 
+        uint32_t min_stride = ((uint32_t)header->w * lv_color_format_get_bpp(header->cf) + 7) >> 3;
+        /*header->stride is max 16bits*/
+        const uint32_t max_stride = 0xFFFF;
+        if(min_stride > max_stride) {
+            LV_LOG_WARN("Image too wide: %" LV_PRIu32 " bytes per row, the header's stride holds at most %" LV_PRIu32, min_stride,
+                        max_stride);
+            return LV_RESULT_INVALID;
+        }
+
+        /*Every reader walks `w` pixels per row, so a row can't be shorter than that */
+        if(header->stride != LV_STRIDE_AUTO && header->stride < min_stride) {
+            LV_LOG_WARN("Stride too small: %" LV_PRIu32 ", min: %" LV_PRIu32, (uint32_t)header->stride, min_stride);
+            return LV_RESULT_INVALID;
+        }
+
         /*File is always read to buf, thus data can be modified.*/
         header->flags |= LV_IMAGE_FLAGS_MODIFIABLE;
     }
@@ -619,15 +634,8 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
 
         indexed_data = draw_buf_indexed->data;
 
-        uint32_t data_len = 0;
-        if(lv_fs_seek(f, 0, LV_FS_SEEK_END) != LV_FS_RES_OK ||
-           lv_fs_tell(f, &data_len) != LV_FS_RES_OK) {
-            LV_LOG_WARN("Failed to get file to size");
-            goto exit_with_buf;
-        }
-
+        uint32_t data_len = stride * dsc->header.h;
         uint32_t data_offset = sizeof(lv_image_header_t) + palette_len;
-        data_len -= data_offset;
         res = fs_read_file_at(f, data_offset, (uint8_t *)indexed_data, data_len, &rn);
         if(res != LV_FS_RES_OK || rn != data_len) {
             LV_LOG_WARN("Read indexed image failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, res, rn, data_len);
@@ -762,16 +770,8 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
             return LV_RESULT_INVALID;
         }
 
-        uint32_t data_len = 0;
-        if(lv_fs_seek(f, 0, LV_FS_SEEK_END) != LV_FS_RES_OK ||
-           lv_fs_tell(f, &data_len) != LV_FS_RES_OK) {
-            LV_LOG_WARN("Failed to get file to size");
-            lv_draw_buf_destroy(decoded);
-            return LV_RESULT_INVALID;
-        }
-
+        uint32_t data_len = (uint32_t)dsc->header.stride * dsc->header.h;
         uint32_t data_offset = sizeof(lv_image_header_t) + palette_len;
-        data_len -= data_offset;
         data += palette_len;
         res = fs_read_file_at(f, data_offset, data, data_len, &rn);
         if(res != LV_FS_RES_OK || rn != data_len) {

@@ -368,12 +368,123 @@ static void on_layer_changed(lv_layer_t * new_layer)
 
     bind_layer_framebuffer(new_layer);
 
-    if(new_layer->user_data) {
-        LV_PROFILER_DRAW_BEGIN_TAG("glClear");
-        glClearColor(0, 0, 0, 0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-        LV_PROFILER_DRAW_END_TAG("glClear");
-        lv_nanovg_fbo_cache_set_drawn(new_layer->user_data, true);
+    if(new_layer->user_data) lv_nanovg_fbo_cache_set_drawn(new_layer->user_data, true);
+
+    LV_PROFILER_DRAW_END;
+}
+
+/**
+ * Upload the current content of a layer's draw buffer into its framebuffer.
+ */
+static void layer_upload(lv_layer_t * layer, struct NVGLUframebuffer * fb)
+{
+    lv_draw_buf_t * draw_buf = layer->draw_buf;
+    const lv_color_format_t cf = draw_buf->header.cf;
+
+    switch(cf) {
+        case LV_COLOR_FORMAT_ARGB8888:
+        case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
+        case LV_COLOR_FORMAT_XRGB8888:
+        case LV_COLOR_FORMAT_RGB888:
+        case LV_COLOR_FORMAT_RGB565:
+            break;
+        default:
+            LV_LOG_WARN("Unsupported color format: %d", cf);
+            return;
+    }
+
+    const int32_t w = lv_area_get_width(&layer->buf_area);
+    const int32_t h = lv_area_get_height(&layer->buf_area);
+
+    uint8_t * rgba = lv_malloc(w * 4);
+    if(rgba == NULL) {
+        LV_LOG_WARN("Couldn't allocate the upload row buffer");
+        return;
+    }
+
+    LV_PROFILER_DRAW_BEGIN_TAG("glTexSubImage2D");
+    glBindTexture(GL_TEXTURE_2D, fb->texture);
+    for(int32_t y = 0; y < h; y++) {
+        /* GL puts the origin at the bottom left, LVGL at the top left */
+        const void * row = lv_draw_buf_goto_xy(draw_buf, 0, h - 1 - y);
+        uint8_t * dst = rgba;
+
+        switch(cf) {
+            case LV_COLOR_FORMAT_ARGB8888:
+            case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
+            case LV_COLOR_FORMAT_XRGB8888: {
+                    const lv_color32_t * src = row;
+                    const bool opaque = cf == LV_COLOR_FORMAT_XRGB8888;
+                    for(int32_t x = 0; x < w; x++) {
+                        *dst++ = src[x].red;
+                        *dst++ = src[x].green;
+                        *dst++ = src[x].blue;
+                        *dst++ = opaque ? 0xFF : src[x].alpha;
+                    }
+                    break;
+                }
+            case LV_COLOR_FORMAT_RGB888: {
+                    const lv_color_t * src = row;
+                    for(int32_t x = 0; x < w; x++) {
+                        *dst++ = src[x].red;
+                        *dst++ = src[x].green;
+                        *dst++ = src[x].blue;
+                        *dst++ = 0xFF;
+                    }
+                    break;
+                }
+            case LV_COLOR_FORMAT_RGB565: {
+                    const lv_color16_t * src = row;
+                    for(int32_t x = 0; x < w; x++) {
+                        *dst++ = (uint8_t)((src[x].red << 3) | (src[x].red >> 2));
+                        *dst++ = (uint8_t)((src[x].green << 2) | (src[x].green >> 4));
+                        *dst++ = (uint8_t)((src[x].blue << 3) | (src[x].blue >> 2));
+                        *dst++ = 0xFF;
+                    }
+                    break;
+                }
+            default:
+                break;
+        }
+
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    LV_PROFILER_DRAW_END_TAG("glTexSubImage2D");
+
+    lv_free(rgba);
+}
+
+static void on_layer_created(lv_draw_nanovg_unit_t * u, lv_layer_t * layer)
+{
+    struct NVGLUframebuffer * fb = lv_nanovg_fbo_cache_entry_to_fb(layer->user_data);
+    if(!fb) return;
+
+    LV_PROFILER_DRAW_BEGIN;
+
+    /* Raw OpenGL so that so that we don't disturb any on-going nanovg tasks. */
+    nvgluBindFramebuffer(fb);
+
+    /* Clear the framebuffer as it might still have data from the previous usage */
+    GLfloat prev_clear_color[4] = {0};
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, prev_clear_color);
+
+    LV_PROFILER_DRAW_BEGIN_TAG("glClear");
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    LV_PROFILER_DRAW_END_TAG("glClear");
+
+    glClearColor(prev_clear_color[0], prev_clear_color[1], prev_clear_color[2], prev_clear_color[3]);
+    nvgluBindFramebuffer(NULL);
+
+    if(layer->draw_buf) layer_upload(layer, fb);
+
+    /* Restore the framebuffer the unit was rendering into */
+    if(u->current_layer) {
+        bind_layer_framebuffer(u->current_layer);
+    }
+    else {
+        nvgluBindFramebuffer(NULL);
     }
 
     LV_PROFILER_DRAW_END;
@@ -442,7 +553,7 @@ static void on_layer_readback(lv_draw_nanovg_unit_t * u, lv_layer_t * layer)
     LV_UNUSED(u);
     LV_ASSERT_NULL(layer);
 
-    lv_cache_entry_t * entry = layer->user_data;
+    lv_nanovg_fbo_t * entry = layer->user_data;
 
     if(!entry) {
         LV_LOG_WARN("No entry available for layer: %p", (void *)layer);
@@ -576,14 +687,17 @@ static void draw_event_cb(lv_event_t * e)
             break;
         case LV_EVENT_CHILD_CREATED: {
                 /* The internal rendering uses RGBA format, which is switched to LVGL BGRA format during readback. */
-                lv_cache_entry_t * entry = lv_nanovg_fbo_cache_get(u, lv_area_get_width(&layer->buf_area),
-                                                                   lv_area_get_height(&layer->buf_area), 0, NVG_TEXTURE_RGBA);
-                if(entry) lv_nanovg_fbo_cache_set_drawn(entry, false);
+                lv_nanovg_fbo_t * entry = lv_nanovg_fbo_cache_get(u, lv_area_get_width(&layer->buf_area),
+                                                                  lv_area_get_height(&layer->buf_area), 0, NVG_TEXTURE_RGBA);
                 layer->user_data = entry;
+                if(entry) {
+                    lv_nanovg_fbo_cache_set_drawn(entry, false);
+                    on_layer_created(u, layer);
+                }
             }
             break;
         case LV_EVENT_CHILD_DELETED: {
-                lv_cache_entry_t * entry = layer->user_data;
+                lv_nanovg_fbo_t * entry = layer->user_data;
                 if(entry) {
                     lv_nanovg_fbo_cache_release(u, entry);
                     layer->user_data = NULL;
