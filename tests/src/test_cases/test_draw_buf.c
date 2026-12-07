@@ -689,4 +689,24 @@ void test_draw_buf_map_counts_live_mappings(void)
     lv_draw_buf_unmap(&read_mapping);
     TEST_ASSERT_EQUAL_UINT16(0, buf->map_count);
 }
+
+/*Caches notice a draw into a buffer, not only a CPU write mapping*/
+void test_draw_buf_draw_changes_write_count(void)
+{
+    lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 20, 20, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(buf);
+    uint32_t write_count = buf->write_count;
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    lv_area_t area = {2, 2, 9, 9};
+    lv_draw_rect(&layer, &dsc, &area);
+    lv_canvas_finish_layer(canvas, &layer);
+
+    TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
+    lv_obj_delete(canvas);
+}
 #endif
