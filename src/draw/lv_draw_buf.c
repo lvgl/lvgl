@@ -17,6 +17,7 @@
 #define default_handlers LV_GLOBAL_DEFAULT()->draw_buf_handlers
 #define font_draw_buf_handlers LV_GLOBAL_DEFAULT()->font_draw_buf_handlers
 #define image_cache_draw_buf_handlers LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers
+#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS
@@ -32,37 +33,15 @@ static void buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
 static void * buf_align(void * buf, lv_color_format_t color_format);
 static void * draw_buf_malloc(const lv_draw_buf_handlers_t * handler, size_t size_bytes,
                               lv_color_format_t color_format);
-static void draw_buf_free(const lv_draw_buf_handlers_t * handler, void * buf);
 static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format);
-static uint32_t _calculate_draw_buf_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area);
-static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
-static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
-                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
-
-static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
-static void fill_view(lv_draw_buf_t * buf, const lv_area_t * area, lv_draw_buf_mapping_t * mapping);
-
-static lv_result_t cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
-                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
-static void cpu_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+static lv_draw_buf_t * create(const lv_draw_buf_interface_t * ifc, lv_draw_buf_interface_alloc_cb_t alloc_cb,
+                              uint32_t width, uint32_t height, lv_color_format_t cf);
 
 /**********************
  *  STATIC VARIABLES
  **********************/
-
-const lv_draw_buf_interface_t lv_draw_buf_handlers_interface = {
-    .map_cb = handlers_map,
-    .unmap_cb = handlers_unmap,
-    .finish_cb = NULL,
-};
-
-const lv_draw_buf_interface_t lv_draw_buf_cpu_interface = {
-    .map_cb = cpu_map,
-    .unmap_cb = cpu_unmap,
-    .finish_cb = NULL,
-};
 
 /**********************
  *      MACROS
@@ -77,6 +56,7 @@ void lv_draw_buf_init_handlers(void)
     lv_draw_buf_init_with_default_handlers(&default_handlers);
     lv_draw_buf_init_with_default_handlers(&font_draw_buf_handlers);
     lv_draw_buf_init_with_default_handlers(&image_cache_draw_buf_handlers);
+    lv_draw_buf_init_with_default_handlers(&cpu_draw_buf_handlers);
 }
 
 void lv_draw_buf_init_with_default_handlers(lv_draw_buf_handlers_t * handlers)
@@ -213,14 +193,19 @@ void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_laye
         LV_PROFILER_DRAW_END;
         return;
     }
+    lv_draw_buf_mapping_t mapping;
 
     const lv_image_header_t * header = &draw_buf->header;
     uint32_t stride = header->stride;
 
     if(a == NULL) {
-        uint8_t * buf = lv_draw_buf_goto_xy(draw_buf, 0, 0);
+        if(lv_draw_buf_map(draw_buf, a, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+            LV_PROFILER_DRAW_END;
+            return;
+        }
+        uint8_t * buf = mapping.data;
         lv_memzero(buf, header->h * stride);
-        lv_draw_buf_flush_cache(draw_buf, a);
+        lv_draw_buf_unmap(&mapping);
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -247,7 +232,12 @@ void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_laye
         return;
     }
 
-    uint8_t * buf = lv_draw_buf_goto_xy(draw_buf, a_clipped.x1, a_clipped.y1);
+    if(lv_draw_buf_map(draw_buf, &a_clipped, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
+    uint8_t * buf = lv_draw_buf_mapping_goto_xy(&mapping, a_clipped.x1, a_clipped.y1);
     uint8_t bpp = lv_color_format_get_bpp(header->cf);
     uint32_t line_length = (lv_area_get_width(&a_clipped) * bpp + 7) >> 3;
     int32_t y;
@@ -255,7 +245,7 @@ void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_laye
         lv_memzero(buf, line_length);
         buf += stride;
     }
-    lv_draw_buf_flush_cache(draw_buf, a);
+    lv_draw_buf_unmap(&mapping);
     LV_PROFILER_DRAW_END;
 }
 
@@ -312,7 +302,7 @@ lv_draw_buf_t * lv_draw_buf_create_ex(const lv_draw_buf_handlers_t * handlers, u
     }
     if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
 
-    uint32_t size = _calculate_draw_buf_size(w, h, cf, stride);
+    uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
 
     void * buf = draw_buf_malloc(handlers, size, cf);
     /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
@@ -381,7 +371,7 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
     if(cf == LV_COLOR_FORMAT_UNKNOWN) cf = draw_buf->header.cf;
     if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
 
-    uint32_t size = _calculate_draw_buf_size(w, h, cf, stride);
+    uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
 
     if(size > draw_buf->data_size) {
         LV_LOG_TRACE("Draw buf too small for new shape");
@@ -405,23 +395,55 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
     }
     LV_PROFILER_DRAW_BEGIN;
     if(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED)) {
-        LV_ASSERT_NULL(draw_buf->handlers);
         LV_ASSERT_FORMAT_MSG(draw_buf->header.magic == LV_IMAGE_HEADER_MAGIC,
                              "Invalid draw buf magic: 0x%02X", draw_buf->header.magic);
 
-        const lv_draw_buf_handlers_t * handlers = draw_buf->handlers;
-        draw_buf_free(handlers, draw_buf->unaligned_data);
-        draw_buf->unaligned_data = NULL;
-        draw_buf->data = NULL;
-
-        /*Poison the magic before freeing so UAF access can be detected*/
-        draw_buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
-        lv_free(draw_buf);
+        if(draw_buf->ifc->free_cb) {
+            draw_buf->ifc->free_cb(draw_buf->ifc, draw_buf);
+        }
     }
     else {
         LV_LOG_ERROR("draw buffer is not allocated, ignored");
     }
     LV_PROFILER_DRAW_END;
+}
+
+const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void)
+{
+    return &lv_draw_buf_handlers_interface;
+}
+
+const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void)
+{
+    return &lv_draw_buf_cpu_interface;
+}
+
+lv_draw_buf_t * lv_draw_buf_create_image(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return NULL);
+    return create(ifc, ifc->alloc_image_cb, w, h, cf);
+}
+
+lv_draw_buf_t * lv_draw_buf_create_glyph(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return NULL);
+    return create(ifc, ifc->alloc_glyph_cb, w, h, cf);
+}
+
+lv_draw_buf_t * lv_draw_buf_create_layer(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return NULL);
+    return create(ifc, ifc->alloc_layer_cb, w, h, cf);
+}
+
+lv_draw_buf_t * lv_draw_buf_create_display(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return NULL);
+    return create(ifc, ifc->alloc_display_cb, w, h, cf);
 }
 
 void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
@@ -453,7 +475,7 @@ void * lv_draw_buf_goto_xy(const lv_draw_buf_t * buf, uint32_t x, uint32_t y)
                             x, y, (uint32_t)buf->header.w, (uint32_t)buf->header.h);
     LV_CHECK_ARG(buf->data != NULL, return NULL);
 
-    return goto_xy(buf->data, x, y, buf->header.stride, buf->header.cf);
+    return lv_draw_buf_data_goto_xy(buf->data, x, y, buf->header.stride, buf->header.cf);
 }
 
 lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
@@ -490,7 +512,7 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
     }
 
     /*Check if buffer has enough space. */
-    uint32_t new_size = _calculate_draw_buf_size(w, h, header->cf, stride);
+    uint32_t new_size = lv_draw_buf_calculate_size(w, h, header->cf, stride);
     if(new_size > src->data_size) {
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
@@ -675,6 +697,34 @@ void * lv_draw_buf_mapping_goto_xy(const lv_draw_buf_mapping_t * mapping, int32_
     return row + (x * bpp) / 8 - (mapping->area.x1 * bpp) / 8;
 }
 
+uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf)
+{
+    LV_ASSERT(data != NULL);
+    data += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    data += stride * y;
+    if(x == 0) {
+        return data;
+    }
+    return data + x * lv_color_format_get_bpp(cf) / 8;
+}
+
+uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
+{
+    uint32_t size;
+
+    if(stride == 0) stride = lv_draw_buf_width_to_stride(w, cf);
+
+    size = stride * h;
+    if(cf == LV_COLOR_FORMAT_RGB565A8) {
+        size += (stride / 2) * h; /*A8 mask*/
+    }
+    else if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
+        /*@todo we have to include palette right before image data*/
+        size += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4;
+    }
+
+    return LV_ROUND_UP(size, LV_DRAW_BUF_ALIGN);
+}
 
 /**********************
  *   STATIC FUNCTIONS
@@ -784,90 +834,22 @@ static void * draw_buf_malloc(const lv_draw_buf_handlers_t * handlers, size_t si
     else return NULL;
 }
 
-static void draw_buf_free(const lv_draw_buf_handlers_t * handlers, void * buf)
-{
-    if(handlers->buf_free_cb)
-        handlers->buf_free_cb(buf);
-}
-
-/**
- * For given width, height, color format, and stride, calculate the size needed for a new draw buffer.
- * The result is rounded up to LV_DRAW_BUF_ALIGN so the allocated buffer length is a multiple of the
- * alignment boundary (required, for example, by the ESP32 PPA whose config structure wants the full
- * allocation size rather than the bytes actually in use).
- */
-static uint32_t _calculate_draw_buf_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
-{
-    uint32_t size;
-
-    if(stride == 0) stride = lv_draw_buf_width_to_stride(w, cf);
-
-    size = stride * h;
-    if(cf == LV_COLOR_FORMAT_RGB565A8) {
-        size += (stride / 2) * h; /*A8 mask*/
-    }
-    else if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
-        /*@todo we have to include palette right before image data*/
-        size += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4;
-    }
-
-    return LV_ROUND_UP(size, LV_DRAW_BUF_ALIGN);
-}
-
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area)
 {
     const lv_image_header_t * header = &draw_buf->header;
     lv_area_set(full_area, 0, 0, header->w - 1, header->h - 1);
 }
 
-static uint8_t * goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf)
+static lv_draw_buf_t * create(const lv_draw_buf_interface_t * ifc, lv_draw_buf_interface_alloc_cb_t alloc_cb,
+                              uint32_t width, uint32_t height, lv_color_format_t cf)
 {
-    LV_ASSERT(data != NULL);
-    data += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
-    data += stride * y;
-    if(x == 0) {
-        return data;
+    if(!alloc_cb) {
+        return NULL;
     }
-    return data + x * lv_color_format_get_bpp(cf) / 8;
-}
-
-static void fill_view(lv_draw_buf_t * buf, const lv_area_t * area, lv_draw_buf_mapping_t * mapping)
-{
-    if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
-        mapping->palette = (lv_color32_t *) buf->data;
+    lv_draw_buf_t * draw_buf = alloc_cb(ifc, width, height, cf);
+    if(!draw_buf) {
+        return NULL;
     }
-    mapping->data = goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
-    mapping->stride = buf->header.stride;
-}
-
-static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
-                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
-{
-    LV_UNUSED(ifc);
-    LV_UNUSED(access);
-    LV_CHECK_ARG(buf->data != NULL, return LV_RESULT_INVALID);   /* moved out of the core */
-    lv_draw_buf_invalidate_cache(buf, area);
-    fill_view(buf, area, mapping);
-    return LV_RESULT_OK;
-}
-
-static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
-{
-    LV_UNUSED(ifc);
-    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) lv_draw_buf_flush_cache(mapping->buf, &mapping->area);
-}
-
-static lv_result_t cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
-                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
-{
-    LV_UNUSED(ifc);
-    LV_UNUSED(access);
-    fill_view(buf, area, mapping);
-    return LV_RESULT_OK;
-}
-
-static void cpu_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
-{
-    LV_UNUSED(ifc);
-    LV_UNUSED(mapping);
+    draw_buf->ifc = ifc;
+    return draw_buf;
 }

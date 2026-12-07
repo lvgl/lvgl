@@ -1,0 +1,110 @@
+/**
+ * @file lv_draw_buf_migration.c
+ *
+ * The interface of buffers made with draw buffer handlers. Goes away with the handlers.
+ */
+
+/*********************
+ *      INCLUDES
+ *********************/
+
+#include "lv_draw_buf_private.h"
+
+/**********************
+ *  STATIC PROTOTYPES
+ **********************/
+
+static void draw_buf_free(const lv_draw_buf_handlers_t * handler, void * buf);
+static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+
+static lv_draw_buf_t * handlers_alloc_default(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                              lv_color_format_t cf);
+
+static lv_draw_buf_t * handlers_alloc_image(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                            lv_color_format_t cf);
+static lv_draw_buf_t * handlers_alloc_glyph(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                            lv_color_format_t cf);
+static void handlers_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf);
+
+/**********************
+ *  GLOBAL VARIABLES
+ **********************/
+
+const lv_draw_buf_interface_t lv_draw_buf_handlers_interface = {
+    .map_cb = handlers_map,
+    .unmap_cb = handlers_unmap,
+    .finish_cb = NULL,
+    .alloc_display_cb = handlers_alloc_default,
+    .alloc_layer_cb = handlers_alloc_default,
+    .alloc_image_cb = handlers_alloc_image,
+    .alloc_glyph_cb = handlers_alloc_glyph,
+    .free_cb = handlers_free,
+};
+
+/**********************
+ *   STATIC FUNCTIONS
+ **********************/
+
+static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(access);
+    LV_CHECK_ARG(buf->data != NULL, return LV_RESULT_INVALID);   /* moved out of the core */
+    lv_draw_buf_invalidate_cache(buf, area);
+    if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
+        mapping->palette = (lv_color32_t *) buf->data;
+    }
+    mapping->data = lv_draw_buf_data_goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
+    mapping->stride = buf->header.stride;
+    return LV_RESULT_OK;
+}
+
+static void handlers_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) lv_draw_buf_flush_cache(mapping->buf, &mapping->area);
+}
+
+static lv_draw_buf_t * handlers_alloc_default(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                              lv_color_format_t cf)
+{
+    LV_UNUSED(ifc);
+    return lv_draw_buf_create_ex(lv_draw_buf_get_handlers(), w, h, cf, LV_STRIDE_AUTO);
+}
+
+static lv_draw_buf_t * handlers_alloc_image(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                            lv_color_format_t cf)
+{
+    LV_UNUSED(ifc);
+    return lv_draw_buf_create_ex(lv_draw_buf_get_image_handlers(), w, h, cf, LV_STRIDE_AUTO);
+}
+
+static lv_draw_buf_t * handlers_alloc_glyph(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                            lv_color_format_t cf)
+{
+    LV_UNUSED(ifc);
+    return lv_draw_buf_create_ex(lv_draw_buf_get_font_handlers(), w, h, cf, LV_STRIDE_AUTO);
+}
+
+static void handlers_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf)
+{
+    LV_UNUSED(ifc);
+    LV_ASSERT_NULL(draw_buf->handlers);
+    draw_buf_free(draw_buf->handlers, draw_buf->unaligned_data);
+    draw_buf->unaligned_data = NULL;
+    draw_buf->data = NULL;
+
+    /*Poison the magic before freeing so UAF access can be detected*/
+    draw_buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
+    lv_free(draw_buf);
+}
+
+static void draw_buf_free(const lv_draw_buf_handlers_t * handlers, void * buf)
+{
+    if(handlers->buf_free_cb)
+        handlers->buf_free_cb(buf);
+}

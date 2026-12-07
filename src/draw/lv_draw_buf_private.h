@@ -35,11 +35,35 @@ struct _lv_draw_buf_handlers_t {
     lv_draw_buf_clear_cb_t buf_clear_cb;
 };
 
+typedef lv_draw_buf_t * (*lv_draw_buf_interface_alloc_cb_t)(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                                            lv_color_format_t cf);
+
 /**
  * How a draw buffer's memory is reached. One instance per draw unit; buffers keep a pointer to it.
  * `map_cb` and `unmap_cb` are required. Every callback gets the interface first, for its `ctx`.
  */
 struct _lv_draw_buf_interface_t {
+    /**
+     * Allocate a buffer for a purpose; `alloc_glyph_cb`, `alloc_layer_cb` and `alloc_display_cb` have the same
+     * signature. NULL: the interface doesn't provide buffers for that purpose.
+     * @param ifc       this interface
+     * @param w         width in pixels
+     * @param h         height in pixels
+     * @param cf        color format
+     * @return          the new buffer, or NULL on failure. `lv_draw_buf_create_*()` sets its `ifc`.
+     */
+    lv_draw_buf_interface_alloc_cb_t alloc_image_cb;
+    lv_draw_buf_interface_alloc_cb_t alloc_glyph_cb;
+    lv_draw_buf_interface_alloc_cb_t alloc_layer_cb;
+    lv_draw_buf_interface_alloc_cb_t alloc_display_cb;
+
+    /**
+     * Free a buffer this interface allocated: its memory and the struct. Called by `lv_draw_buf_destroy()`.
+     * @param ifc       this interface
+     * @param buf       the buffer
+     */
+    void (*free_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
+
     /**
      * Make an area of the buffer visible to the CPU. Called by `lv_draw_buf_map()` after `finish_cb`.
      * Fill `data`, `palette`, `stride` and, if needed, `priv`.
@@ -89,12 +113,16 @@ void lv_draw_buf_init_handlers(void);
 /**
  * The interface of buffers made with draw buffer handlers (`lv_draw_buf_create_ex()`, `lv_draw_buf_init()`):
  * map invalidates the area through `invalidate_cache_cb`, unmap after WRITE or RW flushes it through
- * `flush_cache_cb`. Goes away with the handlers.
+ * `flush_cache_cb`. Allocates from today's handler set for each purpose: images from
+ * `lv_draw_buf_get_image_handlers()`, glyphs from `lv_draw_buf_get_font_handlers()`, layers and displays from
+ * `lv_draw_buf_get_handlers()`. The default interface until draw units have their own. Goes away with the handlers.
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_handlers_interface;
 
 /**
  * Plain CPU memory that no other unit reads or writes: map is a view of the memory, with no cache operations.
+ * Its buffers use handlers of their own, without cache callbacks, so the cache callbacks a draw unit sets on the
+ * global handler sets never reach them.
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
@@ -108,6 +136,26 @@ extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
  */
 void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
 
+
+/**
+ * For given width, height, color format, and stride, calculate the size needed for a new draw buffer.
+ * The result is rounded up to LV_DRAW_BUF_ALIGN so the allocated buffer length is a multiple of the
+ * alignment boundary (required, for example, by the ESP32 PPA whose config structure wants the full
+ * allocation size rather than the bytes actually in use).
+ */
+uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
+
+/**
+ * Get a pixel's address in a buffer's memory, for interfaces whose memory has a CPU address.
+ * Skips the palette of indexed formats.
+ * @param data      start of the memory (the palette for indexed formats)
+ * @param x         X coordinate
+ * @param y         Y coordinate
+ * @param stride    bytes between the start of two rows
+ * @param cf        color format
+ * @return          the byte holding the pixel
+ */
+uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
 /**********************
  *      MACROS

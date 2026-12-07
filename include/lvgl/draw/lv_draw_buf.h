@@ -302,12 +302,68 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
                                     uint32_t stride);
 
 /**
- * Destroy a draw buf by freeing the actual buffer if it's marked as LV_IMAGE_FLAGS_ALLOCATED in header.
- * Then free the lv_draw_buf_t struct.
+ * Destroy a draw buf: free its memory and the lv_draw_buf_t struct through the interface it was
+ * created from. Buffers not marked LV_IMAGE_FLAGS_ALLOCATED (e.g. from `lv_draw_buf_init()`) are ignored.
  *
  * @param draw_buf  the draw buffer to destroy @nullable
  */
 void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf);
+
+/**
+ * Get the interface buffers are created from by default: the one of the default display's main draw unit.
+ * @return          the default interface
+ */
+const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void);
+
+/**
+ * Get the interface of plain CPU memory, which no draw unit other than software reads or writes.
+ * @return          the CPU interface
+ */
+const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void);
+
+/**
+ * Create a draw buffer for an image (decoded images, canvas and other widget buffers).
+ * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure or if `ifc` can't allocate images
+ */
+lv_draw_buf_t * lv_draw_buf_create_image(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf);
+
+/**
+ * Create a draw buffer for a glyph (rasterized letters).
+ * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure or if `ifc` can't allocate glyphs
+ */
+lv_draw_buf_t * lv_draw_buf_create_glyph(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf);
+
+/**
+ * Create a draw buffer for a layer (a draw target other than the display).
+ * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure or if `ifc` can't allocate layers
+ */
+lv_draw_buf_t * lv_draw_buf_create_layer(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                         lv_color_format_t cf);
+
+/**
+ * Create a draw buffer for a display to render into.
+ * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure or if `ifc` can't allocate display buffers
+ */
+lv_draw_buf_t * lv_draw_buf_create_display(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf);
 
 /**
  * Copy an area from a buffer to another

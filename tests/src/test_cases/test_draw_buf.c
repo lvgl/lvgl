@@ -8,6 +8,7 @@
 /*Draw buffer handlers that record the cache operations*/
 static lv_draw_buf_handlers_t g_handlers;
 static lv_draw_buf_t * g_buf;
+static lv_draw_buf_t * g_purpose_bufs[4];   /*Image, glyph, layer, display*/
 static uint32_t g_invalidate_count;
 static uint32_t g_flush_count;
 static lv_area_t g_invalidate_area;
@@ -79,10 +80,18 @@ static void record_finish_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t 
     g_finish_access = access;
 }
 
+/*The recording interface is put on buffers the handlers allocated, so the handlers free them*/
+static void free_with_handlers_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+{
+    LV_UNUSED(ifc);
+    lv_draw_buf_handlers_interface.free_cb(&lv_draw_buf_handlers_interface, buf);
+}
+
 static const lv_draw_buf_interface_t g_recording_ifc = {
     .map_cb = record_map_cb,
     .unmap_cb = record_unmap_cb,
     .finish_cb = record_finish_cb,
+    .free_cb = free_with_handlers_cb,
 };
 
 static lv_draw_buf_t * create_recording_ifc_buf(void)
@@ -92,6 +101,63 @@ static lv_draw_buf_t * create_recording_ifc_buf(void)
     return buf;
 }
 
+/*An interface that only allocates layers, and records allocations and frees*/
+static const lv_draw_buf_interface_t * g_alloc_ifc_arg;
+static uint32_t g_alloc_w;
+static uint32_t g_alloc_h;
+static lv_color_format_t g_alloc_cf;
+static uint32_t g_free_count;
+static lv_draw_buf_t * g_freed_buf;
+
+static lv_draw_buf_t * record_alloc_layer_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                             lv_color_format_t cf)
+{
+    g_alloc_ifc_arg = ifc;
+    g_alloc_w = w;
+    g_alloc_h = h;
+    g_alloc_cf = cf;
+    lv_draw_buf_t * buf = lv_draw_buf_create(w, h, cf, LV_STRIDE_AUTO);
+    if(buf) buf->ifc = ifc;
+    return buf;
+}
+
+static void record_free_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+{
+    LV_UNUSED(ifc);
+    g_free_count++;
+    g_freed_buf = buf;
+    lv_draw_buf_handlers_interface.free_cb(&lv_draw_buf_handlers_interface, buf);
+}
+
+static const lv_draw_buf_interface_t g_alloc_ifc = {
+    .alloc_layer_cb = record_alloc_layer_cb,
+    .free_cb = record_free_cb,
+    .map_cb = record_map_cb,
+    .unmap_cb = record_unmap_cb,
+};
+
+/*The global handler sets, saved by tests that change them*/
+static bool g_handler_sets_saved;
+static lv_draw_buf_handlers_t g_saved_handlers;
+static lv_draw_buf_handlers_t g_saved_font_handlers;
+static lv_draw_buf_handlers_t g_saved_image_handlers;
+
+static void record_cache_ops_of_handler_sets(void)
+{
+    g_saved_handlers = *lv_draw_buf_get_handlers();
+    g_saved_font_handlers = *lv_draw_buf_get_font_handlers();
+    g_saved_image_handlers = *lv_draw_buf_get_image_handlers();
+    g_handler_sets_saved = true;
+
+    lv_draw_buf_handlers_t * sets[] = {lv_draw_buf_get_handlers(), lv_draw_buf_get_font_handlers(),
+                                       lv_draw_buf_get_image_handlers()
+                                      };
+    for(uint32_t i = 0; i < 3; i++) {
+        sets[i]->invalidate_cache_cb = record_invalidate_cb;
+        sets[i]->flush_cache_cb = record_flush_cb;
+    }
+}
+
 void setUp(void)
 {
     g_invalidate_count = 0;
@@ -99,12 +165,26 @@ void setUp(void)
     lv_memzero(g_calls, sizeof(g_calls));
     g_call_count = 0;
     g_map_result = LV_RESULT_OK;
+    g_alloc_ifc_arg = NULL;
+    g_free_count = 0;
+    g_freed_buf = NULL;
 }
 
 void tearDown(void)
 {
     lv_draw_buf_destroy(g_buf);
     g_buf = NULL;
+    for(uint32_t i = 0; i < 4; i++) {
+        lv_draw_buf_destroy(g_purpose_bufs[i]);
+        g_purpose_bufs[i] = NULL;
+    }
+
+    if(g_handler_sets_saved) {
+        *lv_draw_buf_get_handlers() = g_saved_handlers;
+        *lv_draw_buf_get_font_handlers() = g_saved_font_handlers;
+        *lv_draw_buf_get_image_handlers() = g_saved_image_handlers;
+        g_handler_sets_saved = false;
+    }
 }
 
 void test_draw_buf_stride_adjust(void)
@@ -651,14 +731,15 @@ void test_draw_buf_map_fails_when_the_interface_fails(void)
 
 void test_draw_buf_cpu_interface_maps_without_cache_operations(void)
 {
-    lv_draw_buf_t * buf = create_recording_buf(40, 30, LV_COLOR_FORMAT_ARGB8888);
-    buf->ifc = &lv_draw_buf_cpu_interface;
+    record_cache_ops_of_handler_sets();
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
     lv_area_t area = {5, 7, 14, 20};
     lv_draw_buf_mapping_t mapping;
 
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(buf, 5, 7), mapping.data);
-    TEST_ASSERT_EQUAL_UINT32(buf->header.stride, mapping.stride);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(g_buf, 5, 7), mapping.data);
+    TEST_ASSERT_EQUAL_UINT32(g_buf->header.stride, mapping.stride);
 
     lv_draw_buf_unmap(&mapping);
     TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
@@ -708,5 +789,68 @@ void test_draw_buf_draw_changes_write_count(void)
 
     TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
     lv_obj_delete(canvas);
+}
+/*Until draw units have their own interface, each purpose allocates from today's handler set for it,
+ *so the cache callbacks GPU units set there keep applying*/
+void test_draw_buf_default_interface_allocates_from_the_handler_sets(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    lv_draw_buf_t * image = g_purpose_bufs[0] = lv_draw_buf_create_image(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * glyph = g_purpose_bufs[1] = lv_draw_buf_create_glyph(ifc, 4, 4, LV_COLOR_FORMAT_A8);
+    lv_draw_buf_t * layer = g_purpose_bufs[2] = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * display = g_purpose_bufs[3] = lv_draw_buf_create_display(ifc, 4, 4, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(image);
+    TEST_ASSERT_NOT_NULL(glyph);
+    TEST_ASSERT_NOT_NULL(layer);
+    TEST_ASSERT_NOT_NULL(display);
+
+    TEST_ASSERT_EQUAL_PTR(ifc, image->ifc);
+    TEST_ASSERT_EQUAL_PTR(ifc, glyph->ifc);
+    TEST_ASSERT_EQUAL_PTR(ifc, layer->ifc);
+    TEST_ASSERT_EQUAL_PTR(ifc, display->ifc);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_image_handlers(), image->handlers);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_font_handlers(), glyph->handlers);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_handlers(), layer->handlers);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_handlers(), display->handlers);
+}
+
+/*CPU memory needs no cache work, whatever a draw unit set on the global handler sets*/
+void test_draw_buf_cpu_interface_buffers_skip_the_global_cache_callbacks(void)
+{
+    record_cache_ops_of_handler_sets();
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+
+    g_buf = lv_draw_buf_create_image(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, g_buf->ifc);
+
+    lv_draw_buf_clear(g_buf, NULL);
+    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
+    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
+}
+
+void test_draw_buf_create_allocates_through_the_interface(void)
+{
+    g_buf = lv_draw_buf_create_layer(&g_alloc_ifc, 20, 10, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(&g_alloc_ifc, g_alloc_ifc_arg);
+    TEST_ASSERT_EQUAL_UINT32(20, g_alloc_w);
+    TEST_ASSERT_EQUAL_UINT32(10, g_alloc_h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, g_alloc_cf);
+}
+
+void test_draw_buf_create_fails_for_a_purpose_the_interface_lacks(void)
+{
+    TEST_ASSERT_NULL(lv_draw_buf_create_image(&g_alloc_ifc, 20, 10, LV_COLOR_FORMAT_RGB565));
+}
+
+void test_draw_buf_destroy_frees_through_the_interface(void)
+{
+    lv_draw_buf_t * buf = lv_draw_buf_create_layer(&g_alloc_ifc, 20, 10, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(buf);
+
+    lv_draw_buf_destroy(buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_free_count);
+    TEST_ASSERT_EQUAL_PTR(buf, g_freed_buf);
 }
 #endif
