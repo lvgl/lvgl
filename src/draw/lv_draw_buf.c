@@ -394,7 +394,7 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
         return;
     }
     LV_PROFILER_DRAW_BEGIN;
-    if(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED)) {
+    if(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED) || draw_buf->imported) {
         LV_ASSERT_FORMAT_MSG(draw_buf->header.magic == LV_IMAGE_HEADER_MAGIC,
                              "Invalid draw buf magic: 0x%02X", draw_buf->header.magic);
 
@@ -444,6 +444,82 @@ lv_draw_buf_t * lv_draw_buf_create_display(const lv_draw_buf_interface_t * ifc, 
 {
     LV_CHECK_ARG(ifc != NULL, return NULL);
     return create(ifc, ifc->alloc_display_cb, w, h, cf);
+}
+
+uint32_t lv_draw_buf_get_import_stride(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return 0);
+    if(ifc->import_stride_cb) {
+        return ifc->import_stride_cb(ifc, w, cf);
+    }
+    return LV_DRAW_BUF_STRIDE(w, cf);
+}
+
+uint32_t lv_draw_buf_get_import_size(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                     lv_color_format_t cf)
+{
+    LV_CHECK_ARG(ifc != NULL, return 0);
+    return lv_draw_buf_get_import_stride(ifc, w, cf) * h +
+           LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t) +
+           lv_draw_buf_get_import_align(ifc);
+}
+
+uint32_t lv_draw_buf_get_import_align(const lv_draw_buf_interface_t * ifc)
+{
+    LV_CHECK_ARG(ifc != NULL, return 0);
+    if(ifc->import_align) {
+        return ifc->import_align;
+    }
+    return LV_DRAW_BUF_ALIGN;
+}
+
+lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                   uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                   lv_draw_buf_import_flag_t flags)
+{
+    LV_CHECK_ARG(ifc != NULL, return NULL);
+    LV_CHECK_ARG(data != NULL, return NULL);
+    if(!ifc->import_cb) {
+        return NULL;
+    }
+
+    const uint32_t min_stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+    if(stride == LV_STRIDE_AUTO) {
+        stride = min_stride;
+    }
+    const uint32_t bpp = lv_color_format_get_bpp(cf);
+
+    /* Two checks for stride
+     * - big enough: at least the stride for `w` (stride >= min_stride)
+     * - aligned: the `stride` the interface asks for a row of `stride` bytes matches `stride`
+     *   (lv_draw_buf_get_import_stride(...) == stride)
+     */
+    if(bpp == 0 ||
+       stride < min_stride ||
+       lv_draw_buf_get_import_stride(ifc, stride * 8 / bpp, cf) != stride) {
+        LV_LOG_WARN("Stride %" LV_PRIu32 " doesn't fit the interface (minimum %" LV_PRIu32 ")", stride, min_stride);
+        return NULL;
+    }
+
+    /* Move the start up to the alignment and check that the pixels and the palette still fit in what's left */
+    const uint32_t align = lv_draw_buf_get_import_align(ifc);
+    uint8_t * start = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)data, (lv_uintptr_t)align);
+    const uint32_t offset = (uint32_t)(start - (uint8_t *)data);
+    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    if(offset > data_size || data_size - offset < needed) {
+        LV_LOG_WARN("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu32 " needed",
+                    offset > data_size ? 0 : data_size - offset, needed);
+        return NULL;
+    }
+    lv_draw_buf_t * draw_buf = ifc->import_cb(ifc, start, data_size - offset, w, h, cf, stride, flags);
+    if(!draw_buf) {
+        return NULL;
+    }
+    draw_buf->unaligned_data = data;
+    draw_buf->ifc = ifc;
+    draw_buf->imported = 1;
+    draw_buf->read_only = (flags & LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY) ? 1 : 0;
+    return draw_buf;
 }
 
 void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
@@ -637,6 +713,10 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
     LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
     lv_memzero(mapping, sizeof(*mapping));
+    if(draw_buf->read_only && access != LV_DRAW_BUF_ACCESS_READ) {
+        return LV_RESULT_INVALID;
+    }
+
     lv_area_t full;
     lv_area_set(&full, 0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1);
     if(!area) {

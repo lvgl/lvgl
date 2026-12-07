@@ -136,6 +136,66 @@ static const lv_draw_buf_interface_t g_alloc_ifc = {
     .unmap_cb = record_unmap_cb,
 };
 
+/*An interface that imports like a GPU: rows padded to 16 pixels, start aligned to 64 bytes.
+ *It records the import and wraps the memory through the CPU interface*/
+#define IMPORT_ALIGN 64
+static uint8_t g_import_mem[4096 + IMPORT_ALIGN];
+static uint32_t g_import_count;
+static void * g_import_data;
+static uint32_t g_import_data_size;
+static uint32_t g_import_w;
+static uint32_t g_import_h;
+static lv_color_format_t g_import_cf;
+static uint32_t g_import_stride;
+static lv_draw_buf_import_flag_t g_import_flags;
+static bool g_freed_imported;
+
+static uint32_t import_stride_16px_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf)
+{
+    LV_UNUSED(ifc);
+    return (LV_ROUND_UP(w, 16) * lv_color_format_get_bpp(cf) + 7) >> 3;
+}
+
+static lv_draw_buf_t * record_import_cb(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                        uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                        lv_draw_buf_import_flag_t flags)
+{
+    LV_UNUSED(ifc);
+    g_import_count++;
+    g_import_data = data;
+    g_import_data_size = data_size;
+    g_import_w = w;
+    g_import_h = h;
+    g_import_cf = cf;
+    g_import_stride = stride;
+    g_import_flags = flags;
+    return lv_draw_buf_cpu_interface.import_cb(&lv_draw_buf_cpu_interface, data, data_size, w, h, cf, stride, flags);
+}
+
+static void record_import_free_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+{
+    LV_UNUSED(ifc);
+    g_free_count++;
+    g_freed_buf = buf;
+    g_freed_imported = buf->imported;
+    lv_draw_buf_cpu_interface.free_cb(&lv_draw_buf_cpu_interface, buf);
+}
+
+static const lv_draw_buf_interface_t g_import_ifc = {
+    .import_cb = record_import_cb,
+    .import_stride_cb = import_stride_16px_cb,
+    .import_align = IMPORT_ALIGN,
+    .free_cb = record_import_free_cb,
+    .map_cb = record_map_cb,
+    .unmap_cb = record_unmap_cb,
+};
+
+/*The first address in the import memory aligned to `align`*/
+static uint8_t * aligned_import_mem(uint32_t align)
+{
+    return (uint8_t *)LV_ROUND_UP((uintptr_t)g_import_mem, (uintptr_t)align);
+}
+
 /*The global handler sets, saved by tests that change them*/
 static bool g_handler_sets_saved;
 static lv_draw_buf_handlers_t g_saved_handlers;
@@ -168,6 +228,9 @@ void setUp(void)
     g_alloc_ifc_arg = NULL;
     g_free_count = 0;
     g_freed_buf = NULL;
+    g_import_count = 0;
+    g_import_data = NULL;
+    g_freed_imported = false;
 }
 
 void tearDown(void)
@@ -853,4 +916,201 @@ void test_draw_buf_destroy_frees_through_the_interface(void)
     TEST_ASSERT_EQUAL_UINT32(1, g_free_count);
     TEST_ASSERT_EQUAL_PTR(buf, g_freed_buf);
 }
+/*Without layout callbacks, imported memory is sized like a static draw buffer*/
+void test_draw_buf_import_layout_defaults_to_the_draw_buf_macros(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_STRIDE(10, LV_COLOR_FORMAT_ARGB8888),
+                             lv_draw_buf_get_import_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_SIZE(10, 4, LV_COLOR_FORMAT_I8),
+                             lv_draw_buf_get_import_size(ifc, 10, 4, LV_COLOR_FORMAT_I8));
+    TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_ALIGN, lv_draw_buf_get_import_align(ifc));
+}
+
+void test_draw_buf_import_layout_comes_from_the_interface(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(16 * 4, lv_draw_buf_get_import_stride(&g_import_ifc, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_UINT32(IMPORT_ALIGN, lv_draw_buf_get_import_align(&g_import_ifc));
+    /*Pixels, palette, and room to align the start*/
+    TEST_ASSERT_EQUAL_UINT32(16 * 4 + 256 * sizeof(lv_color32_t) + IMPORT_ALIGN,
+                             lv_draw_buf_get_import_size(&g_import_ifc, 10, 4, LV_COLOR_FORMAT_I8));
+}
+
+void test_draw_buf_import_wraps_the_memory(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc));
+    uint32_t stride = lv_draw_buf_get_import_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888);
+
+    g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, g_buf->ifc);
+    TEST_ASSERT_EQUAL_UINT32(10, g_buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(4, g_buf->header.h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, g_buf->header.cf);
+    TEST_ASSERT_EQUAL_UINT32(stride, g_buf->header.stride);
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_PTR(mem, mapping.data);
+    lv_draw_buf_unmap(&mapping);
+    /*tearDown destroys the buffer: freeing the static memory would be an ASan error*/
+}
+
+/*Until draw units have their own interface, the default one imports with the global handlers' stride*/
+void test_draw_buf_default_interface_imports(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc));
+    uint32_t stride = lv_draw_buf_width_to_stride(10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_UINT32(stride, lv_draw_buf_get_import_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888));
+
+    g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, g_buf->ifc);
+    TEST_ASSERT_EQUAL_UINT32(stride, g_buf->header.stride);
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_PTR(mem, mapping.data);
+    lv_draw_buf_unmap(&mapping);
+}
+
+void test_draw_buf_import_passes_the_layout_to_the_interface(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_import_ifc, mem, 64 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(&g_import_ifc, g_buf->ifc);
+
+    TEST_ASSERT_EQUAL_UINT32(1, g_import_count);
+    TEST_ASSERT_EQUAL_PTR(mem, g_import_data);
+    TEST_ASSERT_EQUAL_UINT32(64 * 4, g_import_data_size);
+    TEST_ASSERT_EQUAL_UINT32(10, g_import_w);
+    TEST_ASSERT_EQUAL_UINT32(4, g_import_h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, g_import_cf);
+    TEST_ASSERT_EQUAL_UINT32(64, g_import_stride);   /*LV_STRIDE_AUTO resolved*/
+    TEST_ASSERT_EQUAL(LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY, g_import_flags);
+}
+
+/*The start moves up to the alignment; the interface gets what's left of the memory*/
+void test_draw_buf_import_aligns_the_start(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_import_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 1, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                               LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(mem + IMPORT_ALIGN, g_import_data);
+    TEST_ASSERT_EQUAL_UINT32(64 * 4, g_import_data_size);
+}
+
+void test_draw_buf_import_keeps_the_callers_pointer(void)
+{
+    /*Like lv_draw_buf_init(): `unaligned_data` is the memory as given, `data` its aligned start*/
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_import_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 1, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                               LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(mem + 1, g_buf->unaligned_data);
+}
+
+void test_draw_buf_import_of_an_aligned_start_keeps_the_same_pointer(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc));
+    uint32_t stride = lv_draw_buf_get_import_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(mem, g_buf->unaligned_data);
+    TEST_ASSERT_EQUAL_PTR(mem, g_buf->data);
+}
+
+void test_draw_buf_import_rejects_memory_too_small_after_aligning(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 2, 10, 4,
+                                       LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+}
+
+void test_draw_buf_import_rejects_memory_without_room_for_the_palette(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    uint32_t size = 16 * 4 + 256 * sizeof(lv_color32_t);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem, size - 1, 10, 4, LV_COLOR_FORMAT_I8, LV_STRIDE_AUTO,
+                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+}
+
+void test_draw_buf_import_rejects_a_stride_below_the_minimum(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, 60,
+                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+}
+
+/*128 bytes hold 32 pixels, and the interface's stride for 32 pixels is 128 bytes*/
+void test_draw_buf_import_accepts_a_larger_aligned_stride(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_import_ifc, mem, 128 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, 128,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(128, g_import_stride);
+    TEST_ASSERT_EQUAL_UINT32(128, g_buf->header.stride);
+}
+
+/*80 bytes hold 20 pixels, but the interface's stride for 20 pixels is 128 bytes*/
+void test_draw_buf_import_rejects_a_larger_unaligned_stride(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, 80,
+                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+}
+
+void test_draw_buf_import_fails_for_an_interface_that_cant_import(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_alloc_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+}
+
+void test_draw_buf_import_read_only_maps_only_for_reading(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc));
+    g_buf = lv_draw_buf_import(ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    lv_draw_buf_mapping_t mapping;
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_draw_buf_unmap(&mapping);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    TEST_ASSERT_NULL(mapping.data);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_NULL(mapping.data);
+}
+
+/*The interface frees the struct, and knows from `imported` to leave the memory alone*/
+void test_draw_buf_destroy_frees_an_import_through_the_interface(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    lv_draw_buf_t * buf = lv_draw_buf_import(&g_import_ifc, mem, 64 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                                             LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(buf);
+
+    lv_draw_buf_destroy(buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_free_count);
+    TEST_ASSERT_EQUAL_PTR(buf, g_freed_buf);
+    TEST_ASSERT_TRUE(g_freed_imported);
+}
+
 #endif

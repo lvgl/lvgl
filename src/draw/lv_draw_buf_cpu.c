@@ -28,6 +28,9 @@ static lv_result_t cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
 static void cpu_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
 static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf);
 static void cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf);
+static lv_draw_buf_t * cpu_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                  uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                  lv_draw_buf_import_flag_t flags);
 
 
 /**********************
@@ -43,6 +46,7 @@ const lv_draw_buf_interface_t lv_draw_buf_cpu_interface = {
     .alloc_image_cb = cpu_alloc,
     .alloc_glyph_cb = cpu_alloc,
     .free_cb = cpu_free,
+    .import_cb = cpu_import,
 };
 
 /**********************
@@ -85,7 +89,9 @@ static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w
 static void cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf)
 {
     LV_UNUSED(ifc);
-    cpu_draw_buf_handlers.buf_free_cb(draw_buf->unaligned_data);
+    if(!draw_buf->imported) {
+        cpu_draw_buf_handlers.buf_free_cb(draw_buf->unaligned_data);
+    }
     draw_buf->unaligned_data = NULL;
     draw_buf->data = NULL;
 
@@ -93,3 +99,25 @@ static void cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_b
     draw_buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(draw_buf);
 }
+
+static lv_draw_buf_t * cpu_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                  uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                  lv_draw_buf_import_flag_t flags)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(flags);
+    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(*draw_buf));
+    if(!draw_buf) {
+        return NULL;
+    }
+    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    draw_buf->header.stride = stride;
+    draw_buf->header.cf = cf;
+    draw_buf->header.h = h;
+    draw_buf->header.w = w;
+    draw_buf->data = data;
+    draw_buf->data_size = data_size;
+    draw_buf->handlers = &cpu_draw_buf_handlers;
+    return draw_buf;
+}
+

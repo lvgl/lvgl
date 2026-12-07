@@ -65,6 +65,39 @@ struct _lv_draw_buf_interface_t {
     void (*free_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 
     /**
+     * Wrap memory the caller owns in a buffer. `lv_draw_buf_import()` has already checked the layout against
+     * the `import_*` fields, aligned the start, resolved `LV_STRIDE_AUTO`, and sets the buffer's `ifc`,
+     * `imported` and `read_only` after. `free_cb` frees only the struct of an `imported` buffer.
+     * NULL: the interface can't import.
+     * @param ifc       this interface
+     * @param data      the memory, aligned to the import alignment
+     * @param data_size bytes from `data` to the end of the memory
+     * @param w         width in pixels
+     * @param h         height in pixels
+     * @param cf        color format
+     * @param stride    bytes between the start of two rows
+     * @param flags     the caller's `lv_draw_buf_import_flag_t`
+     * @return          the new buffer, or NULL if the interface refuses the memory
+     */
+    lv_draw_buf_t * (*import_cb)(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                 uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                 lv_draw_buf_import_flag_t flags);
+
+    /**
+     * The smallest stride of imported memory. A larger stride is accepted when this callback returns it
+     * for the width the larger stride holds, so it describes byte and pixel alignment alike.
+     * NULL: `LV_DRAW_BUF_STRIDE(w, cf)`.
+     * @param ifc       this interface
+     * @param w         width in pixels
+     * @param cf        color format
+     * @return          the stride in bytes
+     */
+    uint32_t (*import_stride_cb)(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf);
+
+    /** Address alignment of imported memory, in bytes. 0: `LV_DRAW_BUF_ALIGN` */
+    uint32_t import_align;
+
+    /**
      * Make an area of the buffer visible to the CPU. Called by `lv_draw_buf_map()` after `finish_cb`.
      * Fill `data`, `palette`, `stride` and, if needed, `priv`.
      * @param ifc       this interface
