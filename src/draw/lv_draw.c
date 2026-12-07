@@ -715,6 +715,8 @@ static void unit_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
             break;
 #endif
     }
+    LV_ASSERT(layer->draw_buf != NULL);
+    layer->draw_buf->write_count++;
     LV_PROFILER_DRAW_END_TAG(draw_unit->name);
 }
 
