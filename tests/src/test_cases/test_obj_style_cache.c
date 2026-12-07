@@ -50,6 +50,25 @@ void test_obj_style_cache_refresh_any(void)
     lv_style_reset(&style);
 }
 
+/*`part` can be a full selector (part | state), as the transition code passes it*/
+void test_obj_style_cache_refresh_with_state(void)
+{
+    static lv_style_t style;
+    lv_style_init(&style);
+
+    lv_obj_t * img = lv_image_create(lv_screen_active());
+    lv_obj_add_style(img, &style, LV_PART_MAIN);
+    lv_obj_add_state(img, LV_STATE_CHECKED);
+
+    lv_style_set_image_recolor_opa(&style, LV_OPA_40);
+    lv_style_selector_t selector = (lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_CHECKED;
+    lv_obj_refresh_style(img, (lv_part_t)selector, LV_STYLE_PROP_ANY);
+
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_40, lv_obj_get_style_image_recolor_opa(img, LV_PART_MAIN));
+
+    lv_style_reset(&style);
+}
+
 /*Refreshing a single property should set the matching cache bit*/
 void test_obj_style_cache_refresh_single_prop(void)
 {

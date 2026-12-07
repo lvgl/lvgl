@@ -278,15 +278,25 @@ void lv_obj_refresh_style(lv_obj_t * obj, lv_part_t part, lv_style_prop_t prop)
     LV_PROFILER_STYLE_BEGIN;
 
 #if LV_OBJ_STYLE_CACHE
+    /*`part` can be a full selector (part | state), e.g. when called from the transition code.*/
+    lv_part_t style_part = lv_obj_style_get_selector_part((lv_style_selector_t)part);
+
     /*A property might have been added to or removed from a style after the style was attached to
      *the widget. Keep the cached property bits in sync, otherwise the lookup would skip the style.*/
-    if(prop == LV_STYLE_PROP_INV || prop == LV_STYLE_PROP_ANY) {
-        full_cache_refresh(obj, part);
+    if(prop == LV_STYLE_PROP_INV) {
+        /*Documented as "perform only a style cache update".*/
+        full_cache_refresh(obj, style_part);
+        LV_PROFILER_STYLE_END;
+        return;
     }
-    else if(part == LV_PART_MAIN) {
+
+    if(prop == LV_STYLE_PROP_ANY) {
+        full_cache_refresh(obj, style_part);
+    }
+    else if(style_part == LV_PART_MAIN) {
         obj->style_main_prop_is_set |= STYLE_PROP_SHIFTED(prop);
     }
-    else if(part == LV_PART_ANY) {
+    else if(style_part == LV_PART_ANY) {
         uint32_t prop_shifted = STYLE_PROP_SHIFTED(prop);
         obj->style_main_prop_is_set |= prop_shifted;
         obj->style_other_prop_is_set |= prop_shifted;
