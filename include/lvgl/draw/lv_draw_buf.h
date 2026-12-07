@@ -101,6 +101,9 @@ struct _lv_draw_buf_t {
     const lv_draw_buf_interface_t * ifc;    /**< Who owns the memory and how to map it. Used internally by lvgl */
     uint16_t map_count;       /**< Live mappings. Used internally by lvgl */
     uint16_t write_map_count; /**< Live WRITE and RW mappings. Used internally by lvgl */
+    uint8_t imported : 1;     /**< Wraps memory from `lv_draw_buf_import()`, which LVGL never frees.
+                               *   Used internally by lvgl */
+    uint8_t read_only : 1;    /**< Imported with `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`. Used internally by lvgl */
 };
 
 /** How the CPU uses a mapped area of a draw buffer */
@@ -109,6 +112,12 @@ typedef enum {
     LV_DRAW_BUF_ACCESS_WRITE = 0x02,    /**< The CPU writes every pixel of the area and doesn't read it */
     LV_DRAW_BUF_ACCESS_RW    = 0x03,    /**< The CPU reads and writes the area */
 } lv_draw_buf_access_t;
+
+/** Options of `lv_draw_buf_import()` */
+typedef enum {
+    LV_DRAW_BUF_IMPORT_FLAG_NONE      = 0x00,
+    LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY = 0x01,   /**< The memory is never written (e.g. it's in flash) */
+} lv_draw_buf_import_flag_t;
 
 /** A CPU view of an area of a draw buffer, valid until `lv_draw_buf_unmap()` */
 typedef struct {
@@ -302,8 +311,7 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
                                     uint32_t stride);
 
 /**
- * Destroy a draw buf: free its memory and the lv_draw_buf_t struct through the interface it was
- * created from. Buffers not marked LV_IMAGE_FLAGS_ALLOCATED (e.g. from `lv_draw_buf_init()`) are ignored.
+ * Destroy a draw buffer and free its memory. The memory of a buffer from `lv_draw_buf_import()` stays with the caller.
  *
  * @param draw_buf  the draw buffer to destroy @nullable
  */
@@ -365,6 +373,57 @@ lv_draw_buf_t * lv_draw_buf_create_layer(const lv_draw_buf_interface_t * ifc, ui
  */
 lv_draw_buf_t * lv_draw_buf_create_display(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                            lv_color_format_t cf);
+
+/**
+ * Get the smallest stride that memory for `lv_draw_buf_import()` can have. A larger stride is accepted when
+ * it's the stride this function returns for the width the larger stride holds.
+ * @param ifc       the interface to import into
+ * @param w         width in pixels
+ * @param cf        color format
+ * @return          the stride in bytes
+ */
+uint32_t lv_draw_buf_get_stride(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf);
+
+/**
+ * Get how many bytes to allocate with `lv_draw_buf_import()` at the stride of
+ * `lv_draw_buf_get_stride()`. The pixels, the palette of indexed formats, and room to align
+ * the start are all considered, so memory at any address is accepted.
+ * @param ifc       the interface to import with
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the size in bytes
+ */
+uint32_t lv_draw_buf_get_import_size(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                     lv_color_format_t cf);
+
+/**
+ * Get the address alignment of imported memory. `lv_draw_buf_import()` moves an unaligned start up to it.
+ * @param ifc       the interface to import into
+ * @return          the alignment in bytes
+ */
+uint32_t lv_draw_buf_get_align(const lv_draw_buf_interface_t * ifc);
+
+/**
+ * Create a draw buffer that wraps memory the caller owns. LVGL never frees the memory, which must
+ * outlive the buffer; `lv_draw_buf_destroy()` frees only the buffer.
+ * An unaligned start of memory to write is moved up to `lv_draw_buf_get_align()`. Memory to write must have a
+ * stride from `lv_draw_buf_get_stride()`.
+ * Read-only memory (`LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`) can have any stride that holds `w` and start at any
+ * address if the interface supports it, and the buffer may then be a copy of it.
+ * @param ifc       the interface to import into, e.g. `lv_draw_buf_get_default_interface()`
+ * @param data      the memory: the palette first for indexed formats, then the pixels
+ * @param data_size size of the memory in bytes
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    bytes between the start of two rows; `LV_STRIDE_AUTO` for `lv_draw_buf_get_stride()`
+ * @param flags     options, e.g. `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY` for memory that's never written
+ * @return          the new buffer, or NULL on failure
+ */
+lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                   uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                   lv_draw_buf_import_flag_t flags);
 
 /**
  * Copy an area from a buffer to another

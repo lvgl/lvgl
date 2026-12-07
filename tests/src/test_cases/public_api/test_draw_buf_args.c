@@ -79,4 +79,13 @@ void test_draw_buf_args_create_null_interface(void)
     TEST_ASSERT_NULL(lv_draw_buf_create_layer(NULL, 4, 4, LV_COLOR_FORMAT_ARGB8888));
     TEST_ASSERT_NULL(lv_draw_buf_create_display(NULL, 4, 4, LV_COLOR_FORMAT_RGB565));
 }
+/*There is nothing to import, or no interface to import into*/
+void test_draw_buf_args_import_null(void)
+{
+    static uint8_t mem[LV_DRAW_BUF_SIZE(4, 4, LV_COLOR_FORMAT_ARGB8888)];
+    TEST_ASSERT_NULL(lv_draw_buf_import(NULL, mem, sizeof(mem), 4, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_NULL(lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), NULL, sizeof(mem), 4, 4,
+                                       LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE));
+}
 #endif /*LV_BUILD_TEST*/
