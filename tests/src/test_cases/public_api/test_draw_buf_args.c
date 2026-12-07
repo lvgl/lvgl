@@ -71,4 +71,12 @@ void test_draw_buf_args_mapping_goto_xy_out_of_range(void)
     TEST_ASSERT_NULL(lv_draw_buf_mapping_goto_xy(&mapping, 5, 7));
 }
 
+/*There is no interface to allocate from*/
+void test_draw_buf_args_create_null_interface(void)
+{
+    TEST_ASSERT_NULL(lv_draw_buf_create_image(NULL, 4, 4, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_NULL(lv_draw_buf_create_glyph(NULL, 4, 4, LV_COLOR_FORMAT_A8));
+    TEST_ASSERT_NULL(lv_draw_buf_create_layer(NULL, 4, 4, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_NULL(lv_draw_buf_create_display(NULL, 4, 4, LV_COLOR_FORMAT_RGB565));
+}
 #endif /*LV_BUILD_TEST*/

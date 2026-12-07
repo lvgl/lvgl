@@ -112,6 +112,8 @@ typedef struct _lv_global_t {
     lv_draw_buf_handlers_t font_draw_buf_handlers;
     lv_draw_buf_handlers_t image_cache_draw_buf_handlers;  /**< Ensure that all assigned draw buffers
                                                             * can be managed by image cache. */
+    lv_draw_buf_handlers_t cpu_draw_buf_handlers;          /**< Buffers of the CPU interface. Draw units
+                                                            * don't change them, so no cache callbacks. */
 
     lv_ll_t img_decoder_ll;
 #if LV_USE_OS != LV_OS_NONE
