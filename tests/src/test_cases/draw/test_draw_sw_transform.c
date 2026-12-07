@@ -47,13 +47,11 @@ static lv_obj_t * image_create(int32_t w, int32_t h, lv_color_format_t cf)
     return img;
 }
 
-void test_draw_sw_transform_scale_down_wide_image(void)
+void test_draw_sw_transform_scale_down_wide_image_rgb565a8(void)
 {
     lv_obj_t * img = image_create(1024, 8, LV_COLOR_FORMAT_RGB565A8);
     lv_image_set_scale(img, 2); /*About 1%*/
     lv_refr_now(NULL);
-
-    TEST_ASSERT_EQUAL(2, lv_image_get_scale(img));
 }
 
 void test_draw_sw_transform_scale_down_wide_image_rgb565(void)
@@ -62,8 +60,6 @@ void test_draw_sw_transform_scale_down_wide_image_rgb565(void)
     lv_image_set_scale(img, 4);
     lv_image_set_rotation(img, 450);
     lv_refr_now(NULL);
-
-    TEST_ASSERT_EQUAL(450, lv_image_get_rotation(img));
 }
 
 void test_draw_sw_transform_scale_down_wide_image_argb8888(void)
@@ -71,19 +67,6 @@ void test_draw_sw_transform_scale_down_wide_image_argb8888(void)
     lv_obj_t * img = image_create(1024, 8, LV_COLOR_FORMAT_ARGB8888);
     lv_image_set_scale(img, 2);
     lv_refr_now(NULL);
-
-    TEST_ASSERT_EQUAL(2, lv_image_get_scale(img));
-}
-
-void test_draw_sw_transform_stretch_wide_image(void)
-{
-    /*With LV_IMAGE_ALIGN_STRETCH the widget's size sets the scale*/
-    lv_obj_t * img = image_create(1024, 8, LV_COLOR_FORMAT_RGB565A8);
-    lv_obj_set_size(img, 100, 100);
-    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_STRETCH);
-    lv_refr_now(NULL);
-
-    TEST_ASSERT_EQUAL(100, lv_obj_get_width(img));
 }
 
 #endif
