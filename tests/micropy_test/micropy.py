@@ -282,7 +282,8 @@ def create_ui():
     canvas.set_grid_cell(lv.GRID_ALIGN.START, 0, 2, lv.GRID_ALIGN.START, 2, 1)
     # Test RGB565 rendering
     canvas.set_buffer(
-        lv.draw_buf_align(canvas_buf, lv.COLOR_FORMAT.RGB565),
+        canvas_buf,
+        len(canvas_buf),
         400,
         100,
         lv.COLOR_FORMAT.RGB565

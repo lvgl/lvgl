@@ -43,7 +43,8 @@ lv_obj_t  * lv_lottie_create(lv_obj_t * parent);
  * @param obj       pointer to a lottie widget
  * @param w         width of the animation and buffer
  * @param h         height of the animation and buffer
- * @param buf       a static buffer with `width x height x 4` byte size
+ * @param buf       a static buffer of `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)` bytes, which leaves room
+ *                  to align its start. The widget keeps its previous buffer if it can't use this one.
  */
 void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf);
 
