@@ -390,10 +390,13 @@ void test_draw_buf_stride_adjust(void)
         lv_image_decoder_dsc_t decoder_dsc;
         lv_result_t res = lv_image_decoder_open(&decoder_dsc, img_src, &args);
         TEST_ASSERT_EQUAL(LV_RESULT_OK, res);
-        lv_draw_buf_t * decoded = lv_draw_buf_dup(decoder_dsc.decoded);
+        const lv_draw_buf_t * src = decoder_dsc.decoded;
+        lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), src->header.w,
+                                                           src->header.h, src->header.cf);
         TEST_ASSERT_NOT_NULL(decoded);
+        lv_draw_buf_copy(decoded, NULL, src, NULL);
 
-        const lv_image_header_t header = decoder_dsc.decoded->header;
+        const lv_image_header_t header = decoded->header;
         uint32_t image_width = header.w;
         uint32_t image_height = header.h;
         uint32_t image_stride = header.stride;
