@@ -48,9 +48,9 @@ typedef struct {
     uint32_t mem2_yoffset;
     uint32_t mem3_yoffset;
 
-    lv_draw_buf_t buf1;
-    lv_draw_buf_t buf2;
-    lv_draw_buf_t buf3;
+    lv_draw_buf_t * buf1;
+    lv_draw_buf_t * buf2;
+    lv_draw_buf_t * buf3;
 } lv_nuttx_fb_t;
 
 /**********************
@@ -150,7 +150,13 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
     uint32_t h = dsc->vinfo.yres;
     uint32_t stride = dsc->pinfo.stride;
     uint32_t data_size = h * stride;
-    lv_draw_buf_init(&dsc->buf1, w, h, color_format, stride, dsc->mem, data_size);
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    dsc->buf1 = lv_draw_buf_import(ifc, dsc->mem, data_size, w, h, color_format, stride, 0);
+    if(dsc->buf1 == NULL) {
+        LV_LOG_ERROR("Failed to import the frame buffer memory");
+        ret = -EINVAL;
+        goto errout;
+    }
 
     /* Check buffer mode */
     bool double_buffer = dsc->pinfo.yres_virtual >= (dsc->vinfo.yres * 2);
@@ -159,7 +165,12 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
             goto errout;
         }
 
-        lv_draw_buf_init(&dsc->buf2, w, h, color_format, stride, dsc->mem2, data_size);
+        dsc->buf2 = lv_draw_buf_import(ifc, dsc->mem2, data_size, w, h, color_format, stride, 0);
+        if(dsc->buf2 == NULL) {
+            LV_LOG_ERROR("Failed to import the second frame buffer memory");
+            ret = -EINVAL;
+            goto errout;
+        }
 
         bool triple_buffer = dsc->pinfo.yres_virtual >= (dsc->vinfo.yres * 3);
         if(triple_buffer) {
@@ -167,9 +178,14 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
                 goto errout;
             }
 
-            lv_draw_buf_init(&dsc->buf3, w, h, color_format, stride, dsc->mem3, data_size);
+            dsc->buf3 = lv_draw_buf_import(ifc, dsc->mem3, data_size, w, h, color_format, stride, 0);
+            if(dsc->buf3 == NULL) {
+                LV_LOG_ERROR("Failed to import the third frame buffer memory");
+                ret = -EINVAL;
+                goto errout;
+            }
         }
-        lv_display_set_draw_buffers(disp, &dsc->buf1, &dsc->buf2, triple_buffer ? &dsc->buf3 : NULL);
+        lv_display_set_draw_buffers(disp, dsc->buf1, dsc->buf2, dsc->buf3);
     }
     else {
         dsc->mem_off_screen = malloc(data_size);
@@ -181,8 +197,13 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
         }
 
         LV_LOG_USER("Use off-screen mode, memory: %p, size: %" LV_PRIu32, dsc->mem_off_screen, data_size);
-        lv_draw_buf_init(&dsc->buf2, w, h, color_format, stride, dsc->mem_off_screen, data_size);
-        lv_display_set_draw_buffers(disp, &dsc->buf2, NULL, NULL);
+        dsc->buf2 = lv_draw_buf_import(ifc, dsc->mem_off_screen, data_size, w, h, color_format, stride, 0);
+        if(dsc->buf2 == NULL) {
+            LV_LOG_ERROR("Failed to import the off-screen buffer memory");
+            ret = -EINVAL;
+            goto errout;
+        }
+        lv_display_set_draw_buffers(disp, dsc->buf2, NULL, NULL);
     }
 
     lv_display_set_color_format(disp, color_format);
@@ -199,6 +220,12 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
     return 0;
 
 errout:
+    lv_draw_buf_destroy(dsc->buf1);
+    lv_draw_buf_destroy(dsc->buf2);
+    lv_draw_buf_destroy(dsc->buf3);
+    dsc->buf1 = NULL;
+    dsc->buf2 = NULL;
+    dsc->buf3 = NULL;
     close(dsc->fd);
     dsc->fd = -1;
     return ret;
@@ -265,7 +292,7 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * colo
     if(dsc->mem_off_screen) {
         /* When rendering in off-screen mode, copy the drawing buffer to fb */
         /* buf2(off-screen buffer) -> buf1(fbmem)*/
-        lv_draw_buf_copy(&dsc->buf1, area, &dsc->buf2, area);
+        lv_draw_buf_copy(dsc->buf1, area, dsc->buf2, area);
     }
 
     /* Skip the non-last flush */
@@ -487,6 +514,10 @@ static void display_release_cb(lv_event_t * e)
             close(dsc->fd);
             dsc->fd = -1;
         }
+
+        lv_draw_buf_destroy(dsc->buf1);
+        lv_draw_buf_destroy(dsc->buf2);
+        lv_draw_buf_destroy(dsc->buf3);
 
         if(dsc->mem_off_screen) {
             /* Free the off-screen buffer */
