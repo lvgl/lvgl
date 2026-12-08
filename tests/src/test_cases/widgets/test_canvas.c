@@ -33,6 +33,17 @@ static uint8_t * aligned_start(void * p)
     return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
 }
 
+/*The memory a READ mapping of the canvas buffer shows: the caller's memory when it was imported in place*/
+static const uint8_t * mapped_data(lv_obj_t * canvas)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(lv_canvas_get_draw_buf(canvas), NULL, LV_DRAW_BUF_ACCESS_READ,
+                                                    &mapping));
+    const uint8_t * data = mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    return data;
+}
+
 static void draw_event_cb(lv_event_t * e)
 {
     int * draw_counter = lv_event_get_user_data(e);
@@ -795,14 +806,22 @@ void test_canvas_al88_opa(void)
 
     lv_draw_buf_t * draw_buf_al88 = lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_AL88);
 
+    lv_area_t area = {3, 3, 3, 3};
+    lv_draw_buf_mapping_t mapping;
+
     lv_canvas_fill_bg(canvas, lv_color_white(), LV_OPA_50);
-    lv_color16a_t * px = lv_draw_buf_goto_xy(draw_buf_al88, 3, 3);
-    TEST_ASSERT_EQUAL_UINT8(255, px->lumi);
-    TEST_ASSERT_EQUAL_UINT8(LV_OPA_50, px->alpha);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf_al88, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_color16a_t px = *(lv_color16a_t *)mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT8(255, px.lumi);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_50, px.alpha);
 
     lv_canvas_set_px(canvas, 3, 3, lv_color_black(), LV_OPA_20);
-    TEST_ASSERT_EQUAL_UINT8(0, px->lumi);
-    TEST_ASSERT_EQUAL_UINT8(LV_OPA_20, px->alpha);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf_al88, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    px = *(lv_color16a_t *)mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT8(0, px.lumi);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_20, px.alpha);
 }
 
 void test_canvas_finish_layer_waits_for_the_draw_units(void)
@@ -924,7 +943,7 @@ void test_canvas_set_buffer_imports_the_memory(void)
     lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(canvas);
     TEST_ASSERT_NOT_NULL(draw_buf);
     TEST_ASSERT_EQUAL_PTR(ifc, draw_buf->ifc);
-    TEST_ASSERT_EQUAL_PTR(buf, draw_buf->data);
+    TEST_ASSERT_EQUAL_PTR(buf, mapped_data(canvas));
     const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
     TEST_ASSERT_EQUAL_UINT32(20, header->w);
     TEST_ASSERT_EQUAL_UINT32(10, header->h);
@@ -964,7 +983,7 @@ void test_canvas_set_buffer_again_frees_the_previous_import(void)
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     lv_canvas_set_buffer(canvas, user_buf1, sizeof(user_buf1), 20, 10, LV_COLOR_FORMAT_ARGB8888);
     lv_canvas_set_buffer(canvas, user_buf2, sizeof(user_buf2), 20, 10, LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_EQUAL_PTR(buf2, lv_canvas_get_draw_buf(canvas)->data);
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(canvas));
 
     lv_obj_delete(canvas);
     TEST_ASSERT_NO_MEM_LEAK(allocs_before);
@@ -1005,7 +1024,7 @@ void test_canvas_set_buffer_uses_an_unaligned_buffer_from_the_next_aligned_addre
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, unaligned, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
-    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), lv_canvas_get_draw_buf(canvas)->data);
+    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), mapped_data(canvas));
 }
 
 void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
@@ -1017,7 +1036,7 @@ void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, buf, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
-    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas)->data);
+    TEST_ASSERT_EQUAL_PTR(buf, mapped_data(canvas));
 }
 
 void test_canvas_set_buffer_accepts_an_indexed_buffer_with_its_palette(void)
