@@ -61,7 +61,6 @@ void test_canvas_functions_invalidate(void)
     lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_DEFAULT);
     TEST_ASSERT_EQUAL_PTR(lv_canvas_get_draw_buf(canvas), draw_buf);
     TEST_ASSERT_EQUAL_PTR(lv_canvas_get_image(canvas), draw_buf);
-    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_buf(canvas), draw_buf->unaligned_data);
 
     lv_refr_now(NULL);
     TEST_ASSERT(draw_counter == 1);
@@ -342,7 +341,6 @@ void test_canvas_buffer_operations(void)
     lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(lv_canvas_get_draw_buf(canvas));
     TEST_ASSERT_NOT_NULL(lv_canvas_get_image(canvas));
-    TEST_ASSERT_NOT_NULL(lv_canvas_get_buf(canvas));
 
     /* Test lv_canvas_fill_bg to ensure no out-of-bounds access */
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
@@ -400,11 +398,7 @@ void test_canvas_image_operations(void)
     TEST_ASSERT_NOT_NULL(img);
     TEST_ASSERT_EQUAL_UINT32(10, img->header.w);
     TEST_ASSERT_EQUAL_UINT32(10, img->header.h);
-
-    /* Test get_buf */
-    const void * buf = lv_canvas_get_buf(canvas);
-    TEST_ASSERT_NOT_NULL(buf);
-    TEST_ASSERT_EQUAL_PTR(draw_buf->unaligned_data, buf);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(canvas));
 }
 
 static void verify_canvas_px(lv_obj_t * canvas, lv_color_t expected_color, lv_opa_t expected_opa)

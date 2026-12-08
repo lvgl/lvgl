@@ -331,9 +331,9 @@ void test_lottie_create_draw_buf(void)
 
     TEST_ASSERT_NOT_NULL(draw_buf);
     TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(lottie));
-    TEST_ASSERT_EQUAL_UINT32(64, draw_buf->header.w);
-    TEST_ASSERT_EQUAL_UINT32(48, draw_buf->header.h);
-    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, draw_buf->header.cf);
+    TEST_ASSERT_EQUAL_UINT32(64, lv_draw_buf_get_header(draw_buf)->w);
+    TEST_ASSERT_EQUAL_UINT32(48, lv_draw_buf_get_header(draw_buf)->h);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, lv_draw_buf_get_header(draw_buf)->cf);
     TEST_ASSERT_TRUE(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED));
 }
 
@@ -347,8 +347,8 @@ void test_lottie_create_draw_buf_again_frees_the_previous_one(void)
 
     TEST_ASSERT_NOT_NULL(draw_buf);
     TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(lottie));
-    TEST_ASSERT_EQUAL_UINT32(32, draw_buf->header.w);
-    TEST_ASSERT_EQUAL_UINT32(40, draw_buf->header.h);
+    TEST_ASSERT_EQUAL_UINT32(32, lv_draw_buf_get_header(draw_buf)->w);
+    TEST_ASSERT_EQUAL_UINT32(40, lv_draw_buf_get_header(draw_buf)->h);
 
     lv_obj_delete(lottie);
     TEST_ASSERT_NO_MEM_LEAK(allocs_before);
@@ -368,7 +368,7 @@ void test_lottie_set_draw_buf_frees_the_created_one_but_not_the_users(void)
 
     /*The widget doesn't free a buffer it was given*/
     lv_obj_delete(lottie);
-    TEST_ASSERT_EQUAL_UINT32(32, g_draw_buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(32, lv_draw_buf_get_header(g_draw_buf)->w);
 
     lv_draw_buf_destroy(g_draw_buf);
     g_draw_buf = NULL;
@@ -382,10 +382,21 @@ void test_lottie_set_buffer_frees_the_created_one(void)
     lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
     TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
     lv_lottie_set_buffer(lottie, buf, sizeof(buf), 100, 100);
-    TEST_ASSERT_EQUAL_UINT32(100, lv_canvas_get_draw_buf(lottie)->header.w);
+    TEST_ASSERT_EQUAL_UINT32(100, lv_draw_buf_get_header(lv_canvas_get_draw_buf(lottie))->w);
 
     lv_obj_delete(lottie);
     TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+/*Where the widget's buffer starts: its first pixel, as a mapping sees it*/
+static void * first_px(lv_obj_t * lottie)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(lv_canvas_get_draw_buf(lottie), NULL, LV_DRAW_BUF_ACCESS_READ,
+                                                    &mapping));
+    void * px = mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    return px;
 }
 
 /*The first address at or after `p` that the default interface imports from*/
@@ -407,7 +418,7 @@ void test_lottie_set_buffer_renders_into_an_unaligned_buffer(void)
 
     lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_lottie_set_buffer(lottie, unaligned, size, 100, 100));
-    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), lv_canvas_get_draw_buf(lottie)->data);
+    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), first_px(lottie));
     lv_lottie_set_src_data(lottie, test_lottie_approve, test_lottie_approve_size);
     lv_obj_center(lottie);
 
@@ -428,11 +439,11 @@ void test_lottie_set_buffer_refuses_a_buffer_too_small(void)
     /*One byte short: the widget keeps its previous buffer*/
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_lottie_set_buffer(lottie, start, size - 1, 100, 100));
     TEST_ASSERT_EQUAL_PTR(previous, lv_canvas_get_draw_buf(lottie));
-    TEST_ASSERT_EQUAL_UINT32(64, lv_canvas_get_draw_buf(lottie)->header.w);
+    TEST_ASSERT_EQUAL_UINT32(64, lv_draw_buf_get_header(lv_canvas_get_draw_buf(lottie))->w);
 
     /*Exactly the size it needs is enough*/
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_lottie_set_buffer(lottie, start, size, 100, 100));
-    TEST_ASSERT_EQUAL_PTR(start, lv_canvas_get_draw_buf(lottie)->data);
+    TEST_ASSERT_EQUAL_PTR(start, first_px(lottie));
 
     lv_obj_delete(lottie);
     TEST_ASSERT_NO_MEM_LEAK(allocs_before);
