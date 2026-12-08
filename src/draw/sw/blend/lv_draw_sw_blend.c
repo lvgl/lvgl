@@ -10,6 +10,7 @@
 #include "lv_draw_sw_blend_private.h"
 #include "../../lv_draw_private.h"
 #include "../lv_draw_sw.h"
+#if LV_USE_DRAW_SW
 #if LV_DRAW_SW_SUPPORT_A8
     #include "lv_draw_sw_blend_to_a8.h"
 #endif
@@ -37,7 +38,6 @@
 #if LV_DRAW_SW_SUPPORT_I1
     #include "lv_draw_sw_blend_to_i1.h"
 #endif
-#if LV_USE_DRAW_SW
 
 /*********************
  *      DEFINES

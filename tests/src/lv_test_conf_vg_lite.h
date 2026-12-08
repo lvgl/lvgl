@@ -4,6 +4,14 @@
 /* Use VG-Lite GPU. */
 #define LV_USE_DRAW_VG_LITE 1
 
+#define LV_USE_DRAW_SW 0
+#define LV_DRAW_SW_COMPLEX 0
+#define LV_DRAW_SW_SHADOW_CACHE_SIZE 0
+#define LV_USE_DRAW_SW_ASM LV_DRAW_SW_ASM_NONE
+#define LV_DRAW_SW_DRAW_UNIT_CNT 1
+#define LV_USE_LINUX_FBDEV 0
+#define LV_USE_WAYLAND 0
+
 /* Enable VG-Lite custom external 'gpu_init()' function */
 #define LV_VG_LITE_USE_GPU_INIT 1
 

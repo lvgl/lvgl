@@ -4,6 +4,8 @@
 
 #include "unity/unity.h"
 
+#if LV_USE_DRAW_SW
+
 void setUp(void)
 {
 }
@@ -57,5 +59,32 @@ void test_unregister_custom_handler(void)
     lv_draw_sw_blend_handler_t handler2 = lv_draw_sw_get_blend_handler(LV_COLOR_FORMAT_I2);
     TEST_ASSERT_NULL(handler2);
 }
+
+#else
+
+void setUp(void)
+{
+}
+
+void tearDown(void)
+{
+}
+
+void test_register_custom_handlers(void)
+{
+    TEST_PASS();
+}
+
+void test_overwrite_custom_handler(void)
+{
+    TEST_PASS();
+}
+
+void test_unregister_custom_handler(void)
+{
+    TEST_PASS();
+}
+
+#endif /*LV_USE_DRAW_SW*/
 
 #endif

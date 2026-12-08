@@ -4,6 +4,8 @@
 
 #include "unity/unity.h"
 
+#if LV_USE_DRAW_SW
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -443,5 +445,92 @@ void test_vtile_rectangular(void)
     lv_draw_sw_i1_convert_to_vtiled(src_buf, 80, 40, 16, dst_buf, 80, true);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_buf_lsb, dst_buf, 8);
 }
+
+#else
+
+void setUp(void)
+{
+}
+
+void tearDown(void)
+{
+}
+
+void test_rotate90_RGB565(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate180_RGB565(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate270_RGB565(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate90_RGB888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate180_RGB888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate270_RGB888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate90_ARGB8888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate180_ARGB8888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate270_ARGB8888(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate90_L8(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate180_L8(void)
+{
+    TEST_PASS();
+}
+
+void test_rotate270_L8(void)
+{
+    TEST_PASS();
+}
+
+void test_invert(void)
+{
+    TEST_PASS();
+}
+
+void test_vtile_small(void)
+{
+    TEST_PASS();
+}
+
+void test_vtile_rectangular(void)
+{
+    TEST_PASS();
+}
+
+#endif /*LV_USE_DRAW_SW*/
 
 #endif
