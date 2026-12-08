@@ -228,10 +228,9 @@ static void init_buffer(lv_wl_g2d_ctx_t * ctx, lv_wl_buffer_t * buffer, uint32_t
                         lv_color_format_t cf)
 {
     uint32_t drm_cf = lv_cf_to_drm_cf(cf);
-    uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
-    buffer->lv_draw_buf = lv_draw_buf_create(width, height, cf, stride);
+    buffer->lv_draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), width, height, cf);
     buffer->dmabuf_fd = g2d_get_buf_fd(buffer->lv_draw_buf);
-    buffer->stride = stride;
+    buffer->stride = buffer->lv_draw_buf->header.stride;
     buffer->offset = 0;
     buffer->busy = false;
 

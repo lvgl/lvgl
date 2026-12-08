@@ -21,7 +21,6 @@
 
 #define DECODER_NAME    "VG_LITE"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /* Since the palette and index image are next to each other,
  * the palette size needs to be aligned to ensure that the image is aligned.
@@ -693,9 +692,8 @@ static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color
         return NULL;
     }
 
-    lv_draw_buf_t * dest_buf = lv_draw_buf_create_ex(image_cache_draw_buf_handlers,
-                                                     width, height, dest_cf,
-                                                     LV_STRIDE_AUTO);
+    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
+                                                        width, height, dest_cf);
     if(!dest_buf) {
         return NULL;
     }
