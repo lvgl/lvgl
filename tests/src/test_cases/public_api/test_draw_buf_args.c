@@ -84,8 +84,44 @@ void test_draw_buf_args_import_null(void)
 {
     static uint8_t mem[LV_DRAW_BUF_SIZE(4, 4, LV_COLOR_FORMAT_ARGB8888)];
     TEST_ASSERT_NULL(lv_draw_buf_import(NULL, mem, sizeof(mem), 4, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
-                                       LV_DRAW_BUF_IMPORT_FLAG_NONE));
+                                        LV_DRAW_BUF_IMPORT_FLAG_NONE));
     TEST_ASSERT_NULL(lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), NULL, sizeof(mem), 4, 4,
-                                       LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE));
+                                        LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE));
+}
+
+/*Copying needs one color format on both sides*/
+void test_draw_buf_args_copy_color_format_mismatch(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    g_buf = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * src = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_XRGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_NOT_NULL(src);
+    lv_draw_buf_clear(g_buf, NULL);
+    lv_memset(src->data, 0xff, src->data_size);
+
+    lv_draw_buf_copy(g_buf, NULL, src, NULL);
+    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 0, 0));
+    lv_draw_buf_destroy(src);
+}
+
+/*An area that doesn't lie inside its buffer has nothing to copy to or from*/
+void test_draw_buf_args_copy_area_out_of_range(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    g_buf = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * src = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_NOT_NULL(src);
+    lv_draw_buf_clear(g_buf, NULL);
+    lv_memset(src->data, 0xff, src->data_size);
+
+    lv_area_t inside = {0, 0, 1, 1};
+    lv_area_t partly_out = {3, 3, 4, 4};
+    lv_draw_buf_copy(g_buf, &partly_out, src, &inside);
+    lv_draw_buf_copy(g_buf, &inside, src, &partly_out);
+    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 0, 0));
+    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 3, 3));
+    lv_draw_buf_destroy(src);
 }
 #endif /*LV_BUILD_TEST*/

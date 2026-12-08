@@ -28,8 +28,6 @@
  **********************/
 static void * buf_malloc(size_t size, lv_color_format_t color_format);
 static void buf_free(void * buf);
-static void buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
-                     const lv_draw_buf_t * src, const lv_area_t * src_area);
 static void * buf_align(void * buf, lv_color_format_t color_format);
 static void * draw_buf_malloc(const lv_draw_buf_handlers_t * handler, size_t size_bytes,
                               lv_color_format_t color_format);
@@ -63,7 +61,7 @@ void lv_draw_buf_init_with_default_handlers(lv_draw_buf_handlers_t * handlers)
 {
     LV_CHECK_ARG(handlers != NULL, return);
 
-    lv_draw_buf_handlers_init(handlers, buf_malloc, buf_free, buf_copy, buf_align, NULL, NULL, width_to_stride);
+    lv_draw_buf_handlers_init(handlers, buf_malloc, buf_free, NULL, buf_align, NULL, NULL, width_to_stride);
 }
 
 void lv_draw_buf_handlers_init(lv_draw_buf_handlers_t * handlers,
@@ -179,73 +177,48 @@ void lv_draw_buf_flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * a
 void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
 {
     LV_CHECK_ARG(draw_buf != NULL, return);
-    lv_draw_buf_clear_ex(draw_buf, a, NULL);
+    LV_PROFILER_DRAW_BEGIN;
+    if(draw_buf->read_only) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
+    lv_area_t area;
+    draw_buf_get_full_area(draw_buf, &area);
+    if(a && !lv_area_intersect(&area, &area, a)) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
+    if(draw_buf->ifc->clear_cb && draw_buf->ifc->clear_cb(draw_buf->ifc, draw_buf, &area) == LV_RESULT_OK) {
+        draw_buf->write_count++;
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+    lv_draw_buf_mapping_t mapping;
+
+    if(lv_draw_buf_map(draw_buf, &area, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+    lv_draw_buf_data_clear(mapping.data, mapping.stride, mapping.cf,
+                           lv_area_get_width(&area), lv_area_get_height(&area));
+    lv_draw_buf_unmap(&mapping);
+    LV_PROFILER_DRAW_END;
 }
 
 void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer)
 {
     LV_CHECK_ARG(draw_buf != NULL, return);
-    LV_PROFILER_DRAW_BEGIN;
 
+    LV_PROFILER_DRAW_BEGIN;
     /* TODO(v10): remove the layer check here once `draw_buf_clear` is standardized properly */
     if(layer != NULL && draw_buf->handlers && draw_buf->handlers->buf_clear_cb) {
         draw_buf->handlers->buf_clear_cb(draw_buf, a, layer);
         LV_PROFILER_DRAW_END;
         return;
     }
-    lv_draw_buf_mapping_t mapping;
-
-    const lv_image_header_t * header = &draw_buf->header;
-    uint32_t stride = header->stride;
-
-    if(a == NULL) {
-        if(lv_draw_buf_map(draw_buf, a, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
-            LV_PROFILER_DRAW_END;
-            return;
-        }
-        uint8_t * buf = mapping.data;
-        lv_memzero(buf, header->h * stride);
-        lv_draw_buf_unmap(&mapping);
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    lv_area_t a_draw_buf;
-    a_draw_buf.x1 = 0;
-    a_draw_buf.y1 = 0;
-    a_draw_buf.x2 = draw_buf->header.w - 1;
-    a_draw_buf.y2 = draw_buf->header.h - 1;
-
-    lv_area_t a_clipped;
-    if(!lv_area_intersect(&a_clipped, a, &a_draw_buf)) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    if(lv_area_get_width(&a_clipped) <= 0) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    if(lv_area_get_height(&a_clipped) <= 0) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    if(lv_draw_buf_map(draw_buf, &a_clipped, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    uint8_t * buf = lv_draw_buf_mapping_goto_xy(&mapping, a_clipped.x1, a_clipped.y1);
-    uint8_t bpp = lv_color_format_get_bpp(header->cf);
-    uint32_t line_length = (lv_area_get_width(&a_clipped) * bpp + 7) >> 3;
-    int32_t y;
-    for(y = a_clipped.y1; y <= a_clipped.y2; y++) {
-        lv_memzero(buf, line_length);
-        buf += stride;
-    }
-    lv_draw_buf_unmap(&mapping);
+    lv_draw_buf_clear(draw_buf, a);
     LV_PROFILER_DRAW_END;
 }
 
@@ -525,16 +498,51 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
 void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
                       const lv_draw_buf_t * src, const lv_area_t * src_area)
 {
-    LV_CHECK_ARG(src != NULL, return);
     LV_CHECK_ARG(dest != NULL, return);
-    LV_CHECK_ARG(dest->handlers != NULL, return);
-    LV_CHECK_ARG(dest->handlers->buf_copy_cb != NULL, return);
-    LV_CHECK_ARG(src_area == NULL ||
-                 dest_area == NULL ||
-                 (lv_area_get_width(src_area) == lv_area_get_width(dest_area) &&
-                  lv_area_get_height(src_area) == lv_area_get_height(dest_area)),
-                 return);
-    dest->handlers->buf_copy_cb(dest, dest_area, src, src_area);
+    LV_CHECK_ARG(src != NULL, return);
+
+    lv_area_t dest_full;
+    lv_area_t src_full;
+    draw_buf_get_full_area(dest, &dest_full);
+    draw_buf_get_full_area(src, &src_full);
+    lv_area_t d = dest_area ? *dest_area : dest_full;
+    lv_area_t s = src_area ? *src_area : src_full;
+
+    LV_CHECK_ARG(dest->header.cf == src->header.cf, return);
+    LV_CHECK_ARG(lv_area_get_width(&d) == lv_area_get_width(&s) &&
+                 lv_area_get_height(&d) == lv_area_get_height(&s), return);
+    LV_CHECK_ARG(lv_area_is_in(&d, &dest_full, 0) && lv_area_is_in(&s, &src_full, 0), return);
+    if(dest->read_only) {
+        return;
+    }
+
+    LV_PROFILER_DRAW_BEGIN;
+    const lv_draw_buf_interface_t * ifc = dest->ifc;
+    if(ifc == src->ifc && ifc->copy_cb && ifc->copy_cb(ifc, dest, &d, src, &s) == LV_RESULT_OK) {
+        dest->write_count++;
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
+    lv_draw_buf_mapping_t src_map;
+    lv_draw_buf_mapping_t dest_map;
+    /*Mapping counts live mappings in the buffer, so it isn't const*/
+    if(lv_draw_buf_map((lv_draw_buf_t *)src, &s, LV_DRAW_BUF_ACCESS_READ, &src_map) != LV_RESULT_OK) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+    if(lv_draw_buf_map(dest, &d, LV_DRAW_BUF_ACCESS_WRITE, &dest_map) == LV_RESULT_OK) {
+        lv_draw_buf_data_copy(dest_map.data, dest_map.stride, src_map.data, src_map.stride, dest_map.cf,
+                              lv_area_get_width(&d), lv_area_get_height(&d));
+        /*The whole dest takes the source's palette, which its pixels index now*/
+        if(dest_map.palette && lv_area_is_equal(&d, &dest_full)) {
+            lv_memcpy(dest_map.palette, src_map.palette,
+                      LV_COLOR_INDEXED_PALETTE_SIZE(dest_map.cf) * sizeof(lv_color32_t));
+        }
+        lv_draw_buf_unmap(&dest_map);
+    }
+    lv_draw_buf_unmap(&src_map);
+    LV_PROFILER_DRAW_END;
 }
 
 bool lv_draw_buf_is_position_valid(const lv_draw_buf_t * buf, uint32_t x, uint32_t y)
@@ -788,6 +796,28 @@ uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint3
     return data + x * lv_color_format_get_bpp(cf) / 8;
 }
 
+void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t cf, int32_t w, int32_t h)
+{
+    const uint32_t line_bytes = (w * lv_color_format_get_bpp(cf) + 7) >> 3;
+
+    for(int32_t y = 0; y < h; y++) {
+        lv_memzero(data, line_bytes);
+        data += stride;
+    }
+}
+
+void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
+                           lv_color_format_t cf, int32_t w, int32_t h)
+{
+    const uint32_t line_bytes = (w * lv_color_format_get_bpp(cf) + 7) >> 3;
+
+    for(int32_t y = 0; y < h; y++) {
+        lv_memcpy(dest, src, line_bytes);
+        dest += dest_stride;
+        src += src_stride;
+    }
+}
+
 uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
 {
     uint32_t size;
@@ -822,69 +852,6 @@ static void * buf_malloc(size_t size_bytes, lv_color_format_t color_format)
 static void buf_free(void * buf)
 {
     lv_free(buf);
-}
-
-static void buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
-                     const lv_draw_buf_t * src, const lv_area_t * src_area)
-{
-    LV_PROFILER_DRAW_BEGIN;
-    uint8_t * dest_bufc;
-    uint8_t * src_bufc;
-    int32_t line_width;
-
-    LV_ASSERT(dest != NULL);
-    LV_ASSERT(dest->data != NULL);
-    LV_ASSERT(src != NULL);
-    LV_ASSERT(src->data != NULL);
-
-    /*Source and dest color format must be same. Color conversion is not supported yet.*/
-    LV_ASSERT_FORMAT_MSG(dest->header.cf == src->header.cf, "Color format mismatch: %d != %d",
-                         dest->header.cf, src->header.cf);
-
-    if(dest_area == NULL) line_width = dest->header.w;
-    else line_width = lv_area_get_width(dest_area);
-
-    /* For indexed image, copy the palette if we are copying full image area*/
-    if(dest_area == NULL || src_area == NULL) {
-        if(LV_COLOR_FORMAT_IS_INDEXED(dest->header.cf)) {
-            lv_memcpy(dest->data, src->data, LV_COLOR_INDEXED_PALETTE_SIZE(dest->header.cf) * sizeof(lv_color32_t));
-        }
-    }
-
-    /*Check source and dest area have same width*/
-    if((src_area == NULL && line_width != src->header.w) || \
-       (src_area != NULL && line_width != lv_area_get_width(src_area))) {
-        LV_ASSERT_MSG(0, "Source and destination areas have different width");
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    if(src_area) src_bufc = lv_draw_buf_goto_xy(src, src_area->x1, src_area->y1);
-    else src_bufc = lv_draw_buf_goto_xy(src, 0, 0);
-
-    if(dest_area) dest_bufc = lv_draw_buf_goto_xy(dest, dest_area->x1, dest_area->y1);
-    else dest_bufc = lv_draw_buf_goto_xy(dest, 0, 0);
-
-    int32_t start_y, end_y;
-    if(dest_area) {
-        start_y = dest_area->y1;
-        end_y = dest_area->y2;
-    }
-    else {
-        start_y = 0;
-        end_y = dest->header.h - 1;
-    }
-
-    uint32_t dest_stride = dest->header.stride;
-    uint32_t src_stride = src->header.stride;
-    uint32_t line_bytes = (line_width * lv_color_format_get_bpp(dest->header.cf) + 7) >> 3;
-
-    for(; start_y <= end_y; start_y++) {
-        lv_memcpy(dest_bufc, src_bufc, line_bytes);
-        dest_bufc += dest_stride;
-        src_bufc += src_stride;
-    }
-    LV_PROFILER_DRAW_END;
 }
 
 static void * buf_align(void * buf, lv_color_format_t color_format)

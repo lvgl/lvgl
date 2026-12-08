@@ -129,6 +129,25 @@ struct _lv_draw_buf_interface_t {
      */
     void (*finish_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
 
+    /**
+     * Set an area of the buffer to zero.
+     * Called by `lv_draw_buf_clear()` with the area clipped to the buffer, never for an empty area or a
+     * read-only buffer. The core bumps `write_count` after it succeeds.
+     * NULL, or LV_RESULT_INVALID: the core maps the area WRITE and zeroes it.
+     */
+    lv_result_t (*clear_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area);
+
+    /**
+     * Copy an area between two buffers of this interface, e.g. with a GPU blit.
+     * Called by `lv_draw_buf_copy()` only when both buffers have this interface, after it checked the arguments:
+     * same color format, areas of the same size inside their buffers, `dest` not read-only. When `dest_area` is
+     * the whole of `dest`, copy the palette of an indexed format too. The core bumps `dest`'s `write_count`
+     * after it succeeds.
+     * NULL, or LV_RESULT_INVALID: the core maps `src` READ and `dest` WRITE and copies the rows.
+     */
+    lv_result_t (*copy_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * dest, const lv_area_t * dest_area,
+                           const lv_draw_buf_t * src, const lv_area_t * src_area);
+
     /** The interface's own state, e.g. its draw unit or allocator. The interface is passed as const,
      *  the state `ctx` points to isn't */
     void * ctx;
@@ -190,6 +209,29 @@ uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf
  */
 uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
+/**
+ * Set the rows of an area to zero in memory with a CPU address. Leaves the palette alone.
+ * @param data      the byte holding the area's first pixel, e.g. a mapping's `data`
+ * @param stride    bytes between the start of two rows
+ * @param cf        color format
+ * @param w         width of the area in pixels
+ * @param h         height of the area in pixels
+ */
+void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t cf, int32_t w, int32_t h);
+
+/**
+ * Copy the rows of an area between two memories with a CPU address, of the same color format.
+ * Leaves the palette alone.
+ * @param dest          the byte holding the destination area's first pixel, e.g. a mapping's `data`
+ * @param dest_stride   bytes between the start of two rows of `dest`
+ * @param src           the byte holding the source area's first pixel
+ * @param src_stride    bytes between the start of two rows of `src`
+ * @param cf            color format of both
+ * @param w             width of the area in pixels
+ * @param h             height of the area in pixels
+ */
+void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
+                           lv_color_format_t cf, int32_t w, int32_t h);
 /**********************
  *      MACROS
  **********************/

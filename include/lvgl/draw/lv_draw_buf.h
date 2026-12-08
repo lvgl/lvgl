@@ -229,7 +229,8 @@ uint32_t lv_draw_buf_width_to_stride_ex(const lv_draw_buf_handlers_t * handlers,
                                         lv_color_format_t color_format);
 
 /**
- * Clear an area on the buffer
+ * Set an area of the buffer to zero, through the buffer's interface. The part of the area outside the buffer is
+ * ignored. Does nothing to a buffer imported read-only.
  * @param draw_buf          pointer to draw buffer
  * @param a                 the area to clear @nullable. When NULL the whole buffer is cleared
  */
@@ -428,16 +429,17 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
                                    lv_draw_buf_import_flag_t flags);
 
 /**
- * Copy an area from a buffer to another
+ * Copy an area from a buffer to another. Between buffers of the same interface the interface may copy it
+ * (e.g. a GPU blit), otherwise both buffers are mapped and the rows copied. When `dest_area` is the whole of
+ * `dest`, the palette of an indexed format is copied too.
+ * Nothing is copied when the color formats differ, the areas differ in size or don't lie inside their
+ * buffers, or `dest` was imported read-only.
  * @param dest      pointer to the destination draw buffer
- * @param dest_area the area to copy from the destination buffer. @nullable
- *                  When NULL, the whole buffer is copied
+ * @param dest_area the area to write in the destination buffer. @nullable
+ *                  When NULL, the whole buffer
  * @param src       pointer to the source draw buffer
- * @param src_area  the area to copy from the destination buffer. @nullable
- *                  When NULL, the whole buffer is copied
- * @note `dest_area` and `src_area` should have the same width and height
- * @note  The default copy function required `dest` and `src` to have the same color format.
- * Overwriting dest->handlers->buf_copy_cb can resolve this limitation.
+ * @param src_area  the area to read from the source buffer. @nullable
+ *                  When NULL, the whole buffer
  */
 void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
                       const lv_draw_buf_t * src, const lv_area_t * src_area);
