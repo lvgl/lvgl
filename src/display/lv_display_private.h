@@ -132,8 +132,6 @@ struct _lv_display_t {
     uint32_t inv_p;
     int32_t inv_en_cnt;
 
-    lv_draw_buf_t _static_buf1; /**< Used when user pass in a raw buffer as display draw buffer */
-    lv_draw_buf_t _static_buf2;
     /*---------------------
      * Layer
      *--------------------*/
