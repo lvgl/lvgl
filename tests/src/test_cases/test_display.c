@@ -11,6 +11,12 @@
 static lv_display_t * g_disp;
 static lv_draw_buf_t * g_user_buf[2];
 
+/*The stride the default interface uses for a row of `w` pixels*/
+static uint32_t import_stride(uint32_t w, lv_color_format_t cf)
+{
+    return lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), w, cf);
+}
+
 /*The first address at or after `p` that the default interface imports from*/
 static uint8_t * aligned_start(void * p)
 {
@@ -83,7 +89,7 @@ void test_get_drawbuf_size_single_buffered(void)
 
 static void exec_invalidated_drawbuf_size_test(const struct display_area_test_set * test_set)
 {
-    uint32_t buffer_size = lv_draw_buf_width_to_stride(test_set->width, test_set->color_format) * test_set->height;
+    uint32_t buffer_size = import_stride(test_set->width, test_set->color_format) * test_set->height;
 
     uint8_t * buf0 = lv_malloc(buffer_size + LV_DRAW_BUF_ALIGN);
 
@@ -109,7 +115,7 @@ void test_get_invalidated_drawbuf_size_rgb888_partial(void)
         .render_mode = LV_DISPLAY_RENDER_MODE_PARTIAL,
         .invalidated_width = 5,
         .invalidated_height = 5,
-        .expected_buf0_size = lv_draw_buf_width_to_stride(5, LV_COLOR_FORMAT_RGB888) * 5,
+        .expected_buf0_size = import_stride(5, LV_COLOR_FORMAT_RGB888) * 5,
     };
     exec_invalidated_drawbuf_size_test(&test_set);
 }
@@ -123,7 +129,7 @@ void test_get_invalidated_drawbuf_size_rgb888_full(void)
         .render_mode = LV_DISPLAY_RENDER_MODE_FULL,
         .invalidated_width = 10,
         .invalidated_height = 20,
-        .expected_buf0_size = lv_draw_buf_width_to_stride(10, LV_COLOR_FORMAT_RGB888) * 20,
+        .expected_buf0_size = import_stride(10, LV_COLOR_FORMAT_RGB888) * 20,
     };
     exec_invalidated_drawbuf_size_test(&test_set);
 }
@@ -137,7 +143,7 @@ void test_get_invalidated_drawbuf_size_i1_full(void)
         .render_mode = LV_DISPLAY_RENDER_MODE_FULL,
         .invalidated_width = 180,
         .invalidated_height = 90,
-        .expected_buf0_size = lv_draw_buf_width_to_stride(180, LV_COLOR_FORMAT_I1) * 90,
+        .expected_buf0_size = import_stride(180, LV_COLOR_FORMAT_I1) * 90,
     };
     exec_invalidated_drawbuf_size_test(&test_set);
 }
@@ -151,7 +157,7 @@ void test_get_invalidated_drawbuf_size_i1_partial(void)
         .render_mode = LV_DISPLAY_RENDER_MODE_PARTIAL,
         .invalidated_width = 180,
         .invalidated_height = 10,
-        .expected_buf0_size = lv_draw_buf_width_to_stride(180, LV_COLOR_FORMAT_I1) * 10,
+        .expected_buf0_size = import_stride(180, LV_COLOR_FORMAT_I1) * 10,
     };
     exec_invalidated_drawbuf_size_test(&test_set);
 }
@@ -711,7 +717,7 @@ void test_display_create_draw_buffers_full_screen(void)
     TEST_ASSERT_EQUAL(LV_DISPLAY_RENDER_MODE_DIRECT, lv_display_get_render_mode(g_disp));
     TEST_ASSERT_TRUE(lv_display_is_double_buffered(g_disp));
     TEST_ASSERT_NULL(g_disp->buf_3);
-    uint32_t full_size = lv_draw_buf_width_to_stride(80, LV_COLOR_FORMAT_RGB565) * 60;
+    uint32_t full_size = import_stride(80, LV_COLOR_FORMAT_RGB565) * 60;
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_1->data_size);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_2->data_size);
 
@@ -722,7 +728,7 @@ void test_display_create_draw_buffers_full_screen(void)
 
 void test_display_create_draw_buffers_partial_size(void)
 {
-    const uint32_t buf_size = lv_draw_buf_width_to_stride(80, LV_COLOR_FORMAT_RGB565) * 10;
+    const uint32_t buf_size = import_stride(80, LV_COLOR_FORMAT_RGB565) * 10;
     g_disp = lv_display_create(80, 60);
     lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(g_disp, dummy_flush_cb);

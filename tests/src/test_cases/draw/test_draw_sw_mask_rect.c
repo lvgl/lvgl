@@ -30,9 +30,11 @@ static lv_draw_buf_t * mask_rect_buf_create(void)
     TEST_ASSERT_NOT_NULL(buf);
 
     /*Fill with opaque white so any masking is visible in the alpha channel*/
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     uint32_t y;
     for(y = 0; y < BUF_SIZE; y++) {
-        lv_color32_t * row = lv_draw_buf_goto_xy(buf, 0, y);
+        lv_color32_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, y);
         uint32_t x;
         for(x = 0; x < BUF_SIZE; x++) {
             row[x].red = 0xff;
@@ -41,6 +43,7 @@ static lv_draw_buf_t * mask_rect_buf_create(void)
             row[x].alpha = 0xff;
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     return buf;
 }
@@ -65,9 +68,12 @@ static void mask_rect_run(lv_draw_buf_t * buf, const lv_area_t * clip_area, cons
 
 static lv_opa_t mask_rect_alpha_at(lv_draw_buf_t * buf, uint32_t x, uint32_t y)
 {
-    lv_color32_t * row = lv_draw_buf_goto_xy(buf, 0, y);
-    TEST_ASSERT_NOT_NULL(row);
-    return row[x].alpha;
+    lv_area_t area = {(int32_t)x, (int32_t)y, (int32_t)x, (int32_t)y};
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_opa_t alpha = ((lv_color32_t *)mapping.data)->alpha;
+    lv_draw_buf_unmap(&mapping);
+    return alpha;
 }
 
 /*

@@ -103,7 +103,8 @@ void test_refr_indexed_format_partial_mode(void)
     const int32_t h = 64;
     refr_disp_create(w, h, LV_COLOR_FORMAT_I1, LV_DISPLAY_RENDER_MODE_PARTIAL, 1, 8);
 
-    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)w, LV_COLOR_FORMAT_I1);
+    uint32_t stride = lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), (uint32_t)w,
+                                                    LV_COLOR_FORMAT_I1);
     uint32_t overhead = LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I1) * sizeof(lv_color32_t);
     uint32_t data_size = refr_ctx.disp->buf_act->data_size;
     uint32_t max_row = refr_max_row_of(w, h);
@@ -246,7 +247,8 @@ void test_refr_buffers_with_explicit_stride(void)
     uint32_t buf_size = LV_ROUND_UP(stride * (uint32_t)h, LV_DRAW_BUF_ALIGN);
     uint8_t * raw = lv_malloc_zeroed(buf_size + LV_DRAW_BUF_ALIGN);
     TEST_ASSERT_NOT_NULL(raw);
-    uint8_t * aligned = lv_draw_buf_align(raw, LV_COLOR_FORMAT_XRGB8888);
+    uint8_t * aligned = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)raw,
+                                               lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface()));
     lv_display_set_buffers_with_stride(disp, aligned, NULL, buf_size, stride, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(disp, refr_flush_cb);
     refr_hide_sysmon(disp);
@@ -271,7 +273,7 @@ void test_refr_raw_buffers_use_automatic_stride(void)
 {
     const int32_t w = 60;
     const int32_t h = 40;
-    uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_XRGB8888);
+    uint32_t stride = lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), w, LV_COLOR_FORMAT_XRGB8888);
     lv_memzero(&refr_ctx, sizeof(refr_ctx));
     refr_ctx.cf = LV_COLOR_FORMAT_XRGB8888;
     refr_ctx.hor_res = w;
@@ -282,7 +284,8 @@ void test_refr_raw_buffers_use_automatic_stride(void)
     uint32_t buf_size = LV_ROUND_UP(stride * (uint32_t)h, LV_DRAW_BUF_ALIGN);
     uint8_t * raw = lv_malloc_zeroed(buf_size + LV_DRAW_BUF_ALIGN);
     TEST_ASSERT_NOT_NULL(raw);
-    uint8_t * aligned = lv_draw_buf_align(raw, LV_COLOR_FORMAT_XRGB8888);
+    uint8_t * aligned = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)raw,
+                                               lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface()));
     lv_display_set_buffers(disp, aligned, NULL, buf_size, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(disp, refr_flush_cb);
     refr_hide_sysmon(disp);

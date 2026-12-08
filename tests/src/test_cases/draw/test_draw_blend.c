@@ -93,13 +93,26 @@ static void canvas_basic_render(uint8_t * canvas_buf, uint32_t buf_size, lv_colo
     lv_obj_delete(canvas);
 }
 
-void canvas_blend_test(lv_obj_t  * canvas_large, lv_draw_image_dsc_t * img_dsc, const char * name_main,
-                       const char * name_sub, lv_color_format_t small_render_cf, uint32_t idx)
+static void canvas_blend_test(lv_obj_t  * canvas_large, uint8_t * small_buf, uint32_t small_buf_size,
+                              const char * name_main, const char * name_sub, lv_color_format_t small_render_cf,
+                              uint32_t idx)
 {
-    lv_draw_buf_t * img = (lv_draw_buf_t *)img_dsc->src;
-    img->header.cf = small_render_cf;
-    img->header.stride = lv_draw_buf_get_import_stride(img->ifc, 180, small_render_cf);
-    canvas_basic_render((uint8_t *)img->data, img->data_size, small_render_cf, name_main, name_sub);
+    /*The previous image wraps the same memory*/
+    lv_draw_buf_destroy(g_img);
+    canvas_basic_render(small_buf, small_buf_size, small_render_cf, name_main, name_sub);
+
+    /*Draw what was rendered into the memory as an image of the same format*/
+    /*With the stride the canvas imported the memory with*/
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    g_img = lv_draw_buf_import(ifc, small_buf, small_buf_size, 180, 180, small_render_cf,
+                               lv_draw_buf_get_import_stride(ifc, 180, small_render_cf),
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_img);
+
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = g_img;
+    lv_draw_image_dsc_t * img_dsc = &dsc;
 
     lv_area_t area;
     area.x1 = (idx % 2) * 380 + 10;
@@ -121,7 +134,7 @@ void canvas_blend_test(lv_obj_t  * canvas_large, lv_draw_image_dsc_t * img_dsc, 
     lv_draw_image(&layer, img_dsc, &area);
     lv_canvas_finish_layer(canvas_large, &layer);
 
-    lv_image_cache_drop(img);
+    lv_image_cache_drop(g_img);
 }
 
 static void canvas_draw(const char * name, lv_color_format_t large_render_cf)
@@ -135,19 +148,15 @@ static void canvas_draw(const char * name, lv_color_format_t large_render_cf)
     lv_canvas_set_buffer(canvas2, canvas2_buf, sizeof(canvas2_buf), 768, 390, large_render_cf);
     lv_canvas_fill_bg(canvas2, lv_palette_lighten(LV_PALETTE_BLUE_GREY, 2), LV_OPA_COVER);
 
-    lv_draw_buf_destroy(g_img);
-    g_img = lv_draw_buf_import(lv_draw_buf_get_default_interface(), canvas_buf, sizeof(canvas_buf), 180, 180,
-                               LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, 0);
-    TEST_ASSERT_NOT_NULL(g_img);
+    /*The canvas wraps the memory from its first aligned address, so the image is imported from there too*/
+    const lv_uintptr_t align = lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface());
+    uint8_t * small_buf = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)canvas_buf, align);
+    const uint32_t small_buf_size = sizeof(canvas_buf) - (uint32_t)(small_buf - canvas_buf);
 
-    lv_draw_image_dsc_t img_dsc;
-    lv_draw_image_dsc_init(&img_dsc);
-    img_dsc.src = g_img;
-
-    canvas_blend_test(canvas2, &img_dsc, "rgb565", name, LV_COLOR_FORMAT_RGB565, 0);
-    canvas_blend_test(canvas2, &img_dsc, "rgb888", name, LV_COLOR_FORMAT_RGB888, 1);
-    canvas_blend_test(canvas2, &img_dsc, "xrgb8888", name, LV_COLOR_FORMAT_XRGB8888, 2);
-    canvas_blend_test(canvas2, &img_dsc, "argb8888", name, LV_COLOR_FORMAT_ARGB8888, 3);
+    canvas_blend_test(canvas2, small_buf, small_buf_size, "rgb565", name, LV_COLOR_FORMAT_RGB565, 0);
+    canvas_blend_test(canvas2, small_buf, small_buf_size, "rgb888", name, LV_COLOR_FORMAT_RGB888, 1);
+    canvas_blend_test(canvas2, small_buf, small_buf_size, "xrgb8888", name, LV_COLOR_FORMAT_XRGB8888, 2);
+    canvas_blend_test(canvas2, small_buf, small_buf_size, "argb8888", name, LV_COLOR_FORMAT_ARGB8888, 3);
 
     char fn_buf[64];
     lv_snprintf(fn_buf, sizeof(fn_buf), "draw/blend_to_%s.png", name);

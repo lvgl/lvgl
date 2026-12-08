@@ -213,10 +213,10 @@ void test_draw_letter_image_format_pivot(void)
     lv_draw_buf_t * dbuf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 20,
                                                     LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(dbuf);
-    lv_draw_buf_clear(dbuf, NULL);
-    uint32_t stride = dbuf->header.stride;
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(dbuf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     for(int y = 0; y < 20; y++) {
-        uint8_t * row = dbuf->data + y * stride;
+        uint8_t * row = mapping.data + y * mapping.stride;
         for(int x = 0; x < 20; x++) {
             row[x * 4 + 0] = 0x00; /* B */
             row[x * 4 + 1] = 0x00; /* G */
@@ -224,6 +224,7 @@ void test_draw_letter_image_format_pivot(void)
             row[x * 4 + 3] = 0xFF; /* A */
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     lv_font_t * imgfont = lv_imgfont_create(20, test_imgfont_path_cb, dbuf);
     TEST_ASSERT_NOT_NULL(imgfont);
@@ -231,7 +232,12 @@ void test_draw_letter_image_format_pivot(void)
     lv_obj_t * canvas = canvas_create(500, 360);
     /* Fill canvas white so anti-aliasing edges blend cleanly */
     lv_draw_buf_t * canvas_buf = lv_canvas_get_draw_buf(canvas);
-    lv_memset(canvas_buf->data, 0xFF, canvas_buf->header.stride * canvas_buf->header.h);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(canvas_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    for(uint32_t y = 0; y < canvas_buf->header.h; y++) {
+        lv_memset(mapping.data + y * mapping.stride, 0xFF,
+                  canvas_buf->header.w * lv_color_format_get_size(canvas_buf->header.cf));
+    }
+    lv_draw_buf_unmap(&mapping);
 
     lv_layer_t layer;
     lv_canvas_init_layer(canvas, &layer);

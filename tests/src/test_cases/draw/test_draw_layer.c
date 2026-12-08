@@ -204,9 +204,11 @@ void test_draw_layer_create_allocates_the_buffer(void)
     TEST_ASSERT_EQUAL_INT32(15, g_layer->draw_buf->header.h);
     TEST_ASSERT_EQUAL_UINT32(15 * g_layer->draw_buf->header.stride, layer_memory());
 
-    const uint8_t * row = g_layer->draw_buf->data;
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_layer->draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
     uint32_t i;
-    for(i = 0; i < 20 * 4; i++) TEST_ASSERT_EQUAL_UINT8(0, row[i]);
+    for(i = 0; i < 20 * 4; i++) TEST_ASSERT_EQUAL_UINT8(0, mapping.data[i]);
+    lv_draw_buf_unmap(&mapping);
 
     /*Deleting it gives the memory back*/
     lv_draw_layer_delete(g_layer);

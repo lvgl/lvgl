@@ -43,7 +43,11 @@ void test_deleting_a_second_test_display_keeps_the_first_drawing(void)
     lv_refr_now(first);
 
     lv_draw_buf_t * buf = lv_display_get_buf_active(first);
-    uint32_t px = ((uint32_t *)lv_draw_buf_goto_xy(buf, 50, 50))[0];
+    lv_area_t area = {50, 50, 50, 50};
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    uint32_t px = ((uint32_t *)mapping.data)[0];
+    lv_draw_buf_unmap(&mapping);
     TEST_ASSERT_EQUAL_HEX32(0x2060c0, px & 0xffffff);
 }
 
