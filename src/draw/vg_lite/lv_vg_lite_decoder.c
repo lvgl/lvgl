@@ -714,37 +714,36 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
     switch(dsc->src_type) {
         case LV_IMAGE_SRC_VARIABLE: {
-                lv_draw_buf_t src_buf;
-                res = lv_draw_buf_from_image(&src_buf, dsc->src);
-                if(res != LV_RESULT_OK) {
-                    return res;
-                }
-
-                const bool src_premultiplied = lv_draw_buf_has_flag(&src_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
-                const bool premultiply = src_premultiplied ? false : dsc->args.premultiply;
-
-                /**
-                 * Since lv_draw_buf_from_image automatically calculates the stride,
-                 * we need to obtain the original stride information.
-                 */
-                src_buf.header.stride = get_image_stride(&((lv_image_dsc_t *)dsc->src)->header);
-
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf.header.cf);
-                if(!dest_buf) {
+                /*The CPU reads the image to convert it, so wrap it as CPU memory where it is*/
+                const lv_image_dsc_t * image = dsc->src;
+                lv_draw_buf_t * src_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), (void *)image->data,
+                                                             image->data_size, image->header.w, image->header.h,
+                                                             image->header.cf, get_image_stride(&image->header),
+                                                             LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+                if(!src_buf) {
                     return LV_RESULT_INVALID;
                 }
 
-                switch(src_buf.header.cf) {
+                const bool src_premultiplied = image->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED;
+                const bool premultiply = src_premultiplied ? false : dsc->args.premultiply;
+
+                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf->header.cf);
+                if(!dest_buf) {
+                    lv_draw_buf_destroy(src_buf);
+                    return LV_RESULT_INVALID;
+                }
+
+                switch(src_buf->header.cf) {
                     case LV_COLOR_FORMAT_I1:
                     case LV_COLOR_FORMAT_I2:
                     case LV_COLOR_FORMAT_I4:
                     case LV_COLOR_FORMAT_I8:
-                        res = decoder_open_variable_index(dest_buf, &src_buf, premultiply);
+                        res = decoder_open_variable_index(dest_buf, src_buf, premultiply);
                         break;
 
                     case LV_COLOR_FORMAT_A1:
                     case LV_COLOR_FORMAT_A2:
-                        res = decoder_open_variable_alpha(dest_buf, &src_buf);
+                        res = decoder_open_variable_alpha(dest_buf, src_buf);
                         break;
 
                     case LV_COLOR_FORMAT_RGB565_SWAPPED:
@@ -752,14 +751,16 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                     case LV_COLOR_FORMAT_ARGB8565:
                     case LV_COLOR_FORMAT_RGB565A8:
                     case LV_COLOR_FORMAT_AL88:
-                        res = decoder_open_variable_rgb(dest_buf, &src_buf, premultiply);
+                        res = decoder_open_variable_rgb(dest_buf, src_buf, premultiply);
                         break;
 
                     default:
-                        LV_LOG_WARN("NOT Supported color format: %d, src: %p", src_buf.header.cf, dsc->src);
+                        LV_LOG_WARN("NOT Supported color format: %d, src: %p", src_buf->header.cf, dsc->src);
                         res = LV_RESULT_INVALID;
                         break;
                 }
+
+                lv_draw_buf_destroy(src_buf);
 
                 if(res == LV_RESULT_OK) {
                     set_premultiplied_flag_if_needed(dest_buf, src_premultiplied || dsc->args.premultiply);
