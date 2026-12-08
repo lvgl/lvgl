@@ -638,19 +638,22 @@ lv_result_t lv_draw_buf_premultiply(lv_draw_buf_t * draw_buf)
 
     LV_PROFILER_DRAW_BEGIN;
 
-    lv_result_t res = lv_draw_buf_convert_premultiply(draw_buf);
-    if(res == LV_RESULT_OK) {
-        lv_area_t area = {0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1};
-        if(LV_COLOR_FORMAT_IS_INDEXED(draw_buf->header.cf)) {
-            /**
-             * We only need to flush the palette table, so we set y2 equal to y1 to improve performance
-             * and reduce cache flush overhead.
-             */
-            area.y2 = 0;
-        }
+    /*Of an indexed format only the palette changes: map one row, so unmapping flushes no more than needed*/
+    lv_area_t area = {0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1};
+    if(LV_COLOR_FORMAT_IS_INDEXED(draw_buf->header.cf)) {
+        area.y2 = 0;
+    }
 
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
+    lv_result_t res = lv_draw_buf_convert_premultiply(&mapping);
+    lv_draw_buf_unmap(&mapping);
+
+    if(res == LV_RESULT_OK) {
         lv_draw_buf_set_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
-        lv_draw_buf_flush_cache(draw_buf, &area);
     }
 
     LV_PROFILER_DRAW_END;

@@ -25,10 +25,12 @@ extern "C" {
  **********************/
 
 /**
- * Convert draw_buf  to premultiplied format
- * @param draw_buf pointer to a draw buf
+ * Premultiply the colors of a mapped buffer with their alpha: the palette of an indexed format, the pixels of
+ * the others. For RGB565A8 the mapping must start at row 0 and cover every row, as the alpha plane follows them.
+ * @param mapping   a RW mapping of the buffer
+ * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the color format can't be premultiplied
  */
-lv_result_t lv_draw_buf_convert_premultiply(lv_draw_buf_t * draw_buf);
+lv_result_t lv_draw_buf_convert_premultiply(const lv_draw_buf_mapping_t * mapping);
 
 
 #ifdef __cplusplus

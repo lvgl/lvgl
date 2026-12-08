@@ -23,13 +23,13 @@ extern "C" {
  **********************/
 
 #ifndef LV_DRAW_CONVERT_PREMULTIPLY_INDEXED
-#define LV_DRAW_CONVERT_PREMULTIPLY_INDEXED(buf) \
-    _lv_draw_buf_convert_premultiply_indexed_helium(buf)
+#define LV_DRAW_CONVERT_PREMULTIPLY_INDEXED(palette, size) \
+    _lv_draw_buf_convert_premultiply_indexed_helium(palette, size)
 #endif
 
 #ifndef LV_DRAW_CONVERT_PREMULTIPLY_ARGB8888
-#define LV_DRAW_CONVERT_PREMULTIPLY_ARGB8888(buf) \
-    _lv_draw_buf_convert_premultiply_argb8888_helium(buf)
+#define LV_DRAW_CONVERT_PREMULTIPLY_ARGB8888(data, w, h, stride) \
+    _lv_draw_buf_convert_premultiply_argb8888_helium(data, w, h, stride)
 #endif
 
 /**********************
@@ -37,16 +37,23 @@ extern "C" {
  **********************/
 
 /**
- * Convert indexed draw_buf to premultiplied format with helium specific optimizations
- * @param buf     pointer to a draw buf
+ * Premultiply a palette with helium specific optimizations
+ * @param palette   the ARGB8888 palette
+ * @param size      number of colors in the palette
+ * @return          LV_RESULT_OK
  */
-lv_result_t _lv_draw_buf_convert_premultiply_indexed_helium(lv_draw_buf_t * buf);
+lv_result_t _lv_draw_buf_convert_premultiply_indexed_helium(lv_color32_t * palette, uint32_t size);
 
 /**
- * Convert argb8888 draw_buf to premultiplied format with helium specific optimizations
- * @param buf     pointer to a draw buf
+ * Premultiply ARGB8888 pixels with helium specific optimizations
+ * @param data      the first pixel
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param stride    bytes from one row to the next
+ * @return          LV_RESULT_OK
  */
-lv_result_t _lv_draw_buf_convert_premultiply_argb8888_helium(lv_draw_buf_t * buf);
+lv_result_t _lv_draw_buf_convert_premultiply_argb8888_helium(uint8_t * data, uint32_t w, uint32_t h,
+                                                             uint32_t stride);
 
 #endif /*LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_HELIUM*/
 #ifdef __cplusplus
