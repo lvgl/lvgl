@@ -54,6 +54,19 @@ void lv_draw_buf_init_handlers(void);
  */
 void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
 
+/**
+ * Clean the data cache over an area of a draw buffer (see `lv_dcache_clean()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ */
+void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
+
+/**
+ * Invalidate the data cache over an area of a draw buffer (see `lv_dcache_invalidate()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ */
+void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area);
 
 /**********************
  *      MACROS

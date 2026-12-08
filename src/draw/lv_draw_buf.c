@@ -21,6 +21,7 @@
 /**********************
  *      TYPEDEFS
  **********************/
+typedef void (*dcache_op_t)(uint8_t * addr, size_t size);
 
 /**********************
  *  STATIC PROTOTYPES
@@ -36,6 +37,13 @@ static void draw_buf_free(const lv_draw_buf_handlers_t * handler, void * buf);
 static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format);
 static uint32_t _calculate_draw_buf_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area);
+static void dcache_clean_op(uint8_t * addr, size_t size);
+static void dcache_invalidate_op(uint8_t * addr, size_t size);
+
+/* Call `op` for every row of `draw_buf`'s `area` */
+static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * area, dcache_op_t op);
+static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w, const lv_area_t * area,
+                        dcache_op_t op);
 
 /**********************
  *  STATIC VARIABLES
@@ -586,9 +594,72 @@ void lv_draw_buf_clear_flag(lv_draw_buf_t * draw_buf, lv_image_flags_t flag)
     draw_buf->header.flags &= ~flag;
 }
 
+void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
+{
+    LV_CHECK_ARG(draw_buf != NULL, return);
+    dcache_buf_ranges(draw_buf, area, dcache_clean_op);
+}
+
+void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area)
+{
+    LV_CHECK_ARG(draw_buf != NULL, return);
+    dcache_buf_ranges(draw_buf, area, dcache_invalidate_op);
+}
+
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+static void dcache_clean_op(uint8_t * addr, size_t size)
+{
+    lv_dcache_clean(addr, size);
+}
+
+static void dcache_invalidate_op(uint8_t * addr, size_t size)
+{
+    lv_dcache_invalidate(addr, size);
+}
+
+static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * area, dcache_op_t op)
+{
+    const lv_image_header_t * header = &draw_buf->header;
+    lv_area_t full;
+    draw_buf_get_full_area(draw_buf, &full);
+    lv_area_t clipped = full;
+    if(area && !lv_area_intersect(&clipped, area, &full)) return;
+    if(draw_buf->data == NULL) return;
+
+    lv_color_format_t cf = header->cf;
+    uint8_t * pixels = draw_buf->data;
+    if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
+        uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+        if(clipped.y1 == 0) op(pixels, palette_size);
+        pixels += palette_size;
+    }
+
+    dcache_rows(pixels, header->stride, lv_color_format_get_bpp(cf), header->w, &clipped, op);
+
+    if(cf == LV_COLOR_FORMAT_RGB565A8) {
+        /*The alpha plane follows the pixel rows: one byte per pixel, half the stride*/
+        dcache_rows(pixels + header->stride * header->h, header->stride / 2, 8, header->w, &clipped, op);
+    }
+}
+
+static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w, const lv_area_t * area,
+                        dcache_op_t op)
+{
+    int32_t h = lv_area_get_height(area);
+    if(area->x1 == 0 && area->x2 == w - 1) {
+        op(base + area->y1 * stride, (size_t)h * stride);
+        return;
+    }
+
+    uint32_t start = (uint32_t)area->x1 * bpp / 8;
+    uint32_t end = ((uint32_t)(area->x2 + 1) * bpp + 7) / 8;
+    for(int32_t y = area->y1; y <= area->y2; y++) {
+        op(base + y * stride + start, end - start);
+    }
+}
 
 static void * buf_malloc(size_t size_bytes, lv_color_format_t color_format)
 {

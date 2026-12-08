@@ -1,0 +1,176 @@
+#if LV_BUILD_TEST
+#include "../lvgl.h"
+#include "../../lvgl_private.h"
+
+#include "unity/unity.h"
+#include "lv_test_dcache.h"
+
+static lv_draw_buf_t * g_buf;
+
+void setUp(void)
+{
+#if LV_DCACHE_PROVIDER != LV_DCACHE_CUSTOM
+    TEST_IGNORE_MESSAGE("the cache operations are recorded by the LV_DCACHE_CUSTOM test provider");
+#endif
+    lv_test_dcache_reset();
+}
+
+void tearDown(void)
+{
+    lv_draw_buf_destroy(g_buf);
+    g_buf = NULL;
+}
+
+static lv_draw_buf_t * create(uint32_t w, uint32_t h, lv_color_format_t cf)
+{
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), w, h, cf);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    return g_buf;
+}
+
+static void assert_call(uint32_t index, lv_test_dcache_op_t op, const void * addr, size_t size)
+{
+    const lv_test_dcache_call_t * call = lv_test_dcache_get_call(index);
+    TEST_ASSERT_NOT_NULL(call);
+    TEST_ASSERT_EQUAL(op, call->op);
+    TEST_ASSERT_EQUAL_PTR(addr, call->addr);
+    TEST_ASSERT_EQUAL_UINT32(size, call->size);
+}
+
+void test_dcache_line_size_comes_from_the_provider(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(LV_TEST_DCACHE_LINE_SIZE, lv_dcache_get_line_size());
+}
+
+void test_draw_buf_dcache_clean_of_the_whole_buffer_is_one_range(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    uint32_t stride = buf->header.stride;
+
+    lv_draw_buf_dcache_clean(buf, NULL);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data, stride * 8);
+}
+
+void test_draw_buf_dcache_clean_of_full_width_rows_is_one_range(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    uint32_t stride = buf->header.stride;
+    lv_area_t rows = {0, 2, 9, 5};
+
+    lv_draw_buf_dcache_clean(buf, &rows);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data + 2 * stride, 4 * stride);
+}
+
+void test_draw_buf_dcache_clean_of_a_partial_area_is_one_range_per_row(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    uint32_t stride = buf->header.stride;
+    lv_area_t area = {3, 2, 6, 4};
+
+    lv_draw_buf_dcache_clean(buf, &area);
+
+    TEST_ASSERT_EQUAL_UINT32(3, lv_test_dcache_get_call_count());
+    for(uint32_t i = 0; i < 3; i++) {
+        assert_call(i, LV_TEST_DCACHE_CLEAN, buf->data + (2 + i) * stride + 3 * 4, 4 * 4);
+    }
+}
+
+void test_draw_buf_dcache_ranges_hold_whole_bytes_of_sub_byte_formats(void)
+{
+    lv_draw_buf_t * buf = create(32, 4, LV_COLOR_FORMAT_A1);
+    uint32_t stride = buf->header.stride;
+    /*Pixels 3..10 are in bytes 0..1*/
+    lv_area_t area = {3, 1, 10, 1};
+
+    lv_draw_buf_dcache_clean(buf, &area);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data + stride, 2);
+}
+
+void test_draw_buf_dcache_covers_the_palette_when_the_area_starts_at_row_0(void)
+{
+    lv_draw_buf_t * buf = create(16, 4, LV_COLOR_FORMAT_I1);
+    uint32_t stride = buf->header.stride;
+    uint32_t palette_size = 2 * sizeof(lv_color32_t);
+    lv_area_t row_0 = {0, 0, 15, 0};
+
+    lv_draw_buf_dcache_clean(buf, &row_0);
+
+    TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data, palette_size);
+    assert_call(1, LV_TEST_DCACHE_CLEAN, buf->data + palette_size, stride);
+}
+
+void test_draw_buf_dcache_skips_the_palette_below_row_0(void)
+{
+    lv_draw_buf_t * buf = create(16, 4, LV_COLOR_FORMAT_I1);
+    uint32_t stride = buf->header.stride;
+    uint32_t palette_size = 2 * sizeof(lv_color32_t);
+    lv_area_t row_1 = {0, 1, 15, 1};
+
+    lv_draw_buf_dcache_clean(buf, &row_1);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data + palette_size + stride, stride);
+}
+
+void test_draw_buf_dcache_covers_the_alpha_of_rgb565a8(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_RGB565A8);
+    uint32_t stride = buf->header.stride;
+    uint8_t * alpha = buf->data + stride * 8;
+    lv_area_t area = {2, 3, 5, 4};
+
+    lv_draw_buf_dcache_clean(buf, &area);
+
+    TEST_ASSERT_EQUAL_UINT32(4, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data + 3 * stride + 2 * 2, 4 * 2);
+    assert_call(1, LV_TEST_DCACHE_CLEAN, buf->data + 4 * stride + 2 * 2, 4 * 2);
+    assert_call(2, LV_TEST_DCACHE_CLEAN, alpha + 3 * (stride / 2) + 2, 4);
+    assert_call(3, LV_TEST_DCACHE_CLEAN, alpha + 4 * (stride / 2) + 2, 4);
+}
+
+void test_draw_buf_dcache_invalidate_invalidates_the_same_ranges(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    uint32_t stride = buf->header.stride;
+    lv_area_t area = {3, 2, 6, 3};
+
+    lv_draw_buf_dcache_invalidate(buf, &area);
+
+    TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_INVALIDATE, buf->data + 2 * stride + 3 * 4, 4 * 4);
+    assert_call(1, LV_TEST_DCACHE_INVALIDATE, buf->data + 3 * stride + 3 * 4, 4 * 4);
+}
+
+void test_draw_buf_dcache_clips_the_area_to_the_buffer(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    uint32_t stride = buf->header.stride;
+    lv_area_t partly_out = {-5, 6, 20, 12};
+
+    lv_draw_buf_dcache_clean(buf, &partly_out);
+
+    /*Rows 6 and 7, full width*/
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, buf->data + 6 * stride, 2 * stride);
+}
+
+void test_draw_buf_dcache_of_an_area_outside_the_buffer_does_nothing(void)
+{
+    lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_ARGB8888);
+    lv_area_t outside = {20, 20, 30, 30};
+
+    lv_draw_buf_dcache_clean(buf, &outside);
+    lv_draw_buf_dcache_invalidate(buf, &outside);
+
+    TEST_ASSERT_EQUAL_UINT32(0, lv_test_dcache_get_call_count());
+}
+
+
+#endif /*LV_BUILD_TEST*/
