@@ -72,6 +72,16 @@ lv_display_set_buffers(display1, buf1, buf2, buf_size_in_bytes, render_mode)
       the [Flush Callback](/main-modules/display/setup) callback only has to update the address of the frame buffer to
       the `px_map` parameter.
 
+<Callout type="info">
+The memory is owned by the user and never freed by LVGL.
+</Callout>
+
+<Callout type="tip">
+A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address, and
+the bytes skipped don't count toward `buf_size_in_bytes`. Size static buffers with
+<ApiLink name="LV_DRAW_BUF_SIZE" />, which leaves room for the alignment.
+</Callout>
+
 ### Simple Example
 
 ```c

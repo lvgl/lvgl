@@ -497,45 +497,65 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t coun
     return LV_RESULT_OK;
 }
 
-void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                            lv_display_render_mode_t render_mode)
+lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                   lv_display_render_mode_t render_mode)
 {
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG(buf1 != NULL, return);
-    lv_display_set_buffers_with_stride(disp, buf1, buf2, buf_size, LV_STRIDE_AUTO, render_mode);
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf1 != NULL, return LV_RESULT_INVALID);
+    return lv_display_set_buffers_with_stride(disp, buf1, buf2, buf_size, LV_STRIDE_AUTO, render_mode);
 }
 
-void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                                        uint32_t stride, lv_display_render_mode_t render_mode)
+lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                               uint32_t stride, lv_display_render_mode_t render_mode)
 {
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG(buf1 != NULL, return);
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf1 != NULL, return LV_RESULT_INVALID);
 
     lv_color_format_t cf = lv_display_get_color_format(disp);
     uint32_t w = lv_display_get_original_horizontal_resolution(disp);
-    LV_CHECK_ARG_MSG(w != 0 && lv_display_get_original_vertical_resolution(disp) != 0, return,
+    LV_CHECK_ARG_MSG(w != 0 && lv_display_get_original_vertical_resolution(disp) != 0,
+                     return LV_RESULT_INVALID,
                      "display resolution is 0");
 
-    /* buf1 or buf2 is not aligned according to LV_DRAW_BUF_ALIGN */
-    LV_CHECK_ARG_FORMAT_MSG(buf1 == lv_draw_buf_align(buf1, cf), return, "buf1 is not properly aligned: %p", buf1);
-    LV_CHECK_ARG_FORMAT_MSG(buf2 == NULL ||
-                            buf2 == lv_draw_buf_align(buf2, cf), return, "buf2 is not properly aligned: %p", buf2);
-
-    bool is_auto_stride = stride == LV_STRIDE_AUTO;
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const bool is_auto_stride = stride == LV_STRIDE_AUTO;
     if(is_auto_stride) {
-        stride = lv_draw_buf_width_to_stride(w, cf);
+        stride = lv_draw_buf_get_import_stride(ifc, w, cf);
     }
 
-    uint32_t h = get_buf_rows(disp, stride, buf_size, render_mode);
-    LV_CHECK_ARG_MSG(h != 0, return, "invalid buffer size");
+    lv_uintptr_t align = lv_draw_buf_get_import_align(ifc);
 
-    lv_draw_buf_init(&disp->_static_buf1, w, h, cf, stride, buf1, buf_size);
+    /*Bytes the import will skip to reach an aligned start*/
+    const uint32_t skip1 = LV_ROUND_UP((lv_uintptr_t)buf1, align) - (lv_uintptr_t)buf1;
+    uint32_t usable = buf_size > skip1 ? buf_size - skip1 : 0;
+
     if(buf2) {
-        lv_draw_buf_init(&disp->_static_buf2, w, h, cf, stride, buf2, buf_size);
+        const uint32_t skip2 = LV_ROUND_UP((lv_uintptr_t)buf2, align) - (lv_uintptr_t)buf2;
+        const uint32_t usable2 = buf_size > skip2 ? buf_size - skip2 : 0;
+        usable = LV_MIN(usable, usable2);
     }
-    lv_display_set_draw_buffers(disp, &disp->_static_buf1, buf2 ? &disp->_static_buf2 : NULL, NULL);
+
+    const uint32_t rows = get_buf_rows(disp, stride, usable, render_mode);
+    LV_CHECK_ARG_MSG(rows != 0, return LV_RESULT_INVALID, "invalid buffer size");
+
+    lv_draw_buf_t * draw_buf1 = lv_draw_buf_import(ifc, buf1, buf_size, w, rows, cf, stride, 0);
+    lv_draw_buf_t * draw_buf2 = NULL;
+    if(buf2) {
+        draw_buf2 = lv_draw_buf_import(ifc, buf2, buf_size, w, rows, cf, stride, 0);
+    }
+    if(draw_buf1 == NULL || (buf2 && draw_buf2 == NULL)) {
+        LV_LOG_WARN("the display buffers can't be imported");
+        lv_draw_buf_destroy(draw_buf1);
+        lv_draw_buf_destroy(draw_buf2);
+        return LV_RESULT_INVALID;
+    }
+    lv_display_set_draw_buffers(disp, draw_buf1, draw_buf2, NULL);
     lv_display_set_render_mode(disp, render_mode);
+
+    disp->buf_1_owned = 1;
+    disp->buf_2_owned = draw_buf2 != NULL;
     disp->stride_is_auto = is_auto_stride;
+    return LV_RESULT_OK;
 }
 
 void lv_display_set_render_mode(lv_display_t * disp, lv_display_render_mode_t render_mode)

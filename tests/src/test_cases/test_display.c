@@ -11,6 +11,13 @@
 static lv_display_t * g_disp;
 static lv_draw_buf_t * g_user_buf[2];
 
+/*The first address at or after `p` that the default interface imports from*/
+static uint8_t * aligned_start(void * p)
+{
+    lv_uintptr_t align = lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface());
+    return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
+}
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -54,8 +61,7 @@ void test_get_drawbuf_size_double_buffered(void)
     lv_display_t * disp = lv_display_create(10, 20);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB888);
 
-    lv_display_set_buffers(disp, lv_draw_buf_align(buf0, LV_COLOR_FORMAT_RGB888), lv_draw_buf_align(buf1,
-                                                                                                    LV_COLOR_FORMAT_RGB888), 200, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(disp, aligned_start(buf0), aligned_start(buf1), 200, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     TEST_ASSERT_EQUAL(200, lv_display_get_draw_buf_size(disp));
     lv_display_delete(disp);
@@ -68,7 +74,7 @@ void test_get_drawbuf_size_single_buffered(void)
     lv_display_t * disp = lv_display_create(10, 20);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB888);
 
-    lv_display_set_buffers(disp, lv_draw_buf_align(buf0, LV_COLOR_FORMAT_RGB888), NULL, 200,
+    lv_display_set_buffers(disp, aligned_start(buf0), NULL, 200,
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     TEST_ASSERT_EQUAL(200,  lv_display_get_draw_buf_size(disp));
@@ -84,7 +90,7 @@ static void exec_invalidated_drawbuf_size_test(const struct display_area_test_se
     lv_display_t * disp = lv_display_create(test_set->width, test_set->height);
     lv_display_set_color_format(disp, test_set->color_format);
 
-    lv_display_set_buffers(disp, lv_draw_buf_align(buf0, test_set->color_format), NULL, buffer_size,
+    lv_display_set_buffers(disp, aligned_start(buf0), NULL, buffer_size,
                            test_set->render_mode);
     uint32_t invalidated_size = lv_display_get_invalidated_draw_buf_size(disp, test_set->invalidated_width,
                                                                          test_set->invalidated_height);
@@ -807,9 +813,170 @@ void test_display_set_buffers_frees_the_created_ones(void)
     lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(g_disp, dummy_flush_cb);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
-    lv_display_set_buffers(g_disp, lv_draw_buf_align(user_buf, LV_COLOR_FORMAT_RGB565), NULL,
+    lv_display_set_buffers(g_disp, aligned_start(user_buf), NULL,
                            sizeof(user_buf) - LV_DRAW_BUF_ALIGN, LV_DISPLAY_RENDER_MODE_PARTIAL);
     TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
+
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+
+void test_display_set_buffers_imports_the_memory(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf2[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    uint8_t * buf1 = aligned_start(user_buf1);
+    uint8_t * buf2 = aligned_start(user_buf2);
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, 80, LV_COLOR_FORMAT_RGB565);
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers(g_disp, buf1, buf2, stride * 10,
+                                                           LV_DISPLAY_RENDER_MODE_PARTIAL));
+
+    lv_draw_buf_t * bufs[2] = {g_disp->buf_1, g_disp->buf_2};
+    uint8_t * mems[2] = {buf1, buf2};
+    for(uint32_t i = 0; i < 2; i++) {
+        TEST_ASSERT_NOT_NULL(bufs[i]);
+        TEST_ASSERT_EQUAL_PTR(ifc, bufs[i]->ifc);
+        TEST_ASSERT_EQUAL_PTR(mems[i], bufs[i]->data);
+        const lv_image_header_t * header = lv_draw_buf_get_header(bufs[i]);
+        TEST_ASSERT_EQUAL_UINT32(80, header->w);
+        TEST_ASSERT_EQUAL_UINT32(10, header->h);
+        TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, header->cf);
+        TEST_ASSERT_EQUAL_UINT32(stride, header->stride);
+    }
+
+    /*The imported buffers are usable for rendering*/
+    lv_obj_invalidate(lv_display_get_screen_active(g_disp));
+    lv_display_refr_timer(lv_display_get_refr_timer(g_disp));
+}
+
+void test_display_set_buffers_imports_are_freed_on_delete(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf2[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    lv_display_set_buffers(g_disp, aligned_start(user_buf1),
+                           aligned_start(user_buf2),
+                           sizeof(user_buf1) - LV_DRAW_BUF_ALIGN, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    TEST_ASSERT_TRUE(lv_display_is_double_buffered(g_disp));
+
+    /*Frees the imported buffers, but not the static memory (ASan reports a bad free)*/
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_display_set_buffers_again_frees_the_previous_imports(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf2[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    uint8_t * buf1 = aligned_start(user_buf1);
+    uint8_t * buf2 = aligned_start(user_buf2);
+    const uint32_t buf_size = sizeof(user_buf1) - LV_DRAW_BUF_ALIGN;
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    lv_display_set_buffers(g_disp, buf1, buf2, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(g_disp, buf2, NULL, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
+    TEST_ASSERT_EQUAL_PTR(buf2, g_disp->buf_1->data);
+
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_display_set_draw_buffers_frees_the_imports_but_not_its_own(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    lv_display_set_buffers(g_disp, aligned_start(user_buf1), NULL,
+                           sizeof(user_buf1) - LV_DRAW_BUF_ALIGN, LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+    g_user_buf[0] = lv_draw_buf_create(80, 60, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_user_buf[0]);
+    lv_display_set_draw_buffers(g_disp, g_user_buf[0], NULL, NULL);
+    TEST_ASSERT_EQUAL_PTR(g_user_buf[0], g_disp->buf_1);
+
+    /*The display doesn't free buffers it was given*/
+    lv_display_delete(g_disp);
+    g_disp = NULL;
+    TEST_ASSERT_EQUAL_UINT32(80, g_user_buf[0]->header.w);
+
+    lv_draw_buf_destroy(g_user_buf[0]);
+    g_user_buf[0] = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+
+void test_display_set_buffers_aligns_an_unaligned_start(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565) +
+                                                    LV_DRAW_BUF_ALIGN];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, 80, LV_COLOR_FORMAT_RGB565);
+    const lv_uintptr_t align = lv_draw_buf_get_import_align(ifc);
+    if(align <= 1) TEST_IGNORE_MESSAGE("every address is aligned");
+
+    /*One byte past an aligned address, with exactly 10 rows left after the next aligned one*/
+    uint8_t * start = aligned_start(user_buf1) + 1;
+    uint8_t * aligned = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)start, align);
+    const uint32_t buf_size = (uint32_t)(aligned - start) + stride * 10;
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers(g_disp, start, NULL, buf_size,
+                                                           LV_DISPLAY_RENDER_MODE_PARTIAL));
+
+    /*The rows are what fits after the start is aligned*/
+    TEST_ASSERT_NOT_NULL(g_disp->buf_1);
+    TEST_ASSERT_EQUAL_PTR(aligned, g_disp->buf_1->data);
+    TEST_ASSERT_EQUAL_UINT32(10, lv_draw_buf_get_header(g_disp->buf_1)->h);
+
+    lv_obj_invalidate(lv_display_get_screen_active(g_disp));
+    lv_display_refr_timer(lv_display_get_refr_timer(g_disp));
+}
+
+void test_display_set_buffers_keeps_the_previous_buffers_when_the_import_fails(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf1[LV_DRAW_BUF_SIZE(100, 10, LV_COLOR_FORMAT_RGB565)];
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf2[LV_DRAW_BUF_SIZE(100, 10, LV_COLOR_FORMAT_RGB565)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+    lv_draw_buf_t * buf_1 = g_disp->buf_1;
+    lv_draw_buf_t * buf_2 = g_disp->buf_2;
+
+    /*Large enough, but one byte past a stride the interface uses: the import refuses it*/
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, 80, LV_COLOR_FORMAT_RGB565) + 1;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_buffers_with_stride(g_disp, aligned_start(user_buf1),
+                                                                            aligned_start(user_buf2), stride * 10,
+                                                                            stride, LV_DISPLAY_RENDER_MODE_PARTIAL));
+
+    TEST_ASSERT_EQUAL_PTR(buf_1, g_disp->buf_1);
+    TEST_ASSERT_EQUAL_PTR(buf_2, g_disp->buf_2);
+    TEST_ASSERT_EQUAL(LV_DISPLAY_RENDER_MODE_DIRECT, lv_display_get_render_mode(g_disp));
 
     lv_display_delete(g_disp);
     g_disp = NULL;

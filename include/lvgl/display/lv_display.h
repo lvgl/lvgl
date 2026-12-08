@@ -253,29 +253,34 @@ int32_t lv_display_get_dpi(const lv_display_t * disp);
  * Set the buffers for a display, similarly to `lv_display_set_draw_buffers`, but accept the raw buffer pointers.
  * For DIRECT/FULL rending modes, the buffer size must be at least
  * `hor_res * ver_res * lv_color_format_get_size(lv_display_get_color_format(disp))`
+ * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
+ * the bytes skipped don't count. The memory stays the caller's: the display never frees it.
+ * If a buffer can't be used, the display keeps its previous buffers.
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer @nullable
  * @param buf_size          buffer size in byte
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                            lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                   lv_display_render_mode_t render_mode);
 
 /**
  * Set the frame buffers for a display, similarly to `lv_display_set_buffers`, but allow
  * for a custom stride as required by a display controller.
  * This allows the frame buffers to have a stride alignment different from the rest of
- * the buffers.
+ * the buffers. The stride must hold a row and be a multiple of `LV_DRAW_BUF_STRIDE_ALIGN`.
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer (can be `NULL`)
  * @param buf_size          buffer size in byte
  * @param stride            buffer stride in bytes
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                                        uint32_t stride, lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                               uint32_t stride, lv_display_render_mode_t render_mode);
 
 /**
  * Set the buffers for a display, accept a draw buffer pointer.
