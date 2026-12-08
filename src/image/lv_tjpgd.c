@@ -13,7 +13,6 @@
 
 #include "lv_image_decoder_private.h"
 #include "../libs/tjpgd/tjpgd.h"
-#include "../draw/lv_draw_buf_private.h"
 #include "../fs/lv_fs_private.h"
 #include <string.h>
 
@@ -240,13 +239,8 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
         jd->dcv[2] = jd->dcv[1] = jd->dcv[0] = 0;   /* Initialize DC values */
         jd->rst = 0;
         jd->rsc = 0;
-        if(decoded == NULL) {
-            decoded = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
-            decoded->handlers = lv_draw_buf_get_image_handlers();
-            decoded->ifc = &lv_draw_buf_handlers_interface;
-            dsc->decoded = decoded;
-        }
-        else {
+        /*A buffer from an earlier pass: start the decoding again from the beginning*/
+        if(decoded != NULL) {
             lv_fs_seek(jd->device, 0, LV_FS_SEEK_SET);
             JRESULT rc = jd_prepare(jd, input_func, jd->pool_original, (size_t)TJPGD_WORKBUFF_SIZE, jd->device);
             if(rc) {
@@ -254,8 +248,6 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
                 return LV_RESULT_INVALID;
             }
         }
-        decoded->data = jd->workbuf;
-        decoded->header = dsc->header;
     }
 
     decoded_area->x1 += mx;
@@ -270,11 +262,6 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
 
     if(decoded_area->x2 >= jd->width) decoded_area->x2 = jd->width - 1;
     if(decoded_area->y2 >= jd->height) decoded_area->y2 = jd->height - 1;
-
-    decoded->header.w = lv_area_get_width(decoded_area);
-    decoded->header.h = lv_area_get_height(decoded_area);
-    decoded->header.stride = decoded->header.w * 3;
-    decoded->data_size = decoded->header.stride * decoded->header.h;
 
     /* Process restart interval if enabled */
     JRESULT rc;
@@ -301,6 +288,17 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
         return LV_RESULT_INVALID;
     }
 
+    lv_draw_buf_destroy(decoded);
+    const uint32_t w = lv_area_get_width(decoded_area);
+    const uint32_t h = lv_area_get_height(decoded_area);
+    const uint32_t stride = w * 3;
+    decoded = lv_draw_buf_import(lv_draw_buf_get_default_interface(), jd->workbuf, stride * h, w, h,
+                                 LV_COLOR_FORMAT_RGB888, stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    dsc->decoded = decoded;
+    if(decoded == NULL) {
+        return LV_RESULT_INVALID;
+    }
+
     return LV_RESULT_OK;
 }
 
@@ -317,7 +315,7 @@ static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t *
     lv_free(jd->device);
     lv_free(jd->pool_original);
     lv_free(jd);
-    lv_free((void *)dsc->decoded);
+    lv_draw_buf_destroy((lv_draw_buf_t *)dsc->decoded);
 }
 
 static int is_jpg(const uint8_t * raw_data, size_t len)
