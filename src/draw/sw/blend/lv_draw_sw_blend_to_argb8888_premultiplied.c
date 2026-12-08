@@ -48,6 +48,22 @@ static void /* LV_ATTRIBUTE_FAST_MEM */ rgb888_image_blend(lv_draw_sw_blend_imag
 
 static void /* LV_ATTRIBUTE_FAST_MEM */ argb8888_premultiplied_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
 
+#if LV_DRAW_SW_SUPPORT_RGB565 || LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+    static void /* LV_ATTRIBUTE_FAST_MEM */ rgb565_image_blend(lv_draw_sw_blend_image_dsc_t * dsc, bool swapped);
+#endif
+
+#if LV_DRAW_SW_SUPPORT_L8 || LV_DRAW_SW_SUPPORT_AL88 || LV_DRAW_SW_SUPPORT_I1
+    static void /* LV_ATTRIBUTE_FAST_MEM */ gray_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
+#endif
+
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ premultiply(lv_color32_t c);
+
+static inline lv_color32_t /* LV_ATTRIBUTE_FAST_MEM */ store_px(lv_color32_t c);
+
+#if LV_DRAW_SW_SUPPORT_L8 || LV_DRAW_SW_SUPPORT_AL88 || LV_DRAW_SW_SUPPORT_I1
+    static inline void /* LV_ATTRIBUTE_FAST_MEM */ lv_color_8_32_mix_premul(uint8_t lumi, lv_color32_t * dest, uint8_t mix);
+#endif
+
 static inline void /* LV_ATTRIBUTE_FAST_MEM */ blend_non_normal_pixel_premultiplied(
     lv_color32_t * dest, lv_color32_t src, lv_blend_mode_t mode, lv_color_mix_alpha_cache_t * cache);
 
@@ -255,6 +271,36 @@ void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_blend_image_to_argb8888_premultiplied(lv_d
         case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
             argb8888_premultiplied_image_blend(dsc);
             break;
+
+#if LV_DRAW_SW_SUPPORT_RGB565
+        case LV_COLOR_FORMAT_RGB565:
+            rgb565_image_blend(dsc, false);
+            break;
+#endif
+
+#if LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+        case LV_COLOR_FORMAT_RGB565_SWAPPED:
+            rgb565_image_blend(dsc, true);
+            break;
+#endif
+
+#if LV_DRAW_SW_SUPPORT_L8
+        case LV_COLOR_FORMAT_L8:
+            gray_image_blend(dsc);
+            break;
+#endif
+
+#if LV_DRAW_SW_SUPPORT_AL88
+        case LV_COLOR_FORMAT_AL88:
+            gray_image_blend(dsc);
+            break;
+#endif
+
+#if LV_DRAW_SW_SUPPORT_I1
+        case LV_COLOR_FORMAT_I1:
+            gray_image_blend(dsc);
+            break;
+#endif
 
         default:
             LV_LOG_WARN("Not supported source color format");
@@ -718,6 +764,207 @@ static void LV_ATTRIBUTE_FAST_MEM argb8888_premultiplied_image_blend(lv_draw_sw_
             src_buf_c32 = drawbuf_next_row(src_buf_c32, src_stride);
         }
     }
+}
+
+#if LV_DRAW_SW_SUPPORT_RGB565 || LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+
+/**
+ * Blend an RGB565 or RGB565_SWAPPED image. RGB565A8 images come here too, as RGB565 with their
+ * alpha plane as the mask. Each pixel is converted to a straight color whose alpha is its
+ * coverage, then premultiplied and mixed.
+ */
+static void LV_ATTRIBUTE_FAST_MEM rgb565_image_blend(lv_draw_sw_blend_image_dsc_t * dsc, bool swapped)
+{
+    int32_t w = dsc->dest_w;
+    int32_t h = dsc->dest_h;
+    lv_opa_t opa = dsc->opa;
+    lv_color32_t * dest_buf_c32 = dsc->dest_buf;
+    int32_t dest_stride = dsc->dest_stride;
+    const uint16_t * src_buf_u16 = dsc->src_buf;
+    int32_t src_stride = dsc->src_stride;
+    const lv_opa_t * mask_buf = dsc->mask_buf;
+    int32_t mask_stride = dsc->mask_stride;
+
+    lv_color_mix_alpha_cache_t cache;
+    lv_color_mix_with_alpha_cache_init(&cache);
+
+    int32_t x, y;
+
+    for(y = 0; y < h; y++) {
+        for(x = 0; x < w; x++) {
+            /*Convert the pixel to a straight color, rounded*/
+            uint16_t raw = swapped ? lv_color_swap_16(src_buf_u16[x]) : src_buf_u16[x];
+            lv_color32_t c;
+            c.red = (((raw >> 11) & 0x1F) * 2106) >> 8;
+            c.green = (((raw >> 5) & 0x3F) * 1037) >> 8;
+            c.blue = ((raw & 0x1F) * 2106) >> 8;
+
+            if(dsc->blend_mode != LV_BLEND_MODE_NORMAL) {
+                c.alpha = mask_buf ? LV_OPA_MIX2(mask_buf[x], opa) : opa;
+                blend_non_normal_pixel_premultiplied(&dest_buf_c32[x], premultiply(c), dsc->blend_mode, &cache);
+            }
+            else if(mask_buf == NULL) {
+                c.alpha = opa;
+                if(opa >= LV_OPA_MAX) dest_buf_c32[x] = store_px(c);
+                else dest_buf_c32[x] = lv_color_32_32_mix_premul(premultiply(c), dest_buf_c32[x], &cache);
+            }
+            else if(opa >= LV_OPA_MAX) {
+                /*The alpha plane of an RGB565A8 image: a transparent pixel is skipped and an
+                 *opaque one is stored as it is*/
+                c.alpha = mask_buf[x];
+                if(c.alpha <= LV_OPA_MIN) continue;
+                if(c.alpha >= LV_OPA_MAX || dest_buf_c32[x].alpha <= LV_OPA_MIN) dest_buf_c32[x] = store_px(c);
+                else dest_buf_c32[x] = lv_color_32_32_mix_premul(premultiply(c), dest_buf_c32[x], &cache);
+            }
+            else {
+                c.alpha = opa >= LV_OPA_MAX ? mask_buf[x] : LV_OPA_MIX2(mask_buf[x], opa);
+                dest_buf_c32[x] = lv_color_32_32_mix_premul(premultiply(c), dest_buf_c32[x], &cache);
+            }
+        }
+        if(mask_buf) mask_buf += mask_stride;
+        dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
+        src_buf_u16 = drawbuf_next_row(src_buf_u16, src_stride);
+    }
+}
+
+#endif
+
+#if LV_DRAW_SW_SUPPORT_L8 || LV_DRAW_SW_SUPPORT_AL88 || LV_DRAW_SW_SUPPORT_I1
+
+/**
+ * Blend an L8, AL88 or I1 image. I1 is drawn as black and white, with the white pixels opaque
+ * and the black ones transparent.
+ */
+static void LV_ATTRIBUTE_FAST_MEM gray_image_blend(lv_draw_sw_blend_image_dsc_t * dsc)
+{
+    int32_t w = dsc->dest_w;
+    int32_t h = dsc->dest_h;
+    lv_opa_t opa = dsc->opa;
+    lv_color_format_t cf = dsc->src_color_format;
+    lv_color32_t * dest_buf_c32 = dsc->dest_buf;
+    int32_t dest_stride = dsc->dest_stride;
+    const uint8_t * src_buf = dsc->src_buf;
+    int32_t src_stride = dsc->src_stride;
+    const lv_opa_t * mask_buf = dsc->mask_buf;
+    int32_t mask_stride = dsc->mask_stride;
+
+    lv_color_mix_alpha_cache_t cache;
+    lv_color_mix_with_alpha_cache_init(&cache);
+
+    int32_t x, y;
+
+    for(y = 0; y < h; y++) {
+        for(x = 0; x < w; x++) {
+            uint8_t lumi;
+            lv_opa_t src_alpha;
+            if(cf == LV_COLOR_FORMAT_AL88) {
+                lumi = src_buf[x * 2];
+                src_alpha = src_buf[x * 2 + 1];
+            }
+            else if(cf == LV_COLOR_FORMAT_I1) {
+                lumi = ((src_buf[x / 8] >> (7 - (x % 8))) & 1) * 255;
+                src_alpha = 0xff;
+            }
+            else {
+                lumi = src_buf[x];
+                src_alpha = 0xff;
+            }
+
+            if(dsc->blend_mode != LV_BLEND_MODE_NORMAL) {
+                lv_color32_t c;
+                c.red = lumi;
+                c.green = lumi;
+                c.blue = lumi;
+                if(cf == LV_COLOR_FORMAT_AL88) {
+                    c.alpha = mask_buf ? LV_OPA_MIX3(src_alpha, mask_buf[x], opa) : LV_OPA_MIX2(src_alpha, opa);
+                }
+                else {
+                    c.alpha = mask_buf ? LV_OPA_MIX2(mask_buf[x], opa) : opa;
+                }
+                blend_non_normal_pixel_premultiplied(&dest_buf_c32[x], premultiply(c), dsc->blend_mode, &cache);
+            }
+            else if(mask_buf == NULL && opa >= LV_OPA_MAX && cf != LV_COLOR_FORMAT_AL88) {
+                /*Opaque: stored as it is. A black I1 pixel is stored as transparent.*/
+                dest_buf_c32[x].red = lumi;
+                dest_buf_c32[x].green = lumi;
+                dest_buf_c32[x].blue = lumi;
+                dest_buf_c32[x].alpha = cf == LV_COLOR_FORMAT_I1 ? lumi : 0xff;
+            }
+            else {
+                lv_opa_t mix;
+                if(cf == LV_COLOR_FORMAT_AL88) {
+                    if(mask_buf == NULL) mix = opa >= LV_OPA_MAX ? src_alpha : LV_OPA_MIX2(src_alpha, opa);
+                    else mix = opa >= LV_OPA_MAX ? LV_OPA_MIX2(src_alpha, mask_buf[x]) : LV_OPA_MIX3(src_alpha, mask_buf[x], opa);
+                }
+                else {
+                    if(mask_buf == NULL) mix = opa;
+                    else mix = opa >= LV_OPA_MAX ? mask_buf[x] : LV_OPA_MIX2(mask_buf[x], opa);
+                }
+                lv_color_8_32_mix_premul(lumi, &dest_buf_c32[x], mix);
+            }
+        }
+        if(mask_buf) mask_buf += mask_stride;
+        dest_buf_c32 = drawbuf_next_row(dest_buf_c32, dest_stride);
+        src_buf = drawbuf_next_row(src_buf, src_stride);
+    }
+}
+
+/**
+ * Mix a gray level with  opacity into a premultiplied pixel.
+ */
+static inline void LV_ATTRIBUTE_FAST_MEM lv_color_8_32_mix_premul(uint8_t lumi, lv_color32_t * dest, uint8_t mix)
+{
+    if(mix == 0) return;
+
+    lv_color32_t fg;
+    fg.red = lumi;
+    fg.green = lumi;
+    fg.blue = lumi;
+    fg.alpha = mix;
+    if(mix >= LV_OPA_MAX || dest->alpha <= LV_OPA_MIN) {
+        *dest = store_px(fg);
+    }
+    else if(mix > LV_OPA_MIN) {
+        fg = premultiply(fg);
+        if(dest->alpha >= LV_OPA_MAX) {
+            *dest = lv_color_mix32_premultiplied(fg, *dest);
+        }
+        else {
+            uint32_t inv_fg_alpha = 255 - fg.alpha;
+            dest->red   = fg.red   + ((dest->red   * inv_fg_alpha) >> 8);
+            dest->green = fg.green + ((dest->green * inv_fg_alpha) >> 8);
+            dest->blue  = fg.blue  + ((dest->blue  * inv_fg_alpha) >> 8);
+            dest->alpha = 255 - LV_OPA_MIX2(255 - fg.alpha, 255 - dest->alpha);
+        }
+    }
+}
+
+#endif
+
+/**
+ * Scale the channels of a straight color by its alpha, so that it can be mixed into a
+ * premultiplied pixel.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM premultiply(lv_color32_t c)
+{
+    c.red   = (c.red   * c.alpha) >> 8;
+    c.green = (c.green * c.alpha) >> 8;
+    c.blue  = (c.blue  * c.alpha) >> 8;
+    return c;
+}
+
+/**
+ * The pixel to store for a straight color that needs no mixing. An (almost) opaque color gets
+ * alpha 255, so that its channels, stored as they are, form a valid premultiplied pixel. Over a
+ * transparent destination the color is premultiplied.
+ */
+static inline lv_color32_t LV_ATTRIBUTE_FAST_MEM store_px(lv_color32_t c)
+{
+    if(c.alpha >= LV_OPA_MAX) {
+        c.alpha = 0xff;
+        return c;
+    }
+    return premultiply(c);
 }
 
 /**
