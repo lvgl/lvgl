@@ -152,6 +152,7 @@
 #include "misc/lv_math.h"
 #include "misc/lv_ll.h"
 #include "osal/lv_os.h"
+#include "dcache/lv_dcache.h"
 #include "stdlib/lv_mem.h"
 #include "stdlib/lv_sprintf.h"
 #include "stdlib/lv_string.h"

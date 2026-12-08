@@ -24,6 +24,7 @@
 #include "core/lv_refr_private.h"
 #include "core/lv_obj_style_internal.h"
 #include "core/lv_obj_style_internal_gen.h"
+#include "dcache/lv_dcache_private.h"
 #include "debugging/monkey/lv_monkey_private.h"
 #include "debugging/profiler/lv_profiler_builtin_private.h"
 #include "debugging/sysmon/lv_sysmon_private.h"

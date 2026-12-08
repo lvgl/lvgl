@@ -243,6 +243,27 @@ uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint3
  */
 void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t cf, int32_t w, int32_t h);
 
+/**
+ * Copy the rows of an area between two memories with a CPU address, of the same color format.
+ * Leaves the palette alone.
+ * @param dest          the byte holding the destination area's first pixel, e.g. a mapping's `data`
+ * @param dest_stride   bytes between the start of two rows of `dest`
+ * @param src           the byte holding the source area's first pixel
+ * @param src_stride    bytes between the start of two rows of `src`
+ * @param cf            color format of both
+ * @param w             width of the area in pixels
+ * @param h             height of the area in pixels
+ */
+void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
+                           lv_color_format_t cf, int32_t w, int32_t h);
+
+/**
+ * Clean the data cache over an area of a draw buffer (see `lv_dcache_clean()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ */
+void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
+
 /*
  * Shared memory model, for draw units whose hardware reads and writes the memory the CPU uses.
  * - Buffers are CPU buffers (`lv_draw_buf_cpu_t`): `lv_draw_buf_cpu_alloc()`, `lv_draw_buf_cpu_import()` and
@@ -258,18 +279,11 @@ void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t c
  */
 
 /**
- * Copy the rows of an area between two memories with a CPU address, of the same color format.
- * Leaves the palette alone.
- * @param dest          the byte holding the destination area's first pixel, e.g. a mapping's `data`
- * @param dest_stride   bytes between the start of two rows of `dest`
- * @param src           the byte holding the source area's first pixel
- * @param src_stride    bytes between the start of two rows of `src`
- * @param cf            color format of both
- * @param w             width of the area in pixels
- * @param h             height of the area in pixels
+ * Invalidate the data cache over an area of a draw buffer (see `lv_dcache_invalidate()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
  */
-void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
-                           lv_color_format_t cf, int32_t w, int32_t h);
+void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area);
 /**********************
  *      MACROS
  **********************/
