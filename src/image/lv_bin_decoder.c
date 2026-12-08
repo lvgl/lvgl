@@ -50,7 +50,7 @@ typedef struct {
     lv_image_compressed_t compressed;
     lv_draw_buf_t * decoded;            /*A draw buf to store decoded image*/
     lv_draw_buf_t * decompressed;       /*Decompressed data could be used directly, thus must also be draw buf*/
-    lv_draw_buf_t c_array;              /*An C-array image that need to be converted to a draw buf*/
+    lv_draw_buf_t * c_array;            /*A C-array image imported as a draw buf*/
     lv_draw_buf_t * decoded_partial;    /*A draw buf for decoded image via get_area_cb*/
 } decoder_data_t;
 
@@ -59,6 +59,7 @@ typedef struct {
  **********************/
 static decoder_data_t * get_decoder_data(lv_image_decoder_dsc_t * dsc);
 static void free_decoder_data(lv_image_decoder_dsc_t * dsc);
+static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image);
 static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 #if LV_BIN_DECODER_RAM_LOAD
@@ -310,25 +311,13 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                 res = LV_RESULT_OK;
             }
             else {
-                decoded = &decoder_data->c_array;
-                if(image->header.stride == 0) {
-                    /*If image doesn't have stride, treat it as lvgl v8 legacy image format*/
-                    lv_image_dsc_t tmp = *image;
-                    tmp.header.stride = (tmp.header.w * lv_color_format_get_bpp(cf) + 7) >> 3;
-                    res = lv_draw_buf_from_image(decoded, &tmp);
-                }
-                else
-                    res = lv_draw_buf_from_image(decoded, image);
+                decoded = import_c_array(image);
+                decoder_data->c_array = decoded;
+                res = decoded ? LV_RESULT_OK : LV_RESULT_INVALID;
             }
 
             if(res == LV_RESULT_OK) {
                 dsc->decoded = decoded;
-
-                if(decoded->header.stride == 0) {
-                    /*Use the auto calculated value from decoder_info callback*/
-                    decoded->header.stride = dsc->header.stride;
-                }
-
                 use_directly = true; /*A variable image that can be used directly.*/
             }
         }
@@ -589,9 +578,35 @@ static void free_decoder_data(lv_image_decoder_dsc_t * dsc)
 
     if(decoder_data->decoded) lv_draw_buf_destroy(decoder_data->decoded);
     if(decoder_data->decompressed) lv_draw_buf_destroy(decoder_data->decompressed);
+    lv_draw_buf_destroy(decoder_data->c_array);
     lv_free(decoder_data->palette);
     lv_free(decoder_data);
     dsc->user_data = NULL;
+}
+
+/**
+ * Wrap a C-array image in a read-only draw buffer, so it's used where it is.
+ * @param image     the image
+ * @return          the draw buffer, or NULL if the default interface can't use the image's memory
+ */
+static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
+{
+    /*An image without a stride is in the LVGL v8 format, with packed rows*/
+    uint32_t stride = image->header.stride;
+    if(stride == 0) {
+        stride = (image->header.w * lv_color_format_get_bpp(image->header.cf) + 7) >> 3;
+    }
+
+    lv_draw_buf_t * draw_buf = lv_draw_buf_import(lv_draw_buf_get_default_interface(), (void *)image->data,
+                                                  image->data_size, image->header.w, image->header.h,
+                                                  image->header.cf, stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    if(draw_buf == NULL) {
+        return NULL;
+    }
+
+    /*Keep what the flags say about the pixels (e.g. premultiplied), but the memory is the image's, never written*/
+    lv_draw_buf_set_flag(draw_buf, image->header.flags & ~(LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE));
+    return draw_buf;
 }
 
 static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
@@ -755,20 +770,14 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
             decoded = (lv_draw_buf_t *)image;
         }
         else {
-            decoded = &decoder_data->c_array;
-            lv_result_t result = lv_draw_buf_from_image(decoded, image);
-            if(result != LV_RESULT_OK) {
-                return result;
+            decoded = import_c_array(image);
+            if(decoded == NULL) {
+                return LV_RESULT_INVALID;
             }
+            decoder_data->c_array = decoded;
         }
 
         dsc->decoded = decoded;
-
-        if(decoded->header.stride == 0) {
-            /*Use the auto calculated value from decoder_info callback*/
-            decoded->header.stride = dsc->header.stride;
-        }
-
         return LV_RESULT_OK;
     }
 
