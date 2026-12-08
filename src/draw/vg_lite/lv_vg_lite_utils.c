@@ -565,47 +565,60 @@ bool lv_vg_lite_is_src_cf_supported(lv_color_format_t cf)
     return false;
 }
 
-vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+bool lv_vg_lite_try_vg_fmt(lv_color_format_t cf, vg_lite_buffer_format_t * fmt)
 {
     switch(cf) {
         case LV_COLOR_FORMAT_A4:
-            return VG_LITE_A4;
+            *fmt = VG_LITE_A4;
+            return true;
 
         case LV_COLOR_FORMAT_A8:
-            return VG_LITE_A8;
+            *fmt = VG_LITE_A8;
+            return true;
 
         case LV_COLOR_FORMAT_L8:
-            return VG_LITE_L8;
+            *fmt = VG_LITE_L8;
+            return true;
 
         case LV_COLOR_FORMAT_I1:
-            return VG_LITE_INDEX_1;
+            *fmt = VG_LITE_INDEX_1;
+            return true;
 
         case LV_COLOR_FORMAT_I2:
-            return VG_LITE_INDEX_2;
+            *fmt = VG_LITE_INDEX_2;
+            return true;
 
         case LV_COLOR_FORMAT_I4:
-            return VG_LITE_INDEX_4;
+            *fmt = VG_LITE_INDEX_4;
+            return true;
 
         case LV_COLOR_FORMAT_I8:
-            return VG_LITE_INDEX_8;
+            *fmt = VG_LITE_INDEX_8;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB1555:
-            return VG_LITE_BGRA5551;
+            *fmt = VG_LITE_BGRA5551;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB4444:
-            return VG_LITE_BGRA4444;
+            *fmt = VG_LITE_BGRA4444;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB2222:
-            return  VG_LITE_BGRA2222;
+            *fmt = VG_LITE_BGRA2222;
+            return true;
 
         case LV_COLOR_FORMAT_RGB565:
-            return VG_LITE_BGR565;
+            *fmt = VG_LITE_BGR565;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB8565:
-            return VG_LITE_BGRA5658;
+            *fmt = VG_LITE_BGRA5658;
+            return true;
 
         case LV_COLOR_FORMAT_RGB888:
-            return VG_LITE_BGR888;
+            *fmt = VG_LITE_BGR888;
+            return true;
 
         /**
          * The lv_vg_lite_blend_mode function will automatically select the appropriate blend mode,
@@ -613,24 +626,38 @@ vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
          */
         case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
-            return VG_LITE_BGRA8888;
+            *fmt = VG_LITE_BGRA8888;
+            return true;
 
         case LV_COLOR_FORMAT_XRGB8888:
-            return VG_LITE_BGRX8888;
+            *fmt = VG_LITE_BGRX8888;
+            return true;
 
         case LV_COLOR_FORMAT_NV12:
-            return VG_LITE_NV12;
+            *fmt = VG_LITE_NV12;
+            return true;
 
         case LV_COLOR_FORMAT_YUY2:
-            return VG_LITE_YUY2;
+            *fmt = VG_LITE_YUY2;
+            return true;
 
         default:
-            LV_LOG_ERROR("unsupported color format: %d", cf);
             break;
     }
 
-    LV_ASSERT(false);
-    return 0;
+    return false;
+}
+
+vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+{
+    vg_lite_buffer_format_t fmt;
+    if(!lv_vg_lite_try_vg_fmt(cf, &fmt)) {
+        LV_LOG_ERROR("unsupported color format: %d", cf);
+        LV_ASSERT(false);
+        return 0;
+    }
+
+    return fmt;
 }
 
 uint32_t lv_vg_lite_width_to_stride(uint32_t w, vg_lite_buffer_format_t color_format)
