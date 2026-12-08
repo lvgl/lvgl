@@ -211,7 +211,11 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
 
     if(cf_in == LV_COLOR_FORMAT_RGB565 || cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
         if(cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
-            lv_draw_sw_rgb565_swap(draw_buf->data, draw_buf->header.w * draw_buf->header.h);
+            uint16_t * px16 = (uint16_t *)draw_buf->data;
+            uint32_t i;
+            for(i = 0; i < (uint32_t)draw_buf->header.w * draw_buf->header.h; i++) {
+                px16[i] = (uint16_t)((px16[i] >> 8) | (px16[i] << 8));
+            }
         }
         uint32_t y;
         for(y = 0; y < draw_buf->header.h; y++) {
