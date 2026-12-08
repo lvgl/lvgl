@@ -15,6 +15,7 @@ extern "C" {
  *********************/
 
 #include LV_STDINT_INCLUDE
+#include LV_STDDEF_INCLUDE
 
 /*********************
  *      DEFINES
@@ -38,6 +39,17 @@ static inline void up_flush_dcache(uintptr_t start, uintptr_t end)
 {
     (void)start;
     (void)end;
+}
+
+static inline void up_clean_dcache(uintptr_t start, uintptr_t end)
+{
+    (void)start;
+    (void)end;
+}
+
+static inline size_t up_get_dcache_linesize(void)
+{
+    return 0;
 }
 
 /**********************

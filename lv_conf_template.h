@@ -125,6 +125,34 @@
 
 
 /*============================================================================
+ * DATA CACHE ABSTRACTION (DCACHE)
+ *============================================================================*/
+
+/** Cleans and invalidates the data cache for memory that the CPU shares with
+ *  a GPU, a DMA or a display controller.
+ *  Possible values:
+ *  - LV_DCACHE_NONE: None (no data cache, or coherent memory)
+ *  - LV_DCACHE_CMSIS
+ *  - LV_DCACHE_ZEPHYR
+ *  - LV_DCACHE_ESP_IDF
+ *  - LV_DCACHE_NUTTX
+ *  - LV_DCACHE_CUSTOM
+ */
+#define LV_DCACHE_PROVIDER LV_DCACHE_NONE
+
+/** Include the header given by LV_DCACHE_CUSTOM_INCLUDE, e.g. the device
+ *  header that declares the CMSIS SCB_*DCache_by_Addr functions.
+ */
+#define LV_DCACHE_USE_CUSTOM_INCLUDE 0
+
+#if LV_DCACHE_USE_CUSTOM_INCLUDE
+/** For example "stm32h7xx.h". */
+#define LV_DCACHE_CUSTOM_INCLUDE ""
+
+#endif /*LV_DCACHE_USE_CUSTOM_INCLUDE*/
+
+
+/*============================================================================
  * RENDERING CONFIGURATION
  *============================================================================*/
 
