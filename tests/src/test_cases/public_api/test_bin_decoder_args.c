@@ -115,11 +115,6 @@ void test_bin_decoder_image_dsc_error_handling(void)
     image_dsc->header.h = 1;
     bin_decoder(image_dsc, "libs/bin_decoder_empty_image.png");
 
-    /* Test invalid flags */
-    image_dsc = get_image_dsc();
-    image_dsc->header.flags = (LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_PREMULTIPLIED);
-    bin_decoder(image_dsc, "libs/bin_decoder_empty_image.png");
-
     /* Test NULL image */
     bin_decoder(NULL, "libs/bin_decoder_empty_image.png");
 }

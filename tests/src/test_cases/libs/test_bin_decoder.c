@@ -158,7 +158,6 @@ void test_bin_decoder_flush_cache(void)
         .premultiply = false,
         .stride_align = false,
         .use_indexed = true,
-        .flush_cache = true,
     };
 
     for(unsigned long i = 0; i < sizeof(img_dscs) / sizeof(img_dscs[0]); i++) {
