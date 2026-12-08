@@ -310,32 +310,37 @@ lv_result_t lv_linux_fbdev_set_file(lv_display_t * disp, const char * file)
         draw_buf_size *= ver_res;
     }
 
-    lv_color_format_t cf = lv_display_get_color_format(disp);
-    uint8_t * draw_buf = NULL;
-    uint8_t * draw_buf_2 = NULL;
+    /*The display uses the buffers from the next aligned address, so allocate room to align them*/
+    uint32_t alloc_size = draw_buf_size + LV_DRAW_BUF_ALIGN - 1;
 
-    dsc->draw_buf_1 = lv_malloc(draw_buf_size + LV_DRAW_BUF_ALIGN - 1);
+    dsc->draw_buf_1 = lv_malloc(alloc_size);
     LV_ASSERT_MALLOC(dsc->draw_buf_1);
     if(dsc->draw_buf_1 == NULL) {
-        LV_LOG_ERROR("Failed to allocate draw buffer 1 (%u bytes)", draw_buf_size + LV_DRAW_BUF_ALIGN - 1);
+        LV_LOG_ERROR("Failed to allocate draw buffer 1 (%u bytes)", alloc_size);
         return LV_RESULT_INVALID;
     }
-    draw_buf = lv_draw_buf_align(dsc->draw_buf_1, cf);
 
     if(LV_LINUX_FBDEV_BUFFER_COUNT == 2) {
-        dsc->draw_buf_2 = lv_malloc(draw_buf_size + LV_DRAW_BUF_ALIGN - 1);
+        dsc->draw_buf_2 = lv_malloc(alloc_size);
         LV_ASSERT_MALLOC(dsc->draw_buf_2);
         if(dsc->draw_buf_2 == NULL) {
-            LV_LOG_ERROR("Failed to allocate draw buffer 2 (%u bytes)", draw_buf_size + LV_DRAW_BUF_ALIGN - 1);
+            LV_LOG_ERROR("Failed to allocate draw buffer 2 (%u bytes)", alloc_size);
             lv_free(dsc->draw_buf_1);
             dsc->draw_buf_1 = NULL;
             return LV_RESULT_INVALID;
         }
-        draw_buf_2 = lv_draw_buf_align(dsc->draw_buf_2, cf);
     }
 
     lv_display_set_resolution(disp, hor_res, ver_res);
-    lv_display_set_buffers(disp, draw_buf, draw_buf_2, draw_buf_size, LV_LINUX_FBDEV_RENDER_MODE);
+    if(lv_display_set_buffers(disp, dsc->draw_buf_1, dsc->draw_buf_2, alloc_size,
+                              LV_LINUX_FBDEV_RENDER_MODE) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to set the draw buffers");
+        lv_free(dsc->draw_buf_1);
+        lv_free(dsc->draw_buf_2);
+        dsc->draw_buf_1 = NULL;
+        dsc->draw_buf_2 = NULL;
+        return LV_RESULT_INVALID;
+    }
 
     if(width > 0) {
         lv_display_set_dpi(disp, DIV_ROUND_UP(hor_res * 254, width * 10));
