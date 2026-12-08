@@ -7,6 +7,7 @@
 #define UNITS_MAX 16
 
 static lv_draw_unit_t * fake_unit;
+static lv_draw_buf_t * g_buf;
 
 static void fake_unit_create(void)
 {
@@ -33,7 +34,68 @@ void setUp(void)
 
 void tearDown(void)
 {
+    lv_draw_buf_destroy(g_buf);
+    g_buf = NULL;
     fake_unit_delete();
+}
+
+/*An interface that allocates CPU images and records the allocations*/
+static uint32_t g_alloc_count;
+
+static lv_draw_buf_t * fake_alloc_image_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf)
+{
+    g_alloc_count++;
+    lv_draw_buf_t * buf = lv_draw_buf_cpu_interface.alloc_image_cb(&lv_draw_buf_cpu_interface, w, h, cf);
+    if(buf) buf->ifc = ifc;
+    return buf;
+}
+
+static void fake_free_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+{
+    LV_UNUSED(ifc);
+    lv_draw_buf_cpu_interface.free_cb(&lv_draw_buf_cpu_interface, buf);
+}
+
+static const lv_draw_buf_interface_t g_fake_ifc = {
+    .alloc_image_cb = fake_alloc_image_cb,
+    .free_cb = fake_free_cb,
+};
+
+void test_draw_unit_main_unit_without_an_interface_leaves_the_handlers_interface_as_default(void)
+{
+    TEST_ASSERT_NULL(fake_unit->buf_ifc);
+    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, lv_draw_buf_get_default_interface());
+}
+
+void test_draw_unit_main_units_interface_is_the_default_interface(void)
+{
+    fake_unit->buf_ifc = &g_fake_ifc;
+    TEST_ASSERT_EQUAL_PTR(&g_fake_ifc, lv_draw_buf_get_default_interface());
+}
+
+void test_draw_unit_other_units_interface_is_not_the_default_interface(void)
+{
+    lv_draw_unit_t * other = fake_unit->next;
+    TEST_ASSERT_NOT_NULL(other);
+    const lv_draw_buf_interface_t * other_ifc = other->buf_ifc;
+
+    other->buf_ifc = &g_fake_ifc;
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    other->buf_ifc = other_ifc;
+
+    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, ifc);
+}
+
+void test_draw_unit_default_buffers_come_from_the_main_units_interface(void)
+{
+    fake_unit->buf_ifc = &g_fake_ifc;
+    g_alloc_count = 0;
+
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 8, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_alloc_count);
+    TEST_ASSERT_EQUAL_PTR(&g_fake_ifc, g_buf->ifc);
 }
 
 void test_draw_unit_get_next_starts_with_the_main_unit(void)

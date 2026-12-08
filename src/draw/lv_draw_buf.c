@@ -391,6 +391,10 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
 
 const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void)
 {
+    const lv_draw_buf_interface_t * main_gpu_ifc = LV_GLOBAL_DEFAULT()->draw_info.unit_head->buf_ifc;
+    if(main_gpu_ifc) {
+        return main_gpu_ifc;
+    }
     return &lv_draw_buf_handlers_interface;
 }
 

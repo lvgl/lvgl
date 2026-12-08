@@ -321,7 +321,7 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
 void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf);
 
 /**
- * Get the interface buffers are created from by default: the one of the default display's main draw unit.
+ * Get the interface buffers are created from by default: the one of the main draw unit, the unit created last.
  * @return          the default interface
  */
 const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void);
