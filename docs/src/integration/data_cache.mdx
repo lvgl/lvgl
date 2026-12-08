@@ -1,0 +1,47 @@
+---
+title: Data Cache
+description: "How LVGL keeps the CPU's data cache and memory in sync when a GPU, a DMA or a display controller shares memory with the CPU."
+---
+
+When the CPU has a data cache, what it writes may sit in the cache and not yet be in memory, and what it reads may
+come from the cache although another bus master (a GPU, a DMA, a display controller) has changed the memory since.
+Draw units and drivers that share buffers with such a master keep both in sync:
+
+- **Clean** after the CPU wrote and before the master reads: the cache writes its dirty lines back to memory.
+- **Invalidate** after the master wrote and before the CPU reads: the cache drops its lines, so the CPU reads memory.
+
+LVGL does this through four functions, <ApiLink name="lv_dcache_clean" />,
+<ApiLink name="lv_dcache_invalidate" />, <ApiLink name="lv_dcache_clean_invalidate" /> and
+<ApiLink name="lv_dcache_get_line_size" />.
+A **data cache provider** defines them for your platform. Pick it with `LV_DCACHE_PROVIDER` in LVGL's configuration.
+
+## Providers
+
+| `LV_DCACHE_PROVIDER` | Use it for | Calls |
+|---|---|---|
+| `LV_DCACHE_NONE` (default) | CPUs without a data cache, or memory the hardware keeps coherent | nothing |
+| `LV_DCACHE_CMSIS` | Cortex-M cores with a data cache (Cortex-M7, M55, M85) | `SCB_*DCache_by_Addr` |
+| `LV_DCACHE_ZEPHYR` | Zephyr | `sys_cache_data_*_range` |
+| `LV_DCACHE_ESP_IDF` | ESP-IDF | `esp_cache_msync` |
+| `LV_DCACHE_NUTTX` (default with NuttX) | NuttX | `up_*_dcache` |
+| `LV_DCACHE_CUSTOM` | anything else | your own functions |
+
+The CMSIS provider needs the device header that declares the `SCB_*` functions. If your build doesn't make it
+visible already, set `LV_DCACHE_USE_CUSTOM_INCLUDE` and name it in `LV_DCACHE_CUSTOM_INCLUDE`, for example
+`"stm32h7xx.h"`.
+
+## Custom provider
+
+With `LV_DCACHE_CUSTOM`, link your own definitions of the four functions:
+
+```c
+#include "lvgl/lvgl.h"
+
+void lv_dcache_clean(const void * addr, size_t size)       { /* write the lines back */ }
+void lv_dcache_invalidate(void * addr, size_t size)        { /* drop the lines */ }
+void lv_dcache_clean_invalidate(void * addr, size_t size)  { /* both */ }
+uint32_t lv_dcache_get_line_size(void)                     { return 32; /* 1 without a cache */ }
+```
+
+Invalidating drops whole lines, including the bytes of the first and last line outside the range. So memory that
+is invalidated has to start and end on a line boundary, with no other data in its lines.

@@ -257,6 +257,20 @@ void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t c
  */
 void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
                            lv_color_format_t cf, int32_t w, int32_t h);
+
+/**
+ * Clean the data cache over an area of a draw buffer (see `lv_dcache_clean()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ */
+void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
+
+/**
+ * Invalidate the data cache over an area of a draw buffer (see `lv_dcache_invalidate()`).
+ * @param draw_buf  the buffer
+ * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ */
+void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area);
 /**********************
  *      MACROS
  **********************/

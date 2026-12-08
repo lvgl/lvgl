@@ -60,6 +60,14 @@
 #define LV_OS_SDL2          7
 #define LV_OS_CUSTOM        255
 
+/* Data cache provider */
+#define LV_DCACHE_NONE      0
+#define LV_DCACHE_CMSIS     1
+#define LV_DCACHE_ZEPHYR    2
+#define LV_DCACHE_ESP_IDF   3
+#define LV_DCACHE_NUTTX     4
+#define LV_DCACHE_CUSTOM    255
+
 /* SW assembly optimization */
 #define LV_DRAW_SW_ASM_NONE      0
 #define LV_DRAW_SW_ASM_NEON      1
@@ -314,6 +322,36 @@
         #define LV_OS_IDLE_PERCENT_CUSTOM CONFIG_LV_OS_IDLE_PERCENT_CUSTOM
     #else
         #define LV_OS_IDLE_PERCENT_CUSTOM 0
+    #endif
+#endif
+
+
+
+/*============================================================================
+ * DATA CACHE ABSTRACTION (DCACHE)
+ *============================================================================*/
+
+#ifndef LV_DCACHE_PROVIDER
+    #ifdef CONFIG_LV_DCACHE_PROVIDER
+        #define LV_DCACHE_PROVIDER CONFIG_LV_DCACHE_PROVIDER
+    #else
+        #define LV_DCACHE_PROVIDER LV_DCACHE_NONE
+    #endif
+#endif
+
+#ifndef LV_DCACHE_USE_CUSTOM_INCLUDE
+    #ifdef CONFIG_LV_DCACHE_USE_CUSTOM_INCLUDE
+        #define LV_DCACHE_USE_CUSTOM_INCLUDE CONFIG_LV_DCACHE_USE_CUSTOM_INCLUDE
+    #else
+        #define LV_DCACHE_USE_CUSTOM_INCLUDE 0
+    #endif
+#endif
+
+#ifndef LV_DCACHE_CUSTOM_INCLUDE
+    #ifdef CONFIG_LV_DCACHE_CUSTOM_INCLUDE
+        #define LV_DCACHE_CUSTOM_INCLUDE CONFIG_LV_DCACHE_CUSTOM_INCLUDE
+    #else
+        #define LV_DCACHE_CUSTOM_INCLUDE ""
     #endif
 #endif
 
@@ -4896,6 +4934,10 @@
 
 #if LV_OS_USE_CUSTOM_INCLUDE
     #include LV_OS_CUSTOM_INCLUDE
+#endif
+
+#if LV_DCACHE_USE_CUSTOM_INCLUDE
+    #include LV_DCACHE_CUSTOM_INCLUDE
 #endif
 
 #if LV_DRAW_SW_ASM_USE_CUSTOM_INCLUDE

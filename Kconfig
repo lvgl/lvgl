@@ -246,6 +246,56 @@ config LV_OS_IDLE_PERCENT_CUSTOM
 endmenu
 endif #LV_OS_FREERTOS
 endmenu
+menu "Data Cache Abstraction (DCACHE)"
+
+choice LV_DCACHE_PROVIDER
+	prompt "Data cache provider"
+	default LV_DCACHE_NUTTX if LV_USE_NUTTX
+	default LV_DCACHE_NONE
+	help
+		Cleans and invalidates the data cache for memory that the CPU shares with
+		a GPU, a DMA or a display controller.
+
+	config LV_DCACHE_NONE
+		bool "None (no data cache, or coherent memory)"
+	config LV_DCACHE_CMSIS
+		bool "CMSIS"
+	config LV_DCACHE_ZEPHYR
+		bool "Zephyr"
+	config LV_DCACHE_ESP_IDF
+		bool "ESP-IDF"
+	config LV_DCACHE_NUTTX
+		bool "NuttX"
+	config LV_DCACHE_CUSTOM
+		bool "Custom"
+		help
+			Link your own lv_dcache_clean(), lv_dcache_invalidate(),
+			lv_dcache_clean_invalidate() and lv_dcache_get_line_size().
+endchoice
+
+config LV_DCACHE_PROVIDER
+	int
+	default 0 if LV_DCACHE_NONE
+	default 1 if LV_DCACHE_CMSIS
+	default 2 if LV_DCACHE_ZEPHYR
+	default 3 if LV_DCACHE_ESP_IDF
+	default 4 if LV_DCACHE_NUTTX
+	default 255 if LV_DCACHE_CUSTOM
+
+config LV_DCACHE_USE_CUSTOM_INCLUDE
+	bool "Include a custom header"
+	help
+		Include the header given by LV_DCACHE_CUSTOM_INCLUDE, e.g. the device
+		header that declares the CMSIS SCB_*DCache_by_Addr functions.
+
+config LV_DCACHE_CUSTOM_INCLUDE
+	string "Custom header"
+	default ""
+	depends on LV_DCACHE_USE_CUSTOM_INCLUDE
+	help
+		For example "stm32h7xx.h".
+
+endmenu
 menu "Rendering Configuration"
 
 menu "Color Settings"
