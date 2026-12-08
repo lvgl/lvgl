@@ -373,14 +373,17 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
             lv_draw_buf_premultiply(decoded);
         }
         else {
-            decoded = lv_draw_buf_dup_ex(image_cache_draw_buf_handlers, decoded);
-            if(decoded == NULL) {
+            lv_draw_buf_t * premultiplied = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
+                                                                     decoded->header.w, decoded->header.h,
+                                                                     decoded->header.cf);
+            if(premultiplied == NULL) {
                 LV_LOG_ERROR("No memory for premultiplying.");
                 LV_PROFILER_DECODER_END;
                 return NULL;
             }
-
-            lv_draw_buf_premultiply(decoded);
+            lv_draw_buf_copy(premultiplied, NULL, decoded, NULL);
+            lv_draw_buf_premultiply(premultiplied);
+            decoded = premultiplied;
         }
     }
 
