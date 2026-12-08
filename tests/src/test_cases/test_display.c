@@ -530,7 +530,7 @@ void test_display_buffers_with_stride(void)
 
     lv_draw_buf_t * buf1 = lv_draw_buf_create(32, 64, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
     TEST_ASSERT_NOT_NULL(buf1);
-    lv_draw_buf_t * buf2 = lv_draw_buf_dup(buf1);
+    lv_draw_buf_t * buf2 = lv_draw_buf_create(32, 64, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
     TEST_ASSERT_NOT_NULL(buf2);
 
     lv_display_set_buffers_with_stride(disp, buf1->data, buf2->data, buf1->data_size, LV_STRIDE_AUTO,
