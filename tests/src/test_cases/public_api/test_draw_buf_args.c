@@ -15,20 +15,30 @@ void tearDown(void)
     g_buf = NULL;
 }
 
-/*A coordinate outside the buffer has no address to report*/
-void test_draw_buf_args_goto_xy_out_of_range(void)
+static void fill_ff(lv_draw_buf_t * buf)
 {
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    int32_t h = lv_area_get_height(&mapping.area);
+    for(int32_t y = 0; y < h; y++) {
+        lv_memset((uint8_t *)mapping.data + y * mapping.stride, 0xff, mapping.stride);
+    }
+    lv_draw_buf_unmap(&mapping);
+}
 
-    TEST_ASSERT_NULL(lv_draw_buf_goto_xy(&draw_buf, 100, 100));
-    TEST_ASSERT_NULL(lv_draw_buf_goto_xy(&draw_buf, -10, -10));
+static uint32_t read_argb8888(lv_draw_buf_t * buf, int32_t x, int32_t y)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    uint32_t px = *(uint32_t *)lv_draw_buf_mapping_goto_xy(&mapping, x, y);
+    lv_draw_buf_unmap(&mapping);
+    return px;
 }
 
 /*An area that doesn't lie inside the buffer can't be mapped, and the mapping stays empty*/
 void test_draw_buf_args_map_area_out_of_range(void)
 {
-    g_buf = lv_draw_buf_create(40, 30, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_draw_buf_mapping_t mapping;
 
@@ -56,7 +66,7 @@ void test_draw_buf_args_map_null(void)
 /*A pixel outside the mapped area has no address in the mapping*/
 void test_draw_buf_args_mapping_goto_xy_out_of_range(void)
 {
-    g_buf = lv_draw_buf_create(40, 30, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_area_t area = {5, 7, 14, 20};
     lv_draw_buf_mapping_t mapping;
@@ -98,10 +108,10 @@ void test_draw_buf_args_copy_color_format_mismatch(void)
     TEST_ASSERT_NOT_NULL(g_buf);
     TEST_ASSERT_NOT_NULL(src);
     lv_draw_buf_clear(g_buf, NULL);
-    lv_memset(src->data, 0xff, src->data_size);
+    fill_ff(src);
 
     lv_draw_buf_copy(g_buf, NULL, src, NULL);
-    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 0, 0));
+    TEST_ASSERT_EQUAL_HEX32(0, read_argb8888(g_buf, 0, 0));
     lv_draw_buf_destroy(src);
 }
 
@@ -114,14 +124,14 @@ void test_draw_buf_args_copy_area_out_of_range(void)
     TEST_ASSERT_NOT_NULL(g_buf);
     TEST_ASSERT_NOT_NULL(src);
     lv_draw_buf_clear(g_buf, NULL);
-    lv_memset(src->data, 0xff, src->data_size);
+    fill_ff(src);
 
     lv_area_t inside = {0, 0, 1, 1};
     lv_area_t partly_out = {3, 3, 4, 4};
     lv_draw_buf_copy(g_buf, &partly_out, src, &inside);
     lv_draw_buf_copy(g_buf, &inside, src, &partly_out);
-    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 0, 0));
-    TEST_ASSERT_EQUAL_HEX32(0, *(uint32_t *)lv_draw_buf_goto_xy(g_buf, 3, 3));
+    TEST_ASSERT_EQUAL_HEX32(0, read_argb8888(g_buf, 0, 0));
+    TEST_ASSERT_EQUAL_HEX32(0, read_argb8888(g_buf, 3, 3));
     lv_draw_buf_destroy(src);
 }
 #endif /*LV_BUILD_TEST*/
