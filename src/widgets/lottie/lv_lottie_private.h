@@ -41,6 +41,10 @@ typedef struct {
     Tvg_Canvas * tvg_canvas;
     Tvg_Animation * tvg_anim;
     int32_t last_rendered_time;
+    void * tvg_target;              /**< Memory ThorVG renders into, as last mapped */
+    uint32_t tvg_target_stride;     /**< Stride of `tvg_target` in bytes */
+    int32_t tvg_target_w;
+    int32_t tvg_target_h;
 } lv_lottie_t;
 
 /**********************
