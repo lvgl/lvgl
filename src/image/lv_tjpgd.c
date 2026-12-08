@@ -229,7 +229,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
      *Decode it here because `decoder_get_area` can only output one MCU at a time.*/
     if(dsc->args.full_decode) {
         lv_draw_buf_t * decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, jd->width, jd->height,
-                                                       LV_COLOR_FORMAT_RGB888, LV_STRIDE_AUTO);
+                                                        LV_COLOR_FORMAT_RGB888, LV_STRIDE_AUTO);
         if(decoded == NULL) {
             LV_LOG_WARN("Failed to allocate buffer for the decoded image");
             goto failed;
