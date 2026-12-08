@@ -313,7 +313,11 @@ static void draw_letter_bitmap(lv_draw_task_t * t, const lv_draw_glyph_dsc_t * d
     vg_lite_matrix_t matrix = u->global_matrix;
     convert_letter_matrix(&matrix, dsc);
 
-    const vg_lite_color_t color = lv_vg_lite_color(dsc->color, dsc->opa, true);
+    const vg_lite_blend_t blend = VG_LITE_BLEND_SRC_OVER;
+    const bool blit_pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(src_buf->format, blend, false);
+    const bool pattern_pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(src_buf->format, blend, true);
+    const vg_lite_color_t blit_color = lv_vg_lite_color(dsc->color, dsc->opa, blit_pre_mul);
+    const vg_lite_color_t pattern_color = lv_vg_lite_color(dsc->color, dsc->opa, pattern_pre_mul);
 
     const int32_t clip_offset_x = clip_area.x1 - image_area.x1;
     const int32_t clip_offset_y = clip_area.y1 - image_area.y1;
@@ -345,8 +349,8 @@ static void draw_letter_bitmap(lv_draw_task_t * t, const lv_draw_glyph_dsc_t * d
             src_buf,
             &rect,
             &matrix,
-            VG_LITE_BLEND_SRC_OVER,
-            color,
+            blend,
+            blit_color,
             VG_LITE_FILTER_LINEAR);
     }
     else {
@@ -368,10 +372,10 @@ static void draw_letter_bitmap(lv_draw_task_t * t, const lv_draw_glyph_dsc_t * d
             &path_matrix,
             src_buf,
             &matrix,
-            VG_LITE_BLEND_SRC_OVER,
+            blend,
             VG_LITE_PATTERN_COLOR,
             0,
-            color,
+            pattern_color,
             VG_LITE_FILTER_LINEAR);
 
         lv_vg_lite_path_drop(u, path);
