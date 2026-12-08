@@ -235,6 +235,7 @@ void test_bin_decoder_open_stride_zero_handling(void)
 
     lv_result_t result = lv_bin_decoder_open(NULL, decoder_dsc);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, result);
+    lv_bin_decoder_close(decoder_dsc->decoder, decoder_dsc);
 
     /* Test open image with stride zero for indexed image */
     image_dsc = get_image_dsc();
