@@ -37,6 +37,14 @@ static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * f
 static lv_draw_buf_t * create(const lv_draw_buf_interface_t * ifc, lv_draw_buf_interface_alloc_cb_t alloc_cb,
                               uint32_t width, uint32_t height, lv_color_format_t cf);
 
+static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                      uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                      lv_draw_buf_import_flag_t flags);
+
+static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                        uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                        lv_draw_buf_import_flag_t flags);
+
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -452,46 +460,37 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
 {
     LV_CHECK_ARG(ifc != NULL, return NULL);
     LV_CHECK_ARG(data != NULL, return NULL);
-    if(!ifc->import_cb) {
+    if(!ifc->import_cb && !ifc->import_unaligned_cb) {
         return NULL;
     }
 
-    const uint32_t min_stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+    const bool read_only = flags & LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY;
     if(stride == LV_STRIDE_AUTO) {
-        stride = min_stride;
+        stride = lv_draw_buf_get_import_stride(ifc, w, cf);
     }
-    const uint32_t bpp = lv_color_format_get_bpp(cf);
-
-    /* Two checks for stride
-     * - big enough: at least the stride for `w` (stride >= min_stride)
-     * - aligned: the `stride` the interface asks for a row of `stride` bytes matches `stride`
-     *   (lv_draw_buf_get_import_stride(...) == stride)
-     */
-    if(bpp == 0 ||
-       stride < min_stride ||
-       lv_draw_buf_get_import_stride(ifc, stride * 8 / bpp, cf) != stride) {
-        LV_LOG_WARN("Stride %" LV_PRIu32 " doesn't fit the interface (minimum %" LV_PRIu32 ")", stride, min_stride);
+    /*Calculate the minimal stride allowed from bpp*/
+    uint32_t bpp = lv_color_format_get_bpp(cf);
+    uint32_t min_stride = (w * bpp + 7) >> 3;
+    if(bpp == 0 || stride < min_stride) {
+        LV_LOG_WARN("Stride %" LV_PRIu32 " can't hold %" LV_PRIu32 " pixels (minimum %" LV_PRIu32 ")",
+                    stride, w, min_stride);
         return NULL;
     }
-
-    /* Move the start up to the alignment and check that the pixels and the palette still fit in what's left */
-    const uint32_t align = lv_draw_buf_get_import_align(ifc);
-    uint8_t * start = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)data, (lv_uintptr_t)align);
-    const uint32_t offset = (uint32_t)(start - (uint8_t *)data);
-    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
-    if(offset > data_size || data_size - offset < needed) {
-        LV_LOG_WARN("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu32 " needed",
-                    offset > data_size ? 0 : data_size - offset, needed);
-        return NULL;
+    /* always prioritize an aligned import as it's the no-copy and fast path for the draw units
+     * but if it doesn't work and the buffer is read only, we try to import it as is,
+     * the interface may decide to copy the data internally so any GPU requirements are met*/
+    lv_draw_buf_t * draw_buf = import_aligned(ifc, data, data_size, w, h, cf, stride, flags);
+    if(!draw_buf && read_only) {
+        draw_buf = import_unaligned(ifc, data, data_size, w, h, cf, stride, flags);
     }
-    lv_draw_buf_t * draw_buf = ifc->import_cb(ifc, start, data_size - offset, w, h, cf, stride, flags);
     if(!draw_buf) {
+        LV_LOG_WARN("Can't import %" LV_PRIu32 "x%" LV_PRIu32 " cf %d (stride %" LV_PRIu32 ", %" LV_PRIu32
+                    " bytes%s): the interface refused the layout",
+                    w, h, cf, stride, data_size, read_only ? ", read-only" : "");
         return NULL;
     }
-    draw_buf->unaligned_data = data;
     draw_buf->ifc = ifc;
-    draw_buf->imported = 1;
-    draw_buf->read_only = (flags & LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY) ? 1 : 0;
+    draw_buf->read_only = read_only;
     return draw_buf;
 }
 
@@ -899,4 +898,66 @@ static lv_draw_buf_t * create(const lv_draw_buf_interface_t * ifc, lv_draw_buf_i
     }
     draw_buf->ifc = ifc;
     return draw_buf;
+}
+
+static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                      uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                      lv_draw_buf_import_flag_t flags)
+{
+    LV_ASSERT(ifc != NULL);
+    LV_ASSERT(data != NULL);
+
+    if(!ifc->import_cb) {
+        return NULL;
+    }
+
+    const uint32_t bpp = lv_color_format_get_bpp(cf);
+    /* caller already checked for it and wouldn't call this with bpp == 0 */
+    LV_ASSERT(bpp != 0);
+    const bool read_only = flags & LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY;
+    const uint32_t import_stride = lv_draw_buf_get_import_stride(ifc, stride * 8 / bpp, cf);
+    if(import_stride != stride) {
+        LV_LOG_TRACE("Stride %" LV_PRIu32 " doesn't match the interface's import stride %" LV_PRIu32,
+                     stride, import_stride);
+        return NULL;
+    }
+
+    /* Move the start up to the alignment and check that the pixels and the palette still fit in what's left */
+    const uint32_t align = lv_draw_buf_get_import_align(ifc);
+    uint8_t * start = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)data, (lv_uintptr_t)align);
+    if(start != data && read_only) {
+        LV_LOG_TRACE("Read-only data at %p isn't aligned to %" LV_PRIu32 " bytes", data, align);
+        return NULL;
+    }
+    const uint32_t offset = (uint32_t)(start - (uint8_t *)data);
+    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    if(offset > data_size || data_size - offset < needed) {
+        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu32 " needed",
+                     offset > data_size ? 0 : data_size - offset, needed);
+        return NULL;
+    }
+    lv_draw_buf_t * draw_buf = ifc->import_cb(ifc, start, data_size - offset, w, h, cf, stride, flags);
+    if(!draw_buf) {
+        return NULL;
+    }
+    draw_buf->unaligned_data = data;
+    draw_buf->imported = 1;
+    return draw_buf;
+}
+
+static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                        uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                        lv_draw_buf_import_flag_t flags)
+{
+    LV_ASSERT(ifc != NULL);
+    LV_ASSERT(data != NULL);
+    if(!ifc->import_unaligned_cb) {
+        return NULL;
+    }
+    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    if(data_size < needed) {
+        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes, %" LV_PRIu32 " needed", data_size, needed);
+        return NULL;
+    }
+    return ifc->import_unaligned_cb(ifc, data, data_size, w, h, cf, stride, flags);
 }

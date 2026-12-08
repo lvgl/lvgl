@@ -136,6 +136,10 @@ static const lv_draw_buf_interface_t g_alloc_ifc = {
     .unmap_cb = record_unmap_cb,
 };
 
+static lv_result_t cpu_map_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                              lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+static void cpu_unmap_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+
 /*An interface that imports like a GPU: rows padded to 16 pixels, start aligned to 64 bytes.
  *It records the import and wraps the memory through the CPU interface*/
 #define IMPORT_ALIGN 64
@@ -188,6 +192,62 @@ static const lv_draw_buf_interface_t g_import_ifc = {
     .free_cb = record_import_free_cb,
     .map_cb = record_map_cb,
     .unmap_cb = record_unmap_cb,
+};
+
+/*The import interface plus an unaligned import that records its call. It wraps the memory through the CPU
+ *interface's import_cb (which doesn't check the layout), or copies it into a created buffer when
+ *`g_unaligned_copies` is set, or refuses when `g_unaligned_refuses` is set*/
+static uint32_t g_unaligned_count;
+static void * g_unaligned_data;
+static uint32_t g_unaligned_data_size;
+static uint32_t g_unaligned_w;
+static uint32_t g_unaligned_h;
+static lv_color_format_t g_unaligned_cf;
+static uint32_t g_unaligned_stride;
+static lv_draw_buf_import_flag_t g_unaligned_flags;
+static bool g_unaligned_copies;
+static bool g_unaligned_refuses;
+
+static lv_draw_buf_t * record_import_unaligned_cb(const lv_draw_buf_interface_t * ifc, void * data,
+                                                  uint32_t data_size, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                                  uint32_t stride, lv_draw_buf_import_flag_t flags)
+{
+    LV_UNUSED(ifc);
+    g_unaligned_count++;
+    g_unaligned_data = data;
+    g_unaligned_data_size = data_size;
+    g_unaligned_w = w;
+    g_unaligned_h = h;
+    g_unaligned_cf = cf;
+    g_unaligned_stride = stride;
+    g_unaligned_flags = flags;
+    if(g_unaligned_refuses) return NULL;
+
+    if(g_unaligned_copies) {
+        lv_draw_buf_t * copy = lv_draw_buf_cpu_interface.alloc_image_cb(&lv_draw_buf_cpu_interface, w, h, cf);
+        TEST_ASSERT_NOT_NULL(copy);
+        for(uint32_t y = 0; y < h; y++) {
+            lv_memcpy(copy->data + y * copy->header.stride, (uint8_t *)data + y * stride, stride);
+        }
+        return copy;
+    }
+
+    lv_draw_buf_t * buf = lv_draw_buf_cpu_interface.import_cb(&lv_draw_buf_cpu_interface, data, data_size, w, h, cf,
+                                                              stride, flags);
+    TEST_ASSERT_NOT_NULL(buf);
+    buf->unaligned_data = data;
+    buf->imported = 1;
+    return buf;
+}
+
+static const lv_draw_buf_interface_t g_unaligned_ifc = {
+    .import_cb = record_import_cb,
+    .import_unaligned_cb = record_import_unaligned_cb,
+    .import_stride_cb = import_stride_16px_cb,
+    .import_align = IMPORT_ALIGN,
+    .free_cb = record_import_free_cb,
+    .map_cb = cpu_map_cb,
+    .unmap_cb = cpu_unmap_cb,
 };
 
 /*The first address in the import memory aligned to `align`*/
@@ -319,6 +379,10 @@ void setUp(void)
     g_freed_buf = NULL;
     g_import_count = 0;
     g_import_data = NULL;
+    g_unaligned_count = 0;
+    g_unaligned_data = NULL;
+    g_unaligned_copies = false;
+    g_unaligned_refuses = false;
     g_freed_imported = false;
     g_op_result = LV_RESULT_OK;
     g_clear_count = 0;
@@ -1192,6 +1256,214 @@ void test_draw_buf_import_read_only_maps_only_for_reading(void)
     TEST_ASSERT_NULL(mapping.data);
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping));
     TEST_ASSERT_NULL(mapping.data);
+}
+
+/*An ARGB8888 row of 10 pixels packed: 40 bytes, below the interface's 64*/
+#define PACKED_STRIDE (10 * 4)
+
+void test_draw_buf_import_read_only_with_a_small_stride_goes_to_the_unaligned_import(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem, PACKED_STRIDE * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                               PACKED_STRIDE, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+    TEST_ASSERT_EQUAL_PTR(mem, g_unaligned_data);
+    TEST_ASSERT_EQUAL_UINT32(PACKED_STRIDE * 4, g_unaligned_data_size);
+    TEST_ASSERT_EQUAL_UINT32(10, g_unaligned_w);
+    TEST_ASSERT_EQUAL_UINT32(4, g_unaligned_h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, g_unaligned_cf);
+    TEST_ASSERT_EQUAL_UINT32(PACKED_STRIDE, g_unaligned_stride);
+    TEST_ASSERT_EQUAL(LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY, g_unaligned_flags);
+
+    /*The core sets the interface and read-only, like for import_cb*/
+    TEST_ASSERT_EQUAL_PTR(&g_unaligned_ifc, g_buf->ifc);
+    TEST_ASSERT_TRUE(g_buf->read_only);
+}
+
+/*80 bytes hold 20 pixels, but the interface's stride for 20 pixels is 128 bytes*/
+void test_draw_buf_import_read_only_with_a_larger_unaligned_stride_goes_to_the_unaligned_import(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem, 80 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, 80,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+    TEST_ASSERT_EQUAL_UINT32(80, g_unaligned_stride);
+}
+
+/*Read-only memory holds pixels already: moving the start would move the image*/
+void test_draw_buf_import_read_only_never_moves_the_start(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem + 1, 64 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, 64,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+    TEST_ASSERT_EQUAL_PTR(mem + 1, g_unaligned_data);
+    TEST_ASSERT_EQUAL_UINT32(64 * 4, g_unaligned_data_size);
+    TEST_ASSERT_EQUAL_UINT32(64, g_unaligned_stride);
+}
+
+void test_draw_buf_import_read_only_auto_stride_at_an_unaligned_start_is_the_import_stride(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem + 1, 64 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+    TEST_ASSERT_EQUAL_UINT32(64, g_unaligned_stride);
+}
+
+void test_draw_buf_import_read_only_that_fits_uses_import_cb(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem, 64 * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+}
+
+/*Writes to the caller's memory wouldn't reach a copy*/
+void test_draw_buf_import_writable_with_a_small_stride_is_refused(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_unaligned_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                                        PACKED_STRIDE, LV_DRAW_BUF_IMPORT_FLAG_NONE));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+}
+
+void test_draw_buf_import_writable_unaligned_start_still_moves_up(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 1, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                               LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_import_count);
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+    TEST_ASSERT_EQUAL_PTR(mem + IMPORT_ALIGN, g_import_data);
+}
+
+void test_draw_buf_import_read_only_that_doesnt_fit_is_refused_without_an_unaligned_import(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, PACKED_STRIDE,
+                                        LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    /*Not moved up either*/
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_import_ifc, mem + 1, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                                        LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    TEST_ASSERT_EQUAL_UINT32(0, g_import_count);
+}
+
+void test_draw_buf_import_read_only_rejects_a_stride_that_doesnt_hold_the_width(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_unaligned_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888,
+                                        PACKED_STRIDE - 1, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+}
+
+void test_draw_buf_import_read_only_rejects_memory_too_small(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_unaligned_ifc, mem, PACKED_STRIDE * 4 - 1, 10, 4,
+                                        LV_COLOR_FORMAT_ARGB8888, PACKED_STRIDE, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+}
+
+void test_draw_buf_import_read_only_rejects_memory_without_room_for_the_palette(void)
+{
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    uint32_t size = 10 * 4 + 256 * sizeof(lv_color32_t);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_unaligned_ifc, mem, size - 1, 10, 4, LV_COLOR_FORMAT_I8, 10,
+                                        LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    TEST_ASSERT_EQUAL_UINT32(0, g_unaligned_count);
+
+    g_buf = lv_draw_buf_import(&g_unaligned_ifc, mem, size, 10, 4, LV_COLOR_FORMAT_I8, 10,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+}
+
+void test_draw_buf_import_fails_when_the_unaligned_import_refuses(void)
+{
+    g_unaligned_refuses = true;
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    TEST_ASSERT_NULL(lv_draw_buf_import(&g_unaligned_ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, PACKED_STRIDE,
+                                        LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY));
+    TEST_ASSERT_EQUAL_UINT32(1, g_unaligned_count);
+}
+
+/*A copy belongs to the buffer: the core leaves `imported` to the interface, so free_cb frees the copy*/
+void test_draw_buf_import_unaligned_copy_is_owned_by_the_buffer(void)
+{
+    g_unaligned_copies = true;
+    uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
+    for(uint32_t i = 0; i < PACKED_STRIDE * 4; i++) mem[i] = (uint8_t)i;
+
+    lv_draw_buf_t * buf = lv_draw_buf_import(&g_unaligned_ifc, mem, PACKED_STRIDE * 4, 10, 4,
+                                             LV_COLOR_FORMAT_ARGB8888, PACKED_STRIDE,
+                                             LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_FALSE(buf->imported);
+    TEST_ASSERT_TRUE(buf->read_only);
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_TRUE(mapping.data != mem);
+    TEST_ASSERT_EQUAL_MEMORY(mem + PACKED_STRIDE * 3, mapping.data + mapping.stride * 3, PACKED_STRIDE);
+    lv_draw_buf_unmap(&mapping);
+
+    lv_draw_buf_destroy(buf);
+    TEST_ASSERT_EQUAL_UINT32(1, g_free_count);
+    TEST_ASSERT_FALSE(g_freed_imported);
+}
+
+/*The software renderer reads any layout, so the CPU interface wraps read-only memory as it is*/
+static void assert_wraps_read_only_memory_as_it_is(const lv_draw_buf_interface_t * ifc)
+{
+    /*Unaligned start, packed rows: at least one doesn't fit any interface with an alignment above 1*/
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc)) + 1;
+    g_buf = lv_draw_buf_import(ifc, mem, PACKED_STRIDE * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, PACKED_STRIDE,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, g_buf->ifc);
+    TEST_ASSERT_TRUE(g_buf->imported);
+    TEST_ASSERT_TRUE(g_buf->read_only);
+    TEST_ASSERT_EQUAL_UINT32(PACKED_STRIDE, g_buf->header.stride);
+
+    lv_draw_buf_mapping_t mapping;
+    lv_area_t area = {2, 3, 2, 3};
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_PTR(mem + 3 * PACKED_STRIDE + 2 * 4, mapping.data);
+    TEST_ASSERT_EQUAL_UINT32(PACKED_STRIDE, mapping.stride);
+    lv_draw_buf_unmap(&mapping);
+    /*tearDown destroys the buffer: freeing the static memory would be an ASan error*/
+}
+
+void test_draw_buf_cpu_interface_wraps_read_only_memory_as_it_is(void)
+{
+    assert_wraps_read_only_memory_as_it_is(lv_draw_buf_get_cpu_interface());
+}
+
+/*Until draw units have their own interface, the default one wraps like lv_draw_buf_from_image() did*/
+void test_draw_buf_default_interface_wraps_read_only_memory_as_it_is(void)
+{
+    assert_wraps_read_only_memory_as_it_is(lv_draw_buf_get_default_interface());
+}
+
+void test_draw_buf_cpu_interface_still_refuses_writable_memory_that_doesnt_fit(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_import_align(ifc));
+    uint32_t stride = lv_draw_buf_get_import_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NULL(lv_draw_buf_import(ifc, mem, 4096, 10, 4, LV_COLOR_FORMAT_ARGB8888, stride - 1,
+                                        LV_DRAW_BUF_IMPORT_FLAG_NONE));
 }
 
 /*The interface frees the struct, and knows from `imported` to leave the memory alone*/

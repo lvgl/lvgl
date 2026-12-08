@@ -29,9 +29,15 @@ static lv_draw_buf_t * handlers_alloc_glyph(const lv_draw_buf_interface_t * ifc,
                                             lv_color_format_t cf);
 static void handlers_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf);
 
-static lv_draw_buf_t * handlers_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
-                                       uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
-                                       lv_draw_buf_import_flag_t flags);
+static lv_draw_buf_t * handlers_import(void * data, uint32_t data_size, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                       uint32_t stride);
+
+static lv_draw_buf_t * handlers_import_aligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                               uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                               lv_draw_buf_import_flag_t flags);
+static lv_draw_buf_t * handlers_import_unaligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                                 uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                                 lv_draw_buf_import_flag_t flags);
 
 static uint32_t handlers_import_stride(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf);
 
@@ -48,7 +54,8 @@ const lv_draw_buf_interface_t lv_draw_buf_handlers_interface = {
     .alloc_image_cb = handlers_alloc_image,
     .alloc_glyph_cb = handlers_alloc_glyph,
     .free_cb = handlers_free,
-    .import_cb = handlers_import,
+    .import_cb = handlers_import_aligned,
+    .import_unaligned_cb = handlers_import_unaligned,
     .import_stride_cb = handlers_import_stride,
 };
 
@@ -119,12 +126,9 @@ static void draw_buf_free(const lv_draw_buf_handlers_t * handlers, void * buf)
         handlers->buf_free_cb(buf);
 }
 
-static lv_draw_buf_t * handlers_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
-                                       uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
-                                       lv_draw_buf_import_flag_t flags)
+static lv_draw_buf_t * handlers_import(void * data, uint32_t data_size, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                       uint32_t stride)
 {
-    LV_UNUSED(ifc);
-    LV_UNUSED(flags);
     lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(*draw_buf));
     if(!draw_buf) {
         return NULL;
@@ -137,6 +141,30 @@ static lv_draw_buf_t * handlers_import(const lv_draw_buf_interface_t * ifc, void
     draw_buf->data = data;
     draw_buf->data_size = data_size;
     draw_buf->handlers = lv_draw_buf_get_handlers();
+    return draw_buf;
+}
+
+static lv_draw_buf_t * handlers_import_aligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                               uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                               lv_draw_buf_import_flag_t flags)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(flags);
+    return handlers_import(data, data_size, w, h, cf, stride);
+}
+
+static lv_draw_buf_t * handlers_import_unaligned(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                                 uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                                 lv_draw_buf_import_flag_t flags)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(flags);
+    lv_draw_buf_t * draw_buf = handlers_import(data, data_size, w, h, cf, stride);
+    if(!draw_buf) {
+        return NULL;
+    }
+    draw_buf->unaligned_data = data;
+    draw_buf->imported = 1;
     return draw_buf;
 }
 

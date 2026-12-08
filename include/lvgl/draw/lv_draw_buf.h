@@ -409,9 +409,11 @@ uint32_t lv_draw_buf_get_import_align(const lv_draw_buf_interface_t * ifc);
 /**
  * Create a draw buffer that wraps memory the caller owns. LVGL never frees the memory, which must
  * outlive the buffer; `lv_draw_buf_destroy()` frees only the buffer.
- * An unaligned start is moved up to `lv_draw_buf_get_import_align()`. The memory is rejected, never
- * copied, if it doesn't fit the interface. To use such memory, import it into
- * `lv_draw_buf_get_cpu_interface()`, create a buffer on the interface and `lv_draw_buf_copy()` into it.
+ * Memory to write: an unaligned start is moved up to `lv_draw_buf_get_import_align()`, and memory that doesn't
+ * fit the interface is rejected.
+ * Read-only memory (`LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`) holds pixels already, so its start is never moved.
+ * Memory that fits the interface is wrapped. Other memory, any stride that holds `w` at any address, is
+ * accepted only if the interface supports it, and may be copied.
  * @param ifc       the interface to import into, e.g. `lv_draw_buf_get_default_interface()`
  * @param data      the memory: the palette first for indexed formats, then the pixels
  * @param data_size size of the memory in bytes
@@ -422,7 +424,9 @@ uint32_t lv_draw_buf_get_import_align(const lv_draw_buf_interface_t * ifc);
  * @param flags     options, e.g. `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY` for memory that's never written
  * @return          the new buffer, or NULL if `ifc` can't import, or the memory doesn't fit: the stride is
  *                  below `lv_draw_buf_get_import_stride()` or isn't a stride it returns, or after
- *                  aligning the start fewer than `stride * h` bytes (plus the palette) are left
+ *                  aligning the start fewer than `stride * h` bytes (plus the palette) are left.
+ *                  Read-only memory that doesn't fit: NULL if the interface doesn't support it, the stride
+ *                  doesn't hold `w`, or `data_size` is below `stride * h` (plus the palette)
  */
 lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                    uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,

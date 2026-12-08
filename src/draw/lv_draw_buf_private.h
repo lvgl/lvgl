@@ -98,6 +98,31 @@ struct _lv_draw_buf_interface_t {
     uint32_t import_align;
 
     /**
+     * Make a buffer of read-only memory whose layout doesn't fit the `import_*` fields: a smaller or
+     * unaligned stride, or an unaligned start. The buffer must be one this interface's unit can use, so the
+     * interface may wrap the memory as it is (a unit that reads any layout) or copy it into memory it
+     * allocates (a unit that can't). Called by `lv_draw_buf_import()` only for
+     * `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`, never for writable memory: writes to the caller's memory wouldn't
+     * reach a copy. `lv_draw_buf_import()` has checked that the stride holds `w` and that `stride * h`
+     * bytes (plus the palette) fit in `data_size`, didn't move the start, and sets the buffer's `ifc` and
+     * `read_only` after. The callback fills the rest, `imported` included: set when it wraps the memory,
+     * clear when it copied it, so `free_cb` frees the copy.
+     * NULL: memory that doesn't fit is refused.
+     * @param ifc       this interface
+     * @param data      the memory as the caller gave it
+     * @param data_size size of the memory in bytes
+     * @param w         width in pixels
+     * @param h         height in pixels
+     * @param cf        color format
+     * @param stride    bytes between the start of two rows
+     * @param flags     the caller's `lv_draw_buf_import_flag_t`
+     * @return          the new buffer, or NULL if the interface refuses the memory
+     */
+    lv_draw_buf_t * (*import_unaligned_cb)(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                           uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                           lv_draw_buf_import_flag_t flags);
+
+    /**
      * Make an area of the buffer visible to the CPU. Called by `lv_draw_buf_map()` after `finish_cb`.
      * Fill `data`, `palette`, `stride` and, if needed, `priv`.
      * @param ifc       this interface
