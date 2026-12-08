@@ -70,23 +70,25 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent)
  * Setter functions
  *====================*/
 
-void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_color_format_t cf)
+lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h,
+                                 lv_color_format_t cf)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_CHECK_ARG(buf != NULL, return);
+    LV_CHECK_OBJ(obj, MY_CLASS, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
-    uint32_t stride = lv_draw_buf_width_to_stride(w, cf);
-    lv_result_t res = lv_draw_buf_init(&canvas->static_buf, w, h, cf, stride, buf, stride * h);
-    if(res != LV_RESULT_OK) {
-        return;
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_import(ifc, buf, buf_size, w, h, cf, stride, 0);
+    if(!draw_buf) {
+        return LV_RESULT_INVALID;
     }
 
     lv_draw_buf_t * old_buf = canvas->draw_buf;
     bool old_owned = canvas->draw_buf_owned;
 
-    canvas->draw_buf_owned = false;
-    canvas->draw_buf = &canvas->static_buf;
+    canvas->draw_buf_owned = true;
+    canvas->draw_buf = draw_buf;
 
     const void * src = lv_image_get_src(obj);
     if(src) {
@@ -99,6 +101,7 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
     if(old_owned) {
         lv_draw_buf_destroy(old_buf);
     }
+    return LV_RESULT_OK;
 }
 
 lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf)
@@ -417,11 +420,8 @@ static void lv_canvas_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
 
-    if(canvas->draw_buf == &canvas->static_buf || canvas->draw_buf_owned) {
-        lv_image_cache_drop(canvas->draw_buf);
-    }
-
     if(canvas->draw_buf_owned) {
+        lv_image_cache_drop(canvas->draw_buf);
         lv_draw_buf_destroy(canvas->draw_buf);
         canvas->draw_buf_owned = false;
     }

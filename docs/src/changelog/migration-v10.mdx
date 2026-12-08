@@ -1107,6 +1107,26 @@ used afterwards.
 - <ApiLink name="lv_barcode_get_encoding"/> takes `lv_obj_t *` instead of `const lv_obj_t *`.
 - Added <ApiLink name="lv_barcode_get_data"/> and <ApiLink name="lv_barcode_get_direction"/>.
 
+### lv_canvas
+
+- <ApiLink name="lv_canvas_set_buffer"/> takes the size of the buffer after the buffer, and returns
+  `LV_RESULT_INVALID` (it returned `void`) if the buffer is too small; the Canvas then keeps its previous
+  buffer. A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address, so
+  size it with `LV_CANVAS_BUF_SIZE()`, which leaves room for the alignment:
+
+  ```c
+  /* Before */
+  static uint8_t buf[100 * 50 * 4];
+  lv_canvas_set_buffer(canvas, buf, 100, 50, LV_COLOR_FORMAT_ARGB8888);
+
+  /* After */
+  static uint8_t buf[LV_CANVAS_BUF_SIZE(100, 50, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+  lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_ARGB8888);
+  ```
+
+- <ApiLink name="lv_lottie_set_buffer"/> aligns the buffer itself: size it with
+  `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)` instead of `w * h * 4`.
+
 ### lv_span
 
 - `lv_spangroup_set_align()` has been removed, use the `text_align` style property instead:

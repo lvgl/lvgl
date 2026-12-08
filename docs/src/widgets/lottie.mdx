@@ -51,7 +51,9 @@ It returns `NULL` if the allocation fails, and the Widget keeps its current buff
 To use your own memory instead, set it with either
 <ApiLink name="lv_lottie_set_buffer" display="lv_lottie_set_buffer(lottie, w, h, buf)" />
 or <ApiLink name="lv_lottie_set_draw_buf" display="lv_lottie_set_draw_buf(lottie, draw_buf)" />.
-The Widget never frees a buffer you give it.
+The Widget never frees a buffer you give it. Size the memory for
+<ApiLink name="lv_lottie_set_buffer" /> with `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)`:
+the Widget aligns its start and needs that room.
 
 When a draw buffer is used, it must be already initialized by the user with <ApiLink name="LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED" /> color format.
 

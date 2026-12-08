@@ -26,6 +26,13 @@ void tearDown(void)
     }
 }
 
+/*The first address at or after `p` that the default interface imports from*/
+static uint8_t * aligned_start(void * p)
+{
+    lv_uintptr_t align = lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface());
+    return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
+}
+
 static void draw_event_cb(lv_event_t * e)
 {
     int * draw_counter = lv_event_get_user_data(e);
@@ -369,7 +376,7 @@ void test_canvas_buffer_operations(void)
 
     /* Test uninitialized buffer */
     static LV_ATTRIBUTE_MEM_ALIGN uint8_t buf[LV_DRAW_BUF_SIZE(100, 50, LV_COLOR_FORMAT_RGB565)];
-    lv_canvas_set_buffer(canvas, buf, 100, 50, LV_COLOR_FORMAT_RGB565);
+    lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(lv_canvas_get_draw_buf(canvas));
     TEST_ASSERT_NOT_NULL(lv_canvas_get_image(canvas));
     TEST_ASSERT_NOT_NULL(lv_canvas_get_buf(canvas));
@@ -850,13 +857,13 @@ static bool image_cache_has_src(const void * src)
 void test_canvas_delete_drops_the_buffer_from_the_image_cache(void)
 {
 #if LV_BIN_DECODER_RAM_LOAD
-    /*#10824: an I1 buffer is decoded into the image cache, keyed by the canvas' static_buf.
+    /*#10824: an I1 buffer is decoded into the image cache, keyed by the canvas' draw buffer.
      *Deleting the canvas must drop that entry, or a new canvas at the same address reuses it.*/
     static LV_ATTRIBUTE_MEM_ALIGN uint8_t buf[LV_DRAW_BUF_SIZE(32, 32, LV_COLOR_FORMAT_I1)];
     lv_memzero(buf, sizeof(buf));
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
-    lv_canvas_set_buffer(canvas, buf, 32, 32, LV_COLOR_FORMAT_I1);
+    lv_canvas_set_buffer(canvas, buf, sizeof(buf), 32, 32, LV_COLOR_FORMAT_I1);
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0, 0, 0, 0xff));
     lv_canvas_set_palette(canvas, 1, lv_color32_make(0xff, 0xff, 0xff, 0xff));
     lv_refr_now(NULL);
@@ -1005,12 +1012,171 @@ void test_canvas_set_buffer_frees_the_created_one(void)
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
-    lv_canvas_set_buffer(canvas, lv_draw_buf_align(user_buf, LV_COLOR_FORMAT_ARGB8888), 20, 10,
-                         LV_COLOR_FORMAT_ARGB8888);
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_EQUAL_UINT32(20, lv_canvas_get_draw_buf(canvas)->header.w);
 
     lv_obj_delete(canvas);
     TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+
+void test_canvas_set_buffer_imports_the_memory(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    uint8_t * buf = aligned_start(user_buf);
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10,
+                                                         LV_COLOR_FORMAT_ARGB8888));
+
+    lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(canvas);
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, draw_buf->ifc);
+    TEST_ASSERT_EQUAL_PTR(buf, draw_buf->data);
+    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
+    TEST_ASSERT_EQUAL_UINT32(20, header->w);
+    TEST_ASSERT_EQUAL_UINT32(10, header->h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);
+    TEST_ASSERT_EQUAL_UINT32(lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888), header->stride);
+
+    /*The imported buffer is usable for drawing*/
+    lv_canvas_fill_bg(canvas, lv_color_hex(0x112233), LV_OPA_COVER);
+    lv_color32_t px = lv_canvas_get_px(canvas, 19, 9);
+    TEST_ASSERT_EQUAL_HEX8(0x11, px.red);
+    TEST_ASSERT_EQUAL_HEX8(0x22, px.green);
+    TEST_ASSERT_EQUAL_HEX8(0x33, px.blue);
+    TEST_ASSERT_EQUAL_HEX8(0xff, px.alpha);
+}
+
+void test_canvas_set_buffer_import_is_freed_on_delete(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_get_draw_buf(canvas));
+
+    /*Frees the imported buffer, but not the static memory (ASan reports a bad free)*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_again_frees_the_previous_import(void)
+{
+    static uint8_t user_buf1[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    static uint8_t user_buf2[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    uint8_t * buf2 = aligned_start(user_buf2);
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf1, sizeof(user_buf1), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    lv_canvas_set_buffer(canvas, user_buf2, sizeof(user_buf2), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_PTR(buf2, lv_canvas_get_draw_buf(canvas)->data);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_frees_the_import_but_not_the_users(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_draw_buf = lv_draw_buf_create(20, 10, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_canvas_set_draw_buf(canvas, g_draw_buf);
+    TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas doesn't free a buffer it was given*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_EQUAL_UINT32(20, g_draw_buf->header.w);
+
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_uses_an_unaligned_buffer_from_the_next_aligned_address(void)
+{
+    /*Room to skip up to the first aligned address, then one byte, then to the next one*/
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN) + LV_DRAW_BUF_ALIGN];
+    if(lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface()) <= 1) {
+        TEST_IGNORE_MESSAGE("every address is aligned");
+    }
+
+    /*One byte past an aligned address: the bytes up to the next aligned address are skipped*/
+    uint8_t * unaligned = aligned_start(user_buf) + 1;
+    uint32_t size = sizeof(user_buf) - (uint32_t)(unaligned - user_buf);
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, unaligned, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), lv_canvas_get_draw_buf(canvas)->data);
+}
+
+void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, buf, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas)->data);
+}
+
+void test_canvas_set_buffer_accepts_an_indexed_buffer_with_its_palette(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(32, 32, 1, LV_DRAW_BUF_STRIDE_ALIGN) + 2 * sizeof(lv_color32_t)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 32, LV_COLOR_FORMAT_I1) * 32 + 2 * sizeof(lv_color32_t);
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, buf, size, 32, 32, LV_COLOR_FORMAT_I1));
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, buf, size - 1, 32, 32, LV_COLOR_FORMAT_I1));
+}
+
+void test_canvas_set_buffer_refuses_a_buffer_too_small(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * previous = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(previous);
+
+    /*One byte short: the canvas keeps its previous buffer*/
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, buf, size - 1, 20, 10,
+                                                              LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(previous, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(40, lv_canvas_get_draw_buf(canvas)->header.w);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_refuses_an_unaligned_buffer_without_room_to_align(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    if(lv_draw_buf_get_import_align(ifc) <= 1) {
+        TEST_IGNORE_MESSAGE("every address is aligned");
+    }
+    uint8_t * unaligned = aligned_start(user_buf) + 1;
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, unaligned, size, 20, 10,
+                                                              LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
 }
 
 #endif

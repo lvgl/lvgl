@@ -24,16 +24,20 @@ The Canvas owns this buffer: it's freed when the Canvas is deleted or gets anoth
 buffer. It returns `NULL` if the allocation fails, and the Canvas keeps its current buffer.
 
 To use your own memory instead, assign it with
-<ApiLink name="lv_canvas_set_buffer" display="lv_canvas_set_buffer(canvas, buffer, width, height, LV_COLOR_FORMAT_...)" />.
+<ApiLink name="lv_canvas_set_buffer" display="lv_canvas_set_buffer(canvas, buffer, buffer_size, width, height, LV_COLOR_FORMAT_...)" />.
 
-`buffer` must remain valid for the entire lifecycle of the canvas. It can be
-allocated with <ApiLink name="lv_malloc" /> or declared as a static array:
+`buffer` must remain valid for the entire lifecycle of the canvas. If it doesn't start on
+<ApiLink name="LV_DRAW_BUF_ALIGN" />, the Canvas uses it from the next aligned address, so size it
+with `LV_CANVAS_BUF_SIZE`, which leaves room for the alignment:
 
-- `uint8_t* buffer = lv_malloc(100 * 50 * 4)`
-- `static uint8_t buffer[100 * 50 * 4]`
-- `static uint8_t buffer[LV_CANVAS_BUF_SIZE(width, height, bits_per_pixel, stride_in_bytes)]`
+```c
+static uint8_t buffer[LV_CANVAS_BUF_SIZE(100, 50, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+lv_canvas_set_buffer(canvas, buffer, sizeof(buffer), 100, 50, LV_COLOR_FORMAT_ARGB8888);
+```
 
-When using <ApiLink name="lv_malloc" />, free the buffer on the <ApiLink name="LV_EVENT_DELETE" /> event.
+A buffer that is too small is refused: the function returns `LV_RESULT_INVALID` and the Canvas
+keeps its current buffer. The Canvas never frees this memory: if you allocated it, free it on the
+<ApiLink name="LV_EVENT_DELETE" /> event.
 
 A draw buffer you created yourself can be assigned with
 <ApiLink name="lv_canvas_set_draw_buf" display="lv_canvas_set_draw_buf(canvas, draw_buf)" />.

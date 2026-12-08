@@ -45,21 +45,22 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent);
  *====================*/
 
 /**
- * Set a buffer for the canvas.
+ * Set a buffer for the canvas. The memory stays the caller's: the canvas never frees it.
+ * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
+ * the bytes skipped don't count. If the buffer can't be used, the canvas keeps its previous buffer.
  *
- * Use lv_canvas_set_draw_buf() instead if you need to set a buffer with alignment requirement.
- *
- * @param obj    pointer to a canvas object
- * @param buf    buffer where content of canvas will be.
- *                 The required size is (lv_image_color_format_get_px_size(cf) * w) / 8 * h)
- *                 It can be allocated with `lv_malloc()` or
- *                 it can be statically allocated array (e.g. static lv_color_t buf[100*50]) or
- *                 it can be an address in RAM or external SRAM
- * @param w      width of canvas
- * @param h      height of canvas
- * @param cf     color format. `LV_COLOR_FORMAT...`
+ * @param obj       pointer to a canvas object
+ * @param buf       buffer where content of canvas will be: a static array, allocated memory or
+ *                  an address in external RAM. Size it with `LV_CANVAS_BUF_SIZE()`, which leaves
+ *                  room for the alignment.
+ * @param buf_size  size of `buf` in bytes
+ * @param w         width of canvas
+ * @param h         height of canvas
+ * @param cf        color format. `LV_COLOR_FORMAT...`
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the buffer can't be used, e.g. it's too small
  */
-void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_color_format_t cf);
+lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h,
+                                 lv_color_format_t cf);
 
 /**
  * Set a draw buffer for the canvas. A draw buffer either can be allocated by `lv_draw_buf_create()`
