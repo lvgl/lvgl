@@ -503,6 +503,19 @@ if (TEST_LIBS_FILES)
     list(APPEND TEST_LIBS test_libs)
 endif()
 
+if (ENABLE_TESTS)
+    file(GLOB_RECURSE TEST_HELPERS_FILES src/test_helpers/*.c)
+endif()
+
+if (TEST_HELPERS_FILES)
+    add_library(test_helpers STATIC ${TEST_HELPERS_FILES})
+    target_include_directories(test_helpers PUBLIC ${TEST_INCLUDE_DIRS} src/test_helpers)
+    target_compile_definitions(test_helpers PRIVATE LV_BUILD_TEST ${LVGL_COMPILER_DEFINES})
+    target_compile_options(test_helpers PUBLIC ${LVGL_TESTFILE_COMPILE_OPTIONS})
+    target_link_libraries(test_helpers PUBLIC lvgl)
+    list(APPEND TEST_LIBS test_helpers)
+endif()
+
 foreach( test_case_fname ${TEST_CASE_FILES} )
     # If test file is foo/bar/baz.c then test_name is "baz".
     get_filename_component(test_name ${test_case_fname} NAME_WLE)
