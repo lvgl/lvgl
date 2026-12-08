@@ -12,6 +12,8 @@ void tearDown(void)
 {
 }
 
+#if LV_USE_DRAW_SW
+
 void test_register_custom_handlers(void)
 {
     lv_draw_sw_custom_blend_handler_t handler = {
@@ -57,5 +59,24 @@ void test_unregister_custom_handler(void)
     lv_draw_sw_blend_handler_t handler2 = lv_draw_sw_get_blend_handler(LV_COLOR_FORMAT_I2);
     TEST_ASSERT_NULL(handler2);
 }
+
+#else /*LV_USE_DRAW_SW*/
+
+void test_register_custom_handlers(void)
+{
+    TEST_IGNORE_MESSAGE("Requires the software renderer");
+}
+
+void test_overwrite_custom_handler(void)
+{
+    TEST_IGNORE_MESSAGE("Requires the software renderer");
+}
+
+void test_unregister_custom_handler(void)
+{
+    TEST_IGNORE_MESSAGE("Requires the software renderer");
+}
+
+#endif /*LV_USE_DRAW_SW*/
 
 #endif

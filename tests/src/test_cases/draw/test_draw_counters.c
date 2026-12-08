@@ -69,6 +69,9 @@ static void fake_unit_delete(void)
 
 void setUp(void)
 {
+#if !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("Requires the software renderer as the fallback");
+#endif
     sw_unit = lv_draw_sw_get_draw_unit();
 
     canvas_buf = lv_draw_buf_create(CANVAS_SIZE, CANVAS_SIZE, LV_COLOR_FORMAT_ARGB8888, 0);
@@ -82,6 +85,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    if(!fake_unit) return;
     fake_unit_delete();
     lv_obj_clean(lv_screen_active());
     canvas = NULL;

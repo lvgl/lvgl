@@ -58,7 +58,7 @@ void test_draw_unit_get_next_visits_every_unit_once(void)
     }
 
     TEST_ASSERT_EQUAL_UINT32(info->unit_cnt, seen_cnt);
-    TEST_ASSERT_TRUE(sw_seen);
+    TEST_ASSERT_EQUAL(LV_USE_DRAW_SW, sw_seen);
 }
 
 void test_draw_unit_get_next_ends_with_null(void)
@@ -88,9 +88,9 @@ void test_draw_unit_get_name(void)
 {
     TEST_ASSERT_EQUAL_STRING("FAKE", lv_draw_unit_get_name(fake_unit));
 
-    lv_draw_unit_t * sw = lv_draw_sw_get_draw_unit();
-    TEST_ASSERT_NOT_NULL(lv_draw_unit_get_name(sw));
-    TEST_ASSERT_EQUAL_STRING(sw->name, lv_draw_unit_get_name(sw));
+    lv_draw_unit_t * other = lv_draw_unit_get_next(fake_unit);
+    TEST_ASSERT_NOT_NULL(lv_draw_unit_get_name(other));
+    TEST_ASSERT_EQUAL_STRING(other->name, lv_draw_unit_get_name(other));
 }
 
 #endif

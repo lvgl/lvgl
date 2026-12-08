@@ -283,7 +283,9 @@ void test_vg_lite_alpha_argb8888_canvas(void)
 /* Without hardware premultiplication the software renderer draws into a straight ARGB8888 canvas */
 void test_vg_lite_alpha_argb8888_canvas_without_hw_premultiply(void)
 {
-#if GC255_SIMULATED
+#if GC255_SIMULATED && !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("Requires the software renderer");
+#elif GC255_SIMULATED
     set_gc255_mode(true);
     TEST_ASSERT_FALSE(lv_vg_lite_is_dest_cf_supported(LV_COLOR_FORMAT_ARGB8888));
     assert_argb8888_canvas();
@@ -320,7 +322,9 @@ void test_vg_lite_alpha_argb4444_canvas_without_hw_premultiply(void)
  * composites the premultiplied layer onto the straight ARGB8888 display */
 void test_vg_lite_alpha_bitmap_mask_on_premultiplied_layer(void)
 {
-#if GC255_SIMULATED
+#if GC255_SIMULATED && !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("Requires the software renderer");
+#elif GC255_SIMULATED
     set_gc255_mode(true);
     LV_IMAGE_DECLARE(test_image_cogwheel_a8);
     lv_obj_t * scr = lv_screen_active();
