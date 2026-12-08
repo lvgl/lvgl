@@ -11,8 +11,8 @@
  * Two 200x150 canvases are centered on the active screen. The first uses
  * `LV_COLOR_FORMAT_RGB565` and draws a gradient rounded rectangle with
  * `lv_draw_rect` and orange text with `lv_draw_label`. The second uses
- * `LV_COLOR_FORMAT_ARGB8888`, takes the first canvas as an image via
- * `lv_draw_buf_to_image`, and blits it with `lv_draw_image` rotated by
+ * `LV_COLOR_FORMAT_ARGB8888`, uses the first canvas's draw buffer as the image
+ * source, and blits it with `lv_draw_image` rotated by
  * 120 degrees around the canvas center.
  */
 void lv_example_canvas_rotate(void)
@@ -63,12 +63,10 @@ void lv_example_canvas_rotate(void)
     lv_canvas_fill_bg(canvas, lv_palette_lighten(LV_PALETTE_GREY, 1), LV_OPA_COVER);
 
     lv_canvas_init_layer(canvas, &layer);
-    lv_image_dsc_t img;
-    lv_draw_buf_to_image(lv_canvas_get_draw_buf(canvas_16bpp), &img);
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
     img_dsc.rotation = 120;
-    img_dsc.src = &img;
+    img_dsc.src = lv_canvas_get_draw_buf(canvas_16bpp);
     img_dsc.pivot.x = CANVAS_WIDTH / 2;
     img_dsc.pivot.y = CANVAS_HEIGHT / 2;
 
