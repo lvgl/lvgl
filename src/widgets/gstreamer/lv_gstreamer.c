@@ -581,7 +581,7 @@ static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const Gst
     }
 
     if(!dest) {
-        dest = lv_draw_buf_create(w, h, streamer->color_format, LV_STRIDE_AUTO);
+        dest = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, streamer->color_format);
         if(!dest) {
             LV_LOG_ERROR("Failed to allocate an aligned %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
             return false;

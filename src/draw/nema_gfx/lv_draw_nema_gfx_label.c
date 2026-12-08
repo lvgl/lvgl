@@ -51,7 +51,6 @@
 #define FT_F26DOT6_SHIFT 6
 #define NEMA_COORD_LIMIT 2046
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /** After converting the font reference size, it is also necessary to scale the 26dot6 data
  * in the path to the real physical size
@@ -823,7 +822,8 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
                 if(dsc->_draw_buf) lv_draw_buf_destroy(dsc->_draw_buf);
 
                 uint32_t h = LV_ROUND_UP(g.box_h, 32); /*Assume a larger size to avoid many reallocations*/
-                draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers, g.box_w, h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+                draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), g.box_w, h,
+                                                    LV_COLOR_FORMAT_A8);
                 LV_ASSERT_MALLOC(draw_buf);
                 draw_buf->header.h = g.box_h;
                 dsc->_draw_buf = draw_buf;

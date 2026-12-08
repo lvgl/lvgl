@@ -334,7 +334,7 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
     }
 #endif
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(w, h, color_format, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_layer(lv_draw_buf_get_default_interface(), w, h, color_format);
     if(draw_buf == NULL) {
         LV_LOG_WARN("Allocating the layer buffer failed");
         LV_PROFILER_DRAW_END;

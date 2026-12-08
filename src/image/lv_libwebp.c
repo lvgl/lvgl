@@ -21,7 +21,6 @@
 
 #define DECODER_NAME    "LIBWEBP"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #define WEBP_HEADER_SIZE    64
 
@@ -205,8 +204,8 @@ static lv_draw_buf_t * decode_webp_file(lv_image_decoder_dsc_t * dsc, const char
 
     /*Alloc image buffer*/
     lv_draw_buf_t * decoded;
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, dsc->header.cf,
-                                    LV_STRIDE_AUTO);
+    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w, dsc->header.h,
+                                       dsc->header.cf);
     if(decoded == NULL) {
         LV_LOG_ERROR("alloc draw buffer failed: %s", filename);
         lv_free(data);

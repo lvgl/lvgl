@@ -23,7 +23,6 @@
 
 #define DECODER_NAME    "JPEG_TURBO"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #define JPEG_PIXEL_SIZE 3 /* RGB888 */
 #define JPEG_SIGNATURE 0xFFD8FF
@@ -367,7 +366,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     }
 
     /* Allocate the decoded draw buffer */
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, width, height, fm, LV_STRIDE_AUTO);
+    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height, fm);
     lv_draw_buf_mapping_t mapping = {0};
     if(decoded != NULL && lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
         lv_draw_buf_destroy(decoded);

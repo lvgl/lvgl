@@ -16,7 +16,6 @@
 #include "../../misc/cache/lv_cache.h"
 #include "../../misc/cache/lv_cache_entry.h"
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /*********************
  *      DEFINES
@@ -194,8 +193,7 @@ static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void
         col_format = LV_COLOR_FORMAT_A8;
     }
     uint32_t pitch = glyph_bitmap->bitmap.pitch;
-    uint32_t stride = lv_draw_buf_width_to_stride(box_w, col_format);
-    data->draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers, box_w, box_h, col_format, stride);
+    data->draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), box_w, box_h, col_format);
     if(!data->draw_buf) {
         LV_LOG_WARN("Could not create draw buffer");
         FT_Done_Glyph(glyph);
