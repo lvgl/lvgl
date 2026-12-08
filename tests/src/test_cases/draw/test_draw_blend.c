@@ -18,11 +18,11 @@ void tearDown(void)
     /* Function run after every test */
 }
 
-static void canvas_basic_render(uint8_t * canvas_buf, lv_color_format_t render_cf, const char * name_main,
-                                const char * name_sub)
+static void canvas_basic_render(uint8_t * canvas_buf, uint32_t buf_size, lv_color_format_t render_cf,
+                                const char * name_main, const char * name_sub)
 {
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_buffer(canvas, canvas_buf, 180, 180, render_cf);
+    lv_canvas_set_buffer(canvas, canvas_buf, buf_size, 180, 180, render_cf);
 
     lv_canvas_fill_bg(canvas, lv_palette_lighten(LV_PALETTE_LIGHT_BLUE, 2), LV_OPA_COVER);
 
@@ -94,7 +94,7 @@ void canvas_blend_test(lv_obj_t  * canvas_large, lv_draw_image_dsc_t * img_dsc, 
     lv_draw_buf_t * img = (lv_draw_buf_t *)img_dsc->src;
     img->header.cf = small_render_cf;
     img->header.stride = lv_draw_buf_width_to_stride(180, small_render_cf);
-    canvas_basic_render((uint8_t *)img->data, small_render_cf, name_main, name_sub);
+    canvas_basic_render((uint8_t *)img->data, img->data_size, small_render_cf, name_main, name_sub);
 
     lv_area_t area;
     area.x1 = (idx % 2) * 380 + 10;
@@ -127,11 +127,12 @@ static void canvas_draw(const char * name, lv_color_format_t large_render_cf)
 
     static uint8_t canvas2_buf[LV_TEST_WIDTH_TO_STRIDE(768, 4) * 390 + LV_DRAW_BUF_ALIGN];
     lv_obj_t * canvas2 = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_buffer(canvas2, lv_draw_buf_align(canvas2_buf, large_render_cf), 768, 390, large_render_cf);
+    lv_canvas_set_buffer(canvas2, canvas2_buf, sizeof(canvas2_buf), 768, 390, large_render_cf);
     lv_canvas_fill_bg(canvas2, lv_palette_lighten(LV_PALETTE_BLUE_GREY, 2), LV_OPA_COVER);
 
     lv_draw_buf_t img;
-    lv_draw_buf_init(&img, 180, 180, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, canvas_buf, sizeof(canvas_buf));
+    lv_draw_buf_init(&img, 180, 180, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
+                     lv_draw_buf_align(canvas_buf, LV_COLOR_FORMAT_ARGB8888), sizeof(canvas_buf) - LV_DRAW_BUF_ALIGN);
 
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);

@@ -180,7 +180,7 @@ static void create_ui(lv_subject_t * subject)
     lv_obj_t * canvas = lv_canvas_create(scr);
     lv_obj_set_grid_cell(canvas, LV_GRID_ALIGN_START, 0, 2, LV_GRID_ALIGN_START, 2, 1);
     /*Test RGB565 rendering*/
-    lv_canvas_set_buffer(canvas, lv_draw_buf_align(canvas_buf, LV_COLOR_FORMAT_RGB565), 400, 100, LV_COLOR_FORMAT_RGB565);
+    lv_canvas_set_buffer(canvas, canvas_buf, sizeof(canvas_buf), 400, 100, LV_COLOR_FORMAT_RGB565);
     lv_canvas_fill_bg(canvas, c2, LV_OPA_COVER);
     draw_to_canvas(canvas);
 
