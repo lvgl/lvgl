@@ -81,17 +81,15 @@ lv_obj_t * lv_lottie_create(lv_obj_t * parent)
     return obj;
 }
 
-void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf)
+lv_result_t lv_lottie_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_CHECK_ARG(buf != NULL, return);
+    LV_CHECK_OBJ(obj, MY_CLASS, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
 
     lv_lottie_t * lottie = (lv_lottie_t *)obj;
-
     /*Keep rendering into the previous buffer if the canvas can't use this one*/
-    if(lv_canvas_set_buffer(obj, buf, LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED), w, h,
-                            LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED) != LV_RESULT_OK) {
-        return;
+    if(lv_canvas_set_buffer(obj, buf, buf_size, w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED) != LV_RESULT_OK) {
+        return LV_RESULT_INVALID;
     }
     lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(obj);
     tvg_swcanvas_set_target(lottie->tvg_canvas, (void *)draw_buf->data, draw_buf->header.stride / 4, w, h,
@@ -106,6 +104,7 @@ void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf)
     float f_current;
     tvg_animation_get_frame(lottie->tvg_anim, &f_current);
     anim_exec_cb(obj, (int32_t) f_current);
+    return LV_RESULT_OK;
 }
 
 lv_draw_buf_t * lv_lottie_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h)

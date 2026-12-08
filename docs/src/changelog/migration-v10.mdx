@@ -1124,8 +1124,23 @@ used afterwards.
   lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_ARGB8888);
   ```
 
-- <ApiLink name="lv_lottie_set_buffer"/> aligns the buffer itself: size it with
-  `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)` instead of `w * h * 4`.
+### lv_lottie
+
+- <ApiLink name="lv_lottie_set_buffer"/> takes the buffer and its size first, like
+  <ApiLink name="lv_canvas_set_buffer"/>, and returns `LV_RESULT_INVALID` (it returned `void`) if the
+  buffer is too small; the Widget then keeps its previous buffer. A buffer that doesn't start on
+  `LV_DRAW_BUF_ALIGN` is used from the next aligned address, so size it with
+  `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)` instead of `w * h * 4`:
+
+  ```c
+  /* Before */
+  static uint8_t buf[64 * 64 * 4];
+  lv_lottie_set_buffer(lottie, 64, 64, buf);
+
+  /* After */
+  static uint8_t buf[LV_DRAW_BUF_SIZE(64, 64, LV_COLOR_FORMAT_ARGB8888)];
+  lv_lottie_set_buffer(lottie, buf, sizeof(buf), 64, 64);
+  ```
 
 ### lv_span
 
