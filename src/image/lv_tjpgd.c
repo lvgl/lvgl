@@ -14,6 +14,7 @@
 #include "lv_image_decoder_private.h"
 #include "../libs/tjpgd/tjpgd.h"
 #include "../fs/lv_fs_private.h"
+#include "../core/lv_global.h"
 #include <string.h>
 
 /*********************
@@ -24,9 +25,16 @@
 
 #define TJPGD_WORKBUFF_SIZE             4096    //Recommended by TJPGD library
 
+#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
+
 /**********************
  *      TYPEDEFS
  **********************/
+
+typedef struct {
+    JDEC jd;
+    lv_draw_buf_t * full_decoded;   /*Set when the whole image is decoded in `decoder_open`*/
+} tjpgd_ctx_t;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -38,6 +46,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
                                     const lv_area_t * full_area, lv_area_t * decoded_area);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static size_t input_func(JDEC * jd, uint8_t * buff, size_t ndata);
+static int full_decode_out_func(JDEC * jd, void * bitmap, JRECT * rect);
 static int is_jpg(const uint8_t * raw_data, size_t len);
 
 /**********************
@@ -194,28 +203,59 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     if(f == NULL) return LV_RESULT_INVALID;
 
     uint8_t * workb_temp = lv_malloc(TJPGD_WORKBUFF_SIZE);
-    JDEC * jd = lv_malloc(sizeof(JDEC));
+    tjpgd_ctx_t * ctx = lv_malloc_zeroed(sizeof(tjpgd_ctx_t));
     JRESULT rc = JDR_MEM1;
 
-    if(workb_temp != NULL && jd != NULL)
-        rc = jd_prepare(jd, input_func, workb_temp, (size_t)TJPGD_WORKBUFF_SIZE, f);
+    if(workb_temp != NULL && ctx != NULL)
+        rc = jd_prepare(&ctx->jd, input_func, workb_temp, (size_t)TJPGD_WORKBUFF_SIZE, f);
 
     if(rc != JDR_OK) {
         lv_fs_close(f);
         lv_free(f);
         lv_free(workb_temp);
-        lv_free(jd);
+        lv_free(ctx);
         LV_LOG_WARN("jd_prepare error: %d", rc);
         return LV_RESULT_INVALID;
     }
 
-    dsc->user_data = jd;
+    JDEC * jd = &ctx->jd;
+    dsc->user_data = ctx;
     dsc->header.cf = LV_COLOR_FORMAT_RGB888;
     dsc->header.w = jd->width;
     dsc->header.h = jd->height;
     dsc->header.stride = jd->width * 3;
 
+    /*Transformations (scaling, rotation) need the whole image at once.
+     *Decode it here because `decoder_get_area` can only output one MCU at a time.*/
+    if(dsc->args.full_decode) {
+        lv_draw_buf_t * decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, jd->width, jd->height,
+                                                       LV_COLOR_FORMAT_RGB888, LV_STRIDE_AUTO);
+        if(decoded == NULL) {
+            LV_LOG_WARN("Failed to allocate buffer for the decoded image");
+            goto failed;
+        }
+        ctx->full_decoded = decoded;
+
+        JRESULT dec_rc = jd_decomp(jd, full_decode_out_func, 0);
+        if(dec_rc != JDR_OK) {
+            LV_LOG_WARN("jd_decomp error: %d", dec_rc);
+            goto failed;
+        }
+
+        dsc->decoded = decoded;
+        dsc->header.stride = decoded->header.stride;
+    }
+
     return LV_RESULT_OK;
+
+failed:
+    lv_fs_close(f);
+    lv_free(f);
+    lv_free(workb_temp);
+    if(ctx->full_decoded) lv_draw_buf_destroy(ctx->full_decoded);
+    lv_free(ctx);
+    dsc->user_data = NULL;
+    return LV_RESULT_INVALID;
 }
 
 static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
@@ -224,7 +264,8 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
     LV_UNUSED(decoder);
     LV_UNUSED(full_area);
 
-    JDEC * jd = dsc->user_data;
+    tjpgd_ctx_t * ctx = dsc->user_data;
+    JDEC * jd = &ctx->jd;
     lv_draw_buf_t * decoded = (void *)dsc->decoded;
 
     uint32_t  mx, my;
@@ -309,12 +350,43 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
 {
     LV_UNUSED(decoder);
-    JDEC * jd = dsc->user_data;
+    tjpgd_ctx_t * ctx = dsc->user_data;
+    JDEC * jd = &ctx->jd;
     lv_fs_close(jd->device);
     lv_free(jd->device);
     lv_free(jd->pool_original);
-    lv_free(jd);
-    lv_free((void *)dsc->decoded);
+    if(ctx->full_decoded) {
+        lv_draw_buf_destroy(ctx->full_decoded);
+    }
+    else {
+        /*Bare draw buffer allocated in `decoder_get_area`, its data is part of the tjpgd pool*/
+        lv_free((void *)dsc->decoded);
+    }
+    lv_free(ctx);
+}
+
+/**
+ * Copy a decoded MCU into the full image buffer allocated in `decoder_open`.
+ * Returns non-zero to continue decoding.
+ */
+static int full_decode_out_func(JDEC * jd, void * bitmap, JRECT * rect)
+{
+    tjpgd_ctx_t * ctx = (tjpgd_ctx_t *)jd;
+    lv_draw_buf_t * decoded = ctx->full_decoded;
+
+    uint32_t rect_w = (uint32_t)(rect->right - rect->left + 1);
+    uint32_t rect_h = (uint32_t)(rect->bottom - rect->top + 1);
+    uint32_t line_bytes = rect_w * 3; /*RGB888*/
+    const uint8_t * src = bitmap;
+    uint8_t * dst = decoded->data + (uint32_t)rect->top * decoded->header.stride + (uint32_t)rect->left * 3;
+
+    for(uint32_t y = 0; y < rect_h; y++) {
+        lv_memcpy(dst, src, line_bytes);
+        src += line_bytes;
+        dst += decoded->header.stride;
+    }
+
+    return 1;
 }
 
 static int is_jpg(const uint8_t * raw_data, size_t len)

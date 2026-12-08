@@ -235,6 +235,15 @@ void lv_draw_image_normal_helper(lv_layer_t * layer, const lv_area_t * clip_area
         return;
     }
 
+    /*Scaling and rotation need the whole image. Ask streaming decoders to decode it in `open`.*/
+    lv_image_decoder_args_t args_buf;
+    if(draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE || draw_dsc->scale_y != LV_SCALE_NONE) {
+        if(decoder_args) args_buf = *decoder_args;
+        else lv_memzero(&args_buf, sizeof(args_buf));
+        args_buf.full_decode = true;
+        decoder_args = &args_buf;
+    }
+
     lv_image_decoder_dsc_t decoder_dsc;
     lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, decoder_args);
     if(res != LV_RESULT_OK) {
@@ -254,6 +263,15 @@ void lv_draw_image_tiled_helper(lv_layer_t * layer, const lv_area_t * clip_area,
     if(draw_core_cb == NULL) {
         LV_LOG_WARN("draw_core_cb is NULL");
         return;
+    }
+
+    /*Scaling and rotation need the whole image. Ask streaming decoders to decode it in `open`.*/
+    lv_image_decoder_args_t args_buf;
+    if(draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE || draw_dsc->scale_y != LV_SCALE_NONE) {
+        if(decoder_args) args_buf = *decoder_args;
+        else lv_memzero(&args_buf, sizeof(args_buf));
+        args_buf.full_decode = true;
+        decoder_args = &args_buf;
     }
 
     lv_image_decoder_dsc_t decoder_dsc;
