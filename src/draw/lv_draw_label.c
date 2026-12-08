@@ -22,7 +22,6 @@
 #define LABEL_RECOLOR_PAR_LENGTH 6
 #define LV_LABEL_HINT_UPDATE_TH 1024 /*Update the "hint" if the label's y coordinates have changed more then this*/
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -689,7 +688,8 @@ void lv_draw_unit_draw_letter_internal(lv_layer_t * layer, const lv_area_t * cli
                 }
 
                 uint32_t h = LV_ROUND_UP(g.box_h, 32); /*Assume a larger size to avoid many reallocations*/
-                draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers, g.box_w, h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+                draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), g.box_w, h,
+                                                    LV_COLOR_FORMAT_A8);
                 LV_ASSERT_MALLOC(draw_buf);
                 if(!draw_buf) {
                     LV_LOG_WARN("Failed to allocate memory for glyph draw buffer");

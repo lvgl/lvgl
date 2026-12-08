@@ -573,7 +573,8 @@ void lv_draw_sw_vector(lv_layer_t * layer, const lv_area_t * clip_area, const lv
     if(cf != LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED && \
        cf != LV_COLOR_FORMAT_XRGB8888) {
         allow_buffer = true;
-        new_buf = lv_draw_buf_create(width, height, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, LV_STRIDE_AUTO);
+        new_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), width, height,
+                                           LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
         if(new_buf == NULL) {
             LV_LOG_WARN("Couldn't allocate a %" LV_PRId32 "x%" LV_PRId32 " buffer for vector graphics", width, height);
             return;

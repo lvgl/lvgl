@@ -21,7 +21,6 @@
  *      DEFINES
  *********************/
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -150,11 +149,10 @@ static bool cache_create_cb(cache_item_t * item, void * user_data)
     LV_LOG_TRACE("gid: %" LV_PRIu32 ", W%" LV_PRIu32 "xH%" LV_PRIu32,
                  item->g_dsc.gid.index, (uint32_t)item->g_dsc.box_w, (uint32_t)item->g_dsc.box_h);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers,
-                                                     item->g_dsc.box_w,
-                                                     item->g_dsc.box_h,
-                                                     LV_COLOR_FORMAT_A8,
-                                                     LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(),
+                                                        item->g_dsc.box_w,
+                                                        item->g_dsc.box_h,
+                                                        LV_COLOR_FORMAT_A8);
     if(!draw_buf) {
         LV_LOG_ERROR("Failed to create draw buffer for bitmap font cache");
         LV_PROFILER_FONT_END;

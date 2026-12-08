@@ -69,7 +69,8 @@ void lv_qrcode_set_size(lv_obj_t * obj, int32_t size)
     LV_CHECK_OBJ(obj, MY_CLASS, return);
 
     lv_draw_buf_t * old_buf = lv_canvas_get_draw_buf(obj);
-    lv_draw_buf_t * new_buf = lv_draw_buf_create(size, size, LV_COLOR_FORMAT_I1, LV_STRIDE_AUTO);
+    lv_draw_buf_t * new_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), size, size,
+                                                       LV_COLOR_FORMAT_I1);
     if(new_buf == NULL) {
         LV_LOG_ERROR("malloc failed for canvas buffer");
         return;

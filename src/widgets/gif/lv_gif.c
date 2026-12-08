@@ -477,7 +477,8 @@ static void gif_initialize(lv_gif_t * gifobj)
     uint32_t height = GIF_getCanvasHeight(gif);
     gif->ucDrawType = GIF_DRAW_RAW;
 
-    gifobj->draw_buf = lv_draw_buf_create(width, height, gifobj->color_format, LV_STRIDE_AUTO);
+    gifobj->draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height,
+                                                gifobj->color_format);
 
     if(gifobj->draw_buf == NULL) {
         LV_LOG_WARN("Couldn't allocate memory for the gif with width: %"LV_PRIu32" and height: %"LV_PRIu32, width, height);

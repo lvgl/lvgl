@@ -246,7 +246,6 @@ static void draw_letter_outline(lv_layer_t * layer, const lv_area_t * clip_area,
 
     int32_t w;
     int32_t h;
-    uint32_t stride;
     lv_area_t buf_area;
 
     float scale = 1.0f;
@@ -262,8 +261,8 @@ static void draw_letter_outline(lv_layer_t * layer, const lv_area_t * clip_area,
     lv_area_set_width(&buf_area, w);
     lv_area_set_height(&buf_area, h);
 
-    stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-    draw_buf = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, stride);
+    draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_cpu_interface(), w, h,
+                                        LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     lv_draw_buf_clear(draw_buf, NULL);
 
     lv_memzero(&glyph_layer, sizeof(lv_layer_t));

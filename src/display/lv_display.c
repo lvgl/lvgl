@@ -477,7 +477,7 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t coun
 
     lv_draw_buf_t * bufs[3] = {NULL};
     for(uint32_t i = 0; i < count; i++) {
-        bufs[i] = lv_draw_buf_create(w, rows, cf, LV_STRIDE_AUTO);
+        bufs[i] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), w, rows, cf);
         if(!bufs[i]) {
             for(uint32_t j = 0; j < i; j++) {
                 lv_draw_buf_destroy(bufs[j]);
