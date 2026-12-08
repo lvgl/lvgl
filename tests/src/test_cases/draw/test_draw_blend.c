@@ -5,6 +5,8 @@
 
 #include "unity/unity.h"
 
+static lv_draw_buf_t * g_img;
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -16,6 +18,9 @@ void setUp(void)
 void tearDown(void)
 {
     /* Function run after every test */
+    lv_obj_clean(lv_screen_active());
+    lv_draw_buf_destroy(g_img);
+    g_img = NULL;
 }
 
 static void canvas_basic_render(uint8_t * canvas_buf, uint32_t buf_size, lv_color_format_t render_cf,
@@ -93,7 +98,7 @@ void canvas_blend_test(lv_obj_t  * canvas_large, lv_draw_image_dsc_t * img_dsc, 
 {
     lv_draw_buf_t * img = (lv_draw_buf_t *)img_dsc->src;
     img->header.cf = small_render_cf;
-    img->header.stride = lv_draw_buf_width_to_stride(180, small_render_cf);
+    img->header.stride = lv_draw_buf_get_import_stride(img->ifc, 180, small_render_cf);
     canvas_basic_render((uint8_t *)img->data, img->data_size, small_render_cf, name_main, name_sub);
 
     lv_area_t area;
@@ -123,20 +128,21 @@ static void canvas_draw(const char * name, lv_color_format_t large_render_cf)
 {
     lv_obj_clean(lv_screen_active());
 
-    static LV_ATTRIBUTE_MEM_ALIGN uint8_t canvas_buf[LV_TEST_WIDTH_TO_STRIDE(180, 4) * 180 + LV_DRAW_BUF_ALIGN];
+    static uint8_t canvas_buf[LV_TEST_WIDTH_TO_STRIDE(180, 4) * 180 + LV_DRAW_BUF_ALIGN];
 
     static uint8_t canvas2_buf[LV_TEST_WIDTH_TO_STRIDE(768, 4) * 390 + LV_DRAW_BUF_ALIGN];
     lv_obj_t * canvas2 = lv_canvas_create(lv_screen_active());
     lv_canvas_set_buffer(canvas2, canvas2_buf, sizeof(canvas2_buf), 768, 390, large_render_cf);
     lv_canvas_fill_bg(canvas2, lv_palette_lighten(LV_PALETTE_BLUE_GREY, 2), LV_OPA_COVER);
 
-    lv_draw_buf_t img;
-    lv_draw_buf_init(&img, 180, 180, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
-                     lv_draw_buf_align(canvas_buf, LV_COLOR_FORMAT_ARGB8888), sizeof(canvas_buf) - LV_DRAW_BUF_ALIGN);
+    lv_draw_buf_destroy(g_img);
+    g_img = lv_draw_buf_import(lv_draw_buf_get_default_interface(), canvas_buf, sizeof(canvas_buf), 180, 180,
+                               LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, 0);
+    TEST_ASSERT_NOT_NULL(g_img);
 
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
-    img_dsc.src = &img;
+    img_dsc.src = g_img;
 
     canvas_blend_test(canvas2, &img_dsc, "rgb565", name, LV_COLOR_FORMAT_RGB565, 0);
     canvas_blend_test(canvas2, &img_dsc, "rgb888", name, LV_COLOR_FORMAT_RGB888, 1);

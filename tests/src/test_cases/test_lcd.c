@@ -114,7 +114,8 @@ static void test_lcd_generic_mipi(lcd_create_cb_t create_cb,
                                     lcd_send_color_cb);
     TEST_ASSERT_NOT_NULL(disp);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(64, 64, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 64, 64,
+                                                          LV_COLOR_FORMAT_RGB565);
     lv_display_set_draw_buffers(disp, draw_buf, NULL, NULL);
     lv_display_set_flush_wait_cb(disp, flush_wait_cb);
 
@@ -283,8 +284,8 @@ void test_lcd_ft81x(void)
     params.hor_res = TEST_LCD_WIDTH;
     params.ver_res = TEST_LCD_HEIGHT;
 
-    lv_draw_buf_t * partial_buf = lv_draw_buf_create(TEST_LCD_WIDTH, TEST_LCD_HEIGHT, LV_COLOR_FORMAT_RGB565,
-                                                     LV_STRIDE_AUTO);
+    lv_draw_buf_t * partial_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), TEST_LCD_WIDTH,
+                                                             TEST_LCD_HEIGHT, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(partial_buf);
 
     uint32_t user_data = 0x1234;

@@ -143,7 +143,8 @@ void setUp(void)
     call_cnt = 0;
     wait_cnt = 0;
 
-    canvas_buf = lv_draw_buf_create(CANVAS_SIZE, CANVAS_SIZE, LV_COLOR_FORMAT_ARGB8888, 0);
+    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), CANVAS_SIZE, CANVAS_SIZE,
+                                          LV_COLOR_FORMAT_ARGB8888);
     canvas = lv_canvas_create(lv_screen_active());
     lv_canvas_set_draw_buf(canvas, canvas_buf);
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);

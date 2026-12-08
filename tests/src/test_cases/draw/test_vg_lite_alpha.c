@@ -231,7 +231,7 @@ void test_vg_lite_alpha_vector_opa_77_on_translucent(void)
 /* A red rectangle @ 0x77 at (40, 40)..(59, 59) on a 100 x 100 canvas of color format `cf`, filled with `bg` */
 static lv_draw_buf_t * draw_rect_on_canvas(lv_color_format_t cf, lv_color_t bg, lv_opa_t bg_opa)
 {
-    canvas_buf = lv_draw_buf_create(100, 100, cf, LV_STRIDE_AUTO);
+    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, cf);
     TEST_ASSERT_NOT_NULL(canvas_buf);
     lv_draw_buf_clear(canvas_buf, NULL);
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());

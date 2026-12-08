@@ -82,7 +82,7 @@ void test_arc_a8_image(void)
     /*An A8 image is an alpha mask: the arc is drawn in its own color through it.
      *Drawn over a checkerboard so that translucency shows.*/
     LV_IMAGE_DECLARE(test_image_cogwheel_a8);
-    checker = lv_draw_buf_create(100, 100, LV_COLOR_FORMAT_XRGB8888, LV_STRIDE_AUTO);
+    checker = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(checker);
     uint32_t x, y;
     for(y = 0; y < checker->header.h; y++) {
