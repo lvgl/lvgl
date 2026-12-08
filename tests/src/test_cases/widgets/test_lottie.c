@@ -131,9 +131,10 @@ void test_lottie_change_buffers_after_completion(void)
     lv_lottie_set_buffer(lottie, buf, sizeof(buf), 50, 50);
     TEST_ASSERT_NULL(lv_lottie_get_anim(lottie));
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 50, 50, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    lv_lottie_set_draw_buf(lottie, &draw_buf);
+    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 50,
+                                          LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_lottie_set_draw_buf(lottie, g_draw_buf);
     TEST_ASSERT_NULL(lv_lottie_get_anim(lottie));
 
     /*Hidden widgets use a different path when their buffers change.*/
@@ -359,7 +360,8 @@ void test_lottie_set_draw_buf_frees_the_created_one_but_not_the_users(void)
 
     lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
     TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
-    g_draw_buf = lv_draw_buf_create(32, 40, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, LV_STRIDE_AUTO);
+    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 32, 40,
+                                          LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_lottie_set_draw_buf(lottie, g_draw_buf);
     TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(lottie));

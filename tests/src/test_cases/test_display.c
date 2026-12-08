@@ -255,9 +255,12 @@ void test_display_triple_buffer(void)
     lv_display_set_flush_cb(disp, dummy_flush_cb);
     TEST_ASSERT_EQUAL_PTR(lv_display_get_flush_cb(disp), dummy_flush_cb);
 
-    lv_draw_buf_t * buf1 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
-    lv_draw_buf_t * buf2 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
-    lv_draw_buf_t * buf3 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
+    lv_draw_buf_t * buf1 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 480, 320,
+                                                      LV_COLOR_FORMAT_DEFAULT);
+    lv_draw_buf_t * buf2 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 480, 320,
+                                                      LV_COLOR_FORMAT_DEFAULT);
+    lv_draw_buf_t * buf3 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 480, 320,
+                                                      LV_COLOR_FORMAT_DEFAULT);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_draw_buffers(disp, buf1, buf2, buf3);
 
@@ -297,7 +300,8 @@ static void async_flush_wait_cb(lv_display_t * disp)
 void test_display_wait_flush(void)
 {
     lv_display_t * disp = lv_display_create(80, 60);
-    lv_draw_buf_t * buf = lv_draw_buf_create(80, 60, LV_COLOR_FORMAT_DEFAULT, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 80, 60,
+                                                     LV_COLOR_FORMAT_DEFAULT);
     lv_display_set_draw_buffers(disp, buf, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(disp, async_flush_cb);
@@ -352,7 +356,8 @@ void test_display_deleted_during_event(void)
 {
     lv_display_t * disp = lv_display_create(480, 320);
     lv_display_set_flush_cb(disp, never_called);
-    lv_draw_buf_t * buf1 = lv_draw_buf_create(480, 320, LV_COLOR_FORMAT_DEFAULT, 0);
+    lv_draw_buf_t * buf1 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 480, 320,
+                                                      LV_COLOR_FORMAT_DEFAULT);
     lv_display_set_draw_buffers(disp, buf1, NULL, NULL);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
     int called = 0;
@@ -534,9 +539,11 @@ void test_display_buffers_with_stride(void)
     lv_display_t * disp = lv_display_create(32, 64);
     TEST_ASSERT_NOT_NULL(disp);
 
-    lv_draw_buf_t * buf1 = lv_draw_buf_create(32, 64, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * buf1 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 32, 64,
+                                                      LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf1);
-    lv_draw_buf_t * buf2 = lv_draw_buf_create(32, 64, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * buf2 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 32, 64,
+                                                      LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf2);
 
     lv_display_set_buffers_with_stride(disp, buf1->data, buf2->data, buf1->data_size, LV_STRIDE_AUTO,
@@ -785,8 +792,8 @@ void test_display_set_draw_buffers_frees_the_created_ones_but_not_its_own(void)
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
 
     lv_color_format_t cf = lv_display_get_color_format(g_disp);
-    g_user_buf[0] = lv_draw_buf_create(80, 60, cf, LV_STRIDE_AUTO);
-    g_user_buf[1] = lv_draw_buf_create(80, 60, cf, LV_STRIDE_AUTO);
+    g_user_buf[0] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 80, 60, cf);
+    g_user_buf[1] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 80, 60, cf);
     TEST_ASSERT_NOT_NULL(g_user_buf[0]);
     TEST_ASSERT_NOT_NULL(g_user_buf[1]);
     lv_display_set_draw_buffers(g_disp, g_user_buf[0], g_user_buf[1], NULL);
@@ -909,7 +916,7 @@ void test_display_set_draw_buffers_frees_the_imports_but_not_its_own(void)
     lv_display_set_buffers(g_disp, aligned_start(user_buf1), NULL,
                            sizeof(user_buf1) - LV_DRAW_BUF_ALIGN, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
-    g_user_buf[0] = lv_draw_buf_create(80, 60, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+    g_user_buf[0] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 80, 60, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(g_user_buf[0]);
     lv_display_set_draw_buffers(g_disp, g_user_buf[0], NULL, NULL);
     TEST_ASSERT_EQUAL_PTR(g_user_buf[0], g_disp->buf_1);

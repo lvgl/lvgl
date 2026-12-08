@@ -14,7 +14,7 @@ static lv_draw_buf_t * canvas_buf;
 void setUp(void)
 {
     canvas = lv_canvas_create(lv_screen_active());
-    canvas_buf = lv_draw_buf_create(480, 480, LV_COLOR_FORMAT_ARGB8888, 0);
+    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 480, 480, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(canvas_buf);
     lv_canvas_set_draw_buf(canvas, canvas_buf);
     lv_canvas_fill_bg(canvas, lv_color_make(0xff, 0xff, 0xff), 255);
