@@ -109,6 +109,14 @@ bool lv_vg_lite_is_src_cf_supported(lv_color_format_t cf);
 
 /* Converter */
 
+/**
+ * Get the VG-Lite format of a color format.
+ * @param cf    the color format
+ * @param fmt   store the VG-Lite format here
+ * @return      true if VG-Lite has the format; false otherwise, and `fmt` is untouched
+ */
+bool lv_vg_lite_try_vg_fmt(lv_color_format_t cf, vg_lite_buffer_format_t * fmt);
+
 vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf);
 
 uint32_t lv_vg_lite_width_to_stride(uint32_t w, vg_lite_buffer_format_t color_format);
