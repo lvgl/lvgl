@@ -12,7 +12,6 @@
 
 #if LV_USE_FFMPEG
 #include "../../image/lv_image_decoder_private.h"
-#include "../../draw/lv_draw_buf_private.h"
 #include "../../core/lv_obj_class_private.h"
 
 #include <libavcodec/avcodec.h>
@@ -45,7 +44,6 @@
 #define DECODER_BUFFER_SIZE (8 * 1024)
 
 #define PLAYER_ALIGMENT 32
-#define DECODER_ALIGNMENT 4
 
 /**********************
  *      TYPEDEFS
@@ -64,8 +62,6 @@ struct ffmpeg_context_s {
     int video_dst_linesize[4];
     enum AVPixelFormat video_dst_pix_fmt;
     bool has_alpha;
-    lv_draw_buf_t draw_buf;
-    lv_draw_buf_handlers_t draw_buf_handlers;
 };
 
 #pragma pack(1)
@@ -93,6 +89,7 @@ static void ffmpeg_close(struct ffmpeg_context_s * ffmpeg_ctx);
 static void ffmpeg_close_src_ctx(struct ffmpeg_context_s * ffmpeg_ctx);
 static void ffmpeg_close_dst_ctx(struct ffmpeg_context_s * ffmpeg_ctx);
 static int ffmpeg_image_allocate(struct ffmpeg_context_s * ffmpeg_ctx, int align);
+static int ffmpeg_frame_allocate(struct ffmpeg_context_s * ffmpeg_ctx);
 static int ffmpeg_get_image_header(lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
 static int ffmpeg_get_frame_refr_period(struct ffmpeg_context_s * ffmpeg_ctx);
 static uint8_t * ffmpeg_get_image_data(struct ffmpeg_context_s * ffmpeg_ctx);
@@ -202,6 +199,17 @@ lv_result_t lv_ffmpeg_player_set_src(lv_obj_t * obj, const char * path)
     bool has_alpha = player->ffmpeg_ctx->has_alpha;
     int width = player->ffmpeg_ctx->video_dec_ctx->width;
     int height = player->ffmpeg_ctx->video_dec_ctx->height;
+
+    if(!has_alpha) {
+        int lv_linesize = lv_color_format_get_size(LV_COLOR_FORMAT_DEFAULT) * width;
+        int dst_linesize = player->ffmpeg_ctx->video_dst_linesize[0];
+        if(dst_linesize != lv_linesize) {
+            LV_LOG_WARN("ffmpeg linesize = %d, but lvgl image require %d",
+                        dst_linesize,
+                        lv_linesize);
+            player->ffmpeg_ctx->video_dst_linesize[0] = lv_linesize;
+        }
+    }
 
     uint8_t * data = ffmpeg_get_image_data(player->ffmpeg_ctx);
     lv_color_format_t cf = has_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT;
@@ -338,38 +346,45 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
             return LV_RESULT_INVALID;
         }
 
-        if(ffmpeg_image_allocate(ffmpeg_ctx, DECODER_ALIGNMENT) < 0) {
-            LV_LOG_ERROR("ffmpeg image allocate failed");
+        if(ffmpeg_frame_allocate(ffmpeg_ctx) < 0) {
+            LV_LOG_ERROR("ffmpeg frame allocate failed");
             ffmpeg_close(ffmpeg_ctx);
             return LV_RESULT_INVALID;
         }
 
-        if(ffmpeg_update_next_frame(ffmpeg_ctx) < 0) {
+        lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+                                                           dsc->header.h, dsc->header.cf);
+        if(decoded == NULL) {
+            LV_LOG_ERROR("No memory for the decoded image");
             ffmpeg_close(ffmpeg_ctx);
+            return LV_RESULT_INVALID;
+        }
+
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+            lv_draw_buf_destroy(decoded);
+            ffmpeg_close(ffmpeg_ctx);
+            return LV_RESULT_INVALID;
+        }
+
+        /*Convert the frame straight into the image, so it needs no copy*/
+        ffmpeg_ctx->video_dst_data[0] = mapping.data;
+        ffmpeg_ctx->video_dst_linesize[0] = (int)mapping.stride;
+        int ret = ffmpeg_update_next_frame(ffmpeg_ctx);
+        lv_draw_buf_unmap(&mapping);
+
+        /*The image owns the memory, so the context must not free it*/
+        ffmpeg_ctx->video_dst_data[0] = NULL;
+        bool has_alpha = ffmpeg_ctx->has_alpha;
+        ffmpeg_close(ffmpeg_ctx);
+
+        if(ret < 0) {
             LV_LOG_ERROR("ffmpeg update frame failed");
+            lv_draw_buf_destroy(decoded);
             return LV_RESULT_INVALID;
         }
 
-        ffmpeg_close_src_ctx(ffmpeg_ctx);
-        uint8_t * img_data = ffmpeg_get_image_data(ffmpeg_ctx);
-
-        dsc->user_data = ffmpeg_ctx;
-        lv_draw_buf_t * decoded = &ffmpeg_ctx->draw_buf;
-        lv_draw_buf_init(
-            decoded,
-            dsc->header.w,
-            dsc->header.h,
-            dsc->header.cf,
-            dsc->header.stride,
-            img_data,
-            dsc->header.stride * dsc->header.h);
-        lv_draw_buf_set_flag(decoded, LV_IMAGE_FLAGS_MODIFIABLE);
-
-        /* Empty handlers to avoid decoder asserts */
-        lv_draw_buf_handlers_init(&ffmpeg_ctx->draw_buf_handlers, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-        decoded->handlers = &ffmpeg_ctx->draw_buf_handlers;
-
-        if(dsc->args.premultiply && ffmpeg_ctx->has_alpha) {
+        if(dsc->args.premultiply && has_alpha) {
             lv_draw_buf_premultiply(decoded);
         }
 
@@ -387,8 +402,7 @@ static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t *
 {
     LV_ASSERT(dsc != NULL);
     LV_UNUSED(decoder);
-    struct ffmpeg_context_s * ffmpeg_ctx = dsc->user_data;
-    ffmpeg_close(ffmpeg_ctx);
+    lv_draw_buf_destroy((lv_draw_buf_t *)dsc->decoded);
 }
 
 static uint8_t * ffmpeg_get_image_data(struct ffmpeg_context_s * ffmpeg_ctx)
@@ -484,17 +498,6 @@ static int ffmpeg_output_video_frame(struct ffmpeg_context_s * ffmpeg_ctx)
                                   width, height, ffmpeg_ctx->video_dst_pix_fmt,
                                   swsFlags,
                                   NULL, NULL, NULL);
-    }
-
-    if(!ffmpeg_ctx->has_alpha) {
-        int lv_linesize = lv_color_format_get_size(LV_COLOR_FORMAT_DEFAULT) * width;
-        int dst_linesize = ffmpeg_ctx->video_dst_linesize[0];
-        if(dst_linesize != lv_linesize) {
-            LV_LOG_WARN("ffmpeg linesize = %d, but lvgl image require %d",
-                        dst_linesize,
-                        lv_linesize);
-            ffmpeg_ctx->video_dst_linesize[0] = lv_linesize;
-        }
     }
 
     ret = sws_scale(
@@ -906,6 +909,13 @@ static int ffmpeg_image_allocate(struct ffmpeg_context_s * ffmpeg_ctx, int align
     }
 
     LV_LOG_INFO("allocate video_dst_bufsize = %d", ret);
+
+    return ffmpeg_frame_allocate(ffmpeg_ctx);
+}
+
+static int ffmpeg_frame_allocate(struct ffmpeg_context_s * ffmpeg_ctx)
+{
+    LV_ASSERT(ffmpeg_ctx != NULL);
 
     ffmpeg_ctx->frame = av_frame_alloc();
 
