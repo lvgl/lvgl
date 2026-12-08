@@ -18,7 +18,8 @@ void test_snapshot_reshape_draw_buf_invalid_params(void)
     lv_obj_set_size(obj, 50, 40);
 
     /* Create initial draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(50, 40, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 40,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Only test NULL buffer, not NULL object (function asserts obj != NULL internally) */

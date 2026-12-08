@@ -36,7 +36,8 @@ static lv_obj_t * canvas_create(uint32_t w, uint32_t h)
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
     lv_obj_set_size(canvas, w, h);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_clear(draw_buf, NULL);
     lv_canvas_set_draw_buf(canvas, draw_buf);
 
@@ -209,7 +210,8 @@ void test_draw_letter_image_format_pivot(void)
      * Use screenshot comparison to detect pivot regression.
      */
     /* Create a properly aligned 20x20 red draw buf */
-    lv_draw_buf_t * dbuf = lv_draw_buf_create(20, 20, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * dbuf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 20,
+                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(dbuf);
     lv_draw_buf_clear(dbuf, NULL);
     uint32_t stride = dbuf->header.stride;

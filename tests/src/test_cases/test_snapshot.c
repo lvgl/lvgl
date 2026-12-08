@@ -265,7 +265,8 @@ void test_snapshot_reshape_draw_buf_normal_object(void)
     lv_obj_set_size(obj, 100, 80);
 
     /* Create draw buffer with same size as object */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(100, 80, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 80,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Test reshape operation (should succeed because sizes match) */
@@ -294,7 +295,8 @@ void test_snapshot_reshape_draw_buf_with_extended_size(void)
     int32_t total_h = 40 + ext_size * 2;
 
     /* Create draw buffer with extended size */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(total_w, total_h, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), total_w, total_h,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Test reshape operation (should succeed because sizes match) */
@@ -314,7 +316,8 @@ void test_snapshot_reshape_draw_buf_zero_size_object(void)
     lv_obj_set_size(obj, 0, 0);
 
     /* Create initial draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(50, 40, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 40,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Test reshape operation should fail */
@@ -330,7 +333,8 @@ void test_snapshot_reshape_draw_buf_reshape_failure(void)
     lv_obj_set_size(obj, 100, 80);
 
     /* Create an invalid draw buffer (e.g., size 0) */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(0, 0, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 0, 0,
+                                                        LV_COLOR_FORMAT_ARGB8888);
 
     /* Test reshape operation should fail */
     lv_result_t result = lv_snapshot_reshape_draw_buf(obj, draw_buf);
@@ -352,7 +356,8 @@ void test_snapshot_take_to_draw_buf_supported_formats(void)
         int32_t total_w = 100 + ext_size * 2;
         int32_t total_h = 80 + ext_size * 2;
 
-        lv_draw_buf_t * draw_buf = lv_draw_buf_create(total_w, total_h, supported_color_formats[i], LV_STRIDE_AUTO);
+        lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), total_w, total_h,
+                                                            supported_color_formats[i]);
         TEST_ASSERT_NOT_NULL(draw_buf);
 
         /* Test take_to_draw_buf operation */
@@ -369,7 +374,8 @@ void test_snapshot_take_to_draw_buf_unsupported_format(void)
     lv_obj_set_size(obj, 50, 40);
 
     /* Create draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(50, 40, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 40,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Test unsupported color format */
@@ -385,7 +391,8 @@ void test_snapshot_take_to_draw_buf_reshape_failure(void)
     lv_obj_set_size(obj, 100, 80);
 
     /* Create an invalid draw buffer (e.g., size 0) */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(0, 0, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 0, 0,
+                                                        LV_COLOR_FORMAT_ARGB8888);
 
     /* Test take_to_draw_buf operation should fail (because reshape will fail) */
     lv_result_t result = lv_snapshot_take_to_draw_buf(obj, LV_COLOR_FORMAT_ARGB8888, draw_buf);
@@ -400,7 +407,8 @@ void test_snapshot_take_to_draw_buf_zero_size_object(void)
     lv_obj_set_size(obj, 0, 0);
 
     /* Create draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(50, 40, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 40,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     /* Test take_to_draw_buf operation should fail (because object size is 0) */
@@ -416,7 +424,8 @@ void test_snapshot_take_to_draw_buf_invalid_size(void)
     lv_obj_set_size(obj, 50, 40);
 
     /* Create draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(10, 10, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     lv_result_t result = lv_snapshot_take_to_draw_buf(obj, LV_COLOR_FORMAT_ARGB8888, draw_buf);
@@ -553,7 +562,8 @@ void test_snapshot_rotated_large_bbox_no_overflow(void)
     lv_display_set_resolution(disp, 10, 10);
 
     /* Create a 200x200 ARGB8888 draw_buf as image source */
-    lv_draw_buf_t * src_buf = lv_draw_buf_create(200, 200, LV_COLOR_FORMAT_ARGB8888, 0);
+    lv_draw_buf_t * src_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 200, 200,
+                                                       LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(src_buf);
     lv_draw_buf_clear(src_buf, NULL);
 

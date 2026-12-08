@@ -25,7 +25,8 @@ void tearDown(void)
 
 static lv_draw_buf_t * mask_rect_buf_create(void)
 {
-    lv_draw_buf_t * buf = lv_draw_buf_create(BUF_SIZE, BUF_SIZE, LV_COLOR_FORMAT_ARGB8888, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), BUF_SIZE, BUF_SIZE,
+                                                   LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
 
     /*Fill with opaque white so any masking is visible in the alpha channel*/
