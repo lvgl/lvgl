@@ -281,6 +281,9 @@ void test_draw_sync_dispatch_fallback_draws_refused(void)
 #if LV_USE_DRAW_NANOVG
     TEST_IGNORE_MESSAGE("NanoVG overwrites the canvas on finish");
 #endif
+#if !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("Requires the software renderer as the fallback");
+#endif
 
     lv_layer_t layer;
     lv_canvas_init_layer(canvas, &layer);
@@ -297,6 +300,9 @@ void test_draw_sync_dispatch_waits_for_main_unit_before_fallback(void)
 {
 #if LV_USE_DRAW_NANOVG
     TEST_IGNORE_MESSAGE("NanoVG overwrites the canvas on finish");
+#endif
+#if !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("Requires the software renderer as the fallback");
 #endif
 
     lv_layer_t layer;

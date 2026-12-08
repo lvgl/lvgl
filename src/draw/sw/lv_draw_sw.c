@@ -323,11 +323,4 @@ static void draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
 }
 #endif
 
-#else /*LV_USE_DRAW_SW*/
-
-lv_draw_unit_t * lv_draw_sw_get_draw_unit(void)
-{
-    return NULL;
-}
-
 #endif /*LV_USE_DRAW_SW*/
