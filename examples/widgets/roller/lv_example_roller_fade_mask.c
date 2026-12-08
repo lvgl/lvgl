@@ -83,10 +83,11 @@ void lv_example_roller_fade_mask(void)
 
     /* Create the mask to make the top and bottom part of roller faded.
      * The width and height are empirical values for simplicity*/
-    LV_DRAW_BUF_DEFINE_STATIC(mask, 130, 150, LV_COLOR_FORMAT_L8);
-    LV_DRAW_BUF_INIT_STATIC(mask);
+    lv_draw_buf_t * mask = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 130, 150,
+                                                    LV_COLOR_FORMAT_L8);
+    if(mask == NULL) return;
 
-    generate_mask(&mask);
-    lv_obj_set_style_bitmap_mask_src(roller1, &mask, 0);
+    generate_mask(mask);
+    lv_obj_set_style_bitmap_mask_src(roller1, mask, 0);
 }
 #endif
