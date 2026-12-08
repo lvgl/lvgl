@@ -294,15 +294,18 @@ void test_draw_buf_save_to_file_and_read_decode(void)
                                                         LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     for(int32_t y = 0; y < 10; y++) {
         for(int32_t x = 0; x < 10; x++) {
-            lv_color32_t * data = lv_draw_buf_goto_xy(draw_buf, x, y);
+            lv_color32_t * data = lv_draw_buf_mapping_goto_xy(&mapping, x, y);
             data->blue = 0x00;
             data->red = 0xff;
             data->green = 0x00;
             data->alpha = 0xff;
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     lv_result_t res = lv_draw_buf_save_to_file(draw_buf, TEST_DRAW_BUF_SAVE_PATH("decode_XRGB8888.bin"));
     TEST_ASSERT_EQUAL(LV_RESULT_OK, res);

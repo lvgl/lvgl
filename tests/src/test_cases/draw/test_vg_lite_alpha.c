@@ -250,6 +250,16 @@ static lv_draw_buf_t * draw_rect_on_canvas(lv_color_format_t cf, lv_color_t bg, 
     return canvas_buf;
 }
 
+/* Read the pixel at (x, y) of `buf` into `px` (`size` bytes) */
+static void read_px(lv_draw_buf_t * buf, int32_t x, int32_t y, void * px, uint32_t size)
+{
+    lv_area_t area = {x, y, x, y};
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_memcpy(px, mapping.data, size);
+    lv_draw_buf_unmap(&mapping);
+}
+
 /* An application's own straight-alpha buffer: a translucent rectangle drawn on a translucent ARGB8888 canvas */
 static void assert_argb8888_canvas(void)
 {
@@ -258,14 +268,15 @@ static void assert_argb8888_canvas(void)
     TEST_ASSERT_FALSE_MESSAGE(lv_draw_buf_has_flag(buf, LV_IMAGE_FLAGS_PREMULTIPLIED), "premultiplied flag");
 
     /* Red @ 0x77 over green @ 0x80, source-over in straight alpha */
-    lv_color32_t px = *(const lv_color32_t *)lv_draw_buf_goto_xy(buf, 50, 50);
+    lv_color32_t px;
+    read_px(buf, 50, 50, &px, sizeof(px));
     TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, 0xa2, px.red, "red");
     TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, 0x5d, px.green, "green");
     TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, 0x00, px.blue, "blue");
     TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, 0xbb, px.alpha, "alpha");
 
     /* Outside the rectangle the background stays as it was */
-    px = *(const lv_color32_t *)lv_draw_buf_goto_xy(buf, 10, 10);
+    read_px(buf, 10, 10, &px, sizeof(px));
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, px.red, "red");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0xff, px.green, "green");
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x00, px.blue, "blue");
@@ -307,7 +318,8 @@ void test_vg_lite_alpha_argb4444_canvas_without_hw_premultiply(void)
 
     /* B, G, R and A nibbles from the lowest. Red @ 0x77 premultiplied is 0x77 red at alpha 0x77, about 7 of 15 for
      * both; straight it would be 15 red. */
-    uint16_t px = *(const uint16_t *)lv_draw_buf_goto_xy(buf, 50, 50);
+    uint16_t px;
+    read_px(buf, 50, 50, &px, sizeof(px));
     uint32_t alpha = (px >> 12) & 0xf;
     uint32_t red = (px >> 8) & 0xf;
     TEST_ASSERT_UINT32_WITHIN_MESSAGE(1, 7, alpha, "alpha");
@@ -345,7 +357,8 @@ void test_vg_lite_alpha_bitmap_mask_on_premultiplied_layer(void)
     uint32_t partial = 0;
     for(int32_t y = 0; y < 100; y++) {
         for(int32_t x = 0; x < 100; x++) {
-            lv_color32_t px = *(const lv_color32_t *)lv_draw_buf_goto_xy(buf, x, y);
+            lv_color32_t px;
+            read_px(buf, x, y, &px, sizeof(px));
             if(px.alpha < 0x40 || px.alpha > 0xc0) continue;
             partial++;
             char msg[64];

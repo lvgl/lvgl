@@ -139,12 +139,15 @@ void test_stretched_svg_is_drawn_in_partial_render_mode(void)
     lv_draw_buf_t * frame = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 400, 400,
                                                      LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(frame);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(frame, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     int32_t y;
     for(y = 0; y < 400; y++) {
-        lv_memcpy(frame->data + (uint32_t)y * frame->header.stride,
+        lv_memcpy(mapping.data + (uint32_t)y * mapping.stride,
                   refr_ctx.full_frame_buffer + (uint32_t)y * refr_ctx.full_frame_buffer_stride,
-                  refr_ctx.full_frame_buffer_stride);
+                  400 * lv_color_format_get_size(LV_COLOR_FORMAT_XRGB8888));
     }
+    lv_draw_buf_unmap(&mapping);
     refr_disp_delete();
 
     /*Show it on the test display so it can be compared with a reference image*/
