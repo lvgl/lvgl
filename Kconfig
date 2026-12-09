@@ -450,6 +450,7 @@ menu "LVGL configuration"
 			bool "Use VG-Lite GPU"
 			default n
 			select LV_USE_MATRIX
+			select LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED if LV_USE_DRAW_SW
 
 		config LV_VG_LITE_USE_GPU_INIT
 			bool "Enable VG-Lite custom external 'gpu_init()' function"
@@ -849,6 +850,14 @@ menu "LVGL configuration"
 				bool "Enable LVGL blend mode support"
 				default n
 				depends on LV_USE_VG_LITE_THORVG
+
+			config LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+				bool "Enable hardware premultiplication support"
+				default y
+				depends on LV_USE_VG_LITE_THORVG
+				help
+					Report the hardware premultiplication of GC355 and GC555: honour the buffers' premultiplied flags in the
+					OpenVG blend modes. Disable it to simulate a GPU without it, such as GC255.
 
 			config LV_VG_LITE_THORVG_YUV_SUPPORT
 				bool "Enable YUV color format support"

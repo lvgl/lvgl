@@ -884,7 +884,8 @@
     #endif
 #endif
 
-/** Use VG-Lite GPU. */
+/** Use VG-Lite GPU.
+ *  Requires `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #ifndef LV_USE_DRAW_VG_LITE
     #ifdef CONFIG_LV_USE_DRAW_VG_LITE
         #define LV_USE_DRAW_VG_LITE CONFIG_LV_USE_DRAW_VG_LITE
@@ -1053,6 +1054,20 @@
                 #define LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT CONFIG_LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT
             #else
                 #define LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT 0
+            #endif
+        #endif
+
+        /** Report the hardware premultiplication of GC355 and GC555: honour the buffers' premultiplied flags in the
+         *  OpenVG blend modes. Disable it to simulate a GPU without it, such as GC255. */
+        #ifndef LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+            #ifdef LV_KCONFIG_PRESENT
+                #ifdef CONFIG_LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+                    #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT CONFIG_LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+                #else
+                    #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT 0
+                #endif
+            #else
+                #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT 1
             #endif
         #endif
 
@@ -4960,6 +4975,10 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
         #warning "LV_DRAW_THREAD_STACKSIZE was renamed to LV_DRAW_THREAD_STACK_SIZE. Please update lv_conf.h or run menuconfig again."
         #define LV_DRAW_THREAD_STACK_SIZE LV_DRAW_THREAD_STACKSIZE
     #endif
+#endif
+
+#if LV_USE_DRAW_VG_LITE && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED must be enabled: VG-Lite's layers are ARGB8888_PREMULTIPLIED and the software renderer draws into them too"
 #endif
 
 #if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888

@@ -180,6 +180,12 @@ struct _lv_draw_unit_t {
      * @param event pointer to the event descriptor
      */
     void (*event_cb)(lv_event_t * event);
+
+    /**
+     * The color format of the layers with alpha that LVGL creates for this unit to draw into
+     * (see `lv_draw_layer_get_alpha_cf()`). 0 (`LV_COLOR_FORMAT_UNKNOWN`) means `LV_COLOR_FORMAT_ARGB8888`.
+     */
+    lv_color_format_t layer_alpha_cf;
 };
 
 typedef struct {

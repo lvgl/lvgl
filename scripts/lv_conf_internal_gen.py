@@ -329,6 +329,10 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
     #endif
 #endif
 
+#if LV_USE_DRAW_VG_LITE && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED must be enabled: VG-Lite's layers are ARGB8888_PREMULTIPLIED and the software renderer draws into them too"
+#endif
+
 #if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888
     #error "LV_DRAW_SW_SUPPORT_ARGB8888 must be enabled to use ThorVG with the software renderer"
 #endif

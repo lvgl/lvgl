@@ -315,7 +315,8 @@
 /** Draw using cached SDL textures*/
 #define LV_USE_DRAW_SDL 0
 
-/** Use VG-Lite GPU. */
+/** Use VG-Lite GPU.
+ *  Requires `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #define LV_USE_DRAW_VG_LITE 0
 #if LV_USE_DRAW_VG_LITE
     /** Enable VG-Lite custom external 'gpu_init()' function */
@@ -374,6 +375,10 @@
     #if LV_USE_VG_LITE_THORVG
         /** Enable LVGL's blend mode support */
         #define LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT 0
+
+        /** Report the hardware premultiplication of GC355 and GC555: honour the buffers' premultiplied flags in the
+         *  OpenVG blend modes. Disable it to simulate a GPU without it, such as GC255. */
+        #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT 1
 
         /** Enable YUV color format support */
         #define LV_VG_LITE_THORVG_YUV_SUPPORT 0
