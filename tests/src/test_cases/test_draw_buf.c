@@ -1017,11 +1017,10 @@ void test_draw_buf_draw_changes_write_count(void)
     TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
     lv_obj_delete(canvas);
 }
-/*Until draw units have their own interface, each purpose allocates from today's handler set for it,
- *so the cache callbacks GPU units set there keep applying*/
-void test_draw_buf_default_interface_allocates_from_the_handler_sets(void)
+/*Each purpose allocates from today's handler set for it, so the cache callbacks GPU units set there keep applying*/
+void test_draw_buf_handlers_interface_allocates_from_the_handler_sets(void)
 {
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = &lv_draw_buf_handlers_interface;
     lv_draw_buf_t * image = g_purpose_bufs[0] = lv_draw_buf_create_image(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_t * glyph = g_purpose_bufs[1] = lv_draw_buf_create_glyph(ifc, 4, 4, LV_COLOR_FORMAT_A8);
     lv_draw_buf_t * layer = g_purpose_bufs[2] = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
@@ -1456,10 +1455,10 @@ void test_draw_buf_cpu_interface_wraps_read_only_memory_as_it_is(void)
     assert_wraps_read_only_memory_as_it_is(lv_draw_buf_get_cpu_interface());
 }
 
-/*Until draw units have their own interface, the default one wraps like lv_draw_buf_from_image() did*/
-void test_draw_buf_default_interface_wraps_read_only_memory_as_it_is(void)
+/*Wraps like lv_draw_buf_from_image() did*/
+void test_draw_buf_handlers_interface_wraps_read_only_memory_as_it_is(void)
 {
-    assert_wraps_read_only_memory_as_it_is(lv_draw_buf_get_default_interface());
+    assert_wraps_read_only_memory_as_it_is(&lv_draw_buf_handlers_interface);
 }
 
 void test_draw_buf_cpu_interface_still_refuses_writable_memory_that_doesnt_fit(void)

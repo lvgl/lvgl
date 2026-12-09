@@ -32,6 +32,8 @@ struct _lv_draw_vg_lite_unit_t;
  **********************/
 void lv_draw_buf_vg_lite_init_handlers(void);
 
+void lv_draw_buf_vg_lite_init_interface(struct _lv_draw_vg_lite_unit_t * u);
+
 void lv_draw_vg_lite_init(void);
 
 void lv_draw_vg_lite_deinit(void);
