@@ -219,6 +219,12 @@ void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
     }
     lv_draw_buf_data_clear(mapping.data, mapping.stride, mapping.cf,
                            lv_area_get_width(&area), lv_area_get_height(&area));
+
+    /* separate alpha is stored for RGB565A8*/
+    if(mapping.alpha) {
+        lv_draw_buf_data_clear(mapping.alpha, mapping.stride / 2, LV_COLOR_FORMAT_A8,
+                               lv_area_get_width(&area), lv_area_get_height(&area));
+    }
     lv_draw_buf_unmap(&mapping);
     LV_PROFILER_DRAW_END;
 }
@@ -374,6 +380,10 @@ lv_result_t lv_draw_buf_cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf
     if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
         mapping->palette = (lv_color32_t *) buf->data;
     }
+    if(buf->header.cf == LV_COLOR_FORMAT_RGB565A8) {
+        uint8_t * alpha_base = buf->data + buf->header.stride * buf->header.h;
+        mapping->alpha = alpha_base + area->y1 * (buf->header.stride / 2) + area->x1;
+    }
     mapping->data = lv_draw_buf_data_goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
     mapping->stride = buf->header.stride;
     return LV_RESULT_OK;
@@ -439,6 +449,10 @@ lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, voi
 
     if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
         lv_memcpy(mapping.palette, data, LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t));
+    }
+    if(cf == LV_COLOR_FORMAT_RGB565A8) {
+        lv_draw_buf_data_copy(mapping.alpha, mapping.stride / 2, (uint8_t *)data + stride * h, stride / 2,
+                              LV_COLOR_FORMAT_A8, w, h);
     }
     lv_draw_buf_data_copy(mapping.data, mapping.stride, lv_draw_buf_data_goto_xy(data, 0, 0, stride, cf), stride,
                           cf, w, h);
@@ -677,6 +691,11 @@ void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
         if(dest_map.palette && lv_area_is_equal(&d, &dest_full)) {
             lv_memcpy(dest_map.palette, src_map.palette,
                       LV_COLOR_INDEXED_PALETTE_SIZE(dest_map.cf) * sizeof(lv_color32_t));
+        }
+        /* separate alpha is stored for RGB565A8*/
+        if(dest_map.alpha) {
+            lv_draw_buf_data_copy(dest_map.alpha, dest_map.stride / 2, src_map.alpha, src_map.stride / 2,
+                                  LV_COLOR_FORMAT_A8, lv_area_get_width(&d), lv_area_get_height(&d));
         }
         lv_draw_buf_unmap(&dest_map);
     }

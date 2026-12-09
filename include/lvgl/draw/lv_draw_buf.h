@@ -124,6 +124,8 @@ typedef struct {
     uint8_t * data;               /**< The byte holding the first pixel of `area`. NULL in an empty mapping */
     lv_color32_t * palette;       /**< The palette of an indexed format, NULL for other formats.
                                    *   Same access as the pixels: a WRITE mapping writes it too */
+    uint8_t * alpha;              /**< RGB565A8: the alpha byte of the first pixel of `area`, rows `stride / 2`
+                                   *   bytes apart. NULL for other formats. Same access as the pixels */
     uint32_t stride;              /**< Bytes between the start of two rows */
     lv_area_t area;               /**< The mapped area, in buffer coordinates */
     lv_color_format_t cf;         /**< Color format of the pixels */

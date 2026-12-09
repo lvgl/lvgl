@@ -1675,6 +1675,39 @@ void test_draw_buf_import_copy_copies_memory_that_does_not_fit_into_a_buffer_of_
     }
 }
 
+/*The alpha plane of RGB565A8 follows the pixel rows, its rows `stride / 2` bytes apart*/
+static uint8_t rgb565a8_alpha(const lv_draw_buf_t * buf, int32_t x, int32_t y)
+{
+    uint32_t stride = buf->header.stride;
+    return buf->data[stride * buf->header.h + y * (stride / 2) + x];
+}
+
+void test_draw_buf_copy_copies_the_alpha_plane_of_rgb565a8(void)
+{
+    g_buf = create_filled_buf(lv_draw_buf_get_cpu_interface(), 10, 8, LV_COLOR_FORMAT_RGB565A8, 0xff);
+    lv_draw_buf_t * src = g_purpose_bufs[0] = create_filled_buf(lv_draw_buf_get_cpu_interface(), 4, 3,
+                                                                LV_COLOR_FORMAT_RGB565A8, 0x11);
+
+    lv_area_t dest_area = {2, 1, 5, 3};
+    lv_draw_buf_copy(g_buf, &dest_area, src, NULL);
+
+    TEST_ASSERT_EQUAL_HEX8(0x11, rgb565a8_alpha(g_buf, 2, 1));
+    TEST_ASSERT_EQUAL_HEX8(0x11, rgb565a8_alpha(g_buf, 5, 3));
+    TEST_ASSERT_EQUAL_HEX8(0xff, rgb565a8_alpha(g_buf, 6, 3));
+}
+
+void test_draw_buf_clear_clears_the_alpha_plane_of_rgb565a8(void)
+{
+    g_buf = create_filled_buf(lv_draw_buf_get_cpu_interface(), 10, 8, LV_COLOR_FORMAT_RGB565A8, 0xff);
+
+    lv_area_t area = {2, 1, 5, 3};
+    lv_draw_buf_clear(g_buf, &area);
+
+    TEST_ASSERT_EQUAL_HEX8(0, rgb565a8_alpha(g_buf, 2, 1));
+    TEST_ASSERT_EQUAL_HEX8(0, rgb565a8_alpha(g_buf, 5, 3));
+    TEST_ASSERT_EQUAL_HEX8(0xff, rgb565a8_alpha(g_buf, 6, 3));
+}
+
 /*An interface on CPU memory with rows padded to 16 pixels and its own alignment, built from the CPU helpers, like a
  *GPU unit's interface whose memory the CPU allocates. 256 bytes isn't a multiple of LV_DRAW_BUF_ALIGN in the test
  *configurations*/

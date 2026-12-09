@@ -73,6 +73,10 @@ static lv_result_t handlers_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf
     if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
         mapping->palette = (lv_color32_t *) buf->data;
     }
+    if(buf->header.cf == LV_COLOR_FORMAT_RGB565A8) {
+        uint8_t * alpha_base = buf->data + buf->header.stride * buf->header.h;
+        mapping->alpha = alpha_base + area->y1 * (buf->header.stride / 2) + area->x1;
+    }
     mapping->data = lv_draw_buf_data_goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
     mapping->stride = buf->header.stride;
     return LV_RESULT_OK;
