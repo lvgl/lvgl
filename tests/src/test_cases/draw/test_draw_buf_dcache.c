@@ -7,18 +7,32 @@
 
 static lv_draw_buf_t * g_buf;
 
+/*Several allocations, so a start that is aligned by chance doesn't pass the test*/
+#define ALLOC_COUNT 4
+static lv_draw_buf_t * g_bufs[ALLOC_COUNT];
+
+/*The CPU interface with the shared map and unmap*/
+static lv_draw_buf_interface_t g_shared_ifc;
+
 void setUp(void)
 {
 #if LV_DCACHE_PROVIDER != LV_DCACHE_CUSTOM
     TEST_IGNORE_MESSAGE("the cache operations are recorded by the LV_DCACHE_CUSTOM test provider");
 #endif
     lv_test_dcache_reset();
+    g_shared_ifc = lv_draw_buf_cpu_interface;
+    g_shared_ifc.map_cb = lv_draw_buf_shared_map;
+    g_shared_ifc.unmap_cb = lv_draw_buf_shared_unmap;
 }
 
 void tearDown(void)
 {
     lv_draw_buf_destroy(g_buf);
     g_buf = NULL;
+    for(uint32_t i = 0; i < ALLOC_COUNT; i++) {
+        lv_draw_buf_destroy(g_bufs[i]);
+        g_bufs[i] = NULL;
+    }
 }
 
 static lv_draw_buf_t * create(uint32_t w, uint32_t h, lv_color_format_t cf)
@@ -173,6 +187,39 @@ void test_draw_buf_dcache_of_an_area_outside_the_buffer_does_nothing(void)
     TEST_ASSERT_EQUAL_UINT32(0, lv_test_dcache_get_call_count());
 }
 
+void test_draw_buf_shared_map_invalidates_the_area_and_unmap_after_read_does_not_clean(void)
+{
+    g_buf = lv_draw_buf_create_image(&g_shared_ifc, 10, 8, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    uint32_t stride = g_buf->header.stride;
+    lv_area_t rows = {0, 2, 9, 5};
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &rows, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_PTR(g_buf->data + 2 * stride, mapping.data);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_INVALIDATE, g_buf->data + 2 * stride, 4 * stride);
+
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+}
+
+void test_draw_buf_shared_unmap_after_write_cleans_the_area(void)
+{
+    g_buf = lv_draw_buf_create_image(&g_shared_ifc, 10, 8, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    uint32_t stride = g_buf->header.stride;
+    lv_area_t rows = {0, 2, 9, 5};
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &rows, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    lv_test_dcache_reset();
+    lv_draw_buf_unmap(&mapping);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_CLEAN, g_buf->data + 2 * stride, 4 * stride);
+}
+
 
 void test_draw_buf_shared_map_below_row_0_invalidates_the_palette(void)
 {
@@ -208,6 +255,69 @@ void test_draw_buf_shared_unmap_after_write_below_row_0_cleans_the_palette(void)
     TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
     assert_call(0, LV_TEST_DCACHE_CLEAN, g_buf->data, palette_size);
     assert_call(1, LV_TEST_DCACHE_CLEAN, g_buf->data + palette_size + 10 * stride, 11 * stride);
+}
+
+void test_draw_buf_shared_alloc_starts_on_a_cache_line(void)
+{
+    /*The SYSHEAP config's LV_DRAW_BUF_ALIGN (852) is not a multiple of the line size*/
+    for(uint32_t i = 0; i < ALLOC_COUNT; i++) {
+        g_bufs[i] = lv_draw_buf_create_image(&g_shared_ifc, 3, 3, LV_COLOR_FORMAT_ARGB8888);
+        TEST_ASSERT_NOT_NULL(g_bufs[i]);
+        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_bufs[i]->data % LV_TEST_DCACHE_LINE_SIZE);
+        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_bufs[i]->data % lv_draw_buf_get_import_align(&g_shared_ifc));
+    }
+}
+
+void test_draw_buf_shared_alloc_ends_on_a_cache_line(void)
+{
+    /*An 8-byte palette before the rows: the last line is only partly used whatever the stride alignment*/
+    g_buf = lv_draw_buf_create_image(&g_shared_ifc, 3, 3, LV_COLOR_FORMAT_I1);
+    TEST_ASSERT_NOT_NULL(g_buf);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(2 * sizeof(lv_color32_t) + 3 * g_buf->header.stride, g_buf->data_size);
+    TEST_ASSERT_EQUAL_UINT32(0, g_buf->data_size % LV_TEST_DCACHE_LINE_SIZE);
+}
+
+/*Memory a test imports: a few rows of the widest stride the test configs give a 4 px wide ARGB8888 buffer*/
+static uint32_t g_import_mem[256];
+
+static lv_draw_buf_t * import_into_shared(lv_draw_buf_import_flag_t flags)
+{
+    /*The test memory is only 4-byte aligned: lower the interface's alignment so the import doesn't copy*/
+    g_shared_ifc.import_align = 4;
+    uint32_t stride = lv_draw_buf_get_import_stride(&g_shared_ifc, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(g_import_mem), stride * 4);
+    g_buf = lv_draw_buf_import(&g_shared_ifc, g_import_mem, sizeof(g_import_mem), 4, 4, LV_COLOR_FORMAT_ARGB8888,
+                               stride, flags);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(g_import_mem, g_buf->data);
+    return g_buf;
+}
+
+void test_draw_buf_shared_map_of_a_read_only_import_does_not_invalidate(void)
+{
+    lv_draw_buf_t * buf = import_into_shared(LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    lv_test_dcache_reset();
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_draw_buf_unmap(&mapping);
+
+    /*Nothing writes it, so the cache can't be stale, and invalidating its edge lines could drop a neighbour's data*/
+    TEST_ASSERT_EQUAL_UINT32(0, lv_test_dcache_get_call_count());
+}
+
+void test_draw_buf_shared_map_of_a_writable_import_invalidates(void)
+{
+    lv_draw_buf_t * buf = import_into_shared(LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    lv_test_dcache_reset();
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_draw_buf_unmap(&mapping);
+
+    TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
+    assert_call(0, LV_TEST_DCACHE_INVALIDATE, g_import_mem, buf->header.stride * 4);
 }
 
 #endif /*LV_BUILD_TEST*/

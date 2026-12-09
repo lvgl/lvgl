@@ -204,6 +204,60 @@ extern const lv_draw_buf_interface_t lv_draw_buf_handlers_interface;
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
 /**
+ * `alloc_*_cb` for interfaces whose memory is CPU memory: allocates a buffer with the interface's stride and
+ * alignment, `lv_draw_buf_get_import_stride()` and `lv_draw_buf_get_import_align()`. Free it with
+ * `lv_draw_buf_cpu_free()`.
+ * @param ifc       the interface the buffer is for
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure. `lv_draw_buf_create_*()` sets its `ifc`.
+ */
+lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                      lv_color_format_t cf);
+
+/**
+ * `free_cb` for interfaces whose memory is CPU memory: frees the buffer and, unless it's `imported`, its memory.
+ * For buffers from `lv_draw_buf_cpu_alloc()` and `lv_draw_buf_cpu_import()`.
+ */
+void lv_draw_buf_cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
+
+/**
+ * `map_cb` for memory only the CPU uses: a view of the memory.
+ */
+lv_result_t lv_draw_buf_cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+/**
+ * `map_cb` for CPU memory that another bus master shares: a view of the memory, with the data cache
+ * invalidated over the area.
+ */
+lv_result_t lv_draw_buf_shared_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                                   lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+/**
+ * `unmap_cb` for CPU memory that another bus master shares: after WRITE or RW, cleans the data cache over the
+ * mapped area.
+ */
+void lv_draw_buf_shared_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
+
+/**
+ * `import_cb` for interfaces whose memory is CPU memory: wraps the memory in a buffer.
+ */
+lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                       uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                       lv_draw_buf_import_flag_t flags);
+
+/**
+ * `import_unaligned_cb` for interfaces whose unit can't read memory of any layout: copies the memory into a
+ * buffer from the interface's `alloc_image_cb`, the palette of an indexed format included. The buffer isn't
+ * `imported`, so `free_cb` frees the copy.
+ */
+lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
+                                        uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                        lv_draw_buf_import_flag_t flags);
+
+/**
  * TODO(v10): the draw buffer should describe its own storage well enough that the
  *            layer isn't needed. Merge this back into `lv_draw_buf_clear()` then.
  *
