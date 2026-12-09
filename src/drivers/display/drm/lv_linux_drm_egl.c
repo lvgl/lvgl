@@ -10,6 +10,7 @@
 
 #if LV_USE_LINUX_DRM && LV_LINUX_DRM_USE_EGL
 
+#include <errno.h>
 #include <fcntl.h>
 #include <string.h>
 #include <xf86drmMode.h>
@@ -52,6 +53,10 @@ static drmModeCrtc * drm_get_crtc(lv_drm_ctx_t * ctx);
 static void drm_on_page_flip(int fd, unsigned int frame, unsigned int sec, unsigned int usec, void * data);
 static drm_fb_state_t * drm_fb_state_create(lv_drm_ctx_t * ctx, struct gbm_bo * bo);
 static void drm_fb_state_destroy_cb(struct gbm_bo * bo, void * data);
+static lv_result_t drm_queue_flip(lv_drm_ctx_t * ctx);
+static void drm_pending_flip_timer_cb(lv_timer_t * timer);
+static void drm_update_pending_flip_timer(lv_drm_ctx_t * ctx);
+static void drm_delete_pending_flip_timer(lv_drm_ctx_t * ctx);
 static void drm_flip_cb(void * driver_data, bool vsync);
 
 static void * drm_create_window(void * driver_data, const lv_egl_native_window_properties_t * properties);
@@ -201,6 +206,8 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
 
 void drm_device_deinit(lv_drm_ctx_t * ctx)
 {
+    drm_delete_pending_flip_timer(ctx);
+
     if(ctx->drm_crtc) {
         drmModeSetCrtc(ctx->fd,
                        ctx->drm_crtc->crtc_id,
@@ -251,30 +258,116 @@ static void drm_fb_state_destroy_cb(struct gbm_bo * bo, void * data)
 
 static int drm_do_page_flip(lv_drm_ctx_t * ctx, int timeout_ms)
 {
-    fd_set fds;
-    FD_ZERO(&fds);
-    FD_SET(ctx->fd, &fds);
-
     drmEventContext event_ctx;
     lv_memset(&event_ctx, 0, sizeof(event_ctx));
     event_ctx.version = 2;
     event_ctx.page_flip_handler = drm_on_page_flip;
 
-    struct timeval timeout;
     int status;
-    if(timeout_ms >= 0) {
-        timeout.tv_sec = timeout_ms / 1000;
-        timeout.tv_usec = (timeout_ms % 1000) * 1000;
-        status = select(ctx->fd + 1, &fds, NULL, NULL, &timeout);
-    }
-    else {
-        status = select(ctx->fd + 1, &fds, NULL, NULL, NULL);
-    }
+    do {
+        fd_set fds;
+        FD_ZERO(&fds);
+        FD_SET(ctx->fd, &fds);
+
+        if(timeout_ms >= 0) {
+            struct timeval timeout;
+            timeout.tv_sec = timeout_ms / 1000;
+            timeout.tv_usec = (timeout_ms % 1000) * 1000;
+            status = select(ctx->fd + 1, &fds, NULL, NULL, &timeout);
+        }
+        else {
+            status = select(ctx->fd + 1, &fds, NULL, NULL, NULL);
+        }
+    } while(status < 0 && errno == EINTR);
 
     if(status == 1) {
         drmHandleEvent(ctx->fd, &event_ctx);
     }
     return status;
+}
+
+static void drm_update_pending_flip_timer(lv_drm_ctx_t * ctx)
+{
+    if(!ctx) {
+        return;
+    }
+
+    if(ctx->gbm_bo_pending && ctx->gbm_surface && ctx->fd >= 0) {
+        if(!ctx->pending_flip_timer) {
+            ctx->pending_flip_timer = lv_timer_create(drm_pending_flip_timer_cb, 1, ctx);
+        }
+        else {
+            lv_timer_resume(ctx->pending_flip_timer);
+        }
+    }
+    else if(ctx->pending_flip_timer) {
+        lv_timer_pause(ctx->pending_flip_timer);
+    }
+}
+
+static void drm_delete_pending_flip_timer(lv_drm_ctx_t * ctx)
+{
+    if(ctx->pending_flip_timer) {
+        lv_timer_delete(ctx->pending_flip_timer);
+        ctx->pending_flip_timer = NULL;
+    }
+}
+
+static void drm_pending_flip_timer_cb(lv_timer_t * timer)
+{
+    lv_drm_ctx_t * ctx = (lv_drm_ctx_t *)lv_timer_get_user_data(timer);
+    if(!ctx || !ctx->gbm_surface || ctx->fd < 0) {
+        drm_update_pending_flip_timer(ctx);
+        return;
+    }
+
+    if(ctx->gbm_bo_flipped) {
+        drm_do_page_flip(ctx, 0);
+    }
+    else if(ctx->gbm_bo_pending) {
+        drm_queue_flip(ctx);
+    }
+
+    drm_update_pending_flip_timer(ctx);
+}
+
+static lv_result_t drm_queue_flip(lv_drm_ctx_t * ctx)
+{
+    if(!ctx->gbm_bo_pending || ctx->gbm_bo_flipped) {
+        return LV_RESULT_OK;
+    }
+
+    drm_fb_state_t * pending_fb = drm_fb_state_create(ctx, ctx->gbm_bo_pending);
+    if(!pending_fb) {
+        LV_LOG_ERROR("Failed to get gbm front buffer");
+        return LV_RESULT_INVALID;
+    }
+
+    if(!ctx->crtc_isset) {
+        int status = drmModeSetCrtc(ctx->fd, ctx->drm_encoder->crtc_id, pending_fb->fb_id, 0, 0,
+                                    &(ctx->drm_connector->connector_id), 1, ctx->drm_mode);
+        if(status < 0) {
+            LV_LOG_ERROR("Failed to set crtc: %d", status);
+            return LV_RESULT_INVALID;
+        }
+        ctx->crtc_isset = true;
+        if(ctx->gbm_bo_presented)
+            gbm_surface_release_buffer(ctx->gbm_surface, ctx->gbm_bo_presented);
+        ctx->gbm_bo_presented = ctx->gbm_bo_pending;
+        ctx->gbm_bo_flipped = NULL;
+        ctx->gbm_bo_pending = NULL;
+        return LV_RESULT_OK;
+    }
+
+    uint32_t flip_flags = DRM_MODE_PAGE_FLIP_EVENT;
+    int status = drmModePageFlip(ctx->fd, ctx->drm_encoder->crtc_id, pending_fb->fb_id, flip_flags, ctx);
+    if(status < 0) {
+        LV_LOG_ERROR("Failed to enqueue page flip: %d", status);
+        return LV_RESULT_INVALID;
+    }
+    ctx->gbm_bo_flipped = ctx->gbm_bo_pending;
+    ctx->gbm_bo_pending = NULL;
+    return LV_RESULT_OK;
 }
 
 static void drm_on_page_flip(int fd, unsigned int frame, unsigned int sec, unsigned int usec, void * data)
@@ -290,6 +383,11 @@ static void drm_on_page_flip(int fd, unsigned int frame, unsigned int sec, unsig
     }
     ctx->gbm_bo_presented = ctx->gbm_bo_flipped;
     ctx->gbm_bo_flipped = NULL;
+
+    if(ctx->gbm_bo_pending) {
+        drm_queue_flip(ctx);
+    }
+    drm_update_pending_flip_timer(ctx);
 }
 
 static drm_fb_state_t * drm_fb_state_create(lv_drm_ctx_t * ctx, struct gbm_bo * bo)
@@ -357,18 +455,21 @@ static void drm_flip_cb(void * driver_data, bool vsync)
 
     if(ctx->gbm_bo_pending) {
         gbm_surface_release_buffer(ctx->gbm_surface, ctx->gbm_bo_pending);
+        ctx->gbm_bo_pending = NULL;
     }
-    ctx->gbm_bo_pending = gbm_surface_lock_front_buffer(ctx->gbm_surface);
 
-    if(!ctx->gbm_bo_pending) {
+    struct gbm_bo * next_bo = gbm_surface_lock_front_buffer(ctx->gbm_surface);
+    if(!next_bo) {
         LV_LOG_ERROR("Failed to lock front buffer");
+        drm_update_pending_flip_timer(ctx);
         return;
     }
 
-    drm_fb_state_t * pending_fb = drm_fb_state_create(ctx, ctx->gbm_bo_pending);
-
-    if(!ctx->gbm_bo_pending || !pending_fb) {
+    drm_fb_state_t * pending_fb = drm_fb_state_create(ctx, next_bo);
+    if(!pending_fb) {
         LV_LOG_ERROR("Failed to get gbm front buffer");
+        gbm_surface_release_buffer(ctx->gbm_surface, next_bo);
+        drm_update_pending_flip_timer(ctx);
         return;
     }
 
@@ -376,44 +477,22 @@ static void drm_flip_cb(void * driver_data, bool vsync)
         while(ctx->gbm_bo_flipped && drm_do_page_flip(ctx, -1) >= 0)
             continue;
     }
-    else {
+    else if(ctx->gbm_bo_flipped) {
         drm_do_page_flip(ctx, 0);
     }
 
-    if(!ctx->gbm_bo_flipped) {
-        if(!ctx->crtc_isset) {
-            int status = drmModeSetCrtc(ctx->fd, ctx->drm_encoder->crtc_id, pending_fb->fb_id, 0, 0,
-                                        &(ctx->drm_connector->connector_id), 1, ctx->drm_mode);
-            if(status < 0) {
-                LV_LOG_ERROR("Failed to set crtc: %d", status);
-                return;
-            }
-            ctx->crtc_isset = true;
-            if(ctx->gbm_bo_presented)
-                gbm_surface_release_buffer(ctx->gbm_surface, ctx->gbm_bo_presented);
-            ctx->gbm_bo_presented = ctx->gbm_bo_pending;
-            ctx->gbm_bo_flipped = NULL;
-            ctx->gbm_bo_pending = NULL;
-            return;
-        }
-
-
-        uint32_t flip_flags = DRM_MODE_PAGE_FLIP_EVENT;
-        int status = drmModePageFlip(ctx->fd, ctx->drm_encoder->crtc_id, pending_fb->fb_id, flip_flags, ctx);
-        if(status < 0) {
-            LV_LOG_ERROR("Failed to enqueue page flip: %d", status);
-            return;
-        }
-        ctx->gbm_bo_flipped = ctx->gbm_bo_pending;
-        ctx->gbm_bo_pending = NULL;
-    }
+    ctx->gbm_bo_pending = next_bo;
+    drm_queue_flip(ctx);
 
     /* We need to ensure our surface has a free buffer, otherwise GL will
      * have no buffer to render on. */
     while(!gbm_surface_has_free_buffers(ctx->gbm_surface) &&
+          ctx->gbm_bo_flipped &&
           drm_do_page_flip(ctx, -1) >= 0) {
         continue;
     }
+
+    drm_update_pending_flip_timer(ctx);
 }
 
 static lv_result_t drm_device_init(lv_drm_ctx_t * ctx, const char * path)
@@ -650,6 +729,8 @@ static void drm_destroy_window(void * driver_data, void * native_window)
     if(!native_window) {
         return;
     }
+
+    drm_delete_pending_flip_timer(ctx);
 
     if(ctx->gbm_bo_pending) {
         gbm_surface_release_buffer(ctx->gbm_surface, ctx->gbm_bo_pending);
