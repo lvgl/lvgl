@@ -106,6 +106,12 @@ void lv_draw_dave2d_triangle(lv_draw_task_t * t, const lv_draw_triangle_dsc_t * 
 void lv_draw_dave2d_mask_rect(lv_draw_task_t * t, const lv_draw_mask_rect_dsc_t * dsc,
                               const lv_area_t * coords);
 
+/*Draw the 4 rounded corners, solid if ring_w is 0, else rings of ring_w width*/
+void lv_draw_dave2d_render_corners(d2_device * d2, const lv_area_t * area, int32_t r, int32_t ring_w,
+                                   const lv_area_t * clip);
+
+void lv_draw_dave2d_render_rounded_box(d2_device * d2, const lv_area_t * area, int32_t r, const lv_area_t * clip);
+
 void lv_draw_dave2d_transform(lv_draw_task_t * t, const lv_area_t * dest_area, const void * src_buf,
                               int32_t src_w, int32_t src_h, int32_t src_stride,
                               const lv_draw_image_dsc_t * draw_dsc, const lv_draw_image_sup_t * sup, lv_color_format_t cf, void * dest_buf);
