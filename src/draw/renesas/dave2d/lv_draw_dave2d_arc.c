@@ -3,6 +3,11 @@
 
 #include "../../../misc/lv_area_private.h"
 
+/*D/AVE 2D coordinates are pixel centers. Ring 1/2 px wider, middle 1/8 px out: closest to the SW renderer*/
+#define ARC_POS(v)                      ((d2_point)(D2_FIX4(v) - D2_FIX4(1) / 2))
+#define ARC_RING_WIDTH(w)               ((d2_width)(D2_FIX4(w) + D2_FIX4(1) / 2))
+#define ARC_RING_RADIUS(r, w)           ((d2_width)(D2_FIX4(r) - D2_FIX4(w) / 2 + D2_FIX4(1) / 8))
+
 void lv_draw_dave2d_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
 
@@ -18,6 +23,7 @@ void lv_draw_dave2d_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const
     int32_t x;
     int32_t y;
     lv_draw_dave2d_unit_t * u = (lv_draw_dave2d_unit_t *)t->draw_unit;
+    int32_t width = LV_MIN(dsc->width, dsc->radius);
 
     if(!lv_area_intersect(&clipped_area, coords, &t->clip_area)) return;
 
@@ -62,10 +68,10 @@ void lv_draw_dave2d_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const
 
     if(360 <= LV_ABS(dsc->start_angle - dsc->end_angle)) {
         d2_rendercircle(u->d2_handle,
-                        (d2_point)D2_FIX4(arc_centre.x),
-                        (d2_point) D2_FIX4(arc_centre.y),
-                        (d2_width) D2_FIX4(dsc->radius - dsc->width / 2),
-                        (d2_width) D2_FIX4(dsc->width));
+                        ARC_POS(arc_centre.x),
+                        ARC_POS(arc_centre.y),
+                        ARC_RING_RADIUS(dsc->radius, width),
+                        ARC_RING_WIDTH(width));
     }
     else { //An ARC, not a full circle
         //
@@ -132,10 +138,10 @@ void lv_draw_dave2d_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const
         if(draw_arc) {
 
             result = d2_renderwedge(u->d2_handle,
-                                    (d2_point)D2_FIX4(arc_centre.x),
-                                    (d2_point) D2_FIX4(arc_centre.y),
-                                    (d2_width) D2_FIX4(dsc->radius - dsc->width / 2),
-                                    (d2_width) D2_FIX4(dsc->width),
+                                    ARC_POS(arc_centre.x),
+                                    ARC_POS(arc_centre.y),
+                                    ARC_RING_RADIUS(dsc->radius, width),
+                                    ARC_RING_WIDTH(width),
                                     -(d2_s32)(sin_start << 1),
                                     (d2_s32)(cos_start << 1),
                                     (d2_s32)(sin_end << 1),
@@ -147,23 +153,23 @@ void lv_draw_dave2d_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const
                 lv_point_t start_coord;
                 lv_point_t end_coord;
 
-                start_coord.x = arc_centre.x + (int16_t)(((dsc->radius - dsc->width / 2) * cos_start) >> LV_TRIGO_SHIFT);
-                start_coord.y = arc_centre.y + (int16_t)(((dsc->radius - dsc->width / 2) * sin_start) >> LV_TRIGO_SHIFT);
+                start_coord.x = arc_centre.x + (int16_t)(((dsc->radius - width / 2) * cos_start) >> LV_TRIGO_SHIFT);
+                start_coord.y = arc_centre.y + (int16_t)(((dsc->radius - width / 2) * sin_start) >> LV_TRIGO_SHIFT);
 
                 /** Render a circle. */
                 d2_rendercircle(u->d2_handle,
-                                (d2_point) D2_FIX4((uint16_t)(start_coord.x)),
-                                (d2_point) D2_FIX4((uint16_t)(start_coord.y)),
-                                (d2_width) D2_FIX4(dsc->width / 2), 0);
+                                ARC_POS(start_coord.x),
+                                ARC_POS(start_coord.y),
+                                (d2_width) D2_FIX4(width / 2), 0);
 
-                end_coord.x = arc_centre.x + (int16_t)(((dsc->radius - dsc->width / 2) * cos_end) >> LV_TRIGO_SHIFT);
-                end_coord.y = arc_centre.y + (int16_t)(((dsc->radius - dsc->width / 2) * sin_end) >> LV_TRIGO_SHIFT);
+                end_coord.x = arc_centre.x + (int16_t)(((dsc->radius - width / 2) * cos_end) >> LV_TRIGO_SHIFT);
+                end_coord.y = arc_centre.y + (int16_t)(((dsc->radius - width / 2) * sin_end) >> LV_TRIGO_SHIFT);
 
                 /** Render a circle. */
                 d2_rendercircle(u->d2_handle,
-                                (d2_point) D2_FIX4((uint16_t)(end_coord.x)),
-                                (d2_point) D2_FIX4((uint16_t)(end_coord.y)),
-                                (d2_width) D2_FIX4(dsc->width / 2), 0);
+                                ARC_POS(end_coord.x),
+                                ARC_POS(end_coord.y),
+                                (d2_width) D2_FIX4(width / 2), 0);
             }
         }
     }
