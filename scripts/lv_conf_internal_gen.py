@@ -329,6 +329,14 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
     #endif
 #endif
 
+#if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888 must be enabled to use ThorVG with the software renderer"
+#endif
+
+#if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED must be enabled: ThorVG draws in premultiplied alpha"
+#endif
+
 /*Allow only upper case letters and '/'  ('/' is a special case for backward compatibility)*/
 #define LV_FS_IS_VALID_LETTER(l) ((l) == '/' || ((l) >= 'A' && (l) <= 'Z'))
 
