@@ -153,6 +153,9 @@ static uint32_t g_import_stride;
 static lv_draw_buf_import_flag_t g_import_flags;
 static bool g_freed_imported;
 
+/*Heap memory a test imports, freed in tearDown after `g_buf`*/
+static uint8_t * g_heap_mem;
+
 static uint32_t import_stride_16px_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf)
 {
     LV_UNUSED(ifc);
@@ -384,6 +387,8 @@ void tearDown(void)
 {
     lv_draw_buf_destroy(g_buf);
     g_buf = NULL;
+    lv_free(g_heap_mem);
+    g_heap_mem = NULL;
     for(uint32_t i = 0; i < 4; i++) {
         lv_draw_buf_destroy(g_purpose_bufs[i]);
         g_purpose_bufs[i] = NULL;
@@ -1675,6 +1680,140 @@ void test_draw_buf_copy_to_part_of_the_dest_keeps_its_palette(void)
 
     lv_color32_t zero = {0};
     TEST_ASSERT_EQUAL_MEMORY(&zero, &((lv_color32_t *)g_buf->data)[1], sizeof(lv_color32_t));
+}
+
+void test_draw_buf_import_copy_copies_memory_that_does_not_fit_into_a_buffer_of_its_own(void)
+{
+    /*The CPU interface with rows padded to 16 pixels, copying what doesn't fit. Static: tearDown frees the buffer
+     *through it*/
+    static lv_draw_buf_interface_t ifc;
+    ifc = lv_draw_buf_cpu_interface;
+    ifc.stride_cb = import_stride_16px_cb;
+    ifc.import_unaligned_cb = lv_draw_buf_import_copy;
+
+    /*10 RGB565 pixels packed in 20 bytes: below the 32-byte import stride*/
+    static uint8_t src[20 * 4];
+    for(uint32_t i = 0; i < sizeof(src); i++) src[i] = (uint8_t)i;
+
+    g_buf = lv_draw_buf_import(&ifc, src, sizeof(src), 10, 4, LV_COLOR_FORMAT_RGB565, 20,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+
+    TEST_ASSERT_FALSE(g_buf->imported);
+    TEST_ASSERT_TRUE(g_buf->data < src || g_buf->data >= src + sizeof(src));
+    for(uint32_t y = 0; y < 4; y++) {
+        TEST_ASSERT_EQUAL_MEMORY(src + y * 20, lv_draw_buf_goto_xy(g_buf, 0, y), 20);
+    }
+}
+
+/*The alpha plane of RGB565A8 follows the pixel rows, its rows `stride / 2` bytes apart*/
+static uint8_t rgb565a8_alpha(const lv_draw_buf_t * buf, int32_t x, int32_t y)
+{
+    uint32_t stride = buf->header.stride;
+    return buf->data[stride * buf->header.h + y * (stride / 2) + x];
+}
+
+void test_draw_buf_copy_copies_the_alpha_plane_of_rgb565a8(void)
+{
+    g_buf = create_filled_buf(lv_draw_buf_get_cpu_interface(), 10, 8, LV_COLOR_FORMAT_RGB565A8, 0xff);
+    lv_draw_buf_t * src = g_purpose_bufs[0] = create_filled_buf(lv_draw_buf_get_cpu_interface(), 4, 3,
+                                                                LV_COLOR_FORMAT_RGB565A8, 0x11);
+
+    lv_area_t dest_area = {2, 1, 5, 3};
+    lv_draw_buf_copy(g_buf, &dest_area, src, NULL);
+
+    TEST_ASSERT_EQUAL_HEX8(0x11, rgb565a8_alpha(g_buf, 2, 1));
+    TEST_ASSERT_EQUAL_HEX8(0x11, rgb565a8_alpha(g_buf, 5, 3));
+    TEST_ASSERT_EQUAL_HEX8(0xff, rgb565a8_alpha(g_buf, 6, 3));
+}
+
+void test_draw_buf_clear_clears_the_alpha_plane_of_rgb565a8(void)
+{
+    g_buf = create_filled_buf(lv_draw_buf_get_cpu_interface(), 10, 8, LV_COLOR_FORMAT_RGB565A8, 0xff);
+
+    lv_area_t area = {2, 1, 5, 3};
+    lv_draw_buf_clear(g_buf, &area);
+
+    TEST_ASSERT_EQUAL_HEX8(0, rgb565a8_alpha(g_buf, 2, 1));
+    TEST_ASSERT_EQUAL_HEX8(0, rgb565a8_alpha(g_buf, 5, 3));
+    TEST_ASSERT_EQUAL_HEX8(0xff, rgb565a8_alpha(g_buf, 6, 3));
+}
+
+/*An interface on CPU memory with rows padded to 16 pixels and its own alignment, built from the CPU helpers, like a
+ *GPU unit's interface whose memory the CPU allocates. 256 bytes isn't a multiple of LV_DRAW_BUF_ALIGN in the test
+ *configurations*/
+#define CPU_MEM_ALIGN 256
+
+static const lv_draw_buf_interface_t g_cpu_mem_ifc = {
+    .alloc_image_cb = lv_draw_buf_cpu_alloc,
+    .import_cb = lv_draw_buf_cpu_import,
+    .stride_cb = import_stride_16px_cb,
+    .align = CPU_MEM_ALIGN,
+    .import_unaligned_cb = lv_draw_buf_import_copy,
+    .free_cb = lv_draw_buf_cpu_free,
+    .map_cb = lv_draw_buf_cpu_map,
+};
+
+/*The same without a layout of its own*/
+static const lv_draw_buf_interface_t g_cpu_mem_default_ifc = {
+    .alloc_image_cb = lv_draw_buf_cpu_alloc,
+    .import_cb = lv_draw_buf_cpu_import,
+    .free_cb = lv_draw_buf_cpu_free,
+    .map_cb = lv_draw_buf_cpu_map,
+};
+
+void test_draw_buf_cpu_alloc_takes_the_stride_and_alignment_from_the_interface(void)
+{
+    g_buf = lv_draw_buf_create_image(&g_cpu_mem_ifc, 10, 4, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(g_buf);
+
+    TEST_ASSERT_EQUAL_PTR(&g_cpu_mem_ifc, g_buf->ifc);
+    TEST_ASSERT_EQUAL_UINT32(32, g_buf->header.stride);     /*10 RGB565 pixels padded to 16*/
+    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_buf->data % CPU_MEM_ALIGN);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(32 * 4, g_buf->data_size);
+}
+
+void test_draw_buf_cpu_alloc_defaults_to_the_draw_buf_stride_and_alignment(void)
+{
+    g_buf = lv_draw_buf_create_image(&g_cpu_mem_default_ifc, 10, 4, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(g_buf);
+
+    TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_STRIDE(10, LV_COLOR_FORMAT_RGB565), g_buf->header.stride);
+    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_buf->data % LV_DRAW_BUF_ALIGN);
+}
+
+void test_draw_buf_cpu_free_frees_the_memory_of_an_allocated_buffer(void)
+{
+    /*Destroyed in tearDown: the sanitizer reports a leak if the memory stays*/
+    g_buf = lv_draw_buf_create_image(&g_cpu_mem_ifc, 10, 4, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_FALSE(g_buf->imported);
+}
+
+void test_draw_buf_cpu_free_keeps_the_memory_of_an_imported_buffer(void)
+{
+    /*On the heap and freed in tearDown after the buffer: the sanitizer reports a double free if destroying the
+     *buffer freed it*/
+    const uint32_t stride = import_stride_16px_cb(&g_cpu_mem_ifc, 10, LV_COLOR_FORMAT_RGB565);
+    const uint32_t size = lv_draw_buf_get_import_size(&g_cpu_mem_ifc, 10, 4, LV_COLOR_FORMAT_RGB565);
+    g_heap_mem = lv_malloc(size);
+    TEST_ASSERT_NOT_NULL(g_heap_mem);
+
+    g_buf = lv_draw_buf_import(&g_cpu_mem_ifc, g_heap_mem, size, 10, 4, LV_COLOR_FORMAT_RGB565, stride,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_TRUE(g_buf->imported);
+}
+
+void test_draw_buf_cpu_free_frees_the_copy_of_an_unaligned_import(void)
+{
+    /*10 RGB565 pixels packed in 20 bytes: below the 32-byte import stride, so copied. Destroyed in tearDown: the
+     *sanitizer reports a leak if the copy stays*/
+    static uint8_t src[20 * 4];
+    g_buf = lv_draw_buf_import(&g_cpu_mem_ifc, src, sizeof(src), 10, 4, LV_COLOR_FORMAT_RGB565, 20,
+                               LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_FALSE(g_buf->imported);
 }
 
 #endif

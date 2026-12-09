@@ -52,6 +52,7 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
                                         uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                         lv_draw_buf_import_flag_t flags);
 
+
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -218,6 +219,12 @@ void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
     }
     lv_draw_buf_data_clear(mapping.data, mapping.stride, mapping.cf,
                            lv_area_get_width(&area), lv_area_get_height(&area));
+
+    /* separate alpha is stored for RGB565A8*/
+    if(mapping.alpha) {
+        lv_draw_buf_data_clear(mapping.alpha, mapping.stride / 2, LV_COLOR_FORMAT_A8,
+                               lv_area_get_width(&area), lv_area_get_height(&area));
+    }
     lv_draw_buf_unmap(&mapping);
     LV_PROFILER_DRAW_END;
 }
@@ -548,6 +555,11 @@ void lv_draw_buf_copy(lv_draw_buf_t * dest, const lv_area_t * dest_area,
         if(dest_map.palette && lv_area_is_equal(&d, &dest_full)) {
             lv_memcpy(dest_map.palette, src_map.palette,
                       LV_COLOR_INDEXED_PALETTE_SIZE(dest_map.cf) * sizeof(lv_color32_t));
+        }
+        /* separate alpha is stored for RGB565A8*/
+        if(dest_map.alpha) {
+            lv_draw_buf_data_copy(dest_map.alpha, dest_map.stride / 2, src_map.alpha, src_map.stride / 2,
+                                  LV_COLOR_FORMAT_A8, lv_area_get_width(&d), lv_area_get_height(&d));
         }
         lv_draw_buf_unmap(&dest_map);
     }
@@ -1046,3 +1058,4 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
     }
     return ifc->import_unaligned_cb(ifc, data, data_size, w, h, cf, stride, flags);
 }
+
