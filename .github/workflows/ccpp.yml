@@ -2,9 +2,9 @@ name: Build and Test
 
 on:
   push:
-    branches: [ master, release/v8.* ]
+    branches: [ master, release/v8.*, release/v9.* ]
   pull_request:
-    branches: [ master, release/v8.* ]
+    branches: [ master, release/v8.*, release/v9.* ]
 
 # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency
 # Ensure that only one commit will be running tests at a time on each PR
