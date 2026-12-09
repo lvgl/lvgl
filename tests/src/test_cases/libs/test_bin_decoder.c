@@ -286,6 +286,39 @@ void test_bin_decoder_decoder_dsc_error_handling(void)
     lv_bin_decoder_close(decoder_dsc->decoder, decoder_dsc);
 }
 
+void test_bin_decoder_stride_align_copy_keeps_premultiplied_flag(void)
+{
+    /*A read-only image whose stride can't be adjusted in place gets copied*/
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t image_map[4 * (16 * 4 + 4)];
+    lv_image_dsc_t image_dsc = { 0 };
+    image_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    image_dsc.header.cf = LV_COLOR_FORMAT_ARGB8888;
+    image_dsc.header.flags = LV_IMAGE_FLAGS_PREMULTIPLIED;
+    image_dsc.header.w = 16;
+    image_dsc.header.h = 4;
+    image_dsc.header.stride = lv_draw_buf_width_to_stride(16, LV_COLOR_FORMAT_ARGB8888) + 4;
+    image_dsc.data = image_map;
+    image_dsc.data_size = image_dsc.header.stride * image_dsc.header.h;
+    for(uint32_t i = 0; i < image_dsc.data_size; i++) image_map[i] = (uint8_t)(i * 7);
+
+    lv_image_decoder_args_t args = { 0 };
+    args.stride_align = true;
+    args.premultiply = true;
+    args.no_cache = true;
+
+    lv_image_decoder_dsc_t decoder_dsc;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&decoder_dsc, &image_dsc, &args));
+    const lv_draw_buf_t * decoded = decoder_dsc.decoded;
+    TEST_ASSERT_NOT_EQUAL(image_dsc.header.stride, decoded->header.stride);
+    /*Already premultiplied: copied as it is, not premultiplied again*/
+    TEST_ASSERT_TRUE(lv_draw_buf_has_flag(decoded, LV_IMAGE_FLAGS_PREMULTIPLIED));
+    for(uint32_t y = 0; y < image_dsc.header.h; y++) {
+        TEST_ASSERT_EQUAL_MEMORY(image_map + y * image_dsc.header.stride, decoded->data + y * decoded->header.stride,
+                                 16 * 4);
+    }
+    lv_image_decoder_close(&decoder_dsc);
+}
+
 void test_bin_decoder_open_stride_zero_handling(void)
 {
     /* Test open image with stride zero */
