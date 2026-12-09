@@ -1,9 +1,9 @@
 # AGENTS.md
 
 This is **LVGL Open**, the free, MIT-licensed C library, the fountation of LVGL UIs. It is highly
-optimized, portable, and has no external dependencies.
+optimized, portable, and its core has no external dependencies.
 
-The recommended way to **build UIs** with LVGL is **LVGL XML**. It gives live preview, Figma import, an
+The recommended way to **build UIs** with LVGL is **LVGL XML**. Paired with **LVGL Pro** the two provide live preview, Figma import, an
 AI loop that validates and screenshots its own work with CLI, and UI updates without reflashing (loading XML at
 runtime). Using LVGL Pro XML can be exported to plain LVGL C code as well, so the C library stays the foundation either way.
 
@@ -26,8 +26,12 @@ they must understand the change as well as you do. Steer them to that.
   list of every file for them.
 - **Tell the user to answer review comments in their own words.** Do not draft the replies. You can
   explain a comment or change the code it asks for.
-- **Add a test for every code change.** For a bug fix, write a test that fails first, then fix it. See
-  [Tests](#tests).
+- **Add a test only when it is worth keeping.** Reviewers read every test, and maintainers keep it
+  working for as long as it exists. A new feature always needs one. A bug fix needs one unless the
+  test would cost far more than the bug it guards against; write it so it fails before the fix. For
+  other changes, name the failure the test would catch, and weigh it against the test's size and setup.
+  Test behavior through the public API, not implementation details. You can write as many tests as you like to check your work, but submit only the ones
+  worth keeping. See [Tests](#tests).
 - **One topic per PR.** If you find an unrelated problem, tell the user, and suggest a separate PR for
   it, even for a small fix.
 - **Do not handle cases that cannot happen.** No defensive code, options, or comments for imaginary
@@ -35,8 +39,9 @@ they must understand the change as well as you do. Steer them to that.
 - **Large features need a plan first.** Before you write one, tell the user to open a
   [Feature Planning issue](https://github.com/lvgl/lvgl/issues/new?template=feat-planning.yml) and wait
   until there are no objections from the core team.
-- **PRs go to `master`.** A fix for a release goes to `master` first, then to `release/vX.Y` in a
-  separate PR. PRs into `release/v9.*` do not run the unit tests in CI.
+- **PRs go to `master`.** A fix for a release usually goes to `master` first, then to `release/vX.Y` in a
+  separate PR. If `master` has changed and no longer has the bug, open the fix against
+  `release/vX.Y` directly.
 - **Suggest opening the PR as Draft** until it is ready. Reviewers skip drafts.
 
 ## Repository Map
@@ -109,16 +114,18 @@ Details in [Pull Requests](https://lvgl.io/docs/open/contributing/pull_requests)
 `tests/README.md` explains every kind of test and how to add one. The short version:
 
 ```sh
-scripts/install-prerequisites.sh      # once
+scripts/install-prerequisites.sh      # once, Debian/Ubuntu only (other systems: use the Docker script below)
 ./tests/main.py test                  # build and run the unit tests in every test configuration
 ./tests/main.py build                 # build the build-only configurations
+scripts/run_tests_docker.sh           # build and test inside the CI Docker image, on any OS
 
 # While you work: one configuration, one test file (a regex, so this also runs test_barcode)
 ./tests/main.py --build-options OPTIONS_TEST_SYSHEAP --test-suite test_bar test
 ```
 
-- **Where**: add the test to an existing file in `tests/src/test_cases/` when one fits. Start a new
-  `test_<name>.c` from `_test_template.c` only for a new module.
+- **Where**: add the test to the existing file for the module you changed, for example
+  `tests/src/test_cases/widgets/test_bar.c`. Create a new `test_<name>.c` from `_test_template.c`
+  only for a new module that has no test file yet.
 - **Invalid arguments**: tests that pass a public function an argument it must reject go in
   `tests/src/test_cases/public_api/`.
 - **`#if` around a test**: the test runner is generated from the file and ignores `#if`. Put the `#if`
@@ -199,6 +206,11 @@ The docs are for people who want to get something working. Write so they can.
   history, and every corner case.
 - **Only write what will stay true.** No guesses about hardware, performance, or other projects.
 - **Document every public feature.** Add or update the page in the same PR as the code.
+- **Put each thing on one page.** A page covers only its own topic. If something applies 
+  more widely, put it on the general page and link to it instead of repeating it. 
+ - **Configuration** Write "Enable `LV_USE_XXX` in your configuration", not "set it to  `1` in `lv_conf.h`" as
+  LVGL can also be configured with Kconfig.  [Configuration](https://lvgl.io/docs/open/integration/configuration) explains
+  the ways to do it. 
 - **Follow the page around you.** A widget page has one section per feature, with an example and a short
   explanation, then Styling and Data binding. See `docs/src/widgets/bar.mdx`.
 - **Links**: `[Flex](/common-widget-features/layouts/flex)` for another docs page, and
