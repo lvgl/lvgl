@@ -91,7 +91,7 @@ void lv_draw_vg_lite_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc
         fill_rule,
         &matrix,
         VG_LITE_BLEND_SRC_OVER,
-        lv_vg_lite_color(dsc->color, dsc->opa, true));
+        lv_vg_lite_paint_color(dsc->color, dsc->opa));
 
     lv_vg_lite_path_drop(u, path);
     LV_PROFILER_DRAW_END;

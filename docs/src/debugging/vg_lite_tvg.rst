@@ -32,3 +32,7 @@ Configuration
 
 3. Enable :c:macro:`LV_USE_VG_LITE_THORVG` and set :c:macro:`LV_DRAW_BUF_ALIGN` to 64. The rest of the options can remain default.
    Make sure :c:macro:`LV_VG_LITE_USE_GPU_INIT` is enabled, because the thorvg drawing context needs to be initialized before it can be used.
+
+4. :c:macro:`LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT` (enabled by default) makes the simulator premultiply in
+   hardware like GC355 and GC555, see :ref:`vg_lite_render_target_color_formats`.
+   Disable it to simulate a GPU without hardware premultiplication, such as GC255.

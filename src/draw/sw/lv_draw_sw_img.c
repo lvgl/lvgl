@@ -1047,11 +1047,19 @@ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
     int32_t h = lv_area_get_height(&masked_area);
     int32_t w = lv_area_get_width(&masked_area);
 
+    /* A premultiplied pixel's color channels have to be scaled with its alpha */
+    const lv_draw_buf_t * buf = layer_to_draw->draw_buf;
+    const bool premultiplied = buf->header.cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED ||
+                               lv_draw_buf_has_flag(buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+    const int32_t channel_first = premultiplied ? 0 : 3;
     int32_t y;
     for(y = 0; y < h; y++) {
         int32_t x;
         for(x = 0; x < w; x++) {
-            img_start[x * 4 + 3] = LV_OPA_MIX2(mask_start[x], img_start[x * 4 + 3]);
+            int32_t c;
+            for(c = channel_first; c < 4; c++) {
+                img_start[x * 4 + c] = LV_OPA_MIX2(mask_start[x], img_start[x * 4 + c]);
+            }
         }
         img_start += layer_to_draw->draw_buf->header.stride;
         mask_start += mask_stride;
