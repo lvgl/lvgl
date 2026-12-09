@@ -105,4 +105,35 @@ void test_jdpgd_align_tile(void)
     lv_libjpeg_turbo_init();
 }
 
+void test_tjpgd_full_decode(void)
+{
+    /* Temporarily remove libjpeg_turbo decoder */
+    lv_libjpeg_turbo_deinit();
+
+    LV_IMAGE_DECLARE(test_img_lvgl_logo_jpg);
+
+    const lv_image_decoder_args_t args = {
+        .no_cache = true,
+        .full_decode = true,
+    };
+
+    size_t mem_before = lv_test_get_free_mem();
+
+    lv_image_decoder_dsc_t dsc;
+    lv_result_t res = lv_image_decoder_open(&dsc, &test_img_lvgl_logo_jpg, &args);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, res);
+
+    /*The whole frame has to be available right after open()*/
+    TEST_ASSERT_NOT_NULL(dsc.decoded);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB888, dsc.decoded->header.cf);
+    TEST_ASSERT_EQUAL_UINT32(dsc.header.w, dsc.decoded->header.w);
+    TEST_ASSERT_EQUAL_UINT32(dsc.header.h, dsc.decoded->header.h);
+
+    lv_image_decoder_close(&dsc);
+    TEST_ASSERT_MEM_LEAK_LESS_THAN(mem_before, 0);
+
+    /* Re-add libjpeg_turbo decoder */
+    lv_libjpeg_turbo_init();
+}
+
 #endif
