@@ -352,6 +352,9 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
                 }
 
                 lv_draw_buf_copy(aligned, NULL, decoded, NULL);
+                if(lv_draw_buf_has_flag(decoded, LV_IMAGE_FLAGS_PREMULTIPLIED)) {
+                    lv_draw_buf_set_flag(aligned, LV_IMAGE_FLAGS_PREMULTIPLIED);
+                }
                 decoded = aligned;
             }
         }
