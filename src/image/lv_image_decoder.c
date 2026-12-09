@@ -339,9 +339,10 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
     lv_image_decoder_args_t * args = &dsc->args;
     if(args->stride_align && decoded->header.cf != LV_COLOR_FORMAT_RGB565A8) {
         uint32_t stride_expect = lv_draw_buf_width_to_stride(decoded->header.w, decoded->header.cf);
-        if(decoded->header.stride != stride_expect) {
-            LV_LOG_TRACE("Stride mismatch");
-            lv_result_t res = lv_draw_buf_adjust_stride(decoded, stride_expect);
+        bool data_aligned = (lv_uintptr_t)decoded->data % LV_DRAW_BUF_ALIGN == 0;
+        if(decoded->header.stride != stride_expect || !data_aligned) {
+            LV_LOG_TRACE("Stride or data alignment mismatch");
+            lv_result_t res = data_aligned ? lv_draw_buf_adjust_stride(decoded, stride_expect) : LV_RESULT_INVALID;
             if(res != LV_RESULT_OK) {
                 lv_draw_buf_t * aligned = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, decoded->header.w, decoded->header.h,
                                                                 decoded->header.cf, stride_expect);

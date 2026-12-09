@@ -319,4 +319,28 @@ void test_bin_decoder_auto_stride_too_wide(void)
     lv_image_header_t header;
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_image_decoder_get_info(src, &header));
 }
+
+void test_bin_decoder_stride_align_copies_unaligned_data(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t image_map[1 + 4 * 256];
+    lv_image_dsc_t image_dsc = { 0 };
+    image_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    image_dsc.header.cf = LV_COLOR_FORMAT_ARGB8888;
+    image_dsc.header.w = 16;
+    image_dsc.header.h = 4;
+    image_dsc.header.stride = lv_draw_buf_width_to_stride(16, LV_COLOR_FORMAT_ARGB8888);
+    image_dsc.data = image_map + 1;
+    image_dsc.data_size = image_dsc.header.stride * image_dsc.header.h;
+    for(uint32_t i = 0; i < image_dsc.data_size; i++) image_map[1 + i] = (uint8_t)(i * 7);
+
+    lv_image_decoder_args_t args = { 0 };
+    args.stride_align = true;
+    args.no_cache = true;
+
+    lv_image_decoder_dsc_t decoder_dsc;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&decoder_dsc, &image_dsc, &args));
+    TEST_ASSERT_EQUAL(0, (lv_uintptr_t)decoder_dsc.decoded->data % LV_DRAW_BUF_ALIGN);
+    TEST_ASSERT_EQUAL_MEMORY(image_dsc.data, decoder_dsc.decoded->data, image_dsc.data_size);
+    lv_image_decoder_close(&decoder_dsc);
+}
 #endif
