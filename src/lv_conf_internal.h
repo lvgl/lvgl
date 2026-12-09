@@ -3320,7 +3320,8 @@
 #endif
 
 /** Enable ThorVG (vector graphics library) from the src/libs folder.
- *  Requires LV_USE_VECTOR_GRAPHIC */
+ *  Requires LV_USE_VECTOR_GRAPHIC, and `LV_DRAW_SW_SUPPORT_ARGB8888 = 1` and
+ *  `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #ifndef LV_USE_THORVG_INTERNAL
     #ifdef CONFIG_LV_USE_THORVG_INTERNAL
         #define LV_USE_THORVG_INTERNAL CONFIG_LV_USE_THORVG_INTERNAL
@@ -3330,7 +3331,8 @@
 #endif
 
 /** Enable ThorVG by assuming that its installed and linked to the project
- *  Requires LV_USE_VECTOR_GRAPHIC */
+ *  Requires LV_USE_VECTOR_GRAPHIC, and `LV_DRAW_SW_SUPPORT_ARGB8888 = 1` and
+ *  `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #ifndef LV_USE_THORVG_EXTERNAL
     #ifdef CONFIG_LV_USE_THORVG_EXTERNAL
         #define LV_USE_THORVG_EXTERNAL CONFIG_LV_USE_THORVG_EXTERNAL
@@ -4958,6 +4960,14 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
         #warning "LV_DRAW_THREAD_STACKSIZE was renamed to LV_DRAW_THREAD_STACK_SIZE. Please update lv_conf.h or run menuconfig again."
         #define LV_DRAW_THREAD_STACK_SIZE LV_DRAW_THREAD_STACKSIZE
     #endif
+#endif
+
+#if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888 must be enabled to use ThorVG with the software renderer"
+#endif
+
+#if LV_USE_THORVG && LV_USE_DRAW_SW && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED must be enabled: ThorVG draws in premultiplied alpha"
 #endif
 
 /*Allow only upper case letters and '/'  ('/' is a special case for backward compatibility)*/

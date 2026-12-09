@@ -1053,11 +1053,13 @@
 #define LV_USE_VECTOR_GRAPHIC  0
 
 /** Enable ThorVG (vector graphics library) from the src/libs folder.
- *  Requires LV_USE_VECTOR_GRAPHIC */
+ *  Requires LV_USE_VECTOR_GRAPHIC, and `LV_DRAW_SW_SUPPORT_ARGB8888 = 1` and
+ *  `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #define LV_USE_THORVG_INTERNAL 0
 
 /** Enable ThorVG by assuming that its installed and linked to the project
- *  Requires LV_USE_VECTOR_GRAPHIC */
+ *  Requires LV_USE_VECTOR_GRAPHIC, and `LV_DRAW_SW_SUPPORT_ARGB8888 = 1` and
+ *  `LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED = 1` if `LV_USE_DRAW_SW` is enabled. */
 #define LV_USE_THORVG_EXTERNAL 0
 
 /** Enable NanoVG (vector graphics library) */
