@@ -1460,7 +1460,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     LV_PROFILER_DRAW_BEGIN;
 
     /* Avoid setting the same scissor frequently */
-    if(lv_area_is_equal(area, &u->current_scissor_area)) {
+    if(u->scissor_valid && lv_area_is_equal(area, &u->current_scissor_area)) {
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -1489,6 +1489,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     });
 
     u->current_scissor_area = *area;
+    u->scissor_valid = true;
     LV_PROFILER_DRAW_END;
 }
 
@@ -1567,8 +1568,7 @@ void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u)
     lv_vg_lite_pending_remove_all(u->bitmap_font_pending);
     lv_vg_lite_pending_remove_all(u->letter_pending);
 
-    /* Reset scissor area */
-    lv_memzero(&u->current_scissor_area, sizeof(u->current_scissor_area));
+    u->scissor_valid = false;
 
     u->flush_count = 0;
     u->letter_count = 0;
