@@ -192,7 +192,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "linux/input.h",
     "linux/limits.h",
     "lv_conf_cmsis.h",
-    "lvgl_support.h",
     "lz4.h",
     "main.h",
     "malloc.h",
