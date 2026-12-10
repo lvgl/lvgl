@@ -15,13 +15,6 @@ config LV_USE_DRAW_G2D
 
 if LV_USE_DRAW_G2D
 
-config LV_G2D_HASH_TABLE_SIZE
-	int "Buffer hash table size (entries)"
-	default 50
-	help
-		Maximum number of buffers mapped for the G2D draw unit, including frame
-		buffers and assets. Drawing asserts once the table is full.
-
 config LV_USE_G2D_ASSERT
 	bool "Asserts"
 	depends on LV_USE_DRAW_G2D
