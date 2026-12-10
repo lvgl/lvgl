@@ -233,6 +233,12 @@ its own options:
 | `LV_NEMA_USE_CACHE` | `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS` (or your platform's provider) |
 | `LV_NEMA_CACHE_HAL_INCLUDE` | `LV_DCACHE_USE_CUSTOM_INCLUDE` and `LV_DCACHE_CUSTOM_INCLUDE` |
 
+#### GPU (DMA2D)
+
+On Cortex-M7 and Cortex-M55, DMA2D no longer cleans and invalidates the data cache by itself: select a
+[data cache provider](/integration/data_cache), e.g. `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS`. Without one, DMA2D
+and the CPU can see stale pixels on cores with the data cache enabled.
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
