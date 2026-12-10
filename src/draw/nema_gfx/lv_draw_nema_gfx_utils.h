@@ -152,6 +152,12 @@ bool lv_nemagfx_is_cf_supported(lv_color_format_t cf);
 uint32_t lv_nemagfx_cf_to_nema(lv_color_format_t cf);
 
 /**
+ * Bind the layer's draw buffer as the destination texture.
+ * @param     layer  the layer to draw on
+ */
+void lv_nemagfx_bind_dst(lv_layer_t * layer);
+
+/**
  * Get NemaGFX blending mode
  *
  * @param[in] lv_blend_mode The LVGL blend mode
