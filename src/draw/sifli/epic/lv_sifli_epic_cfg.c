@@ -17,12 +17,7 @@
 #include "lv_sifli_epic_osa.h"
 
 #if LV_USE_SIFLI_EPIC
-#include <system_bf0_ap.h>
 #include <string.h>
-
-#if defined(__ZEPHYR__)
-    #include <zephyr/arch/cache.h>
-#endif
 
 /*********************
  *      DEFINES
@@ -177,49 +172,6 @@ EZIP_HandleTypeDef * lv_ezip_get_handle(void)
     return &ezip_handle;
 }
 #endif
-
-void lv_epic_flush_cache_range(const void * data, uint32_t size)
-{
-    if(data == NULL || size == 0U) {
-        return;
-    }
-
-#if defined(__ZEPHYR__)
-    (void)arch_dcache_flush_range((void *)data, size);
-#else
-    mpu_dcache_clean((void *)data, size);
-#endif
-}
-
-void lv_epic_invalidate_cache_range(const void * data, uint32_t size)
-{
-    if(data == NULL || size == 0U) {
-        return;
-    }
-
-#if defined(__ZEPHYR__)
-    (void)arch_dcache_invd_range((void *)data, size);
-#else
-    mpu_dcache_invalidate((void *)data, size);
-#endif
-}
-
-bool lv_epic_is_cached_ram(uint32_t start, uint32_t len)
-{
-    /* Platform-specific implementation
-     * This should check if the memory region is in cached RAM.
-     * For now, return a conservative default.
-     */
-    LV_UNUSED(start);
-    LV_UNUSED(len);
-
-#if defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U)
-    /* If D-Cache is present, assume memory might be cached */
-    return true;
-#else
-    return false;
-#endif
-}
 
 HAL_StatusTypeDef lv_epic_fill(EPIC_LayerConfigTypeDef * input_layers, uint8_t input_layer_cnt,
                                EPIC_LayerConfigTypeDef * output_layer)

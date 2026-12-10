@@ -24,6 +24,7 @@ extern "C" {
 
 #if LV_USE_SIFLI_EPIC
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../display/lv_display_private.h"
 #include "../../../misc/lv_area_private.h"
 
@@ -40,7 +41,8 @@ extern "C" {
  * Similar to NXP PXP's lv_draw_pxp_unit_t.
  */
 typedef struct _lv_draw_sifli_epic_unit_t {
-    lv_draw_unit_t base_unit;       /**< Base draw unit */
+    lv_draw_unit_t base_unit;           /**< Base draw unit */
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
 } lv_draw_sifli_epic_unit_t;
 
 /**********************
@@ -58,11 +60,6 @@ void lv_draw_sifli_epic_init(void);
  * This function should be called during display deinitialization.
  */
 void lv_draw_sifli_epic_deinit(void);
-
-/**
- * Initialize draw buffer handlers for EPIC.
- */
-void lv_draw_buf_sifli_epic_init_handlers(void);
 
 /**
  * EPIC fill operation.
