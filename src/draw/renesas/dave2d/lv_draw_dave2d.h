@@ -16,6 +16,7 @@ extern "C" {
 #include "../../../lvgl_public.h"
 #if LV_USE_DRAW_DAVE2D
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include <bsp_api.h>
 #include <dave_driver.h>
 
@@ -60,6 +61,7 @@ extern "C" {
 
 typedef struct {
     lv_draw_unit_t base_unit;
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     d2_device * d2_handle;
     d2_renderbuffer * renderbuffer;
     d2_renderbuffer * label_renderbuffer;
@@ -118,6 +120,12 @@ void lv_draw_dave2d_transform(lv_draw_unit_t * draw_unit, const lv_area_t * dest
 /***********************
  * GLOBAL VARIABLES
  ***********************/
+
+/**
+ * Set up the draw buffer interface of the Dave2D draw unit.
+ * @param u     the Dave2D draw unit
+ */
+void lv_draw_buf_dave2d_init_interface(lv_draw_dave2d_unit_t * u);
 
 /**********************
  *      MACROS
