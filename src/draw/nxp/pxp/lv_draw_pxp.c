@@ -42,7 +42,8 @@ static bool _pxp_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, c
 static bool _pxp_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
 static bool _pxp_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
 
-static bool _pxp_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area);
+static void _pxp_init_buf_interface(lv_draw_pxp_unit_t * u);
+static bool _pxp_draw_begin(const lv_area_t * clip_area, const lv_area_t * area);
 #if LV_USE_PARALLEL_DRAW_DEBUG
 static void _pxp_draw_debug(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_area_t * coords);
@@ -88,9 +89,9 @@ void lv_draw_pxp_init(void)
     lv_pxp_init();
 
 #if LV_USE_DRAW_PXP
-    lv_draw_buf_pxp_init_handlers();
-
     lv_draw_pxp_unit_t * draw_pxp_unit = lv_draw_create_unit(sizeof(lv_draw_pxp_unit_t));
+    _pxp_init_buf_interface(draw_pxp_unit);
+    draw_pxp_unit->base_unit.buf_ifc = &draw_pxp_unit->buf_ifc;
     draw_pxp_unit->base_unit.name = "NXP_PXP";
     draw_pxp_unit->base_unit.draw_cbs = &draw_cbs;
     draw_pxp_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
@@ -291,25 +292,38 @@ static bool _pxp_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, 
     return _pxp_draw_img_supported(dsc);
 }
 
+static void _pxp_init_buf_interface(lv_draw_pxp_unit_t * u)
+{
+    /*Every draw waits for the PXP before it returns, so a mapping has nothing to wait for: no finish_cb*/
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_layer_cb = lv_draw_buf_cpu_alloc,
+        .free_cb = lv_draw_buf_cpu_free,
+        .map_cb = lv_draw_buf_shared_map,
+        .unmap_cb = lv_draw_buf_shared_unmap,
+        .import_cb = lv_draw_buf_cpu_import,
+        .import_unaligned_cb = lv_draw_buf_import_copy,
+        .import_align = 64,
+        .ctx = u,
+    };
+}
+
 /**
- * Invalidate the CPU cache of the part of `area` inside the clip area
+ * Skip draws the clip area hides. The CPU's writes are already in memory: unmapping cleaned them.
  * @return false if `area` is fully clipped
  */
-static bool _pxp_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area)
+static bool _pxp_draw_begin(const lv_area_t * clip_area, const lv_area_t * area)
 {
     lv_area_t draw_area;
-    if(!lv_area_intersect(&draw_area, area, clip_area)) return false;
-
-    /* Invalidate only the drawing area, relative to the buffer */
-    lv_area_move(&draw_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    lv_draw_buf_invalidate_cache(layer->draw_buf, &draw_area);
-    return true;
+    return lv_area_intersect(&draw_area, area, clip_area);
 }
 
 static void _pxp_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    if(!_pxp_draw_begin(layer, clip_area, coords)) return;
+    if(!_pxp_draw_begin(clip_area, coords)) return;
     lv_draw_pxp_fill(draw_unit, layer, clip_area, dsc, coords);
 #if LV_USE_PARALLEL_DRAW_DEBUG
     _pxp_draw_debug(draw_unit, layer, clip_area, coords);
@@ -321,7 +335,7 @@ static void _pxp_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 {
     lv_area_t area;
     lv_draw_image_get_transformed_area(&area, dsc, coords);
-    if(!_pxp_draw_begin(layer, clip_area, &area)) return;
+    if(!_pxp_draw_begin(clip_area, &area)) return;
     lv_draw_pxp_img(draw_unit, layer, clip_area, dsc, coords);
 #if LV_USE_PARALLEL_DRAW_DEBUG
     _pxp_draw_debug(draw_unit, layer, clip_area, coords);
@@ -333,7 +347,7 @@ static void _pxp_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 {
     lv_area_t area;
     lv_draw_image_get_transformed_area(&area, dsc, coords);
-    if(!_pxp_draw_begin(layer, clip_area, &area)) return;
+    if(!_pxp_draw_begin(clip_area, &area)) return;
     lv_draw_pxp_layer(draw_unit, layer, clip_area, dsc, coords);
 }
 
@@ -346,6 +360,12 @@ static void _pxp_draw_debug(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     if(!lv_area_intersect(&draw_area, coords, clip_area))
         return;
 
+    lv_area_t map_area = *clip_area;
+    lv_area_move(&map_area, -layer->buf_area.x1, -layer->buf_area.y1);
+    lv_result_t res = lv_draw_buf_map(layer->draw_buf, &map_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+    if(res != LV_RESULT_OK) {
+        return;
+    }
     int32_t idx = draw_unit->idx;
 
     lv_draw_fill_dsc_t fill_dsc;
@@ -381,6 +401,7 @@ static void _pxp_draw_debug(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     label_dsc.color = lv_color_black();
     label_dsc.text = buf;
     lv_draw_sw_label(layer, clip_area, &label_dsc, &txt_area);
+    lv_draw_buf_unmap(&layer->draw_buf_mapping);
 }
 #endif
 #endif /*LV_USE_DRAW_PXP*/

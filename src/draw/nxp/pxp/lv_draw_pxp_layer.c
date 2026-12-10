@@ -60,14 +60,6 @@ void lv_draw_pxp_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     if(draw_buf == NULL)
         return;
 
-    const lv_area_t area_to_draw = {
-        .x1 = 0,
-        .y1 = 0,
-        .x2 = draw_buf->header.w - 1,
-        .y2 = draw_buf->header.h - 1
-    };
-    lv_draw_buf_invalidate_cache(draw_buf, &area_to_draw);
-
     lv_draw_image_dsc_t new_draw_dsc = *draw_dsc;
     new_draw_dsc.src = draw_buf;
     lv_draw_pxp_img(draw_unit, layer, clip_area, &new_draw_dsc, coords);
