@@ -66,6 +66,8 @@ uint32_t lv_nemagfx_cf_to_nema(lv_color_format_t cf)
             return NEMA_BGR24;
         case LV_COLOR_FORMAT_ARGB8888:
             return NEMA_BGRA8888;
+        case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
+            return NEMA_BGRA8888;
         case LV_COLOR_FORMAT_XRGB8888:
             return NEMA_BGRX8888;
         case LV_COLOR_FORMAT_NEMA_TSC4:
@@ -84,7 +86,7 @@ uint32_t lv_nemagfx_cf_to_nema(lv_color_format_t cf)
             return NEMA_TSC6AP;
 #endif
         default:
-            return LV_NEMA_GFX_COLOR_FORMAT;
+            return LV_NEMA_GFX_CF_UNSUPPORTED;
     }
 }
 
@@ -127,17 +129,25 @@ void lv_nemagfx_grad_set(NEMA_VG_GRAD_HANDLE gradient, lv_grad_dsc_t lv_grad, lv
     nema_vg_grad_set(gradient, cnt, stops, colors);
 }
 
+void lv_nemagfx_bind_dst(lv_layer_t * layer)
+{
+    const lv_draw_buf_t * draw_buf = layer->draw_buf;
+    lv_color_format_t cf = draw_buf->header.cf;
+    /*NemaGFX computes the stride of the TSC formats itself. The others use the buffer's stride, which can be wider
+     *than the layer's width*/
+    int32_t stride = (cf >= LV_COLOR_FORMAT_NEMA_TSC_START && cf <= LV_COLOR_FORMAT_NEMA_TSC_END) ?
+                     -1 : (int32_t)draw_buf->header.stride;
+
+    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(draw_buf->data), lv_area_get_width(&layer->buf_area),
+                      lv_area_get_height(&layer->buf_area), lv_nemagfx_cf_to_nema(cf), stride);
+}
+
 bool lv_nemagfx_is_cf_supported(lv_color_format_t cf)
 {
+    /*The GPU reads BGR24 textures as 4 bytes per pixel, so leave RGB888 images to the software renderer*/
+    if(cf == LV_COLOR_FORMAT_RGB888) return false;
 
-    switch(cf) {
-        case LV_COLOR_FORMAT_ARGB8565:
-        case LV_COLOR_FORMAT_RGB565A8:
-            return false;
-        default:
-            break;
-    }
-    return true;
+    return lv_nemagfx_cf_to_nema(cf) != LV_NEMA_GFX_CF_UNSUPPORTED;
 }
 
 #endif /*LV_USE_NEMA_GFX*/
