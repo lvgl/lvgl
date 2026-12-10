@@ -129,6 +129,19 @@ void lv_nemagfx_grad_set(NEMA_VG_GRAD_HANDLE gradient, lv_grad_dsc_t lv_grad, lv
     nema_vg_grad_set(gradient, cnt, stops, colors);
 }
 
+void lv_nemagfx_bind_dst(lv_layer_t * layer)
+{
+    const lv_draw_buf_t * draw_buf = layer->draw_buf;
+    lv_color_format_t cf = draw_buf->header.cf;
+    /*NemaGFX computes the stride of the TSC formats itself. The others use the buffer's stride, which can be wider
+     *than the layer's width*/
+    int32_t stride = (cf >= LV_COLOR_FORMAT_NEMA_TSC_START && cf <= LV_COLOR_FORMAT_NEMA_TSC_END) ?
+                     -1 : (int32_t)draw_buf->header.stride;
+
+    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(draw_buf->data), lv_area_get_width(&layer->buf_area),
+                      lv_area_get_height(&layer->buf_area), lv_nemagfx_cf_to_nema(cf), stride);
+}
+
 bool lv_nemagfx_is_cf_supported(lv_color_format_t cf)
 {
 
