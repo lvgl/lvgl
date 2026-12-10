@@ -18,6 +18,7 @@ extern "C" {
 #if LV_USE_DRAW_IPA
 
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../sw/lv_draw_sw.h"
 #include LV_DRAW_IPA_HAL_INCLUDE
 
@@ -29,12 +30,6 @@ extern "C" {
 #define LV_DRAW_IPA_ASYNC 1
 #else
 #define LV_DRAW_IPA_ASYNC 0
-#endif
-
-#if defined(__CORTEX_M) && ((__CORTEX_M == 7) || (__CORTEX_M == 55))
-#define LV_DRAW_IPA_CACHE 1
-#else
-#define LV_DRAW_IPA_CACHE 0
 #endif
 
 /**********************
@@ -111,13 +106,11 @@ typedef struct {
 typedef struct {
     lv_draw_unit_t base_unit;
 
+    /** The unit's buffer interface; `base_unit.buf_ifc` points here */
+    lv_draw_buf_interface_t buf_ifc;
+
     /** Target buffer of the transfer in flight (async only), NULL if none */
     lv_draw_buf_t * pending_buf;
-
-    /** Last clipped area, relative to the buffer, stored here so that we can invalidate
-    the cache after the drawing operation is done. This can either happen
-    immediately after the draw operation is done or after the IPA interrupt */
-    lv_area_t last_clipped_area;
 
     /** Set when a transfer is started, so a draw that started none doesn't wait for the IPA */
     bool transfer_started;
