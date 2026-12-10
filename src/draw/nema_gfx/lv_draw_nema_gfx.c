@@ -61,6 +61,15 @@ static bool nema_gfx_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer
 static bool nema_gfx_can_draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_line_dsc_t * dsc);
 static bool nema_gfx_can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
                                        const lv_draw_triangle_dsc_t * dsc);
+static bool nema_gfx_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
+#if LV_USE_NEMA_VG
+    static bool nema_gfx_can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc);
+#endif
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_NEMA_VG
+static bool nema_gfx_can_draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
+                                     const lv_draw_vector_dsc_t * dsc);
+#endif
+static bool layer_cf_supported(const lv_layer_t * layer);
 
 static int32_t nema_gfx_delete(lv_draw_unit_t * draw_unit);
 
@@ -106,8 +115,10 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
     .draw_image_cb = draw_image,
     .can_draw_image_cb = nema_gfx_can_draw_img,
     .draw_layer_cb = draw_layer,
+    .can_draw_layer_cb = nema_gfx_can_draw_layer,
 #if LV_USE_NEMA_VG
     .draw_arc_cb = draw_arc,
+    .can_draw_arc_cb = nema_gfx_can_draw_arc,
 #endif
     .draw_line_cb = draw_line,
     .can_draw_line_cb = nema_gfx_can_draw_line,
@@ -115,6 +126,7 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
     .can_draw_triangle_cb = nema_gfx_can_draw_triangle,
 #if LV_USE_VECTOR_GRAPHIC && LV_USE_NEMA_VG
     .draw_vector_cb = draw_vector,
+    .can_draw_vector_cb = nema_gfx_can_draw_vector,
 #endif
 };
 
@@ -192,10 +204,18 @@ static int32_t nema_gfx_wait_for_finish(lv_draw_unit_t * draw_unit)
     return 1;
 }
 
+/**
+ * Check if the GPU can write to the layer: else the draw is left to the fallback unit
+ */
+static bool layer_cf_supported(const lv_layer_t * layer)
+{
+    return lv_nemagfx_cf_to_nema(layer->color_format) != LV_NEMA_GFX_CF_UNSUPPORTED;
+}
+
 static bool nema_gfx_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
 #if LV_USE_NEMA_VG
     LV_UNUSED(dsc);
     return true;
@@ -207,7 +227,7 @@ static bool nema_gfx_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * laye
 static bool nema_gfx_can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_border_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
     return (!(dsc->side != (lv_border_side_t)LV_BORDER_SIDE_FULL && dsc->radius > 0)) &&
            (dsc->radius > dsc->width);
 }
@@ -215,7 +235,7 @@ static bool nema_gfx_can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * la
 static bool nema_gfx_can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_label_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
     const lv_font_fmt_txt_dsc_t * fdsc = (const lv_font_fmt_txt_dsc_t *)(dsc->font->dsc);
     return fdsc->bitmap_format != LV_FONT_FMT_TXT_COMPRESSED;
 }
@@ -223,7 +243,7 @@ static bool nema_gfx_can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * lay
 static bool nema_gfx_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
     /*Guard for previous NemaGFX Version*/
 #ifndef NEMA_BLOP_RECOLOR
     if(dsc->recolor_opa > LV_OPA_MIN)
@@ -239,7 +259,7 @@ static bool nema_gfx_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer
 static bool nema_gfx_can_draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_line_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
     bool is_dashed = (dsc->dash_width && dsc->dash_gap);
     return !is_dashed && !(dsc->round_end || dsc->round_start);
 }
@@ -248,7 +268,7 @@ static bool nema_gfx_can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * 
                                        const lv_draw_triangle_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
+    if(!layer_cf_supported(layer)) return false;
 #if LV_USE_NEMA_VG
     LV_UNUSED(dsc);
     return true;
@@ -256,6 +276,34 @@ static bool nema_gfx_can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * 
     return dsc->grad.dir == (lv_grad_dir_t)LV_GRAD_DIR_NONE;
 #endif
 }
+
+static bool nema_gfx_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    if(!layer_cf_supported(layer)) return false;
+    /*The layer to draw is read like an image*/
+    const lv_layer_t * layer_to_draw = dsc->src;
+    return lv_nemagfx_is_cf_supported(layer_to_draw->color_format);
+}
+
+#if LV_USE_NEMA_VG
+static bool nema_gfx_can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(dsc);
+    return layer_cf_supported(layer);
+}
+#endif
+
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_NEMA_VG
+static bool nema_gfx_can_draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
+                                     const lv_draw_vector_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(dsc);
+    return layer_cf_supported(layer);
+}
+#endif
 
 /**
  * Skip draws the clip area hides. The CPU's writes are already in memory: unmapping cleaned them.
