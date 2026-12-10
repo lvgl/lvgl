@@ -3,9 +3,9 @@ title: PPA
 description: "The PPA of chips like the ESP32-P4 accelerates fill and image blending operations. LVGL has an experimental PPA draw unit, and the Espressif port can also rotate and mirror with it."
 faqs:
   - question: "How do I enable the PPA draw unit?"
-    answer: "Add CONFIG_LV_USE_PPA=y and CONFIG_LV_DRAW_BUF_ALIGN=64 to sdkconfig.defaults and rebuild. The draw unit then runs automatically alongside the software renderer, no application code is needed."
-  - question: "Why does my application crash after enabling the PPA?"
-    answer: "The draw buffer is probably not aligned to the 64-byte cache line size. Set CONFIG_LV_DRAW_BUF_ALIGN to 64."
+    answer: "Add CONFIG_LV_USE_PPA=y and CONFIG_LV_DCACHE_ESP_IDF=y to sdkconfig.defaults and rebuild. The draw unit then runs automatically alongside the software renderer, no application code is needed."
+  - question: "Why does the build fail with an error about the data cache provider?"
+    answer: "The PPA draw unit needs a data cache provider. Set CONFIG_LV_DCACHE_ESP_IDF=y with ESP-IDF, or CONFIG_LV_DCACHE_ZEPHYR=y on Zephyr."
   - question: "How much performance does the PPA gain?"
     answer: "About 30% of the rendering time on average for image and rectangle fill drawing, and up to 9x for pure fills on integer multiples of the display size. Image blending is operational but shows no significant gain because of DMA2D memory bandwidth."
   - question: "Should I use the PPA in partial render mode?"
@@ -31,13 +31,15 @@ The Espressif targets that support the PPA are:
 
 LVGL has experimental support for accelerating fills and image blending with the PPA. Enable the
 PPA [draw unit](/main-modules/draw), which runs in conjunction with the software renderer, by
-adding the following options to your `sdkconfig.defaults`. Don't forget to align the draw buffers
-to the cache line size, typically 64 bytes:
+adding the following options to your `sdkconfig.defaults`, together with the ESP-IDF
+[data cache provider](/integration/data_cache):
 
 ```ini
 CONFIG_LV_USE_PPA=y
-CONFIG_LV_DRAW_BUF_ALIGN=64
+CONFIG_LV_DCACHE_ESP_IDF=y
 ```
+
+The buffers LVGL creates for the PPA are aligned to the cache line size without any setting.
 
 Save the file and rebuild the project. That is all that is needed: the PPA code starts to run
 automatically, no further steps are required in the application code.

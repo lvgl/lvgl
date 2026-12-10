@@ -258,6 +258,13 @@ The SiFli EPIC draw unit no longer cleans and invalidates the data cache itself:
 [data cache provider](/integration/data_cache) instead, `LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the
 SiFli SDK (enable `LV_DCACHE_USE_CUSTOM_INCLUDE` and set `LV_DCACHE_CUSTOM_INCLUDE` to the device header).
 
+#### GPU (PPA)
+
+The Espressif PPA draw unit no longer maintains the data cache itself and needs a
+[data cache provider](/integration/data_cache), otherwise the build fails: `LV_DCACHE_ESP_IDF` with ESP-IDF,
+`LV_DCACHE_ZEPHYR` on Zephyr. The buffers LVGL creates for the PPA are aligned to the cache line size by the
+draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to equal it.
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
