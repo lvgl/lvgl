@@ -245,6 +245,13 @@ On Cortex-M7 and Cortex-M55, IPA no longer cleans and invalidates the data cache
 [data cache provider](/integration/data_cache), e.g. `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS`. Without one, IPA and
 the CPU can see stale pixels on cores with the data cache enabled.
 
+#### GPU (PXP)
+
+The NXP PXP draw unit no longer cleans and invalidates the data cache through `DEMO_CleanInvalidateCacheByAddr()`
+from the platform's `lvgl_support.h`: select a [data cache provider](/integration/data_cache) instead,
+`LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the MCUXpresso SDK. The buffers LVGL creates for the PXP are
+aligned to 64 bytes by the draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to be a multiple of 32.
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
