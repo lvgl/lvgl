@@ -1149,14 +1149,20 @@ static void set_text_internal(lv_obj_t * obj, const char * text)
 
     /*If set its own text then reallocate it (maybe its size changed)*/
     if(label->text == text && label->static_txt == 0) {
+#if LV_USE_ARABIC_PERSIAN_CHARS
+        /*The shaped text can be longer than the text it is read from*/
+        char * shaped = lv_malloc(text_len);
+        LV_ASSERT_MALLOC(shaped);
+        if(shaped == NULL) return;
+
+        lv_text_ap_proc(text, shaped);
+        lv_free(label->text);
+        label->text = shaped;
+#else
         label->text = lv_realloc(label->text, text_len);
         LV_ASSERT_MALLOC(label->text);
         if(label->text == NULL) return;
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        lv_text_ap_proc(label->text, label->text);
 #endif
-
     }
     else {
         /*Free the old text*/

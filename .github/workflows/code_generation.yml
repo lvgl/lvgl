@@ -140,6 +140,34 @@ jobs:
           git reset --hard
 
       # ------------------------------------------------------------------
+      # Arabic shaping table in lv_text_ap.c, from the Unicode Character
+      # Database. Keep the version in step with the table's header.
+      # ------------------------------------------------------------------
+      - name: Cache Unicode Character Database
+        id: cache-ucd
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ucd-17.0.0
+          key: ucd-17.0.0
+
+      - name: "Generate: Arabic shaping table"
+        id: text-ap-table
+        continue-on-error: true
+        env:
+          UCD_URL: https://www.unicode.org/Public/17.0.0/ucd
+        run: |
+          UCD_DIR="$HOME/.cache/ucd-17.0.0"
+          if [ "${{ steps.cache-ucd.outputs.cache-hit }}" != "true" ]; then
+            mkdir -p "$UCD_DIR"
+            curl -sSfL --retry 3 -o "$UCD_DIR/ArabicShaping.txt" "$UCD_URL/ArabicShaping.txt"
+            curl -sSfL --retry 3 -o "$UCD_DIR/UnicodeData.txt" "$UCD_URL/UnicodeData.txt"
+          fi
+          python3 scripts/generators/text_ap_table.py "$UCD_DIR/ArabicShaping.txt" "$UCD_DIR/UnicodeData.txt" src/misc/lv_text_ap.c
+          git diff --exit-code -- src/misc/lv_text_ap.c \
+          || (echo "::error::The Arabic shaping table is out of date. Run scripts/generators/text_ap_table.py with the Unicode files from $UCD_URL (see its usage) and commit the result."; exit 1)
+          git reset --hard
+
+      # ------------------------------------------------------------------
       # COPYRIGHTS.md and the SPDX SBOM (sbom/) are generated from
       # sbom/third_party.json. These fail if a committed output is stale.
       # ------------------------------------------------------------------
@@ -174,6 +202,7 @@ jobs:
           steps.defconfig.outcome            == 'failure' ||
           steps.gdb-consts.outcome           == 'failure' ||
           steps.built-in-fonts.outcome       == 'failure' ||
+          steps.text-ap-table.outcome        == 'failure' ||
           steps.copyrights.outcome           == 'failure' ||
           steps.sbom.outcome                 == 'failure' ||
           steps.sbom_schema.outcome          == 'failure'
@@ -196,6 +225,7 @@ jobs:
           print_result "defconfig"            "${{ steps.defconfig.outcome }}"
           print_result "gdb-consts"           "${{ steps.gdb-consts.outcome }}"
           print_result "built-in-fonts"       "${{ steps.built-in-fonts.outcome }}"
+          print_result "text-ap-table"        "${{ steps.text-ap-table.outcome }}"
           print_result "copyrights"           "${{ steps.copyrights.outcome }}"
           print_result "sbom"                 "${{ steps.sbom.outcome }}"
           print_result "sbom_schema"          "${{ steps.sbom_schema.outcome }}"
