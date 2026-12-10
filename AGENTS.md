@@ -222,7 +222,8 @@ The docs are for people who want to get something working. Write so they can.
 Add an example only when it shows something a reader needs: a real feature, not every small option.
 One example shows one feature.
 
-- **XML first.** Write the example as `lv_example_<module>_<feature>.xml` and generate the C from it
+- **XML first.** Prioritize writing examples in XML if possible, for new functions this might not be 
+possible, in that case fall back to writing it in C. Write the example as `lv_example_<module>_<feature>.xml` and generate the C from it
   with `scripts/generate_examples.py`. It needs the LVGL Pro CLI, see `examples/README.md`.
 - **Check the generated C.** The script does not handle every case yet, so read the generated `.c` and
   fix it by hand where needed. Then build and run the tests, and check the output for warnings and
