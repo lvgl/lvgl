@@ -640,4 +640,28 @@ void test_roller_main_font_change_keeps_the_selected_option_centered(void)
                             lv_label_get_offset_y(lv_obj_get_child(roller, 0)));
 }
 
+void test_roller_arabic_set_selected_str(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    /* "بب", then "سلا" */
+    lv_roller_set_options(obj, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "\xD8\xB3\xD9\x84\xD8\xA7", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    TEST_ASSERT_FALSE(lv_roller_set_selected_str(obj, "\xD8\xA8", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+
+    char buf[32];
+    lv_roller_get_selected_str(obj, buf, sizeof(buf));
+    lv_roller_set_selected(obj, 0, LV_ANIM_OFF);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, buf, LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+
+    lv_roller_set_options(obj, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7", LV_ROLLER_MODE_INFINITE);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "\xD8\xB3\xD9\x84\xD8\xA7", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+#endif
+}
+
 #endif

@@ -15,6 +15,7 @@
 #include "../../core/lv_obj_private.h"
 #include "../../core/lv_obj_class_private.h"
 #include "../../lvgl_public.h"
+#include "../../misc/lv_text_ap.h"
 #include "../../misc/lv_text_private.h"
 #include "../../draw/lv_draw_private.h"
 #include "../../indev/lv_indev_scroll.h"
@@ -54,6 +55,7 @@ static void scroll_anim_completed_cb(lv_anim_t * a);
 static void set_y_anim(void * obj, int32_t v);
 static void transform_vect_recursive(lv_obj_t * roller, lv_point_t * vect);
 static lv_result_t update_options(lv_obj_t * obj, const char * options, lv_roller_mode_t mode);
+static int32_t find_option_index(const char * options, const char * sel_opt);
 
 #if LV_USE_OBSERVER
     static void roller_value_changed_event_cb(lv_event_t * e);
@@ -208,29 +210,25 @@ bool lv_roller_set_selected_str(lv_obj_t * obj, const char * sel_opt, lv_anim_en
     if(lv_roller_get_option_count(obj) == 0) return false;
 
     const char * options = lv_roller_get_options(obj);
-    size_t options_len = lv_strlen(options);
-    size_t selected_len = lv_strlen(sel_opt);
-
-    bool option_found = false;
-
-    uint32_t current_option = 0;
-    size_t line_start = 0;
-
-    for(size_t i = 0; i <= options_len; i++) {
-        if(options[i] == '\n' || options[i] == '\0') {
-            /* See if this is the correct option */
-            if(i - line_start == selected_len && lv_strncmp(&options[line_start], sel_opt, selected_len) == 0) {
-                lv_roller_set_selected(obj, current_option, anim);
-                option_found = true;
-                break;
-            }
-
-            current_option++;
-            line_start = i + 1;
+    int32_t idx = find_option_index(options, sel_opt);
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    if(idx < 0) {
+        char * ap_buf = lv_malloc(lv_text_ap_strlen(sel_opt) + 1);
+        LV_ASSERT_MALLOC(ap_buf);
+        if(ap_buf == NULL) {
+            LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
+            return false;
         }
+        lv_text_ap_proc(sel_opt, ap_buf);
+        idx = find_option_index(options, ap_buf);
+        lv_free(ap_buf);
     }
+#endif
 
-    return option_found;
+    if(idx < 0) return false;
+
+    lv_roller_set_selected(obj, (uint32_t)idx, anim);
+    return true;
 }
 
 void lv_roller_set_visible_row_count(lv_obj_t * obj, uint32_t row_cnt)
@@ -1054,6 +1052,27 @@ static lv_result_t update_options(lv_obj_t * obj, const char * options, lv_rolle
     lv_obj_refresh_ext_draw_size(label);
 
     return LV_RESULT_OK;
+}
+
+static int32_t find_option_index(const char * options, const char * sel_opt)
+{
+    size_t options_len = lv_strlen(options);
+    size_t selected_len = lv_strlen(sel_opt);
+    uint32_t current_option = 0;
+    size_t line_start = 0;
+
+    for(size_t i = 0; i <= options_len; i++) {
+        if(options[i] == '\n' || options[i] == '\0') {
+            if(i - line_start == selected_len && lv_strncmp(&options[line_start], sel_opt, selected_len) == 0) {
+                return (int32_t)current_option;
+            }
+
+            current_option++;
+            line_start = i + 1;
+        }
+    }
+
+    return -1;
 }
 
 
