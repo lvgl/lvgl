@@ -115,13 +115,6 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
     src_blend_mode    = d2_getblendmodesrc(u->d2_handle);
     dst_blend_mode    = d2_getblendmodedst(u->d2_handle);
 
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-    d1_cacheblockflush(u->d2_handle, 0, src_buf,
-                       img_stride * header->h); //Stride is in bytes, not pixels/texels
-#endif
-#endif
-
     if(LV_COLOR_FORMAT_RGB565A8 == cf) {
 
         lv_point_t p1[4] = { //Points in clockwise order
