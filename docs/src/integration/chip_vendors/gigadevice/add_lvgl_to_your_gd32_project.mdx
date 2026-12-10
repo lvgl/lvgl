@@ -111,7 +111,7 @@ TLI, clean the data cache (`SCB_CleanDCache_by_Addr()`) before the transfer.
 If you use FreeRTOS in your GD32 project, set <ApiLink name="LV_USE_OS" /> to
 <ApiLink name="LV_OS_FREERTOS" />. LVGL will use the thread creation and
 synchronization primitives of FreeRTOS when rendering, and the TLI driver and the
-IPA draw unit will let the CPU run other tasks while waiting for the hardware.
+IPA draw unit will let the CPU run other tasks while waiting for the hardware when <ApiLink name="LV_USE_DRAW_IPA_INTERRUPT" /> is enabled and its interrupt handler is installed.
 
 With FreeRTOS, the tick callback can be `xTaskGetTickCount` if
 `configTICK_RATE_HZ` is `1000`.
