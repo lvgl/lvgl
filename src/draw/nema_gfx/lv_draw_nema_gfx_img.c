@@ -86,9 +86,16 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
 
     lv_color_format_t src_cf = header->cf;
 
+    bool src_premultiplied = src_cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED;
+
     /*Image contains Alpha*/
     if(src_cf == LV_COLOR_FORMAT_ARGB8888 || src_cf == LV_COLOR_FORMAT_XRGB8888) {
         blending_mode |= NEMA_BLOP_SRC_PREMULT;
+    }
+    else if(src_premultiplied) {
+        /*The colors are already multiplied by alpha: blend them with a factor of 1 and don't premultiply them again*/
+        if(blending_mode == NEMA_BL_SIMPLE) blending_mode = NEMA_BL_SRC_OVER;
+        blending_mode &= ~NEMA_BLOP_SRC_PREMULT;
     }
 
     uint32_t src_nema_cf = lv_nemagfx_cf_to_nema(src_cf);
@@ -127,6 +134,8 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
                                                                                                                       uint32_t)dsc->opa);
         nema_set_const_color(rgba);
         blending_mode |= NEMA_BLOP_MODULATE_A;
+        /*Premultiplied colors carry the alpha, so scale them by the opacity too*/
+        if(src_premultiplied) blending_mode |= NEMA_BLOP_MODULATE_RGB;
     }
 
     if(!has_transform && masked && !recolor) {
