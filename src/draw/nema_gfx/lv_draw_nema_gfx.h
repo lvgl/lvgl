@@ -44,7 +44,6 @@ extern "C" {
 #if LV_USE_NEMA_GFX
 
 #include "lv_draw_nema_gfx_utils.h"
-#include "lv_draw_nema_gfx_cache.h"
 
 #include "../lv_draw_private.h"
 #include "../lv_draw_buf_private.h"
@@ -59,6 +58,7 @@ extern "C" {
  **********************/
 typedef struct {
     lv_draw_unit_t base_unit;
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     uint32_t idx;
     nema_cmdlist_t cl;
 #if LV_USE_NEMA_VG

@@ -925,22 +925,6 @@
     #endif
 #endif
 
-#ifndef LV_NEMA_USE_CACHE
-    #ifdef CONFIG_LV_NEMA_USE_CACHE
-        #define LV_NEMA_USE_CACHE CONFIG_LV_NEMA_USE_CACHE
-    #else
-        #define LV_NEMA_USE_CACHE 0
-    #endif
-#endif
-
-#ifndef LV_NEMA_CACHE_HAL_INCLUDE
-    #ifdef CONFIG_LV_NEMA_CACHE_HAL_INCLUDE
-        #define LV_NEMA_CACHE_HAL_INCLUDE CONFIG_LV_NEMA_CACHE_HAL_INCLUDE
-    #else
-        #define LV_NEMA_CACHE_HAL_INCLUDE "stm32u5xx_hal.h"
-    #endif
-#endif
-
 #ifndef LV_USE_NEMA_LIB
     #ifdef CONFIG_LV_USE_NEMA_LIB
         #define LV_USE_NEMA_LIB CONFIG_LV_USE_NEMA_LIB
@@ -5120,10 +5104,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_VG_LITE_THORVG_THREAD_RENDER && !(LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE)
     #error "LV_VG_LITE_THORVG_THREAD_RENDER requires LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE (Kconfig depends on)"
-#endif
-
-#if LV_NEMA_USE_CACHE && !(LV_USE_NEMA_GFX)
-    #error "LV_NEMA_USE_CACHE requires LV_USE_NEMA_GFX (Kconfig depends on)"
 #endif
 
 #if LV_NEMA_USE_CUSTOM_INCLUDE && !(LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32 && LV_USE_NEMA_GFX)

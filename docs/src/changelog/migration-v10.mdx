@@ -223,6 +223,16 @@ Set it to one of the predefined GPU/revision combinations:
 | `LV_VG_LITE_GPU_GC555_0X423_ECO` | GC555 | 0x423 ECO |
 | `LV_VG_LITE_GPU_GCNANOULTRAV_0X1003` | GCNanoUltraV | 0x1003 |
 
+#### GPU (NemaGFX)
+
+NemaGFX keeps the CPU's data cache in sync through LVGL's [data cache provider](/integration/data_cache) instead of
+its own options:
+
+| Removed | Replacement |
+|---|---|
+| `LV_NEMA_USE_CACHE` | `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS` (or your platform's provider) |
+| `LV_NEMA_CACHE_HAL_INCLUDE` | `LV_DCACHE_USE_CUSTOM_INCLUDE` and `LV_DCACHE_CUSTOM_INCLUDE` |
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
