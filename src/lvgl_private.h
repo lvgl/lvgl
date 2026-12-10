@@ -55,7 +55,6 @@
 #include "draw/nema_gfx/lv_draw_nema_gfx_utils.h"
 #include "draw/nema_gfx/lv_nema_gfx_path.h"
 #include "draw/nxp/g2d/lv_draw_g2d.h"
-#include "draw/nxp/g2d/lv_g2d_buf_map.h"
 #include "draw/nxp/g2d/lv_g2d_utils.h"
 #include "draw/nxp/pxp/lv_draw_pxp.h"
 #include "draw/nxp/pxp/lv_pxp_cfg.h"

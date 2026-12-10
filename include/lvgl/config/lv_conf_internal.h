@@ -1141,14 +1141,6 @@
     #endif
 #endif
 
-#ifndef LV_G2D_HASH_TABLE_SIZE
-    #ifdef CONFIG_LV_G2D_HASH_TABLE_SIZE
-        #define LV_G2D_HASH_TABLE_SIZE CONFIG_LV_G2D_HASH_TABLE_SIZE
-    #else
-        #define LV_G2D_HASH_TABLE_SIZE 50
-    #endif
-#endif
-
 #ifndef LV_USE_G2D_ASSERT
     #ifdef CONFIG_LV_USE_G2D_ASSERT
         #define LV_USE_G2D_ASSERT CONFIG_LV_USE_G2D_ASSERT

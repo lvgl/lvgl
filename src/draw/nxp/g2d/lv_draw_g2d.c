@@ -14,7 +14,6 @@
 
 #if LV_USE_DRAW_G2D
 #include <g2d.h>
-#include "lv_g2d_buf_map.h"
 #include "lv_g2d_utils.h"
 
 /*********************
@@ -77,6 +76,7 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
 
 static int32_t is_hw_pxp = 0;
 static bool init_successful = false;
+static lv_draw_g2d_unit_t * g2d_unit;
 
 /**********************
  *      MACROS
@@ -88,15 +88,15 @@ static bool init_successful = false;
 
 void lv_draw_g2d_init(void)
 {
-    lv_draw_buf_g2d_init_handlers();
-#if LV_USE_DRAW_G2D
     lv_draw_g2d_unit_t * draw_g2d_unit = lv_draw_create_unit(sizeof(lv_draw_g2d_unit_t));
+    lv_draw_buf_g2d_init_interface(draw_g2d_unit);
+    draw_g2d_unit->base_unit.buf_ifc = &draw_g2d_unit->buf_ifc;
     draw_g2d_unit->base_unit.delete_cb = _g2d_delete;
     draw_g2d_unit->base_unit.name = "G2D";
     draw_g2d_unit->base_unit.draw_cbs = &draw_cbs;
     draw_g2d_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
-#endif
-    g2d_create_buf_map();
+    g2d_unit = draw_g2d_unit;
+
     void * handle;
     int ret = g2d_open(&handle);
     if(ret != 0) {
@@ -110,8 +110,13 @@ void lv_draw_g2d_init(void)
 
 void lv_draw_g2d_deinit(void)
 {
-    g2d_free_buf_map();
+    g2d_unit = NULL;
     init_successful = false;
+}
+
+const lv_draw_buf_interface_t * lv_draw_g2d_get_buf_interface(void)
+{
+    return g2d_unit ? &g2d_unit->buf_ifc : NULL;
 }
 
 /**********************
@@ -185,7 +190,7 @@ static bool _g2d_layer_supported(const lv_layer_t * layer)
     if(!_g2d_dest_cf_supported(layer->color_format))
         return false;
 
-    return layer->draw_buf == NULL || g2d_search_buf_map(layer->draw_buf->data);
+    return layer->draw_buf == NULL || lv_draw_g2d_buf_get_mem(layer->draw_buf) != NULL;
 }
 
 static bool _g2d_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
@@ -229,14 +234,12 @@ static int32_t _g2d_delete(lv_draw_unit_t * draw_unit)
 static void _g2d_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_buf_invalidate_cache(layer->draw_buf, NULL);
     lv_draw_g2d_fill(draw_unit, layer, clip_area, dsc, coords);
 }
 
 static void _g2d_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_buf_invalidate_cache(layer->draw_buf, NULL);
     lv_draw_g2d_img(draw_unit, layer, clip_area, dsc, coords);
 }
 

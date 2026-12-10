@@ -271,6 +271,12 @@ The Dave2D draw unit no longer cleans and invalidates the data cache itself: on 
 [data cache provider](/integration/data_cache) instead. Use `LV_DCACHE_CMSIS` on Cortex-M cores such as the RA8 or
 Alif Ensemble, `LV_DCACHE_ZEPHYR` on Zephyr, and `LV_DCACHE_CUSTOM` with the Renesas BSP cache functions on RZ/A.
 
+#### GPU (G2D)
+
+`LV_G2D_HASH_TABLE_SIZE` is removed: the G2D draw unit no longer keeps a table of the buffers it can use, so there is
+no limit on their number. Layers and display buffers are allocated in G2D memory by the draw unit, so
+`LV_DRAW_BUF_ALIGN` no longer has to be 64.
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
