@@ -873,16 +873,29 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
     }
 
     if(LV_COLOR_FORMAT_IS_INDEXED(decoded->header.cf)) {
+        /*Perf: Map only the first pixel as we only care about the palette which keeps the cache work small*/
+        lv_area_t first_px;
+        lv_area_set(&first_px, 0, 0, 0, 0);
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map((lv_draw_buf_t *)decoded, &first_px, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+            lv_image_decoder_close(decoder_dsc);
+            LV_LOG_ERROR("Failed to map the palette");
+            return false;
+        }
+
         uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(decoded->header.cf);
+        vg_lite_uint32_t * palette = (vg_lite_uint32_t *)mapping.palette;
         LV_PROFILER_DRAW_BEGIN_TAG("vg_lite_set_CLUT");
         LV_VG_LITE_CHECK_ERROR(
-        vg_lite_set_CLUT(palette_size, (vg_lite_uint32_t *)decoded->data), {
+        vg_lite_set_CLUT(palette_size, palette), {
             for(uint32_t i = 0; i < palette_size; i++)
             {
-                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, ((vg_lite_uint32_t *)decoded->data)[i]);
+                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, palette[i]);
             }
         });
         LV_PROFILER_DRAW_END_TAG("vg_lite_set_CLUT");
+
+        lv_draw_buf_unmap(&mapping);
     }
 
     lv_vg_lite_buffer_from_draw_buf(buffer, decoded);
