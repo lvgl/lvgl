@@ -115,6 +115,9 @@ extern "C" {
 uintptr_t NEMA_VIRT2PHYS(void * addr);
 #endif
 
+/*Returned by `lv_nemagfx_cf_to_nema()` for a color format NemaGFX has no format for*/
+#define LV_NEMA_GFX_CF_UNSUPPORTED 0xFFFFFFFFU
+
 /*Color depth: 1 (1 byte per pixel), 8 (RGB332), 16 (RGB565), 32 (ARGB8888)*/
 #if LV_COLOR_DEPTH == 8
 #define LV_NEMA_GFX_COLOR_FORMAT NEMA_L8
@@ -138,16 +141,16 @@ uintptr_t NEMA_VIRT2PHYS(void * addr);
  **********************/
 
 /**
- * Check if  `lv_color_format_t` is supported.
+ * Check if the GPU can read an image of a color format.
  * @param     cf  The LVGL color format
- * @return        True/false
+ * @return        true if it can
  */
 bool lv_nemagfx_is_cf_supported(lv_color_format_t cf);
 
 /**
  * Convert a `lv_color_format_t` to a Nema color format.
  * @param     cf  The LVGL color format
- * @return        The Nema color format
+ * @return        The Nema color format, or `LV_NEMA_GFX_CF_UNSUPPORTED` if NemaGFX has none for it
  */
 uint32_t lv_nemagfx_cf_to_nema(lv_color_format_t cf);
 

@@ -86,7 +86,7 @@ uint32_t lv_nemagfx_cf_to_nema(lv_color_format_t cf)
             return NEMA_TSC6AP;
 #endif
         default:
-            return LV_NEMA_GFX_COLOR_FORMAT;
+            return LV_NEMA_GFX_CF_UNSUPPORTED;
     }
 }
 
@@ -144,15 +144,10 @@ void lv_nemagfx_bind_dst(lv_layer_t * layer)
 
 bool lv_nemagfx_is_cf_supported(lv_color_format_t cf)
 {
+    /*The GPU reads BGR24 textures as 4 bytes per pixel, so leave RGB888 images to the software renderer*/
+    if(cf == LV_COLOR_FORMAT_RGB888) return false;
 
-    switch(cf) {
-        case LV_COLOR_FORMAT_ARGB8565:
-        case LV_COLOR_FORMAT_RGB565A8:
-            return false;
-        default:
-            break;
-    }
-    return true;
+    return lv_nemagfx_cf_to_nema(cf) != LV_NEMA_GFX_CF_UNSUPPORTED;
 }
 
 #endif /*LV_USE_NEMA_GFX*/
