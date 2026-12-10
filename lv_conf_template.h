@@ -435,17 +435,6 @@
 #define LV_USE_NEMA_GFX 0
 
 #if LV_USE_NEMA_GFX
-/** Clean and invalidate the CPU cache around draw buffers so the GPU sees
- *  coherent data. Needed on cores with a data cache.
- */
-#define LV_NEMA_USE_CACHE 0
-
-#if LV_NEMA_USE_CACHE
-/** Cache HAL header */
-#define LV_NEMA_CACHE_HAL_INCLUDE "stm32u5xx_hal.h"
-
-#endif /*LV_NEMA_USE_CACHE*/
-
 /** Bundled NemaGFX library and headers to use, per target CPU core.
  *  None warns at build time and falls back to Cortex-M33 (Rev C).
  *  Possible values:
