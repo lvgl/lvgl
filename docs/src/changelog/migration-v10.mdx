@@ -252,6 +252,12 @@ from the platform's `lvgl_support.h`: select a [data cache provider](/integratio
 `LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the MCUXpresso SDK. The buffers LVGL creates for the PXP are
 aligned to 64 bytes by the draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to be a multiple of 32.
 
+#### GPU (EPIC)
+
+The SiFli EPIC draw unit no longer cleans and invalidates the data cache itself: select a
+[data cache provider](/integration/data_cache) instead, `LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the
+SiFli SDK (enable `LV_DCACHE_USE_CUSTOM_INCLUDE` and set `LV_DCACHE_CUSTOM_INCLUDE` to the device header).
+
 #### Drivers
 
 No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you

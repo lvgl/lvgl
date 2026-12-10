@@ -86,8 +86,6 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
         return;
     }
 
-    lv_draw_buf_flush_cache(decoded, NULL);
-
     src_buf = decoded->data;
     cf = decoded->header.cf;
 
