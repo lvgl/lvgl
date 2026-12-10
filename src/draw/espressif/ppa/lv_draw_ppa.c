@@ -26,8 +26,8 @@
 static bool ppa_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
 static bool ppa_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
 static int32_t ppa_delete(lv_draw_unit_t * draw_unit);
-static bool ppa_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area,
-                           lv_area_t * buf_area);
+static void ppa_init_buf_interface(lv_draw_ppa_unit_t * u);
+static bool ppa_draw_begin(const lv_area_t * clip_area, const lv_area_t * area);
 static void ppa_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 static void ppa_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -56,8 +56,9 @@ void lv_draw_ppa_init(void)
     ppa_client_config_t cfg = {0};
 
     /* Create draw unit */
-    lv_draw_buf_ppa_init_handlers();
     lv_draw_ppa_unit_t * draw_ppa_unit = lv_draw_create_unit(sizeof(lv_draw_ppa_unit_t));
+    ppa_init_buf_interface(draw_ppa_unit);
+    draw_ppa_unit->base_unit.buf_ifc      = &draw_ppa_unit->buf_ifc;
     draw_ppa_unit->base_unit.delete_cb    = ppa_delete;
     draw_ppa_unit->base_unit.name         = "ESP_PPA";
     draw_ppa_unit->base_unit.draw_cbs     = &draw_cbs;
@@ -158,43 +159,49 @@ static int32_t ppa_delete(lv_draw_unit_t * draw_unit)
     return 0;
 }
 
-/**
- * Write the CPU cache of the part of `area` inside the clip area back before the PPA draws
- * @param buf_area  store that part here, relative to the layer's buffer
- * @return          false if `area` is fully clipped
- */
-static bool ppa_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area,
-                           lv_area_t * buf_area)
+static void ppa_init_buf_interface(lv_draw_ppa_unit_t * u)
 {
-    if(!lv_area_intersect(buf_area, area, clip_area)) return false;
-    lv_area_move(buf_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    lv_draw_buf_flush_cache(layer->draw_buf, buf_area);
-    return true;
+    /*Every draw waits for the PPA before it returns, so a mapping has nothing to wait for: no finish_cb*/
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_layer_cb = lv_draw_buf_cpu_alloc,
+        .free_cb = lv_draw_buf_cpu_free,
+        .map_cb = lv_draw_buf_shared_map,
+        .unmap_cb = lv_draw_buf_shared_unmap,
+        .import_cb = lv_draw_buf_cpu_import,
+        .import_unaligned_cb = lv_draw_buf_import_copy,
+        /*The driver refuses an output buffer that doesn't start on a cache line*/
+        .import_align = LV_DRAW_PPA_CACHE_LINE_SIZE,
+        .ctx = u,
+    };
+}
+
+/**
+ * Skip draws the clip area hides. The CPU's writes are already in memory: unmapping cleaned them.
+ * @return false if `area` is fully clipped
+ */
+static bool ppa_draw_begin(const lv_area_t * clip_area, const lv_area_t * area)
+{
+    lv_area_t draw_area;
+    return lv_area_intersect(&draw_area, area, clip_area);
 }
 
 static void ppa_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_area_t buf_area;
-    if(!ppa_draw_begin(layer, clip_area, coords, &buf_area)) return;
+    if(!ppa_draw_begin(clip_area, coords)) return;
     lv_draw_ppa_fill(draw_unit, layer, clip_area, dsc, coords);
-    lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
 }
 
 static void ppa_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                          const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_ppa_unit_t * u = (lv_draw_ppa_unit_t *)draw_unit;
     lv_area_t area;
     lv_draw_image_get_transformed_area(&area, dsc, coords);
-    lv_area_t buf_area;
-    if(!ppa_draw_begin(layer, clip_area, &area, &buf_area)) return;
-
-    u->img_sw_fallback = false;
+    if(!ppa_draw_begin(clip_area, &area)) return;
     lv_draw_ppa_img(draw_unit, layer, clip_area, dsc, coords);
-
-    /* The software fallback wrote through the cache, so its lines must survive */
-    if(!u->img_sw_fallback) lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
 }
 
 #endif /*LV_USE_PPA*/

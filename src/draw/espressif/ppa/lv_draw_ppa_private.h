@@ -25,6 +25,7 @@ extern "C" {
 #endif
 
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../display/lv_display_private.h"
 #include "../../../misc/lv_area_private.h"
 
@@ -41,8 +42,9 @@ extern "C" {
 #error "Cannot determine the data cache line size for the PPA draw unit"
 #endif
 
-#if (CONFIG_LV_DRAW_BUF_ALIGN != LV_DRAW_PPA_CACHE_LINE_SIZE)
-#error "CONFIG_LV_DRAW_BUF_ALIGN must be equal to the data cache line size!"
+/*The driver invalidates the output without cleaning it first: the CPU's writes must be cleaned when they are unmapped*/
+#if LV_DCACHE_PROVIDER == LV_DCACHE_NONE
+#error "The PPA draw unit needs a data cache provider: LV_DCACHE_ESP_IDF with ESP-IDF, LV_DCACHE_ZEPHYR on Zephyr"
 #endif
 
 
@@ -65,11 +67,11 @@ extern "C" {
 **********************/
 typedef struct lv_draw_ppa_unit {
     lv_draw_unit_t base_unit;
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     ppa_client_handle_t srm_client;
     ppa_client_handle_t fill_client;
     ppa_client_handle_t blend_client;
     uint8_t * buf;
-    bool img_sw_fallback;
 } lv_draw_ppa_unit_t;
 
 /**********************
