@@ -135,28 +135,6 @@ EPIC_HandleTypeDef * lv_epic_get_handle(void);
 EZIP_HandleTypeDef * lv_ezip_get_handle(void);
 #endif
 
-/**
- * Flush a cache range before EPIC reads CPU-generated data.
- * @param data Start address
- * @param size Range size in bytes
- */
-void lv_epic_flush_cache_range(const void * data, uint32_t size);
-
-/**
- * Clean and invalidate a cache range before EPIC reads/writes a shared buffer.
- * @param data Start address
- * @param size Range size in bytes
- */
-void lv_epic_invalidate_cache_range(const void * data, uint32_t size);
-
-/**
- * Check if memory region is cached.
- * @param start Start address
- * @param len Memory length
- * @return true if cached, false otherwise
- */
-bool lv_epic_is_cached_ram(uint32_t start, uint32_t len);
-
 HAL_StatusTypeDef lv_epic_fill(EPIC_LayerConfigTypeDef * input_layers, uint8_t input_layer_cnt,
                                EPIC_LayerConfigTypeDef * output_layer);
 HAL_StatusTypeDef lv_epic_blend(EPIC_LayerConfigTypeDef * input_layers, uint8_t input_layer_cnt,
