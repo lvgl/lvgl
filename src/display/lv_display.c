@@ -208,6 +208,7 @@ void lv_display_delete(lv_display_t * disp)
     const bool was_default = disp == lv_display_get_default();
     const bool was_refr = disp == lv_refr_get_disp_refreshing();
 
+    lv_draw_buf_unmap(&disp->flush_mapping);
     lv_display_send_event(disp, LV_EVENT_DELETE, NULL);
     lv_event_mark_deleted(disp);
     lv_event_remove_all(&(disp->event_list));
@@ -709,6 +710,7 @@ void lv_display_wait_flush(lv_display_t * disp)
     }
     disp->flushing_last = 0;
 
+    lv_draw_buf_unmap(&disp->flush_mapping);
     lv_display_send_event(disp, LV_EVENT_FLUSH_WAIT_FINISH, NULL);
 
     LV_LOG_TRACE("end");
@@ -1617,6 +1619,7 @@ static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_
 
 static void delete_draw_buffers(lv_display_t * display)
 {
+    lv_draw_buf_unmap(&display->flush_mapping);
     if(display->buf_1_owned) {
         lv_draw_buf_destroy(display->buf_1);
     }
