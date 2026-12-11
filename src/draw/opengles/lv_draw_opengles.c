@@ -17,6 +17,7 @@
 #include "../lv_draw_private.h"
 #include "../sw/lv_draw_sw_private.h"
 #include "../lv_draw_buf_private.h"
+#include "lv_draw_opengles_private.h"
 #include "../../misc/cache/lv_cache_entry_private.h"
 #include "../lv_draw_vector_private.h"
 #include "../../drivers/opengles/lv_opengles_debug.h"
@@ -25,22 +26,15 @@
 #include "../../display/lv_display_private.h"
 #include "../../misc/lv_area_private.h"
 #include "../lv_draw_image_private.h"
+#include "../../core/lv_global.h"
 
 /*********************
  *      DEFINES
  *********************/
 
-
 /**********************
  *      TYPEDEFS
  **********************/
-
-typedef struct {
-    lv_draw_unit_t base_unit;
-    lv_cache_t * texture_cache;
-    unsigned int framebuffer;
-    lv_draw_buf_t render_draw_buf;
-} lv_draw_opengles_unit_t;
 
 typedef struct {
     lv_draw_dsc_t * draw_dsc;
@@ -62,7 +56,6 @@ typedef struct {
 static bool opengles_texture_cache_create_cb(cache_data_t * cached_data, void * user_data);
 static void opengles_texture_cache_free_cb(cache_data_t * cached_data, void * user_data);
 static lv_cache_compare_res_t opengles_texture_cache_compare_cb(const cache_data_t * lhs, const cache_data_t * rhs);
-
 
 static bool opengles_takes(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc);
 static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
@@ -99,8 +92,11 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
 static void gpu_buf_clear_cb(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
-static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u);
-static unsigned int create_texture(int32_t w, int32_t h, const void * data);
+
+static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                           void * data, uint32_t data_size);
+static lv_draw_buf_t * buf_alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                     lv_color_format_t cf);
 
 #if LV_USE_3DTEXTURE
 static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -154,6 +150,8 @@ void lv_draw_opengles_init(void)
     /*No software fallback: OpenGL ES draws into textures, drop what it can't draw*/
     draw_opengles_unit->base_unit.fallback = NULL;
     draw_opengles_unit->base_unit.name = "OPENGLES";
+    lv_draw_buf_opengles_init_interface(draw_opengles_unit);
+    draw_opengles_unit->base_unit.buf_ifc = &draw_opengles_unit->buf_ifc;
     draw_opengles_unit->texture_cache = lv_cache_create(&lv_cache_class_lru_rb_count,
     sizeof(cache_data_t), LV_DRAW_OPENGLES_TEXTURE_CACHE_COUNT, (lv_cache_ops_t) {
         .compare_cb = (lv_cache_compare_cb_t)opengles_texture_cache_compare_cb,
@@ -222,37 +220,32 @@ void lv_draw_opengles_clear_layer_area(lv_layer_t * layer, const lv_area_t * are
     lv_area_t a;
     if(!lv_area_intersect(&a, area, &layer->_clip_area)) return;
     lv_area_move(&a, -layer->buf_area.x1, -layer->buf_area.y1);
+    if(lv_area_get_width(&a) <= 0 || lv_area_get_height(&a) <= 0) return;
 
-    int32_t w = lv_area_get_width(&a);
-    int32_t h = lv_area_get_height(&a);
-    if(w <= 0 || h <= 0) return;
+    clear_texture_area(target_texture, lv_area_get_height(&layer->buf_area), &a);
+}
 
-    int32_t tex_h = lv_area_get_height(&layer->buf_area);
+lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, uint32_t w, uint32_t h,
+                                                        lv_color_format_t cf)
+{
+    LV_CHECK_ARG(g_unit != NULL, return NULL);
+    LV_CHECK_ARG(texture != 0, return NULL);
+    LV_CHECK_ARG(lv_draw_buf_opengles_cf_is_texture_readable(cf), return NULL);
 
-    GLint prev_fbo = 0;
-    GLint prev_scissor_box[4] = {0};
-    GLfloat prev_clear_color[4] = {0};
-    GLboolean prev_scissor_test = glIsEnabled(GL_SCISSOR_TEST);
-    GL_CALL(glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo));
-    GL_CALL(glGetIntegerv(GL_SCISSOR_BOX, prev_scissor_box));
-    GL_CALL(glGetFloatv(GL_COLOR_CLEAR_VALUE, prev_clear_color));
+    lv_draw_opengles_buf_t * buf = buf_create(w, h, cf, lv_draw_buf_get_stride(&g_unit->buf_ifc, w, cf),
+                                              NULL, 0);
+    if(buf == NULL) return NULL;
+    buf->texture = texture;
+    buf->texture_px_capacity = w * h;
+    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    buf->base.ifc = &g_unit->buf_ifc;
+    return &buf->base;
+}
 
-    unsigned int framebuffer = get_framebuffer(g_unit);
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-    GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-
-    GL_CALL(glEnable(GL_SCISSOR_TEST));
-    GL_CALL(glScissor(a.x1, tex_h - a.y1 - h, w, h));
-    GL_CALL(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
-    GL_CALL(glClear(GL_COLOR_BUFFER_BIT));
-
-    /*Restore previous GL state.*/
-    if(!prev_scissor_test) {
-        GL_CALL(glDisable(GL_SCISSOR_TEST));
-    }
-    GL_CALL(glScissor(prev_scissor_box[0], prev_scissor_box[1], prev_scissor_box[2], prev_scissor_box[3]));
-    GL_CALL(glClearColor(prev_clear_color[0], prev_clear_color[1], prev_clear_color[2], prev_clear_color[3]));
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fbo));
+unsigned int lv_draw_opengles_buf_get_texture(const lv_draw_buf_t * draw_buf)
+{
+    if(g_unit == NULL || draw_buf == NULL || draw_buf->ifc != &g_unit->buf_ifc) return 0;
+    return ((const lv_draw_opengles_buf_t *)draw_buf)->texture;
 }
 
 /**********************
@@ -454,7 +447,7 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
             return 0;
     }
 
-    unsigned int texture = create_texture(texture_w, texture_h, u->render_draw_buf.data);
+    unsigned int texture = lv_draw_opengles_create_texture(texture_w, texture_h, u->render_draw_buf.data);
 
     if(cache_data != NULL) {
         cache_data->w = texture_w;
@@ -474,7 +467,7 @@ static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, lv_layer_t 
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
     if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
         GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
     }
@@ -556,7 +549,7 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
         int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
         if(target_texture) {
-            unsigned int framebuffer = get_framebuffer(u);
+            unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
             GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
             GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
         }
@@ -656,7 +649,7 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
     if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
         GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
     }
@@ -668,9 +661,6 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     if(target_texture) {
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
     }
-
-    GL_CALL(glDeleteTextures(1, &src_texture));
-    src_layer->user_data = NULL;
     LV_PROFILER_DRAW_END;
 }
 
@@ -745,18 +735,16 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 
 static unsigned int layer_get_texture(lv_layer_t * layer)
 {
-    /*Create the texture of a child layer on its first use. The display's layer gets its texture from the driver.*/
-    lv_display_t * disp = lv_refr_get_disp_refreshing();
-    if(layer->user_data == NULL && disp && layer != disp->layer_head) {
-        int32_t w = lv_area_get_width(&layer->buf_area);
-        int32_t h = lv_area_get_height(&layer->buf_area);
-        layer->user_data = (void *)(uintptr_t)create_texture(w, h, NULL);
+    /*Child layers have a texture in their buffer. The display's layer gets its texture from the driver.*/
+    lv_draw_buf_t * draw_buf = layer->draw_buf;
+    if(g_unit && draw_buf && draw_buf->ifc == &g_unit->buf_ifc) {
+        unsigned int texture = ((lv_draw_opengles_buf_t *)draw_buf)->texture;
+        if(texture) return texture;
     }
-
     return (unsigned int)(uintptr_t)layer->user_data;
 }
 
-static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u)
+unsigned int lv_draw_opengles_get_framebuffer(lv_draw_opengles_unit_t * u)
 {
     if(u->framebuffer == 0) {
         GL_CALL(glGenFramebuffers(1, &u->framebuffer));
@@ -764,7 +752,7 @@ static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u)
     return u->framebuffer;
 }
 
-static unsigned int create_texture(int32_t w, int32_t h, const void * data)
+unsigned int lv_draw_opengles_create_texture(int32_t w, int32_t h, const void * data)
 {
     LV_PROFILER_DRAW_BEGIN;
     unsigned int texture;
@@ -809,7 +797,7 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
     if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
         GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
     }
@@ -838,4 +826,50 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
 }
 #endif /*LV_USE_3DTEXTURE*/
 
+static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
+                                           void * data, uint32_t data_size)
+{
+    lv_draw_opengles_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
+    if(buf == NULL) return NULL;
+
+    lv_draw_buf_t * base = &buf->base;
+    base->header.magic = LV_IMAGE_HEADER_MAGIC;
+    base->header.w = w;
+    base->header.h = h;
+    base->header.cf = cf;
+    base->header.stride = stride;
+    base->data = data;
+    base->unaligned_data = data;
+    base->data_size = data_size;
+    base->handlers = &LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers;
+    return buf;
+}
+
+static lv_draw_buf_t * buf_alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                     lv_color_format_t cf)
+{
+    const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
+    const uint32_t align = lv_draw_buf_get_align(ifc);
+    const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
+
+    uint8_t * unaligned = lv_malloc(size + align - 1);
+    if(unaligned == NULL) {
+        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, %"LV_PRIu32" bytes", w, h, cf, size);
+        return NULL;
+    }
+
+    uint8_t * data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
+    lv_draw_opengles_buf_t * buf = buf_create(w, h, cf, stride, data, size);
+    if(buf == NULL) {
+        lv_free(unaligned);
+        return NULL;
+    }
+    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    buf->base.unaligned_data = unaligned;
+    return &buf->base;
+}
+
+/*The texture holds the bytes of an ARGB8888 pixel in LVGL's memory order (B, G, R, A) in its R, G, B, A
+ *channels, and GL's origin is the bottom left, so LVGL row `y` is texture row `h - 1 - y`*/
+/*`area` is in texture coordinates with LVGL's top left origin and inside the texture*/
 #endif /*LV_USE_DRAW_OPENGLES*/

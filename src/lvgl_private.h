@@ -61,6 +61,7 @@
 #include "draw/nxp/pxp/lv_pxp_cfg.h"
 #include "draw/nxp/pxp/lv_pxp_osa.h"
 #include "draw/nxp/pxp/lv_pxp_utils.h"
+#include "draw/opengles/lv_draw_opengles_private.h"
 #include "draw/sifli/epic/lv_draw_sifli_epic.h"
 #include "draw/sifli/epic/lv_sifli_epic_cfg.h"
 #include "draw/sifli/epic/lv_sifli_epic_osa.h"
