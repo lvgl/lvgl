@@ -511,9 +511,15 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
 
     if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
 
-    uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
-
-    if(size > draw_buf->data_size) {
+    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
+    if(ifc && ifc->reshape_cb) {
+        if(ifc->reshape_cb(ifc, draw_buf, cf, w, h, stride) != LV_RESULT_OK) {
+            LV_LOG_TRACE("The buffer can't hold the new shape");
+            LV_PROFILER_DRAW_END;
+            return NULL;
+        }
+    }
+    else if(lv_draw_buf_calculate_size(w, h, cf, stride) > draw_buf->data_size) {
         LV_LOG_TRACE("Draw buf too small for new shape");
         LV_PROFILER_DRAW_END;
         return NULL;

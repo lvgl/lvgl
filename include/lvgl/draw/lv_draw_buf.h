@@ -302,8 +302,8 @@ lv_result_t lv_draw_buf_init(lv_draw_buf_t * draw_buf, uint32_t w, uint32_t h, l
                              void * data, uint32_t data_size);
 
 /**
- * Keep using the existing memory, reshape the draw buffer to the given width and height.
- * Return NULL if data_size is smaller than the required size.
+ * Give the draw buffer a new shape. The content may be lost.
+ * Return NULL if the buffer can't hold the new shape.
  * Reshaping to the current shape always succeeds.
  * @param draw_buf  pointer to a draw buffer @nullable. When NULL, it returns NULL
  * @param cf        the new color format, use 0 or LV_COLOR_FORMAT_UNKNOWN to keep using the original color format.

@@ -155,6 +155,21 @@ struct _lv_draw_buf_interface_t {
     void (*finish_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
 
     /**
+     * Make a buffer hold a new shape; its content may be lost.
+     * Called by `lv_draw_buf_reshape()` when the shape changes, which sets the header after it succeeds.
+     * NULL: the new shape has to fit the buffer's `data_size`.
+     * @param ifc       this interface
+     * @param buf       the buffer
+     * @param cf        the new color format
+     * @param w         the new width in pixels
+     * @param h         the new height in pixels
+     * @param stride    the new stride in bytes
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the buffer can't hold the shape
+     */
+    lv_result_t (*reshape_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_color_format_t cf,
+                              uint32_t w, uint32_t h, uint32_t stride);
+
+    /**
      * Set an area of the buffer to zero.
      * Called by `lv_draw_buf_clear()` with the area clipped to the buffer, never for an empty area or a
      * read-only buffer. The core bumps `write_count` after it succeeds.
