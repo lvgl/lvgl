@@ -24,6 +24,7 @@ extern "C" {
 
 #include "lv_draw_eve_ram_g.h"
 #include "../lv_draw_private.h"
+#include "../lv_draw_buf_private.h"
 #include "../../core/lv_global.h"
 
 #if LV_DRAW_EVE_WRITE_BUFFER_SIZE != 0 && LV_DRAW_EVE_WRITE_BUFFER_SIZE < 4
@@ -55,6 +56,7 @@ typedef struct {
 
 struct _lv_draw_eve_unit_t {
     lv_draw_unit_t base_unit;
+    lv_draw_buf_interface_t buf_ifc;
     lv_display_t * disp;
     lv_draw_eve_ramg_t ramg;
     lv_draw_eve_parameters_t params;
@@ -94,6 +96,12 @@ void lv_draw_eve_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_ar
 
 void lv_draw_eve_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_triangle_dsc_t * dsc);
+
+/**
+ * Set up the draw buffer interface of the EVE draw unit.
+ * @param u     the EVE draw unit
+ */
+void lv_draw_buf_eve_init_interface(lv_draw_eve_unit_t * u);
 
 /**********************
  *      MACROS

@@ -46,6 +46,7 @@ static bool eve_can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer
 
 static void disp_delete_cb(lv_event_t * e);
 
+
 static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_line_dsc_t * dsc);
 
@@ -88,6 +89,9 @@ void lv_draw_eve_init(void)
     draw_eve_unit->base_unit.draw_cbs = &draw_cbs;
     /*EVE has no frame buffer that another unit could draw into*/
     draw_eve_unit->base_unit.fallback = NULL;
+
+    lv_draw_buf_eve_init_interface(draw_eve_unit);
+    draw_eve_unit->base_unit.buf_ifc = &draw_eve_unit->buf_ifc;
 
     lv_draw_eve_unit_g = draw_eve_unit;
 }
@@ -169,6 +173,5 @@ static void disp_delete_cb(lv_event_t * e)
     lv_draw_eve_unit_g->disp = NULL;
     lv_draw_eve_unit_g = NULL;
 }
-
 
 #endif /*LV_USE_DRAW_EVE*/
