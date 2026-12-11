@@ -28,9 +28,11 @@ extern "C" {
 
 typedef struct {
     unsigned int texture_id;
-#if !LV_USE_DRAW_OPENGLES
+#if LV_USE_DRAW_OPENGLES
+    lv_draw_buf_t * app_buf;    /*The display's buffer drawing into the application's texture*/
+#else
     uint8_t * fb1;
-#endif /*!LV_USE_DRAW_OPENGLES*/
+#endif /*LV_USE_DRAW_OPENGLES*/
     bool is_texture_owner;
 } lv_opengles_texture_t;
 
