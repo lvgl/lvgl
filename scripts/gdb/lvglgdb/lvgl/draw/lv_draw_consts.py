@@ -34,7 +34,6 @@ DRAW_UNIT_TYPE_NAMES = {
     "NEMA_GFX": "lv_draw_nema_gfx_unit_t",
     "NXP_PXP": "lv_draw_pxp_unit_t",
     "OPENGLES": "lv_draw_opengles_unit_t",
-    "SDL": "lv_draw_sdl_unit_t",
     "SW": "lv_draw_sw_unit_t",
     "SW_ARM2D": "lv_draw_sw_unit_t",
     "SW_CUSTOM": "lv_draw_sw_unit_t",

@@ -5,7 +5,7 @@ faqs:
   - question: "Do I need a GPU to use LVGL?"
     answer: "No. The software renderer draws the common UI elements, blur, and vector graphics on the CPU and is enabled by default with LV_USE_DRAW_SW."
   - question: "Should I keep the software renderer enabled when using a GPU?"
-    answer: "Yes, in most cases. Most GPU draw units hand what they cannot draw to the software renderer, so without it those parts are not drawn. EVE, NanoVG, OpenGL ES, and SDL have no fallback."
+    answer: "Yes, in most cases. Most GPU draw units hand what they cannot draw to the software renderer, so without it those parts are not drawn. EVE, NanoVG, and OpenGL ES have no fallback."
   - question: "How can I make software rendering faster?"
     answer: "Use SIMD instructions with LV_USE_DRAW_SW_ASM (Neon, Helium, SVE2, or RISC-V Vector), and disable the color formats you don't use to save flash."
 ---

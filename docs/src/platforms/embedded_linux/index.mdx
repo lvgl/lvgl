@@ -62,9 +62,8 @@ Beyond the CPU-based software renderer, LVGL supports GPU-accelerated draw units
 
 - **[NanoVG](/hardware/gpu/nanovg)** (`draw_nanovg`): GPU-accelerated vector graphics including 3D/glTF support via OpenGL; the recommended default for most use cases, with more features than the OpenGL ES draw unit
 - **[OpenGL](/hardware/gpu/opengles)** (`draw_opengl`): direct OpenGL ES rendering, including 3D/glTF support
-- **[SDL](/hardware/gpu/sdl)** (`draw_sdl`):  SDL2-based rendering
 
-The NanoVG and OpenGL ES draw units need a driver that provides an OpenGL context, see [OpenGL Overview](/platforms/embedded_linux/opengl) for which drivers do. The SDL draw unit works with the [SDL driver](/platforms/pc/sdl).
+The NanoVG and OpenGL ES draw units need a driver that provides an OpenGL context, see [OpenGL Overview](/platforms/embedded_linux/opengl) for which drivers do.
 
 3D and [glTF](/libs/gltf) content requires one of the GPU draw units; the software renderer cannot draw it
 at all.
