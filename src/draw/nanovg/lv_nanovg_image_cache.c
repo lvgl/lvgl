@@ -154,9 +154,35 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
         LV_PROFILER_DRAW_END;
         return handle;
     }
+    /* assemble the whole image for decoders that only give tiles */
+    lv_draw_buf_t * full = NULL;
+    if(decoded == NULL && decoder_dsc.decoder->get_area_cb) {
+        full = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), decoder_dsc.header.w, decoder_dsc.header.h,
+                                        decoder_dsc.header.cf);
+        if(full == NULL) {
+            lv_image_decoder_close(&decoder_dsc);
+            LV_LOG_ERROR("Failed to allocate the image to decode tiles into");
+            LV_PROFILER_DRAW_END;
+            return -1;
+        }
+        lv_draw_buf_clear(full, NULL);
+        lv_area_t full_area;
+        lv_area_set(&full_area, 0, 0, decoder_dsc.header.w - 1, decoder_dsc.header.h - 1);
+
+        /* LV_COORD_MIN tells the decoder to start from the first tile */
+        lv_area_t tile_area;
+        lv_area_set(&tile_area, LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MIN, LV_COORD_MIN);
+
+        while(lv_image_decoder_get_area(&decoder_dsc, &full_area, &tile_area) == LV_RESULT_OK) {
+            /* tile_area is relative to the image, and the tile buffer is exactly its size */
+            lv_draw_buf_copy(full, &tile_area, (lv_draw_buf_t *)decoder_dsc.decoded, NULL);
+        }
+        decoded = full;
+    }
 
     if(decoded == NULL || decoded->data == NULL) {
         lv_image_decoder_close(&decoder_dsc);
+        lv_draw_buf_destroy(full);
         LV_LOG_ERROR("image data is NULL");
         LV_PROFILER_DRAW_END;
         return -1;
@@ -180,6 +206,7 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
     if(!decoder_dsc.cache_entry) {
         int image_handle = image_get_handle_uncached(u, &item, src);
         lv_image_decoder_close(&decoder_dsc);
+        lv_draw_buf_destroy(full);
         LV_PROFILER_DRAW_END;
         return image_handle;
     }
@@ -194,11 +221,13 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
     if(cache_node_entry == NULL) {
         LV_LOG_ERROR("image cache creating failed");
         lv_image_decoder_close(&decoder_dsc);
+        lv_draw_buf_destroy(full);
         LV_PROFILER_DRAW_END;
         return -1;
     }
 
     lv_image_decoder_close(&decoder_dsc);
+    lv_draw_buf_destroy(full);
 
     /* Add the new entry to the pending list */
     lv_pending_add(u->image_pending, &cache_node_entry);
