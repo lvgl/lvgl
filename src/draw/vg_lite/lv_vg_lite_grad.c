@@ -293,6 +293,7 @@ bool lv_vg_lite_draw_grad_helper(
     vg_lite_path_t * path,
     const lv_area_t * area,
     const lv_grad_dsc_t * grad_dsc,
+    lv_opa_t opa,
     const vg_lite_matrix_t * matrix,
     vg_lite_fill_t fill,
     vg_lite_blend_t blend)
@@ -310,6 +311,11 @@ bool lv_vg_lite_draw_grad_helper(
     grad.style = LV_VECTOR_GRADIENT_STYLE_LINEAR;
     grad.stops_count = grad_dsc->stops_count;
     lv_memcpy(grad.stops, grad_dsc->stops, sizeof(lv_grad_stop_t) * grad_dsc->stops_count);
+    if(opa < LV_OPA_MAX) {
+        for(uint16_t i = 0; i < grad.stops_count; i++) {
+            grad.stops[i].opa = LV_UDIV255(grad.stops[i].opa * opa);
+        }
+    }
 
     /*convert to spread mode*/
     switch(grad_dsc->extend) {
@@ -480,6 +486,12 @@ static void convert_color_ramp(vg_lite_color_ramp_t * color_ramp, const lv_vecto
     }
 }
 
+/* The ramps are straight: the driver premultiplies them, unless the GPU premultiplies the paint itself */
+static vg_lite_uint8_t color_ramp_pre_multiplied(void)
+{
+    return lv_vg_lite_hw_premultiply() ? 0 : 1;
+}
+
 static bool linear_grad_create(grad_item_t * item)
 {
     LV_PROFILER_DRAW_BEGIN;
@@ -557,7 +569,7 @@ static bool linear_ext_grad_create(grad_item_t * item, vg_lite_color_ramp_t * co
             color_ramp,
             grad_param,
             lv_spread_to_vg(item->lv.spread),
-            1),
+            color_ramp_pre_multiplied()),
         /* Dump parameters */
     {
         lv_vg_lite_ext_linear_gradient_dump_info(&item->vg.linear_ext);
@@ -603,7 +615,7 @@ static bool radial_grad_create(grad_item_t * item, vg_lite_color_ramp_t * color_
             color_ramp,
             grad_param,
             lv_spread_to_vg(item->lv.spread),
-            1),
+            color_ramp_pre_multiplied()),
         /* Dump parameters */
     {
         lv_vg_lite_radial_gradient_dump_info(&item->vg.radial);
