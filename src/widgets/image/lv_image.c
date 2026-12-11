@@ -194,9 +194,8 @@ void lv_image_set_src(lv_obj_t * obj, const void * src)
     if(src_type == LV_IMAGE_SRC_VARIABLE) {
         if(header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
             lv_draw_buf_t * buf = (lv_draw_buf_t *)src;
-            if(!buf->unaligned_data || !buf->handlers) {
-                LV_LOG_ERROR("Invalid draw buffer, unaligned_data: %p, handlers: %p",
-                             buf->unaligned_data, (void *)buf->handlers);
+            if(!buf->handlers) {
+                LV_LOG_ERROR("Invalid draw buffer, handlers: %p", (void *)buf->handlers);
                 return;
             }
         }
