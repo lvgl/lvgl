@@ -19,7 +19,9 @@ extern "C" {
 #if LV_USE_DRAW_NANOVG
 
 #include "../lv_draw_private.h"
+#include "../lv_draw_buf_private.h"
 #include "../../misc/lv_area_private.h"
+#include "lv_nanovg_fbo_cache.h"
 
 #if !LV_USE_NANOVG
 #error "Require LV_USE_NANOVG = 1"
@@ -58,13 +60,16 @@ struct NVGLUblurState;
 
 typedef struct _lv_draw_nanovg_unit_t {
     lv_draw_unit_t base_unit;
-    lv_layer_t * current_layer;
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
+    lv_nanovg_fbo_t * current_fbo;      /**< The FBO NanoVG draws into, NULL for the default framebuffer */
+    bool fbo_bound;                     /**< `current_fbo` is bound: false makes the next draw bind it again */
     NVGcontext * vg;
     bool is_started;
     lv_draw_buf_t * image_buf;
 
     lv_cache_t * image_cache;
     struct _lv_pending_t * image_pending;
+    struct _lv_pending_t * decoded_dsc_pending;
     struct _lv_pending_t *
         image_uncached_pending; /* GL handles of non-cached (modifiable) images, deleted at end of frame */
     lv_ll_t image_drop_ll;
@@ -76,11 +81,30 @@ typedef struct _lv_draw_nanovg_unit_t {
     lv_ll_t fbo_pool;
 
     struct NVGLUblurState * blur_state;
+    uint32_t frame_id;
 } lv_draw_nanovg_unit_t;
+
+typedef struct  {
+    lv_draw_buf_t base;
+    lv_nanovg_fbo_t * fbo;
+    uint8_t * cpu_memory; /** pointer to writeable imported memory */
+    uint32_t cpu_stride; /** stride of `cpu_memory` */
+    uint32_t frame_id; /** last frame this buffer was used */
+    int image_handles[4]; /** Images on the FBO's texture by flags (see lv_draw_nanovg_buf_get_image): index 0 unused, 0 = not created */
+    bool pending_premultiplication; /** true when the CPU writes straight pixels to this buffer. */
+    bool cpu_stale; /** true when cpu_memory is set and the draw buffer has been written to by the GPU */
+} lv_draw_nanovg_buf_t;
 
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
+
+/**
+ * Set up the draw buffer interface of the NanoVG draw unit.
+ * Layers get GPU memory; displays, images and glyphs get CPU memory.
+ * @param u     the NanoVG draw unit
+ */
+void lv_draw_nanovg_init_buf_interface(lv_draw_nanovg_unit_t * u);
 
 #if LV_USE_3DTEXTURE
 /**
@@ -233,6 +257,10 @@ void lv_draw_nanovg_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, co
  */
 int lv_nanovg_fb_get_image_handle(struct NVGLUframebuffer * fb);
 
+unsigned int lv_nanovg_fb_get_texture(struct NVGLUframebuffer * fb);
+
+int lv_draw_nanovg_buf_get_image(const lv_draw_buf_t * buf, int flags);
+
 /**
  * Initialize the blur draw unit state on the given nanovg unit
  * @param u pointer to the nanovg unit
@@ -255,6 +283,24 @@ void lv_draw_nanovg_blur_deinit(lv_draw_nanovg_unit_t * u);
  */
 void lv_draw_nanovg_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                          const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords);
+
+/**
+ * Get the FBO of a NanoVG draw buffer
+ * @param buf   a draw buffer
+ * @return      the buffer's FBO, or NULL if the buffer has none or isn't a NanoVG buffer
+ */
+lv_nanovg_fbo_t * lv_draw_nanovg_buf_get_fbo(const lv_draw_buf_t * buf);
+
+/**
+ * Bind the framebuffer NanoVG draws into
+ * @param fbo   the FBO, or NULL for the default framebuffer (the display)
+ */
+void lv_draw_nanovg_bind_framebuffer(lv_nanovg_fbo_t * fbo);
+
+void lv_draw_nanovg_buf_begin_target(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * draw_buf);
+void lv_draw_nanovg_buf_begin_source(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * draw_buf);
+
+int lv_nanovg_fb_create_image(NVGcontext * vg, struct NVGLUframebuffer * fb, int w, int h, int flags);
 
 #if LV_USE_VECTOR_GRAPHIC
 /**

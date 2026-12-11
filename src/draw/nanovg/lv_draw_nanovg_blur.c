@@ -103,10 +103,11 @@ void lv_draw_nanovg_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
     const int gl_y      = layer_h - rel_y_top - blur_h;
 
     /* Determine source FBO */
-    const bool is_root = (layer->user_data == NULL);
+    lv_nanovg_fbo_t * src_fbo = lv_draw_nanovg_buf_get_fbo(layer->draw_buf);
+    const bool is_root = (src_fbo == NULL);
     NVGLUframebuffer * src_fb = NULL;
     if(!is_root) {
-        src_fb = lv_nanovg_fbo_cache_entry_to_fb(layer->user_data);
+        src_fb = lv_nanovg_fbo_cache_entry_to_fb(src_fbo);
         if(src_fb == NULL) {
             LV_PROFILER_DRAW_END;
             return;
