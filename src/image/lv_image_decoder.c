@@ -173,7 +173,7 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
     }
 
     if(res == LV_RESULT_OK && dsc->decoded != NULL) {
-        LV_ASSERT_MSG(dsc->decoded->unaligned_data && dsc->decoded->handlers, "Invalid draw buffer");
+        LV_ASSERT_MSG(dsc->decoded->handlers, "Invalid draw buffer");
 
         /* Flush the D-Cache if enabled and the image was successfully opened */
         if(dsc->args.flush_cache) {
@@ -407,7 +407,7 @@ static lv_image_decoder_t * image_decoder_get_info(lv_image_decoder_dsc_t * dsc,
 
     if(src_type == LV_IMAGE_SRC_VARIABLE) {
         const lv_image_dsc_t * img_dsc = src;
-        if(img_dsc->data == NULL) {
+        if(img_dsc->data == NULL && !(img_dsc->header.flags & LV_IMAGE_FLAGS_ALLOCATED)) {
             LV_PROFILER_DECODER_END;
             return NULL;
         }

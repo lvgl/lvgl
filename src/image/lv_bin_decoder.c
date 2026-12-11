@@ -268,7 +268,7 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
         /*The variables should have valid data*/
         lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        if(image->data == NULL) {
+        if(image->data == NULL && !(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED)) {
             return LV_RESULT_INVALID;
         }
 
