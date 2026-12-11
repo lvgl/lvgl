@@ -13,7 +13,6 @@
 #include <SDL2/SDL_syswm.h>
 #include "lv_sdl_private.h"
 #include "../opengles/lv_opengles_egl_private.h"
-#include "../../draw/nanovg/lv_draw_nanovg.h"
 
 /*********************
  *      DEFINES
@@ -36,7 +35,12 @@ static void destroy_window_cb(void * driver_data, void * native_window);
 static void flip_cb(void * driver_data, bool vsync);
 static size_t select_config_cb(void * driver_data, const lv_egl_config_t * configs, size_t config_count);
 static lv_egl_interface_t lv_sdl_get_egl_interface(lv_display_t * display);
-static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_map);
+static void present(lv_display_t * display);
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    static void draw_buf_flush_cb(lv_display_t * display, const lv_area_t * area, lv_draw_buf_t * draw_buf);
+#else
+    static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_map);
+#endif
 
 static lv_result_t init_display(lv_display_t * display);
 static lv_result_t resize_display(lv_display_t * display);
@@ -89,39 +93,26 @@ static lv_result_t init_display(lv_display_t * display)
 
     lv_sdl_backend_set_display_data(display, ddata);
 
-    if(LV_USE_DRAW_NANOVG) {
-        static lv_draw_buf_t draw_buf;
-        static uint8_t dummy_buf;
-        lv_draw_buf_init(&draw_buf, 4096, 4096, LV_COLOR_FORMAT_ARGB8888, 4096 * 4, &dummy_buf, 4096 * 4096 * 4);
-#if LV_USE_DRAW_NANOVG
-        draw_buf.handlers = lv_draw_nanovg_get_draw_buf_handlers();
-#endif
-
-        lv_display_set_draw_buffers(display, &draw_buf, NULL, NULL);
-        lv_display_set_render_mode(display, LV_DISPLAY_RENDER_MODE_FULL);
+    lv_result_t res = resize_display(display);
+    if(res != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to create draw buffers");
+        lv_opengles_egl_context_destroy(ddata->egl_ctx);
+        lv_free(ddata);
+        lv_sdl_backend_set_display_data(display, NULL);
+        return LV_RESULT_INVALID;
     }
-    else {
-        lv_result_t res = resize_display(display);
-        if(res != LV_RESULT_OK) {
-            LV_LOG_ERROR("Failed to create draw buffers");
-            lv_opengles_egl_context_destroy(ddata->egl_ctx);
-            lv_free(ddata);
-            lv_sdl_backend_set_display_data(display, NULL);
-            return LV_RESULT_INVALID;
-        }
-        lv_display_set_render_mode(display, LV_DISPLAY_RENDER_MODE_DIRECT);
-    }
+    lv_display_set_render_mode(display, LV_DISPLAY_RENDER_MODE_DIRECT);
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    lv_display_set_draw_buf_flush_cb(display, draw_buf_flush_cb);
+#else
     lv_display_set_flush_cb(display, flush_cb);
+#endif
 
     return LV_RESULT_OK;
 
 }
 static lv_result_t resize_display(lv_display_t * display)
 {
-    if(!LV_USE_DRAW_OPENGLES) {
-        return LV_RESULT_OK;
-    }
-
     lv_sdl_egl_display_data_t * ddata = lv_sdl_backend_get_display_data(display);
     LV_ASSERT(ddata != NULL);
 
@@ -139,9 +130,7 @@ static void deinit_display(lv_display_t * display)
         ddata->egl_ctx = NULL;
     }
 
-    if(LV_USE_DRAW_OPENGLES) {
-        lv_opengles_texture_deinit(&ddata->opengles_texture);
-    }
+    lv_opengles_texture_deinit(&ddata->opengles_texture);
 
     lv_free(ddata);
     lv_sdl_backend_set_display_data(display, NULL);
@@ -190,11 +179,11 @@ static void * create_window_cb(void * driver_data, const lv_egl_native_window_pr
     return (void *)native_window;
 }
 
-static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_map)
+/**
+ * Show the rendered frame once its last area is flushed
+ */
+static void present(lv_display_t * display)
 {
-
-    LV_UNUSED(area);
-    LV_UNUSED(px_map);
     lv_sdl_egl_display_data_t * ddata = lv_sdl_backend_get_display_data(display);
     LV_ASSERT(ddata != NULL);
 
@@ -203,8 +192,26 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
         lv_opengles_egl_update(ddata->egl_ctx);
     }
     lv_display_flush_ready(display);
-    return;
 }
+
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+/**
+ * The draw unit has drawn into the texture of the display's buffer, which is shown
+ */
+static void draw_buf_flush_cb(lv_display_t * display, const lv_area_t * area, lv_draw_buf_t * draw_buf)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(draw_buf);
+    present(display);
+}
+#else
+static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_map)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(px_map);
+    present(display);
+}
+#endif
 
 static size_t select_config_cb(void * driver_data, const lv_egl_config_t * configs, size_t config_count)
 {
