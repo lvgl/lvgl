@@ -50,6 +50,7 @@ static bool create_image_item(image_item_t * item);
 static int image_get_handle_uncached(struct _lv_draw_nanovg_unit_t * u, image_item_t * item, const void * src);
 
 static void image_cache_release_cb(void * entry, void * user_data);
+static void decoded_dsc_close_cb(void * dsc, void * user_data);
 static void image_uncached_free_cb(void * obj, void * user_data);
 static inline bool image_create_cb(image_item_t * item, void * user_data);
 static void image_free_cb(image_item_t * item, void * user_data);
@@ -85,6 +86,9 @@ void lv_nanovg_image_cache_init(struct _lv_draw_nanovg_unit_t * u)
     u->image_pending = lv_pending_create(sizeof(lv_cache_entry_t *), 4);
     lv_pending_set_free_cb(u->image_pending, image_cache_release_cb, u->image_cache);
 
+    u->decoded_dsc_pending = lv_pending_create(sizeof(lv_image_decoder_dsc_t), 4);
+    lv_pending_set_free_cb(u->decoded_dsc_pending, decoded_dsc_close_cb, NULL);
+
     /* Non-cached (modifiable) images upload a fresh texture each frame; track their
      * handles here so they're deleted at end of frame (same lifecycle as image_pending). */
     u->image_uncached_pending = lv_pending_create(sizeof(int), 4);
@@ -105,13 +109,16 @@ void lv_nanovg_image_cache_deinit(struct _lv_draw_nanovg_unit_t * u)
     lv_pending_destroy(u->image_pending);
     u->image_pending = NULL;
 
+    lv_pending_destroy(u->decoded_dsc_pending);
+    u->decoded_dsc_pending = NULL;
+
     lv_cache_destroy(u->image_cache, NULL);
     u->image_cache = NULL;
 }
 
 int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
                                      const void * src,
-                                     int image_flags,
+                                     int * image_flags,
                                      lv_image_header_t * header)
 {
     LV_PROFILER_DRAW_BEGIN;
@@ -134,6 +141,20 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
     }
 
     const lv_draw_buf_t * decoded = decoder_dsc.decoded;
+    lv_nanovg_fbo_t * fbo = lv_draw_nanovg_buf_get_fbo(decoded);
+    if(fbo) {
+        /* The image is already on the GPU: draw its FBO, nothing to upload or cache */
+        if(header) {
+            *header = decoded->header;
+        }
+        /* Only creating a texture sets its wrap mode, so tell the caller to tile this one itself */
+        *image_flags &= ~(NVG_IMAGE_REPEATX | NVG_IMAGE_REPEATY);
+        int handle = lv_draw_nanovg_buf_get_image(decoded, *image_flags);
+        lv_pending_add(u->decoded_dsc_pending, &decoder_dsc);
+        LV_PROFILER_DRAW_END;
+        return handle;
+    }
+
     if(decoded == NULL || decoded->data == NULL) {
         lv_image_decoder_close(&decoder_dsc);
         LV_LOG_ERROR("image data is NULL");
@@ -148,7 +169,7 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
     image_item_t item = { 0 };
     item.u = u;
     item.src_buf = *decoded;
-    item.image_flags = image_flags;
+    item.image_flags = *image_flags;
     item.src = src;
     item.src_type = lv_image_src_get_type(src);
     item.image_handle = -1;  /* Mark as not yet created */
@@ -224,6 +245,12 @@ static void image_cache_release_cb(void * entry, void * user_data)
     lv_cache_entry_t ** entry_p = entry;
     lv_cache_t * cache = user_data;
     lv_cache_release(cache, * entry_p, NULL);
+}
+
+static void decoded_dsc_close_cb(void * dsc, void * user_data)
+{
+    LV_UNUSED(user_data);
+    lv_image_decoder_close(dsc);
 }
 
 static void image_uncached_free_cb(void * obj, void * user_data)
