@@ -1,0 +1,98 @@
+/**
+ * @file lv_draw_buf_eve.c
+ *
+ */
+
+/*********************
+ *      INCLUDES
+ *********************/
+
+#include "lv_draw_eve_private.h"
+
+#if LV_USE_DRAW_EVE
+
+#include "../lv_draw_buf_private.h"
+
+/*********************
+ *      DEFINES
+ *********************/
+
+/**********************
+ *      TYPEDEFS
+ **********************/
+
+/**********************
+ *  STATIC PROTOTYPES
+ **********************/
+
+static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf);
+static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+
+/**********************
+ *  STATIC VARIABLES
+ **********************/
+
+/**********************
+ *      MACROS
+ **********************/
+
+/**********************
+ *   GLOBAL FUNCTIONS
+ **********************/
+
+void lv_draw_buf_eve_init_interface(lv_draw_eve_unit_t * u)
+{
+    /*The display and layers are drawn into EVE's display list, so their buffers hold no pixels.
+     *Images and glyphs are CPU memory: EVE uploads them to RAM_G when it draws them.
+     *EVE can't draw into CPU memory, so it can't import it*/
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = buf_alloc_no_memory,
+        .alloc_layer_cb = buf_alloc_no_memory,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .free_cb = lv_draw_buf_cpu_free,
+        .map_cb = buf_map,
+        .ctx = u,
+    };
+}
+
+/**********************
+ *   STATIC FUNCTIONS
+ **********************/
+
+/*
+ * Allocate a buffer with a header and no pixels, for the display and layers.
+ */
+static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf)
+{
+    lv_draw_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
+    if(buf == NULL) return NULL;
+
+    const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
+    buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    buf->header.w = w;
+    buf->header.h = h;
+    buf->header.cf = cf;
+    buf->header.stride = stride;
+    buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    /*Report the size of the shape so the display can reshape the buffer, though no pixels are stored*/
+    buf->data_size = lv_draw_buf_calculate_size(w, h, cf, stride);
+    return buf;
+}
+
+/*
+ * Map a CPU buffer. A buffer without memory returns LV_RESULT_INVALID, because the display list can't be read back,
+ * so a clear or a copy does nothing for it.
+ */
+static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    /*The display list can't be read back, so buffers without memory can't be mapped*/
+    if(buf->data == NULL) return LV_RESULT_INVALID;
+    return lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+}
+
+#endif /*LV_USE_DRAW_EVE*/

@@ -25,6 +25,11 @@ and sends all the pixels over SPI so it is much slower.
 - Only 4 bpp fonts are supported for now.
 - The total number of tasks rendered per refresh has an upper limit.
 - Layers are not supported.
+- Images are uploaded to RAM_G once, the first time they're drawn: later changes to an
+  image's pixels aren't shown.
+- Draw buffers can't be imported: <ApiLink name="lv_canvas_set_buffer" /> fails. Create the
+  canvas buffer with <ApiLink name="lv_canvas_create_draw_buf" /> instead. Drawing on a
+  canvas with <ApiLink name="lv_canvas_init_layer" /> isn't supported.
 
 ## Usage
 
