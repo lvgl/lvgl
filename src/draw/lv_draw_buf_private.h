@@ -277,6 +277,14 @@ void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_laye
 uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 
 /**
+ * Get the bytes the pixels of a draw buffer take as its header describes them: the palette of an indexed
+ * format, `header.h` rows of `header.stride` bytes and the alpha plane of RGB565A8. Not rounded up.
+ * @param draw_buf  pointer to a draw buffer
+ * @return          the size in bytes
+ */
+uint32_t lv_draw_buf_get_content_size(const lv_draw_buf_t * draw_buf);
+
+/**
  * Get a pixel's address in a buffer's memory, for interfaces whose memory has a CPU address.
  * Skips the palette of indexed formats.
  * @param data      start of the memory (the palette for indexed formats)

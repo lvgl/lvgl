@@ -27,6 +27,7 @@ typedef void (*dcache_op_t)(uint8_t * addr, size_t size);
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static uint32_t content_size(uint32_t h, lv_color_format_t cf, uint32_t stride);
 static void * buf_malloc(size_t size, lv_color_format_t color_format);
 static void buf_free(void * buf);
 static void * buf_align(void * buf, lv_color_format_t color_format);
@@ -989,20 +990,15 @@ void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t *
 
 uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
 {
-    uint32_t size;
-
     if(stride == 0) stride = lv_draw_buf_width_to_stride(w, cf);
 
-    size = stride * h;
-    if(cf == LV_COLOR_FORMAT_RGB565A8) {
-        size += (stride / 2) * h; /*A8 mask*/
-    }
-    else if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
-        /*@todo we have to include palette right before image data*/
-        size += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4;
-    }
+    return LV_ROUND_UP(content_size(h, cf, stride), LV_DRAW_BUF_ALIGN);
+}
 
-    return LV_ROUND_UP(size, LV_DRAW_BUF_ALIGN);
+uint32_t lv_draw_buf_get_content_size(const lv_draw_buf_t * draw_buf)
+{
+    LV_ASSERT(draw_buf != NULL);
+    return content_size(draw_buf->header.h, draw_buf->header.cf, draw_buf->header.stride);
 }
 
 void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
@@ -1020,6 +1016,18 @@ void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * a
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+static uint32_t content_size(uint32_t h, lv_color_format_t cf, uint32_t stride)
+{
+    uint32_t size = stride * h;
+    if(cf == LV_COLOR_FORMAT_RGB565A8) {
+        size += (stride / 2) * h; /*A8 mask*/
+    }
+    else if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
+        size += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    }
+    return size;
+}
 
 static void dcache_clean_op(uint8_t * addr, size_t size)
 {

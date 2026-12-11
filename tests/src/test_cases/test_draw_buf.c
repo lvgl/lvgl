@@ -1786,4 +1786,48 @@ void test_draw_buf_cpu_free_frees_the_copy_of_an_unaligned_import(void)
     TEST_ASSERT_FALSE(g_buf->imported);
 }
 
+
+/* A buffer that only has a header: the content size depends on nothing else */
+static uint32_t content_size_of(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
+{
+    lv_draw_buf_t buf;
+    lv_memzero(&buf, sizeof(buf));
+    buf.header.w = w;
+    buf.header.h = h;
+    buf.header.cf = cf;
+    buf.header.stride = stride;
+    return lv_draw_buf_get_content_size(&buf);
+}
+
+void test_draw_buf_content_size_is_the_rows_of_the_header(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(44 * 3, content_size_of(10, 3, LV_COLOR_FORMAT_ARGB8888, 44));
+}
+
+void test_draw_buf_content_size_is_not_rounded_up(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(3, content_size_of(3, 1, LV_COLOR_FORMAT_A8, 3));
+}
+
+void test_draw_buf_content_size_includes_the_palette(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(16 * 4 + 5 * 2, content_size_of(10, 2, LV_COLOR_FORMAT_I4, 5));
+    TEST_ASSERT_EQUAL_UINT32(2 * 4 + 2 * 3, content_size_of(10, 3, LV_COLOR_FORMAT_I1, 2));
+}
+
+void test_draw_buf_content_size_includes_the_alpha_plane(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(20 * 4 + 10 * 4, content_size_of(10, 4, LV_COLOR_FORMAT_RGB565A8, 20));
+}
+
+void test_draw_buf_allocation_size_is_the_content_size_rounded_up(void)
+{
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 7, 3, LV_COLOR_FORMAT_RGB888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    const uint32_t content = lv_draw_buf_get_content_size(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(g_buf->header.stride * 3, content);
+    TEST_ASSERT_EQUAL_UINT32(LV_ROUND_UP(content, LV_DRAW_BUF_ALIGN),
+                             lv_draw_buf_calculate_size(7, 3, LV_COLOR_FORMAT_RGB888, g_buf->header.stride));
+}
+
 #endif
