@@ -71,18 +71,31 @@ static bool pump_until(const uint32_t * counter, uint32_t target, uint32_t timeo
 
 static void assert_frame_is_video_color(const lv_image_dsc_t * frame)
 {
-    const uint8_t * px = frame->data + frame->header.stride * (TEST_VIDEO_SIZE / 2);
+    /*Copy the center pixel out first, so a failed assertion leaves no mapping open*/
+    uint8_t px[4] = {0};
+    const uint32_t px_size = lv_color_format_get_size(frame->header.cf);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(px), px_size);
+    if(frame->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+        lv_draw_buf_t * buf = (lv_draw_buf_t *)frame;
+        const lv_area_t center = {TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2};
+        lv_draw_buf_mapping_t mapping;
+        TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &center, LV_DRAW_BUF_ACCESS_READ, &mapping));
+        lv_memcpy(px, mapping.data, px_size);
+        lv_draw_buf_unmap(&mapping);
+    }
+    else {
+        lv_memcpy(px, frame->data + frame->header.stride * (TEST_VIDEO_SIZE / 2) + (TEST_VIDEO_SIZE / 2) * px_size,
+                  px_size);
+    }
 
     switch(frame->header.cf) {
         case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_XRGB8888:
-            px += (TEST_VIDEO_SIZE / 2) * 4;
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_B, px[0]);
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_G, px[1]);
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_R, px[2]);
             break;
         case LV_COLOR_FORMAT_RGB565: {
-                px += (TEST_VIDEO_SIZE / 2) * 2;
                 uint16_t color;
                 lv_memcpy(&color, px, sizeof(color));
                 TEST_ASSERT_INT_WITHIN(1, TEST_VIDEO_R >> 3, (color >> 11) & 0x1f);
