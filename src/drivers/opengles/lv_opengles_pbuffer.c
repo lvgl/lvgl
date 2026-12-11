@@ -44,6 +44,7 @@ typedef struct _lv_opengles_pbuffer lv_pbuffer_ctx_t;
 static lv_result_t init_render_target(lv_pbuffer_ctx_t * ctx);
 static void deinit_render_target(lv_pbuffer_ctx_t * ctx);
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void display_delete_cb(lv_event_t * e);
 static void * create_surface_cb(void * driver_data, const lv_egl_create_surface_params_t * params);
 static size_t select_config_cb(void * driver_data, const lv_egl_config_t * configs, size_t config_count);
 static void flip_cb(void * driver_data, bool vsync);
@@ -117,6 +118,7 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
     lv_display_set_driver_data(disp, ctx);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
     lv_display_set_draw_buffers(disp, ctx->draw_buf, NULL, NULL);
+    lv_display_add_event_cb(disp, display_delete_cb, LV_EVENT_DELETE, ctx);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(disp, flush_cb);
 
@@ -204,10 +206,9 @@ void lv_opengles_pbuffer_destroy(lv_opengles_pbuffer_t * pbuffer)
     deinit_render_target(pbuffer);
     lv_opengles_egl_context_destroy(pbuffer->egl_ctx);
 
-    if(pbuffer->draw_buf) {
-        lv_draw_buf_destroy(pbuffer->draw_buf);
-        pbuffer->draw_buf = NULL;
-    }
+    /* Left only if the display wasn't fully created: otherwise it went with the display */
+    lv_draw_buf_destroy(pbuffer->draw_buf);
+    pbuffer->draw_buf = NULL;
     lv_free(pbuffer);
 }
 
@@ -282,6 +283,17 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
     lv_opengles_pbuffer_read_to_draw_buf(disp, ctx->draw_buf);
 
     lv_display_flush_ready(disp);
+}
+
+/**
+ * Free the draw buffer with the display: lv_deinit() deletes the displays before the draw units,
+ * and the buffer belongs to a draw unit's interface
+ */
+static void display_delete_cb(lv_event_t * e)
+{
+    lv_pbuffer_ctx_t * ctx = lv_event_get_user_data(e);
+    lv_draw_buf_destroy(ctx->draw_buf);
+    ctx->draw_buf = NULL;
 }
 
 static void * create_surface_cb(void * driver_data, const lv_egl_create_surface_params_t * params)
