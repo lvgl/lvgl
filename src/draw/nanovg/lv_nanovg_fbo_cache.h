@@ -74,20 +74,6 @@ void lv_nanovg_fbo_cache_release(struct _lv_draw_nanovg_unit_t * u, lv_nanovg_fb
  */
 struct NVGLUframebuffer * lv_nanovg_fbo_cache_entry_to_fb(lv_nanovg_fbo_t * fbo);
 
-/**
- * @brief Set whether NanoVG has drawn into the FBO
- * @param fbo the framebuffer
- * @param drawn true if NanoVG has drawn into it
- */
-void lv_nanovg_fbo_cache_set_drawn(lv_nanovg_fbo_t * fbo, bool drawn);
-
-/**
- * @brief Check whether NanoVG has drawn into the FBO
- * @param fbo the framebuffer
- * @return true if NanoVG has drawn into it
- */
-bool lv_nanovg_fbo_cache_is_drawn(const lv_nanovg_fbo_t * fbo);
-
 /**********************
  *      MACROS
  **********************/

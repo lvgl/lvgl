@@ -259,11 +259,19 @@ void lv_nanovg_clean_up(struct _lv_draw_nanovg_unit_t * u)
 {
     LV_ASSERT_NULL(u);
     LV_PROFILER_DRAW_BEGIN;
+    if(!u->is_started) {
+        return;
+    }
+
+    u->is_started = false;
+    if(++u->frame_id == 0) {
+        u->frame_id = 1;
+    }
 
     lv_pending_remove_all(u->image_pending);
     lv_pending_remove_all(u->image_uncached_pending);
     lv_pending_remove_all(u->letter_pending);
-    u->is_started = false;
+    lv_pending_remove_all(u->decoded_dsc_pending);
 
     LV_PROFILER_DRAW_END;
 }
