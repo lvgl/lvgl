@@ -9,14 +9,14 @@
 #include <unistd.h>
 
 /* Generated with:
- * gst-launch-1.0 videotestsrc num-buffers=15 pattern=solid-color \
+ * gst-launch-1.0 videotestsrc num-buffers=45 pattern=solid-color \
  *     foreground-color=0xff20a040 ! video/x-raw,width=64,height=64,framerate=15/1 \
  *   ! theoraenc quality=63 keyframe-force=1 keyframe-freq=1 ! oggmux \
  *   ! filesink location=src/test_assets/test_video_solid.ogv
  */
 #define TEST_VIDEO_PATH     "src/test_assets/test_video_solid.ogv"
 #define TEST_VIDEO_SIZE     64
-#define TEST_VIDEO_DURATION 1000
+#define TEST_VIDEO_DURATION 3000
 #define TEST_VIDEO_R        0x20
 #define TEST_VIDEO_G        0xa0
 #define TEST_VIDEO_B        0x40
@@ -223,7 +223,7 @@ void test_gstreamer_file_playback(void)
     TEST_ASSERT_INT_WITHIN(100, 500, lv_gstreamer_get_position(player));
 
     lv_gstreamer_play(player);
-    TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_END], 1, 3000));
+    TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_END], 1, 5000));
 }
 
 void test_gstreamer_follows_display_color_format(void)
