@@ -72,6 +72,7 @@ typedef enum {
 } lv_screen_load_anim_t;
 
 typedef void (*lv_display_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+typedef void (*lv_display_draw_buf_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 typedef void (*lv_display_flush_wait_cb_t)(lv_display_t * disp);
 typedef void (*lv_display_sync_cb_t)(lv_display_t * disp, const lv_area_t * area);
 typedef void (*lv_display_sync_wait_cb_t)(lv_display_t * disp);
@@ -315,6 +316,7 @@ void lv_display_set_render_mode(lv_display_t * disp, lv_display_render_mode_t re
 
 /**
  * Set the flush callback which will be called to copy the rendered image to the display.
+ * Clears the draw buffer flush callback.
  * @param disp      pointer to a display
  * @param flush_cb  the flush callback (`px_map` contains the rendered image as raw pixel map and it should be copied to `area` on the display)
  */
@@ -326,6 +328,22 @@ void lv_display_set_flush_cb(lv_display_t * disp, lv_display_flush_cb_t flush_cb
  * @return          the flush callback
  */
 lv_display_flush_cb_t lv_display_get_flush_cb(lv_display_t * disp);
+
+/**
+ * Set a flush callback that gets the rendered draw buffer instead of its pixels.
+ * Clears the flush callback. `area` is the display area to update, `draw_buf`
+ * holds the rendered content and must not be changed until `lv_display_flush_ready()` is called.
+ * @param disp      pointer to a display
+ * @param flush_cb  the draw buffer flush callback, or NULL
+ */
+void lv_display_set_draw_buf_flush_cb(lv_display_t * disp, lv_display_draw_buf_flush_cb_t flush_cb);
+
+/**
+ * Get the draw buffer flush callback.
+ * @param disp      pointer to a display
+ * @return          the draw buffer flush callback
+ */
+lv_display_draw_buf_flush_cb_t lv_display_get_draw_buf_flush_cb(lv_display_t * disp);
 
 /**
  * Set a callback to be used while LVGL is waiting flushing to be finished.
