@@ -10,12 +10,10 @@
 #include "lv_draw_buf_private.h"
 #include "../misc/lv_area_private.h"
 #include "../dcache/lv_dcache_private.h"
-#include "../core/lv_global.h"
 
 /*********************
  *      DEFINES
  *********************/
-#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS
@@ -30,6 +28,8 @@ static lv_draw_buf_t * cpu_import_unaligned(const lv_draw_buf_interface_t * ifc,
                                             lv_draw_buf_import_flag_t flags);
 
 static uint32_t lcm(uint32_t a, uint32_t b);
+static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                 uint32_t stride);
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -56,36 +56,7 @@ const lv_draw_buf_interface_t lv_draw_buf_cpu_interface = {
 
 lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf)
 {
-    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
-    if(draw_buf == NULL) {
-        return NULL;
-    }
-
-    const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
-    const uint32_t line_size = lv_dcache_get_line_size();
-    const uint32_t align = lcm(lv_draw_buf_get_align(ifc), line_size);
-    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(w, h, cf, stride), line_size);
-
-    void * unaligned = lv_malloc(size + align - 1);
-    /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
-    if(unaligned == NULL) {
-        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, stride: %"LV_PRIu32", %"LV_PRIu32"Byte, ",
-                    w, h, cf, stride, size);
-        lv_free(draw_buf);
-        return NULL;
-    }
-
-    draw_buf->header.w = w;
-    draw_buf->header.h = h;
-    draw_buf->header.cf = cf;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    draw_buf->header.stride = stride;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
-    draw_buf->unaligned_data = unaligned;
-    draw_buf->data_size = size;
-    draw_buf->handlers = &cpu_draw_buf_handlers;
-    return draw_buf;
+    return cpu_alloc(ifc, w, h, cf, lv_draw_buf_get_stride(ifc, w, cf));
 }
 
 void lv_draw_buf_cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
@@ -157,7 +128,6 @@ lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void
     draw_buf->header.w = w;
     draw_buf->data = data;
     draw_buf->data_size = data_size;
-    draw_buf->handlers = &cpu_draw_buf_handlers;
     return draw_buf;
 }
 
@@ -217,4 +187,37 @@ static uint32_t lcm(uint32_t a, uint32_t b)
         y = t;
     }
     return a / x * b;
+}
+
+static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                 uint32_t stride)
+{
+    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
+    if(draw_buf == NULL) {
+        return NULL;
+    }
+
+    const uint32_t line_size = lv_dcache_get_line_size();
+    const uint32_t align = lcm(lv_draw_buf_get_align(ifc), line_size);
+    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(w, h, cf, stride), line_size);
+
+    void * unaligned = lv_malloc(size + align - 1);
+    /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
+    if(unaligned == NULL) {
+        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, stride: %"LV_PRIu32", %"LV_PRIu32"Byte, ",
+                    w, h, cf, stride, size);
+        lv_free(draw_buf);
+        return NULL;
+    }
+
+    draw_buf->header.w = w;
+    draw_buf->header.h = h;
+    draw_buf->header.cf = cf;
+    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    draw_buf->header.stride = stride;
+    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    draw_buf->data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
+    draw_buf->unaligned_data = unaligned;
+    draw_buf->data_size = size;
+    return draw_buf;
 }

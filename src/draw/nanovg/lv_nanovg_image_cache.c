@@ -359,26 +359,29 @@ static bool create_image_item(image_item_t * item)
             return false;
     }
 
-    void * data = NULL;
-
     /* Check if stride is tightly packed */
     uint32_t tight_stride = (w * lv_color_format_get_bpp(cf) + 7) >> 3;
+    const lv_draw_buf_t * pixels_buf = item->src_buf;
     if(stride == tight_stride) {
         /* Stride matches, use source buffer directly (zero-copy) */
-        data = lv_draw_buf_goto_xy(&item->src_buf, 0, 0);
         LV_LOG_TRACE("Image stride matches: %" LV_PRIu32, stride);
     }
     else {
         /* Stride doesn't match, need to copy with tight alignment */
-        lv_draw_buf_t * tmp_buf = lv_nanovg_reshape_global_image(item->u, cf, w, h);
-        if(!tmp_buf) {
+        pixels_buf = lv_nanovg_reshape_global_image(item->u, cf, w, h);
+        if(!pixels_buf) {
             LV_LOG_ERROR("Failed to allocate temp buffer for stride conversion");
             return false;
         }
 
-        lv_draw_buf_copy(tmp_buf, NULL, &item->src_buf, NULL);
-        data = lv_draw_buf_goto_xy(tmp_buf, 0, 0);
+        lv_draw_buf_copy((lv_draw_buf_t *)pixels_buf, NULL, item->src_buf, NULL);
         LV_LOG_TRACE("Image stride converted: %" LV_PRIu32 " -> %" LV_PRIu32, stride, tight_stride);
+    }
+
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map((lv_draw_buf_t *)pixels_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to map the image");
+        return false;
     }
 
     int flags = item->image_flags;
@@ -388,8 +391,9 @@ static bool create_image_item(image_item_t * item)
     }
 
     LV_PROFILER_DRAW_BEGIN_TAG("nvgCreateImage");
-    int image_handle = nvgCreateImage(item->u->vg, w, h, flags, nvg_tex_type, data);
+    int image_handle = nvgCreateImage(item->u->vg, w, h, flags, nvg_tex_type, mapping.data);
     LV_PROFILER_DRAW_END_TAG("nvgCreateImage");
+    lv_draw_buf_unmap(&mapping);
 
     /* nvgCreateImage() returns 0 on failure in the GL backends; valid handles are > 0. */
     if(image_handle <= 0) {

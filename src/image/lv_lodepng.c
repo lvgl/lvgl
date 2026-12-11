@@ -13,7 +13,6 @@
 
 #include "lv_image_decoder_private.h"
 #include "../draw/lv_draw_buf_private.h"
-#include "../core/lv_global.h"
 
 #include "../libs/lodepng/lodepng.h"
 #include <stdlib.h>
@@ -24,7 +23,6 @@
 
 #define DECODER_NAME    "LODEPNG"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS

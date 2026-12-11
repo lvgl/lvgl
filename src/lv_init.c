@@ -176,8 +176,6 @@ void lv_init(void)
 
     lv_mem_init();
 
-    lv_draw_buf_init_handlers();
-
 #if LV_USE_OBSERVER
     lv_subject_global_init();
 #endif

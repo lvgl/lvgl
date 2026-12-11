@@ -292,10 +292,14 @@ lv_draw_buf_t * lv_nanovg_reshape_global_image(struct _lv_draw_nanovg_unit_t * u
             u->image_buf = NULL;
         }
 
-        tmp_buf = lv_draw_buf_create(w, h, cf, stride);
+        /*The glyph upload reads the rows packed, so the staging buffer takes the exact stride*/
+        tmp_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), w, h, cf);
         if(!tmp_buf) {
             return NULL;
         }
+
+        tmp_buf = lv_draw_buf_reshape(tmp_buf, cf, w, h, stride);
+        LV_ASSERT_NULL(tmp_buf);
     }
 
     u->image_buf = tmp_buf;

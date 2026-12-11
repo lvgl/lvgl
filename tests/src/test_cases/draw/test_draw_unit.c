@@ -62,10 +62,10 @@ static const lv_draw_buf_interface_t g_fake_ifc = {
     .free_cb = fake_free_cb,
 };
 
-void test_draw_unit_main_unit_without_an_interface_leaves_the_handlers_interface_as_default(void)
+void test_draw_unit_main_unit_without_an_interface_leaves_the_cpu_interface_as_default(void)
 {
     TEST_ASSERT_NULL(fake_unit->buf_ifc);
-    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, lv_draw_buf_get_default_interface());
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_cpu_interface(), lv_draw_buf_get_default_interface());
 }
 
 void test_draw_unit_main_units_interface_is_the_default_interface(void)
@@ -84,7 +84,7 @@ void test_draw_unit_other_units_interface_is_not_the_default_interface(void)
     const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
     other->buf_ifc = other_ifc;
 
-    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, ifc);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_cpu_interface(), ifc);
 }
 
 void test_draw_unit_default_buffers_come_from_the_main_units_interface(void)

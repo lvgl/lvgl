@@ -202,7 +202,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "nuttx/input/mouse.h",
     "nuttx/input/touchscreen.h",
     "nuttx/lcd/lcd_dev.h",
-    "nuttx/mm/mm.h",
     "nuttx/tls.h",
     "nuttx/video/fb.h",
     "platform.h",
