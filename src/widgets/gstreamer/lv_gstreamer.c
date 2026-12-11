@@ -508,6 +508,10 @@ static void gstreamer_update_frame(lv_gstreamer_t * streamer)
     GstMapInfo map;
     if(!buffer || !gst_buffer_map(buffer, &map, GST_MAP_READ)) {
         gst_sample_unref(sample);
+        if(first_frame) {
+            streamer->is_video_info_valid = false;
+        }
+        return;
     }
     bool stored = gstreamer_store_frame(streamer, sample, buffer, &map);
     if(first_frame && !stored) {
