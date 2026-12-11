@@ -141,6 +141,8 @@ void lv_draw_dma2d_init(void)
 void lv_draw_dma2d_deinit(void)
 {
 #if LV_DRAW_DMA2D_ASYNC
+    /* A failed detach leaves the callback attached: the peripheral must not call it any more */
+    DMA2D->CR &= ~DMA2D_CR_TCIE;
     if(lv_irq_detach_dma2d() != LV_RESULT_OK) {
         LV_LOG_ERROR("could not detach the DMA2D interrupt");
     }

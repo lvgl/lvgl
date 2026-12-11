@@ -1815,8 +1815,11 @@
 
 #endif /*LV_USE_NUTTX_MOUSE*/
 
+#if LV_USE_PROFILER_BUILTIN
 /** Write the built-in profiler output to a file instead of the console. */
 #define LV_USE_NUTTX_TRACE_FILE 0
+
+#endif /*LV_USE_PROFILER_BUILTIN*/
 
 #if LV_USE_NUTTX_TRACE_FILE
 /** Profiler trace file path */
