@@ -35,8 +35,6 @@ extern "C" {
  */
 void lv_draw_nanovg_init(void);
 
-const lv_draw_buf_handlers_t * lv_draw_nanovg_get_draw_buf_handlers(void);
-
 /**
  * Get the OpenGL texture holding a NanoVG draw buffer's pixels, e.g. to show a display's buffer.
  * NanoVG's queued drawing is done when this returns. The texture's first row is the buffer's last row.
