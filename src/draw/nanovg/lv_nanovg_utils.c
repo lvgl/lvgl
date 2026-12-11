@@ -292,7 +292,7 @@ lv_draw_buf_t * lv_nanovg_reshape_global_image(struct _lv_draw_nanovg_unit_t * u
             u->image_buf = NULL;
         }
 
-        tmp_buf = lv_draw_buf_create(w, h, cf, stride);
+        tmp_buf = lv_draw_buf_cpu_create(w, h, cf, stride);
         if(!tmp_buf) {
             return NULL;
         }

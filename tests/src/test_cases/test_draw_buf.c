@@ -5,35 +5,12 @@
 #include "unity/unity.h"
 
 
-/*Draw buffer handlers that record the cache operations*/
-static lv_draw_buf_handlers_t g_handlers;
 static lv_draw_buf_t * g_buf;
 static lv_draw_buf_t * g_purpose_bufs[4];   /*Image, glyph, layer, display*/
-static uint32_t g_invalidate_count;
-static uint32_t g_flush_count;
-static lv_area_t g_invalidate_area;
-static lv_area_t g_flush_area;
-
-static void record_invalidate_cb(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    LV_UNUSED(draw_buf);
-    g_invalidate_count++;
-    g_invalidate_area = *area;
-}
-
-static void record_flush_cb(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    LV_UNUSED(draw_buf);
-    g_flush_count++;
-    g_flush_area = *area;
-}
 
 static lv_draw_buf_t * create_recording_buf(uint32_t w, uint32_t h, lv_color_format_t cf)
 {
-    lv_draw_buf_init_with_default_handlers(&g_handlers);
-    g_handlers.invalidate_cache_cb = record_invalidate_cb;
-    g_handlers.flush_cache_cb = record_flush_cb;
-    g_buf = lv_draw_buf_create_ex(&g_handlers, w, h, cf, LV_STRIDE_AUTO);
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), w, h, cf);
     TEST_ASSERT_NOT_NULL(g_buf);
     return g_buf;
 }
@@ -80,18 +57,18 @@ static void record_finish_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t 
     g_finish_access = access;
 }
 
-/*The recording interface is put on buffers the handlers allocated, so the handlers free them*/
-static void free_with_handlers_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+/*The recording interface is put on CPU buffers, so the CPU interface frees them*/
+static void free_with_cpu_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
     LV_UNUSED(ifc);
-    lv_draw_buf_handlers_interface.free_cb(&lv_draw_buf_handlers_interface, buf);
+    lv_draw_buf_cpu_interface.free_cb(&lv_draw_buf_cpu_interface, buf);
 }
 
 static const lv_draw_buf_interface_t g_recording_ifc = {
     .map_cb = record_map_cb,
     .unmap_cb = record_unmap_cb,
     .finish_cb = record_finish_cb,
-    .free_cb = free_with_handlers_cb,
+    .free_cb = free_with_cpu_cb,
 };
 
 static lv_draw_buf_t * create_recording_ifc_buf(void)
@@ -116,7 +93,7 @@ static lv_draw_buf_t * record_alloc_layer_cb(const lv_draw_buf_interface_t * ifc
     g_alloc_w = w;
     g_alloc_h = h;
     g_alloc_cf = cf;
-    lv_draw_buf_t * buf = lv_draw_buf_create(w, h, cf, LV_STRIDE_AUTO);
+    lv_draw_buf_t * buf = lv_draw_buf_create_layer(lv_draw_buf_get_cpu_interface(), w, h, cf);
     if(buf) buf->ifc = ifc;
     return buf;
 }
@@ -126,7 +103,7 @@ static void record_free_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
     LV_UNUSED(ifc);
     g_free_count++;
     g_freed_buf = buf;
-    lv_draw_buf_handlers_interface.free_cb(&lv_draw_buf_handlers_interface, buf);
+    lv_draw_buf_cpu_interface.free_cb(&lv_draw_buf_cpu_interface, buf);
 }
 
 static const lv_draw_buf_interface_t g_alloc_ifc = {
@@ -348,32 +325,8 @@ static uint32_t argb8888_px(const lv_draw_buf_t * buf, int32_t x, int32_t y)
     return *(const uint32_t *)lv_draw_buf_goto_xy(buf, x, y);
 }
 
-/*The global handler sets, saved by tests that change them*/
-static bool g_handler_sets_saved;
-static lv_draw_buf_handlers_t g_saved_handlers;
-static lv_draw_buf_handlers_t g_saved_font_handlers;
-static lv_draw_buf_handlers_t g_saved_image_handlers;
-
-static void record_cache_ops_of_handler_sets(void)
-{
-    g_saved_handlers = *lv_draw_buf_get_handlers();
-    g_saved_font_handlers = *lv_draw_buf_get_font_handlers();
-    g_saved_image_handlers = *lv_draw_buf_get_image_handlers();
-    g_handler_sets_saved = true;
-
-    lv_draw_buf_handlers_t * sets[] = {lv_draw_buf_get_handlers(), lv_draw_buf_get_font_handlers(),
-                                       lv_draw_buf_get_image_handlers()
-                                      };
-    for(uint32_t i = 0; i < 3; i++) {
-        sets[i]->invalidate_cache_cb = record_invalidate_cb;
-        sets[i]->flush_cache_cb = record_flush_cb;
-    }
-}
-
 void setUp(void)
 {
-    g_invalidate_count = 0;
-    g_flush_count = 0;
     lv_memzero(g_calls, sizeof(g_calls));
     g_call_count = 0;
     g_map_result = LV_RESULT_OK;
@@ -401,13 +354,6 @@ void tearDown(void)
     for(uint32_t i = 0; i < 4; i++) {
         lv_draw_buf_destroy(g_purpose_bufs[i]);
         g_purpose_bufs[i] = NULL;
-    }
-
-    if(g_handler_sets_saved) {
-        *lv_draw_buf_get_handlers() = g_saved_handlers;
-        *lv_draw_buf_get_font_handlers() = g_saved_font_handlers;
-        *lv_draw_buf_get_image_handlers() = g_saved_image_handlers;
-        g_handler_sets_saved = false;
     }
 }
 
@@ -487,7 +433,7 @@ void test_draw_buf_stride_adjust(void)
         TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
 
         /*Create a larger draw buffer*/
-        lv_draw_buf_t * larger = lv_draw_buf_create(image_width, image_height, header.cf, min_stride + 100);
+        lv_draw_buf_t * larger = lv_draw_buf_cpu_create(image_width, image_height, header.cf, min_stride + 100);
 
         /*Copy draw buffer, it should look same.*/
         lv_draw_buf_copy(larger, NULL, decoded, NULL);
@@ -517,76 +463,12 @@ void test_draw_buf_stride_adjust(void)
 #endif
 }
 
-/* Verify that the draw buffer allocation size reported in `data_size`
- * is rounded up to a multiple of LV_DRAW_BUF_ALIGN, as required by back-ends
- * (e.g. the ESP32 PPA) that need the allocation length to match the cache-line
- * boundary rather than the raw image content size. */
-void test_draw_buf_size_alignment(void)
-{
-    /* A set of (w, h, cf, stride) cases chosen so that the raw image size
-     * (stride*h [+ alpha/palette]) is deliberately not a multiple of
-     * LV_DRAW_BUF_ALIGN, so the round-up behavior is observable. */
-    struct {
-        uint32_t w;
-        uint32_t h;
-        lv_color_format_t cf;
-        uint32_t stride; /* 0 => let LVGL choose via lv_draw_buf_width_to_stride */
-    } cases[] = {
-        /* Small indexed: stride=1, h=1, palette=8 => raw=9 (not a multiple of ALIGN) */
-        { 5, 1, LV_COLOR_FORMAT_I1, 1 },
-        /* A8 with odd raw size: 1*3 = 3 */
-        { 1, 3, LV_COLOR_FORMAT_A8, 1 },
-        /* RGB565 with an intentionally non-aligned raw size: 6*1 = 6 */
-        { 3, 1, LV_COLOR_FORMAT_RGB565, 6 },
-        /* RGB888 with raw = 9*1 = 9 */
-        { 3, 1, LV_COLOR_FORMAT_RGB888, 9 },
-        /* RGB565A8: rgb=4*1=4, a8=(4/2)*1=2 => raw=6 */
-        { 2, 1, LV_COLOR_FORMAT_RGB565A8, 4 },
-        /* Larger ARGB8888 with raw already aligned: 10*10*4 = 400 (rounding should be a no-op) */
-        { 10, 10, LV_COLOR_FORMAT_ARGB8888, 40 },
-        /* Stride auto-computed (0) path */
-        { 7, 5, LV_COLOR_FORMAT_RGB565, 0 },
-    };
-
-    for(unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        uint32_t w = cases[i].w;
-        uint32_t h = cases[i].h;
-        lv_color_format_t cf = cases[i].cf;
-        uint32_t stride = cases[i].stride;
-
-        lv_draw_buf_t * buf = lv_draw_buf_create(w, h, cf, stride);
-        TEST_ASSERT_NOT_NULL(buf);
-
-        /* Recompute the stride the same way `_calculate_draw_buf_size` would
-         * if the caller passed 0, so we can derive the expected raw size. */
-        uint32_t effective_stride = stride ? stride : lv_draw_buf_width_to_stride(w, cf);
-        uint32_t raw_size = effective_stride * h;
-        if(cf == LV_COLOR_FORMAT_RGB565A8) {
-            raw_size += (effective_stride / 2) * h;
-        }
-        else if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
-            raw_size += LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4;
-        }
-
-        uint32_t expected = LV_ROUND_UP(raw_size, LV_DRAW_BUF_ALIGN);
-
-        /* data_size must be rounded up to LV_DRAW_BUF_ALIGN ... */
-        TEST_ASSERT_EQUAL_UINT32(0, buf->data_size % LV_DRAW_BUF_ALIGN);
-        /* ... must cover at least the raw image content size ... */
-        TEST_ASSERT_TRUE(buf->data_size >= raw_size);
-        /* ... and must match the explicit LV_ROUND_UP value. */
-        TEST_ASSERT_EQUAL_UINT32(expected, buf->data_size);
-
-        lv_draw_buf_destroy(buf);
-    }
-}
-
 void test_draw_buf_xy_access(void)
 {
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 100, 100, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_NOT_NULL(g_buf);
 
-    uint8_t * ret = lv_draw_buf_goto_xy(&draw_buf, 50, 50);
+    uint8_t * ret = lv_draw_buf_goto_xy(g_buf, 50, 50);
     TEST_ASSERT_NOT_NULL(ret);
 }
 
@@ -598,7 +480,7 @@ void test_draw_buf_premultiply(void)
     int i;
     /* Test ARGB8888 format */
     {
-        draw_buf = lv_draw_buf_create(2, 2, LV_COLOR_FORMAT_ARGB8888, 2 * 4);
+        draw_buf = lv_draw_buf_cpu_create(2, 2, LV_COLOR_FORMAT_ARGB8888, 2 * 4);
 
         /* Fill with test data: white with 50% alpha */
         lv_color32_t * pixel = (lv_color32_t *)draw_buf->data;
@@ -625,7 +507,7 @@ void test_draw_buf_premultiply(void)
 
     /* Test XRGB8888 format */
     {
-        draw_buf = lv_draw_buf_create(2, 2, LV_COLOR_FORMAT_XRGB8888, 2 * 4);
+        draw_buf = lv_draw_buf_cpu_create(2, 2, LV_COLOR_FORMAT_XRGB8888, 2 * 4);
 
         /* Fill with test data: white with 50% alpha */
         lv_color32_t * pixel = (lv_color32_t *)draw_buf->data;
@@ -643,7 +525,7 @@ void test_draw_buf_premultiply(void)
 
     /* Test RGB565A8 format */
     {
-        draw_buf = lv_draw_buf_create(2, 2, LV_COLOR_FORMAT_RGB565A8, 2 * 2);
+        draw_buf = lv_draw_buf_cpu_create(2, 2, LV_COLOR_FORMAT_RGB565A8, 2 * 2);
 
         /* Fill with test data */
         uint16_t * pixel = (uint16_t *)draw_buf->data;
@@ -668,7 +550,7 @@ void test_draw_buf_premultiply(void)
 
     /* Test ARGB8565 format */
     {
-        draw_buf = lv_draw_buf_create(2, 2, LV_COLOR_FORMAT_ARGB8565, 2 * 3);
+        draw_buf = lv_draw_buf_cpu_create(2, 2, LV_COLOR_FORMAT_ARGB8565, 2 * 3);
 
         /* Fill with test data */
         uint8_t * pixel = draw_buf->data;
@@ -706,7 +588,7 @@ void test_draw_buf_premultiply(void)
     };
 
     for(unsigned int fmt_i = 0; fmt_i < sizeof(color_formats) / sizeof(color_formats[0]); fmt_i++) {
-        draw_buf = lv_draw_buf_create(2, 2, color_formats[fmt_i], 0);
+        draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 2, 2, color_formats[fmt_i]);
 
         /* Fill palette with test data */
         lv_color32_t * palette = (lv_color32_t *)draw_buf->data;
@@ -817,11 +699,8 @@ void test_draw_buf_map_read_sees_the_buffer_and_writes_nothing_back(void)
     lv_draw_buf_mapping_t mapping;
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
-    TEST_ASSERT_EQUAL_UINT32(1, g_invalidate_count);
-    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &g_invalidate_area));
 
     lv_draw_buf_unmap(&mapping);
-    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
     TEST_ASSERT_EQUAL_UINT32(write_count, buf->write_count);
 }
 
@@ -833,18 +712,11 @@ void test_draw_buf_map_rw_sees_the_buffer_and_writes_back(void)
     lv_draw_buf_mapping_t mapping;
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
-    TEST_ASSERT_EQUAL_UINT32(1, g_invalidate_count);
-    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &g_invalidate_area));
-    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
 
     lv_draw_buf_unmap(&mapping);
-    TEST_ASSERT_EQUAL_UINT32(1, g_flush_count);
-    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &g_flush_area));
     TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
 }
 
-/*A WRITE mapping still drops the cached lines: a line at the area's edge also holds pixels outside it,
- *and a stale copy of those would be written back on unmap*/
 void test_draw_buf_map_write_writes_back(void)
 {
     lv_draw_buf_t * buf = create_recording_buf(40, 30, LV_COLOR_FORMAT_ARGB8888);
@@ -853,11 +725,8 @@ void test_draw_buf_map_write_writes_back(void)
     lv_draw_buf_mapping_t mapping;
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
-    TEST_ASSERT_EQUAL_UINT32(1, g_invalidate_count);
 
     lv_draw_buf_unmap(&mapping);
-    TEST_ASSERT_EQUAL_UINT32(1, g_flush_count);
-    TEST_ASSERT_TRUE(lv_area_is_equal(&area, &g_flush_area));
     TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
 }
 
@@ -873,7 +742,6 @@ void test_draw_buf_unmap_empties_the_mapping(void)
     /*A second unmap does nothing*/
     uint32_t write_count = buf->write_count;
     lv_draw_buf_unmap(&mapping);
-    TEST_ASSERT_EQUAL_UINT32(1, g_flush_count);
     TEST_ASSERT_EQUAL_UINT32(write_count, buf->write_count);
 }
 
@@ -897,19 +765,6 @@ void test_draw_buf_map_write_then_read(void)
     lv_draw_buf_unmap(&mapping);
 }
 
-/*Until the handlers go, buffers made with them take today's map behaviour through a built-in interface*/
-void test_draw_buf_handlers_buffers_use_the_handlers_interface(void)
-{
-    lv_draw_buf_t * buf = create_recording_buf(4, 4, LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, buf->ifc);
-
-    static uint8_t data[LV_DRAW_BUF_SIZE(4, 4, LV_COLOR_FORMAT_ARGB8888)];
-    lv_draw_buf_t init_buf;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_init(&init_buf, 4, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
-                                                     data, sizeof(data)));
-    TEST_ASSERT_EQUAL_PTR(&lv_draw_buf_handlers_interface, init_buf.ifc);
-}
-
 void test_draw_buf_map_goes_through_the_interface(void)
 {
     lv_draw_buf_t * buf = create_recording_ifc_buf();
@@ -923,11 +778,9 @@ void test_draw_buf_map_goes_through_the_interface(void)
     TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(buf, 5, 7), mapping.data);
     TEST_ASSERT_TRUE(lv_area_is_equal(&area, &mapping.area));
     TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_ARGB8888, mapping.cf);
-    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
 
     lv_draw_buf_unmap(&mapping);
     TEST_ASSERT_EQUAL_STRING("FMU", g_calls);
-    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
 }
 
 /*The owner unit's queued work is waited for before the memory is made visible*/
@@ -954,23 +807,6 @@ void test_draw_buf_map_fails_when_the_interface_fails(void)
     TEST_ASSERT_NULL(mapping.data);
     TEST_ASSERT_EQUAL_UINT16(0, buf->map_count);
     TEST_ASSERT_EQUAL_UINT16(0, buf->write_map_count);
-}
-
-void test_draw_buf_cpu_interface_maps_without_cache_operations(void)
-{
-    record_cache_ops_of_handler_sets();
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_NOT_NULL(g_buf);
-    lv_area_t area = {5, 7, 14, 20};
-    lv_draw_buf_mapping_t mapping;
-
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_goto_xy(g_buf, 5, 7), mapping.data);
-    TEST_ASSERT_EQUAL_UINT32(g_buf->header.stride, mapping.stride);
-
-    lv_draw_buf_unmap(&mapping);
-    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
-    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
 }
 
 /*Two mappings of separate areas: overlapping ones with a write are undefined*/
@@ -1017,44 +853,6 @@ void test_draw_buf_draw_changes_write_count(void)
     TEST_ASSERT_NOT_EQUAL_UINT32(write_count, buf->write_count);
     lv_obj_delete(canvas);
 }
-/*Each purpose allocates from today's handler set for it, so the cache callbacks GPU units set there keep applying*/
-void test_draw_buf_handlers_interface_allocates_from_the_handler_sets(void)
-{
-    const lv_draw_buf_interface_t * ifc = &lv_draw_buf_handlers_interface;
-    lv_draw_buf_t * image = g_purpose_bufs[0] = lv_draw_buf_create_image(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
-    lv_draw_buf_t * glyph = g_purpose_bufs[1] = lv_draw_buf_create_glyph(ifc, 4, 4, LV_COLOR_FORMAT_A8);
-    lv_draw_buf_t * layer = g_purpose_bufs[2] = lv_draw_buf_create_layer(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
-    lv_draw_buf_t * display = g_purpose_bufs[3] = lv_draw_buf_create_display(ifc, 4, 4, LV_COLOR_FORMAT_RGB565);
-    TEST_ASSERT_NOT_NULL(image);
-    TEST_ASSERT_NOT_NULL(glyph);
-    TEST_ASSERT_NOT_NULL(layer);
-    TEST_ASSERT_NOT_NULL(display);
-
-    TEST_ASSERT_EQUAL_PTR(ifc, image->ifc);
-    TEST_ASSERT_EQUAL_PTR(ifc, glyph->ifc);
-    TEST_ASSERT_EQUAL_PTR(ifc, layer->ifc);
-    TEST_ASSERT_EQUAL_PTR(ifc, display->ifc);
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_image_handlers(), image->handlers);
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_font_handlers(), glyph->handlers);
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_handlers(), layer->handlers);
-    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_handlers(), display->handlers);
-}
-
-/*CPU memory needs no cache work, whatever a draw unit set on the global handler sets*/
-void test_draw_buf_cpu_interface_buffers_skip_the_global_cache_callbacks(void)
-{
-    record_cache_ops_of_handler_sets();
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
-
-    g_buf = lv_draw_buf_create_image(ifc, 4, 4, LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_NOT_NULL(g_buf);
-    TEST_ASSERT_EQUAL_PTR(ifc, g_buf->ifc);
-
-    lv_draw_buf_clear(g_buf, NULL);
-    TEST_ASSERT_EQUAL_UINT32(0, g_invalidate_count);
-    TEST_ASSERT_EQUAL_UINT32(0, g_flush_count);
-}
-
 void test_draw_buf_create_allocates_through_the_interface(void)
 {
     g_buf = lv_draw_buf_create_layer(&g_alloc_ifc, 20, 10, LV_COLOR_FORMAT_RGB565);
@@ -1121,7 +919,7 @@ void test_draw_buf_import_wraps_the_memory(void)
     /*tearDown destroys the buffer: freeing the static memory would be an ASan error*/
 }
 
-/*Until draw units have their own interface, the default one imports with the global handlers' stride*/
+/*Without a draw unit interface, the default one imports with lv_draw_buf_width_to_stride()*/
 void test_draw_buf_default_interface_imports(void)
 {
     const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
@@ -1172,7 +970,7 @@ void test_draw_buf_import_aligns_the_start(void)
 
 void test_draw_buf_import_keeps_the_callers_pointer(void)
 {
-    /*Like lv_draw_buf_init(): `unaligned_data` is the memory as given, `data` its aligned start*/
+    /*`unaligned_data` is the memory as given, `data` its aligned start*/
     uint8_t * mem = aligned_import_mem(IMPORT_ALIGN);
     g_buf = lv_draw_buf_import(&g_import_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 1, 10, 4, LV_COLOR_FORMAT_ARGB8888,
                                LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
@@ -1453,12 +1251,6 @@ static void assert_wraps_read_only_memory_as_it_is(const lv_draw_buf_interface_t
 void test_draw_buf_cpu_interface_wraps_read_only_memory_as_it_is(void)
 {
     assert_wraps_read_only_memory_as_it_is(lv_draw_buf_get_cpu_interface());
-}
-
-/*Wraps like lv_draw_buf_from_image() did*/
-void test_draw_buf_handlers_interface_wraps_read_only_memory_as_it_is(void)
-{
-    assert_wraps_read_only_memory_as_it_is(&lv_draw_buf_handlers_interface);
 }
 
 void test_draw_buf_cpu_interface_still_refuses_writable_memory_that_doesnt_fit(void)
@@ -1750,6 +1542,25 @@ void test_draw_buf_cpu_alloc_defaults_to_the_draw_buf_stride_and_alignment(void)
 
     TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_STRIDE(10, LV_COLOR_FORMAT_RGB565), g_buf->header.stride);
     TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_buf->data % LV_DRAW_BUF_ALIGN);
+}
+
+void test_draw_buf_cpu_create_keeps_the_exact_stride(void)
+{
+    /*7 RGB888 pixels packed: 21 bytes, below any aligned stride*/
+    g_buf = lv_draw_buf_cpu_create(7, 3, LV_COLOR_FORMAT_RGB888, 21);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_cpu_interface(), g_buf->ifc);
+    TEST_ASSERT_EQUAL_UINT32(21, g_buf->header.stride);
+    TEST_ASSERT_EQUAL_UINT32(7, g_buf->header.w);
+    TEST_ASSERT_TRUE(g_buf->data_size >= 21 * 3);
+}
+
+void test_draw_buf_cpu_create_auto_stride_is_the_import_stride(void)
+{
+    g_buf = lv_draw_buf_cpu_create(7, 3, LV_COLOR_FORMAT_RGB888, LV_STRIDE_AUTO);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_EQUAL_UINT32(lv_draw_buf_get_import_stride(lv_draw_buf_get_cpu_interface(), 7, LV_COLOR_FORMAT_RGB888),
+                             g_buf->header.stride);
 }
 
 void test_draw_buf_cpu_free_frees_the_memory_of_an_allocated_buffer(void)

@@ -14,10 +14,6 @@
 /*********************
  *      DEFINES
  *********************/
-#define default_handlers LV_GLOBAL_DEFAULT()->draw_buf_handlers
-#define font_draw_buf_handlers LV_GLOBAL_DEFAULT()->font_draw_buf_handlers
-#define image_cache_draw_buf_handlers LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers
-#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS
@@ -28,12 +24,6 @@ typedef void (*dcache_op_t)(uint8_t * addr, size_t size);
  *  STATIC PROTOTYPES
  **********************/
 static uint32_t content_size(uint32_t h, lv_color_format_t cf, uint32_t stride);
-static void * buf_malloc(size_t size, lv_color_format_t color_format);
-static void buf_free(void * buf);
-static void * buf_align(void * buf, lv_color_format_t color_format);
-static void * draw_buf_malloc(const lv_draw_buf_handlers_t * handler, size_t size_bytes,
-                              lv_color_format_t color_format);
-static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format);
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area);
 static void dcache_clean_op(uint8_t * addr, size_t size);
 static void dcache_invalidate_op(uint8_t * addr, size_t size);
@@ -53,6 +43,8 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
                                         lv_draw_buf_import_flag_t flags);
 
 static uint32_t lcm(uint32_t a, uint32_t b);
+static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                 uint32_t stride);
 
 /**********************
  *  STATIC VARIABLES
@@ -66,129 +58,9 @@ static uint32_t lcm(uint32_t a, uint32_t b);
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_draw_buf_init_handlers(void)
-{
-    lv_draw_buf_init_with_default_handlers(&default_handlers);
-    lv_draw_buf_init_with_default_handlers(&font_draw_buf_handlers);
-    lv_draw_buf_init_with_default_handlers(&image_cache_draw_buf_handlers);
-    lv_draw_buf_init_with_default_handlers(&cpu_draw_buf_handlers);
-}
-
-void lv_draw_buf_init_with_default_handlers(lv_draw_buf_handlers_t * handlers)
-{
-    LV_CHECK_ARG(handlers != NULL, return);
-
-    lv_draw_buf_handlers_init(handlers, buf_malloc, buf_free, NULL, buf_align, NULL, NULL, width_to_stride);
-}
-
-void lv_draw_buf_handlers_init(lv_draw_buf_handlers_t * handlers,
-                               lv_draw_buf_malloc_cb_t buf_malloc_cb,
-                               lv_draw_buf_free_cb_t buf_free_cb,
-                               lv_draw_buf_copy_cb_t buf_copy_cb,
-                               lv_draw_buf_align_cb_t align_pointer_cb,
-                               lv_draw_buf_cache_operation_cb_t invalidate_cache_cb,
-                               lv_draw_buf_cache_operation_cb_t flush_cache_cb,
-                               lv_draw_buf_width_to_stride_cb_t width_to_stride_cb)
-{
-    LV_CHECK_ARG(handlers != NULL, return);
-
-    lv_memzero(handlers, sizeof(lv_draw_buf_handlers_t));
-    handlers->buf_malloc_cb = buf_malloc_cb;
-    handlers->buf_free_cb = buf_free_cb;
-    handlers->buf_copy_cb = buf_copy_cb;
-    handlers->align_pointer_cb = align_pointer_cb;
-    handlers->invalidate_cache_cb = invalidate_cache_cb;
-    handlers->flush_cache_cb = flush_cache_cb;
-    handlers->width_to_stride_cb = width_to_stride_cb;
-}
-
-lv_draw_buf_handlers_t * lv_draw_buf_get_handlers(void)
-{
-    return &default_handlers;
-}
-
-lv_draw_buf_handlers_t * lv_draw_buf_get_font_handlers(void)
-{
-    return &font_draw_buf_handlers;
-}
-
-lv_draw_buf_handlers_t * lv_draw_buf_get_image_handlers(void)
-{
-    return &image_cache_draw_buf_handlers;
-}
-
 uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t color_format)
 {
-    return lv_draw_buf_width_to_stride_ex(&default_handlers, w, color_format);
-}
-
-uint32_t lv_draw_buf_width_to_stride_ex(const lv_draw_buf_handlers_t * handlers, uint32_t w,
-                                        lv_color_format_t color_format)
-{
-    LV_CHECK_ARG(handlers != NULL, return 0);
-
-    if(handlers->width_to_stride_cb) return handlers->width_to_stride_cb(w, color_format);
-    else return 0;
-}
-
-void * lv_draw_buf_align(void * buf, lv_color_format_t color_format)
-{
-    LV_CHECK_ARG(buf != NULL, return NULL);
-
-    return lv_draw_buf_align_ex(&default_handlers, buf, color_format);
-}
-
-void * lv_draw_buf_align_ex(const lv_draw_buf_handlers_t * handlers, void * buf, lv_color_format_t color_format)
-{
-    LV_CHECK_ARG(handlers != NULL, return NULL);
-    LV_CHECK_ARG(buf != NULL, return NULL);
-
-    if(handlers->align_pointer_cb) return handlers->align_pointer_cb(buf, color_format);
-    else return NULL;
-}
-
-void lv_draw_buf_invalidate_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    LV_CHECK_ARG(draw_buf != NULL, return);
-    LV_CHECK_ARG(draw_buf->handlers != NULL, return);
-
-    const lv_draw_buf_handlers_t * handlers = draw_buf->handlers;
-    if(!handlers->invalidate_cache_cb) {
-        return;
-    }
-
-    LV_PROFILER_DRAW_BEGIN;
-
-    lv_area_t full;
-    if(area == NULL) {
-        draw_buf_get_full_area(draw_buf, &full);
-        area = &full;
-    }
-
-    handlers->invalidate_cache_cb(draw_buf, area);
-    LV_PROFILER_DRAW_END;
-}
-
-void lv_draw_buf_flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    LV_CHECK_ARG(draw_buf != NULL, return);
-    LV_CHECK_ARG(draw_buf->handlers != NULL, return);
-
-    const lv_draw_buf_handlers_t * handlers = draw_buf->handlers;
-    if(!handlers->flush_cache_cb) {
-        return;
-    }
-
-    LV_PROFILER_DRAW_BEGIN;
-
-    lv_area_t full;
-    if(area == NULL) {
-        draw_buf_get_full_area(draw_buf, &full);
-        area = &full;
-    }
-
-    handlers->flush_cache_cb(draw_buf, area);
-    LV_PROFILER_DRAW_END;
+    return lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), w, color_format);
 }
 
 void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
@@ -230,132 +102,19 @@ void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
     LV_PROFILER_DRAW_END;
 }
 
-void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer)
-{
-    LV_CHECK_ARG(draw_buf != NULL, return);
-
-    LV_PROFILER_DRAW_BEGIN;
-    /* TODO(v10): remove the layer check here once `draw_buf_clear` is standardized properly */
-    if(layer != NULL && draw_buf->handlers && draw_buf->handlers->buf_clear_cb) {
-        draw_buf->handlers->buf_clear_cb(draw_buf, a, layer);
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-    lv_draw_buf_clear(draw_buf, a);
-    LV_PROFILER_DRAW_END;
-}
-
-lv_result_t lv_draw_buf_init(lv_draw_buf_t * draw_buf, uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
-                             void * data, uint32_t data_size)
-{
-
-    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
-    LV_CHECK_ARG(data != NULL || (w * h == 0), return LV_RESULT_INVALID);
-    lv_memzero(draw_buf, sizeof(lv_draw_buf_t));
-
-    if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
-
-    LV_CHECK_ARG_FORMAT_MSG(data_size >= stride * h,
-                            return LV_RESULT_INVALID,
-                            "Data size too small, required: %" LV_PRId32 ", provided: %" LV_PRId32,
-                            stride * h, data_size);
-
-    lv_image_header_t * header = &draw_buf->header;
-    header->w = w;
-    header->h = h;
-    header->cf = cf;
-    header->stride = stride;
-    header->flags = 0;
-    header->magic = LV_IMAGE_HEADER_MAGIC;
-
-    draw_buf->data = data;
-    draw_buf->unaligned_data = data;
-    draw_buf->handlers = &default_handlers;
-    draw_buf->data_size = data_size;
-    draw_buf->ifc = &lv_draw_buf_handlers_interface;
-    if(data != NULL && lv_draw_buf_align(data, cf) != draw_buf->unaligned_data) {
-        LV_LOG_INFO("Data is not aligned, ignored");
-    }
-    return LV_RESULT_OK;
-}
-
-lv_draw_buf_t * lv_draw_buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
-{
-    return lv_draw_buf_create_ex(&default_handlers, w, h, cf, stride);
-}
-
-lv_draw_buf_t * lv_draw_buf_create_ex(const lv_draw_buf_handlers_t * handlers, uint32_t w, uint32_t h,
-                                      lv_color_format_t cf, uint32_t stride)
-{
-    LV_CHECK_ARG(handlers != NULL, return NULL);
-
-    LV_PROFILER_DRAW_BEGIN;
-    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
-    LV_ASSERT_MALLOC(draw_buf);
-    if(draw_buf == NULL) {
-        LV_PROFILER_DRAW_END;
-        return NULL;
-    }
-    if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
-
-    uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
-
-    void * buf = draw_buf_malloc(handlers, size, cf);
-    /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
-    if(buf == NULL) {
-        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, stride: %"LV_PRIu32", %"LV_PRIu32"Byte, ",
-                    w, h, cf, stride, size);
-        lv_free(draw_buf);
-        LV_PROFILER_DRAW_END;
-        return NULL;
-    }
-
-    draw_buf->header.w = w;
-    draw_buf->header.h = h;
-    draw_buf->header.cf = cf;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    draw_buf->header.stride = stride;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = lv_draw_buf_align_ex(handlers, buf, cf);
-    draw_buf->unaligned_data = buf;
-    draw_buf->data_size = size;
-    draw_buf->handlers = handlers;
-    draw_buf->ifc = &lv_draw_buf_handlers_interface;
-    LV_PROFILER_DRAW_END;
-    return draw_buf;
-}
-
 lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf)
 {
-    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
-    if(draw_buf == NULL) {
-        return NULL;
-    }
+    return cpu_alloc(ifc, w, h, cf, lv_draw_buf_get_import_stride(ifc, w, cf));
+}
 
-    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, w, cf);
-    const uint32_t line_size = lv_dcache_get_line_size();
-    const uint32_t align = lcm(lv_draw_buf_get_import_align(ifc), line_size);
-    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(w, h, cf, stride), line_size);
+lv_draw_buf_t * lv_draw_buf_cpu_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
+{
+    const lv_draw_buf_interface_t * ifc = &lv_draw_buf_cpu_interface;
+    if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+    LV_ASSERT(stride * 8 >= w * lv_color_format_get_bpp(cf));
 
-    void * unaligned = lv_malloc(size + align - 1);
-    /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
-    if(unaligned == NULL) {
-        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, stride: %"LV_PRIu32", %"LV_PRIu32"Byte, ",
-                    w, h, cf, stride, size);
-        lv_free(draw_buf);
-        return NULL;
-    }
-
-    draw_buf->header.w = w;
-    draw_buf->header.h = h;
-    draw_buf->header.cf = cf;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    draw_buf->header.stride = stride;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
-    draw_buf->unaligned_data = unaligned;
-    draw_buf->data_size = size;
-    draw_buf->handlers = &cpu_draw_buf_handlers;
+    lv_draw_buf_t * draw_buf = cpu_alloc(ifc, w, h, cf, stride);
+    if(draw_buf) draw_buf->ifc = ifc;
     return draw_buf;
 }
 
@@ -428,7 +187,6 @@ lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void
     draw_buf->header.w = w;
     draw_buf->data = data;
     draw_buf->data_size = data_size;
-    draw_buf->handlers = &cpu_draw_buf_handlers;
     return draw_buf;
 }
 
@@ -461,39 +219,6 @@ lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, voi
     return draw_buf;
 }
 
-lv_draw_buf_t * lv_draw_buf_dup(const lv_draw_buf_t * draw_buf)
-{
-    LV_CHECK_ARG(draw_buf != NULL, return NULL);
-
-    return lv_draw_buf_dup_ex(&default_handlers, draw_buf);
-}
-
-lv_draw_buf_t * lv_draw_buf_dup_ex(const lv_draw_buf_handlers_t * handlers, const lv_draw_buf_t * draw_buf)
-{
-    LV_CHECK_ARG(handlers != NULL, return NULL);
-    LV_CHECK_ARG(draw_buf != NULL, return NULL);
-
-    LV_PROFILER_DRAW_BEGIN;
-    const lv_image_header_t * header = &draw_buf->header;
-    lv_draw_buf_t * new_buf = lv_draw_buf_create_ex(handlers, header->w, header->h, header->cf, header->stride);
-    if(new_buf == NULL) {
-        LV_PROFILER_DRAW_END;
-        return NULL;
-    }
-
-    lv_draw_buf_set_flag(new_buf, draw_buf->header.flags | LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED);
-
-    /*Choose the smaller size to copy*/
-    uint32_t size = LV_MIN(draw_buf->data_size, new_buf->data_size);
-    if(size > 0) {
-        /*Copy image data*/
-        lv_memcpy(new_buf->data, draw_buf->data, size);
-    }
-
-    LV_PROFILER_DRAW_END;
-    return new_buf;
-}
-
 lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t cf, uint32_t w, uint32_t h,
                                     uint32_t stride)
 {
@@ -509,10 +234,11 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
         return draw_buf;
     }
 
-    if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
-
     const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
-    if(ifc && ifc->reshape_cb) {
+    LV_ASSERT_NULL(ifc);
+    if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+
+    if(ifc->reshape_cb) {
         if(ifc->reshape_cb(ifc, draw_buf, cf, w, h, stride) != LV_RESULT_OK) {
             LV_LOG_TRACE("The buffer can't hold the new shape");
             LV_PROFILER_DRAW_END;
@@ -556,11 +282,11 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
 
 const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void)
 {
-    const lv_draw_buf_interface_t * main_gpu_ifc = LV_GLOBAL_DEFAULT()->draw_info.unit_head->buf_ifc;
-    if(main_gpu_ifc) {
-        return main_gpu_ifc;
+    const lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
+    if(main_unit && main_unit->buf_ifc) {
+        return main_unit->buf_ifc;
     }
-    return &lv_draw_buf_handlers_interface;
+    return &lv_draw_buf_cpu_interface;
 }
 
 const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void)
@@ -844,29 +570,6 @@ void lv_draw_buf_set_palette(lv_draw_buf_t * draw_buf, uint8_t index, lv_color32
     palette[index] = color;
 }
 
-lv_result_t lv_draw_buf_from_image(lv_draw_buf_t * buf, const lv_image_dsc_t * img)
-{
-    LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
-    LV_CHECK_ARG(img != NULL, return LV_RESULT_INVALID);
-
-    const lv_result_t res = lv_draw_buf_init(buf, img->header.w, img->header.h, img->header.cf, img->header.stride,
-                                             (void *)img->data, img->data_size);
-    if(res != LV_RESULT_OK) {
-        return res;
-    }
-
-    buf->header.flags = img->header.flags;
-    return res;
-}
-
-void lv_draw_buf_to_image(const lv_draw_buf_t * buf, lv_image_dsc_t * img)
-{
-    LV_CHECK_ARG(buf != NULL, return);
-    LV_CHECK_ARG(img != NULL, return);
-
-    lv_memcpy((void *)img, buf, sizeof(lv_image_dsc_t));
-}
-
 const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf)
 {
     LV_CHECK_ARG(draw_buf != NULL, return NULL);
@@ -1094,47 +797,6 @@ static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w
     }
 }
 
-static void * buf_malloc(size_t size_bytes, lv_color_format_t color_format)
-{
-    LV_UNUSED(color_format);
-
-    /*Allocate larger memory to be sure it can be aligned as needed*/
-    size_bytes += LV_DRAW_BUF_ALIGN - 1;
-    return lv_malloc(size_bytes);
-}
-
-static void buf_free(void * buf)
-{
-    lv_free(buf);
-}
-
-static void * buf_align(void * buf, lv_color_format_t color_format)
-{
-    LV_UNUSED(color_format);
-
-    uint8_t * buf_u8 = buf;
-    if(buf_u8) {
-        buf_u8 = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)buf_u8, LV_DRAW_BUF_ALIGN);
-    }
-    return buf_u8;
-}
-
-static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format)
-{
-    uint32_t width_byte;
-    width_byte = w * lv_color_format_get_bpp(color_format);
-    width_byte = (width_byte + 7) >> 3; /*Round up*/
-
-    return LV_ROUND_UP(width_byte, LV_DRAW_BUF_STRIDE_ALIGN);
-}
-
-static void * draw_buf_malloc(const lv_draw_buf_handlers_t * handlers, size_t size_bytes,
-                              lv_color_format_t color_format)
-{
-    if(handlers->buf_malloc_cb) return handlers->buf_malloc_cb(size_bytes, color_format);
-    else return NULL;
-}
-
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area)
 {
     const lv_image_header_t * header = &draw_buf->header;
@@ -1227,4 +889,37 @@ static uint32_t lcm(uint32_t a, uint32_t b)
         y = t;
     }
     return a / x * b;
+}
+
+static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf,
+                                 uint32_t stride)
+{
+    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
+    if(draw_buf == NULL) {
+        return NULL;
+    }
+
+    const uint32_t line_size = lv_dcache_get_line_size();
+    const uint32_t align = lcm(lv_draw_buf_get_import_align(ifc), line_size);
+    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(w, h, cf, stride), line_size);
+
+    void * unaligned = lv_malloc(size + align - 1);
+    /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/
+    if(unaligned == NULL) {
+        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, stride: %"LV_PRIu32", %"LV_PRIu32"Byte, ",
+                    w, h, cf, stride, size);
+        lv_free(draw_buf);
+        return NULL;
+    }
+
+    draw_buf->header.w = w;
+    draw_buf->header.h = h;
+    draw_buf->header.cf = cf;
+    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    draw_buf->header.stride = stride;
+    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    draw_buf->data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
+    draw_buf->unaligned_data = unaligned;
+    draw_buf->data_size = size;
+    return draw_buf;
 }

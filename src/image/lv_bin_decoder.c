@@ -26,7 +26,6 @@
 
 #define DECODER_NAME    "BIN"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -72,6 +71,10 @@ static lv_result_t decode_indexed_line(lv_color_format_t color_format, const lv_
 static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 
 static lv_fs_res_t fs_read_file_at(lv_fs_file_t * f, uint32_t pos, void * buff, uint32_t btr, uint32_t * br);
+#if LV_BIN_DECODER_RAM_LOAD
+static lv_fs_res_t fs_read_rows_at(lv_fs_file_t * f, uint32_t pos, uint8_t * dest, uint32_t dest_stride,
+                                   uint32_t src_stride, uint32_t row_bytes, uint32_t h);
+#endif
 
 static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image_compressed_t * compressed);
 
@@ -655,8 +658,7 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
         decoder_data->palette = (void *)palette; /*Need to free when decoder closes*/
 
 #if LV_BIN_DECODER_RAM_LOAD
-        draw_buf_indexed = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, cf,
-                                                 dsc->header.stride);
+        draw_buf_indexed = lv_draw_buf_cpu_create(dsc->header.w, dsc->header.h, cf, dsc->header.stride);
         if(draw_buf_indexed == NULL) {
             LV_LOG_ERROR("Draw buffer alloc failed");
             goto exit_with_buf;
@@ -787,8 +789,8 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
     if(dsc->src_type == LV_IMAGE_SRC_FILE) {
         lv_color_format_t cf = dsc->header.cf;
         lv_fs_file_t * f = decoder_data->f;
-        lv_draw_buf_t * decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, cf,
-                                                        dsc->header.stride);
+        lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+                                                           dsc->header.h, cf);
         if(decoded == NULL) {
             LV_LOG_ERROR("Draw buffer alloc failed");
             return LV_RESULT_INVALID;
@@ -809,12 +811,13 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
             return LV_RESULT_INVALID;
         }
 
-        uint32_t data_len = (uint32_t)dsc->header.stride * dsc->header.h;
+        uint32_t row_bytes = (dsc->header.w * lv_color_format_get_bpp(cf) + 7) >> 3;
         uint32_t data_offset = sizeof(lv_image_header_t) + palette_len;
-        res = fs_read_file_at(f, data_offset, mapping.data, data_len, &rn);
+        res = fs_read_rows_at(f, data_offset, mapping.data, mapping.stride, dsc->header.stride, row_bytes,
+                              dsc->header.h);
         lv_draw_buf_unmap(&mapping);
-        if(res != LV_FS_RES_OK || rn != data_len) {
-            LV_LOG_WARN("Read indexed image failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, res, rn, data_len);
+        if(res != LV_FS_RES_OK) {
+            LV_LOG_WARN("Read indexed image failed: %d", res);
             lv_draw_buf_destroy(decoded);
             return LV_RESULT_INVALID;
         }
@@ -839,13 +842,8 @@ static lv_result_t decode_rgb(lv_image_decoder_t * decoder, lv_image_decoder_dsc
     lv_fs_file_t * f = decoder_data->f;
     lv_color_format_t cf = dsc->header.cf;
 
-    uint32_t len = dsc->header.stride * dsc->header.h;
-    if(cf == LV_COLOR_FORMAT_RGB565A8) {
-        len += (dsc->header.stride / 2) * dsc->header.h; /*A8 mask*/
-    }
-
-    lv_draw_buf_t * decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, cf,
-                                                    dsc->header.stride);
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+                                                       dsc->header.h, cf);
     if(decoded == NULL) {
         LV_LOG_ERROR("No memory for rgb file read");
         return LV_RESULT_INVALID;
@@ -857,11 +855,18 @@ static lv_result_t decode_rgb(lv_image_decoder_t * decoder, lv_image_decoder_dsc
         return LV_RESULT_INVALID;
     }
 
-    uint32_t rn;
-    res = fs_read_file_at(f, sizeof(lv_image_header_t), mapping.data, len, &rn);
+    uint32_t stride = dsc->header.stride;
+    uint32_t h = dsc->header.h;
+    uint32_t row_bytes = (dsc->header.w * lv_color_format_get_bpp(cf) + 7) >> 3;
+    res = fs_read_rows_at(f, sizeof(lv_image_header_t), mapping.data, mapping.stride, stride, row_bytes, h);
+    if(res == LV_FS_RES_OK && cf == LV_COLOR_FORMAT_RGB565A8) {
+        /*The A8 mask follows the pixels, its rows half the stride*/
+        res = fs_read_rows_at(f, sizeof(lv_image_header_t) + stride * h, mapping.alpha, mapping.stride / 2,
+                              stride / 2, dsc->header.w, h);
+    }
     lv_draw_buf_unmap(&mapping);
-    if(res != LV_FS_RES_OK || rn != len) {
-        LV_LOG_WARN("Read rgb file failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, res, rn, len);
+    if(res != LV_FS_RES_OK) {
+        LV_LOG_WARN("Read rgb file failed: %d", res);
         lv_draw_buf_destroy(decoded);
         return LV_RESULT_INVALID;
     }
@@ -903,59 +908,70 @@ static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_deco
         return LV_RESULT_INVALID;
     }
 
-    uint32_t w = (dsc->header.stride * 8) / bpp;
-    uint32_t buf_stride = (w * 8 + 7) >> 3; /*stride for img_data*/
-    uint32_t buf_len = w * dsc->header.h; /*always decode to A8 format*/
-    lv_draw_buf_t * decoded;
-    uint32_t file_len = (uint32_t)dsc->header.stride * dsc->header.h;
+    uint32_t w = dsc->header.w;
+    uint32_t h = dsc->header.h;
+    uint32_t src_stride = dsc->header.stride;
+    uint32_t file_len = src_stride * h;
 
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, LV_COLOR_FORMAT_A8,
-                                    buf_stride);
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
+                                                       LV_COLOR_FORMAT_A8);
     if(decoded == NULL) {
         LV_LOG_ERROR("Out of memory");
         return LV_RESULT_INVALID;
     }
 
+    /*Get the source pixels: the decompressed buffer, the image's data, or the file read into memory*/
+    const uint8_t * src = NULL;
+    uint8_t * file_data = NULL;
+    lv_draw_buf_mapping_t decompressed_mapping = {0};
+    if(dsc->header.flags & LV_IMAGE_FLAGS_COMPRESSED) {
+        if(lv_draw_buf_map(decoder_data->decompressed, NULL, LV_DRAW_BUF_ACCESS_READ,
+                           &decompressed_mapping) != LV_RESULT_OK) {
+            lv_draw_buf_destroy(decoded);
+            return LV_RESULT_INVALID;
+        }
+        src = decompressed_mapping.data;
+        src_stride = decompressed_mapping.stride;
+    }
+    else if(dsc->src_type == LV_IMAGE_SRC_FILE) {
+        file_data = lv_malloc(file_len);
+        LV_ASSERT_MALLOC(file_data);
+        if(file_data == NULL) {
+            lv_draw_buf_destroy(decoded);
+            return LV_RESULT_INVALID;
+        }
+        res = fs_read_file_at(decoder_data->f, sizeof(lv_image_header_t), file_data, file_len, &rn);
+        if(res != LV_FS_RES_OK || rn != file_len) {
+            LV_LOG_WARN("Read header failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, res, rn, file_len);
+            lv_free(file_data);
+            lv_draw_buf_destroy(decoded);
+            return LV_RESULT_INVALID;
+        }
+        src = file_data;
+    }
+    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+        src = ((lv_image_dsc_t *)dsc->src)->data;
+    }
+
     lv_draw_buf_mapping_t mapping;
-    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+    if(src == NULL || lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_unmap(&decompressed_mapping);
+        lv_free(file_data);
         lv_draw_buf_destroy(decoded);
         return LV_RESULT_INVALID;
     }
-    uint8_t * img_data = mapping.data;
 
-    if(dsc->header.flags & LV_IMAGE_FLAGS_COMPRESSED) {
-        /*Copy from image data*/
-        lv_draw_buf_mapping_t decompressed_mapping;
-        if(lv_draw_buf_map(decoder_data->decompressed, NULL, LV_DRAW_BUF_ACCESS_READ,
-                           &decompressed_mapping) != LV_RESULT_OK) {
-            lv_draw_buf_unmap(&mapping);
-            lv_draw_buf_destroy(decoded);
-            return LV_RESULT_INVALID;
+    /*Convert A1/2/4 to A8, the first pixel of a byte in its most significant bits*/
+    uint8_t mask = (1 << bpp) - 1;
+    for(uint32_t y = 0; y < h; y++) {
+        const uint8_t * in = src + y * src_stride;
+        uint8_t * out = mapping.data + y * mapping.stride;
+        if(bpp == 8) {
+            lv_memcpy(out, in, w);
+            continue;
         }
-        lv_memcpy(img_data, decompressed_mapping.data, file_len);
-        lv_draw_buf_unmap(&decompressed_mapping);
-    }
-    else if(dsc->src_type == LV_IMAGE_SRC_FILE) {
-        res = fs_read_file_at(decoder_data->f, sizeof(lv_image_header_t), img_data, file_len, &rn);
-        if(res != LV_FS_RES_OK || rn != file_len) {
-            LV_LOG_WARN("Read header failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, res, rn, file_len);
-            lv_draw_buf_unmap(&mapping);
-            lv_draw_buf_destroy(decoded);
-            return LV_RESULT_INVALID;
-        }
-    }
-    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
-        /*Copy from image data*/
-        lv_memcpy(img_data, ((lv_image_dsc_t *)dsc->src)->data, file_len);
-    }
-
-    if(dsc->header.cf != LV_COLOR_FORMAT_A8) {
-        /*Convert A1/2/4 to A8 from last pixel to first pixel*/
-        uint8_t * in = img_data + file_len - 1;
-        uint8_t * out = img_data + buf_len - 1;
-        uint8_t mask = (1 << bpp) - 1;
-        uint8_t shift = 0;
-        for(uint32_t i = 0; i < buf_len; i++) {
+        for(uint32_t x = 0; x < w; x++) {
+            uint32_t bit = x * bpp;
             /**
              * Rounding error:
              * Take bpp = 4 as example, alpha value of 0x0 to 0x0F should be
@@ -965,16 +981,12 @@ static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_deco
              * Equation: *out = ((*in >> shift) & mask) << (8 - bpp);
              * Ideal: *out = ((*in >> shift) & mask) * 255 / ((1L << bpp) - 1)
              */
-            uint8_t value = ((*in >> shift) & mask);
-            *out = bit_extend(value, bpp);
-            shift += bpp;
-            if(shift >= 8) {
-                shift = 0;
-                in--;
-            }
-            out--;
+            uint8_t value = (in[bit / 8] >> (8 - bpp - bit % 8)) & mask;
+            out[x] = bit_extend(value, bpp);
         }
     }
+    lv_draw_buf_unmap(&decompressed_mapping);
+    lv_free(file_data);
     lv_draw_buf_unmap(&mapping);
 
     decoder_data->decoded = decoded;
@@ -1270,6 +1282,30 @@ static lv_fs_res_t fs_read_file_at(lv_fs_file_t * f, uint32_t pos, void * buff, 
     return LV_FS_RES_OK;
 }
 
+#if LV_BIN_DECODER_RAM_LOAD
+/**
+ * Read `h` rows of `row_bytes` from a file laid out with `src_stride` into rows `dest_stride` apart
+ */
+static lv_fs_res_t fs_read_rows_at(lv_fs_file_t * f, uint32_t pos, uint8_t * dest, uint32_t dest_stride,
+                                   uint32_t src_stride, uint32_t row_bytes, uint32_t h)
+{
+    uint32_t rn;
+    if(dest_stride == src_stride) {
+        uint32_t len = src_stride * h;
+        lv_fs_res_t res = fs_read_file_at(f, pos, dest, len, &rn);
+        if(res != LV_FS_RES_OK) return res;
+        return rn == len ? LV_FS_RES_OK : LV_FS_RES_UNKNOWN;
+    }
+
+    for(uint32_t y = 0; y < h; y++) {
+        lv_fs_res_t res = fs_read_file_at(f, pos + y * src_stride, dest + y * dest_stride, row_bytes, &rn);
+        if(res != LV_FS_RES_OK) return res;
+        if(rn != row_bytes) return LV_FS_RES_UNKNOWN;
+    }
+    return LV_FS_RES_OK;
+}
+#endif
+
 static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image_compressed_t * compressed)
 {
     LV_ASSERT(dsc != NULL);
@@ -1305,9 +1341,9 @@ static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image
     uint32_t input_len = compressed->compressed_size;
     uint32_t len = 0;
 
-    lv_draw_buf_t * decompressed = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h,
-                                                         dsc->header.cf,
-                                                         dsc->header.stride);
+    /*The compressed data is the whole buffer in the file's layout*/
+    lv_draw_buf_t * decompressed = lv_draw_buf_cpu_create(dsc->header.w, dsc->header.h, dsc->header.cf,
+                                                          dsc->header.stride);
     if(decompressed == NULL) {
         LV_LOG_WARN("No memory for decompressed image, input: %" LV_PRIu32 ", output: %" LV_PRIu32, input_len, out_len);
         return LV_RESULT_INVALID;

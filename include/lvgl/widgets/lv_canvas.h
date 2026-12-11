@@ -63,9 +63,7 @@ lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
                                  lv_color_format_t cf);
 
 /**
- * Set a draw buffer for the canvas. A draw buffer either can be allocated by `lv_draw_buf_create()`
- * or defined statically by `LV_DRAW_BUF_DEFINE_STATIC`. When buffer start address and stride has alignment
- * requirement, it's recommended to use `lv_draw_buf_create`.
+ * Set a draw buffer for the canvas, e.g. from `lv_draw_buf_create_image()` or `lv_draw_buf_import()`.
  * @param obj       pointer to a canvas object
  * @param draw_buf  pointer to a draw buffer
  */

@@ -173,11 +173,11 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
     }
 
     if(res == LV_RESULT_OK && dsc->decoded != NULL) {
-        LV_ASSERT_MSG(dsc->decoded->handlers, "Invalid draw buffer");
+        LV_ASSERT_MSG(dsc->decoded->ifc, "Invalid draw buffer");
 
         /* Flush the D-Cache if enabled and the image was successfully opened */
-        if(dsc->args.flush_cache) {
-            lv_draw_buf_flush_cache(dsc->decoded, NULL);
+        if(dsc->args.flush_cache && dsc->decoded->data) {
+            lv_draw_buf_dcache_clean(dsc->decoded, NULL);
             LV_LOG_INFO("Flushed D-cache: src %p (%s) (W%d x H%d, data: %p cf: %d)",
                         src,
                         dsc->src_type == LV_IMAGE_SRC_FILE ? (const char *)src : "c-array",

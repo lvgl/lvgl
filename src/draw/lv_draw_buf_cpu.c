@@ -8,12 +8,10 @@
  *********************/
 
 #include "lv_draw_buf_private.h"
-#include "../core/lv_global.h"
 
 /*********************
  *      DEFINES
  *********************/
-#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS

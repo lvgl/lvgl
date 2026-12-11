@@ -116,8 +116,6 @@
 #include "drivers/evdev/lv_evdev_private.h"
 #include "drivers/libinput/lv_libinput_private.h"
 #include "drivers/libinput/lv_xkb_private.h"
-#include "drivers/nuttx/lv_nuttx_cache.h"
-#include "drivers/nuttx/lv_nuttx_image_cache.h"
 #include "drivers/nuttx/lv_nuttx_mouse.h"
 #include "drivers/nuttx/lv_nuttx_profiler.h"
 #include "drivers/opengles/assets/lv_opengles_shader.h"

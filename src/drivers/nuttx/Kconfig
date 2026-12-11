@@ -6,17 +6,6 @@ config LV_USE_NUTTX
 
 if LV_USE_NUTTX
 
-config LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap"
-	default n
-	help
-		Allocate cached image buffers from a separate NuttX heap to keep the main heap from fragmenting.
-
-config LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap for the default draw buffer"
-	depends on LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	default n
-
 config LV_USE_NUTTX_LIBUV
 	bool "libuv event loop"
 	default n

@@ -5,7 +5,9 @@
 #include "unity/unity.h"
 
 static lv_layer_t * g_layer;
-static lv_draw_buf_malloc_cb_t g_original_malloc_cb;
+static lv_draw_buf_interface_t g_fail_layer_ifc;
+static const lv_draw_buf_interface_t * g_original_main_ifc;
+static bool g_main_ifc_replaced;
 static uint32_t g_draw_cnt;
 static uint32_t g_layer_memory_while_drawing;
 static uint32_t g_tile_cnt;
@@ -26,9 +28,9 @@ void setUp(void)
 void tearDown(void)
 {
     /* Function run after every test */
-    if(g_original_malloc_cb) {
-        lv_draw_buf_get_handlers()->buf_malloc_cb = g_original_malloc_cb;
-        g_original_malloc_cb = NULL;
+    if(g_main_ifc_replaced) {
+        LV_GLOBAL_DEFAULT()->draw_info.unit_head->buf_ifc = g_original_main_ifc;
+        g_main_ifc_replaced = false;
     }
     if(g_layer) {
         lv_draw_layer_delete(g_layer);
@@ -131,13 +133,16 @@ void test_draw_layer_dispatch(void)
  * allocation fails due to memory exhaustion, and that the rest of the
  * screen is still drawn.
  *
- * Strategy: replace buf_malloc_cb with a stub that always returns NULL,
+ * Strategy: give the main draw unit an interface whose layer allocation always fails,
  * create a rotated widget to trigger layer allocation, then call
  * lv_refr_now(). The layer can't be created, so that widget is skipped.
  */
-static void * fake_buf_malloc_fail(size_t size, lv_color_format_t cf)
+static lv_draw_buf_t * fail_alloc_layer_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                           lv_color_format_t cf)
 {
-    LV_UNUSED(size);
+    LV_UNUSED(ifc);
+    LV_UNUSED(w);
+    LV_UNUSED(h);
     LV_UNUSED(cf);
     return NULL;
 }
@@ -156,10 +161,13 @@ void test_draw_layer_alloc_failed_no_deadlock(void)
     lv_obj_set_size(sibling, 50, 50);
     lv_obj_add_event_cb(sibling, draw_main_cb, LV_EVENT_DRAW_MAIN, NULL);
 
-    /*Hook buf_malloc_cb to always fail*/
-    lv_draw_buf_handlers_t * handlers = lv_draw_buf_get_handlers();
-    g_original_malloc_cb = handlers->buf_malloc_cb;
-    handlers->buf_malloc_cb = fake_buf_malloc_fail;
+    /*Give the main draw unit an interface whose layers always fail to allocate*/
+    lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
+    g_original_main_ifc = main_unit->buf_ifc;
+    g_fail_layer_ifc = *lv_draw_buf_get_default_interface();
+    g_fail_layer_ifc.alloc_layer_cb = fail_alloc_layer_cb;
+    main_unit->buf_ifc = &g_fail_layer_ifc;
+    g_main_ifc_replaced = true;
 
     /*This must return without deadlock: the layer isn't created and the widget is skipped*/
     lv_refr_now(NULL);

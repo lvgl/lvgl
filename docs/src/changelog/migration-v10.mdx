@@ -333,6 +333,8 @@ enable each of its backends individually and resolves between them at runtime. S
 
   See the [Wayland driver docs](/platforms/embedded_linux/drivers/wayland#runtime-backend-selection) for more information.
 
+- **NuttX** — `LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP` and `LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP` have been removed. Images are allocated like any other draw buffer.
+
 - **X11** — render mode (unrelated to backend selection) is now a single value mapped onto the standard `LV_DISPLAY_RENDER_MODE_*` constants:
 
   | Removed | Replacement |
@@ -1330,6 +1332,23 @@ used afterwards.
 
 - `lv_image_buf_set_palette()` has been removed, use <ApiLink name="lv_draw_buf_set_palette"/> instead.
 - `lv_image_buf_free()` has been removed, use <ApiLink name="lv_draw_buf_destroy"/> instead.
+
+Draw buffers global handlers have been removed. Instead each draw buffer is now created with its own interface.
+The interfaces are provided by the draw units. A buffer can be a larger object that the interface allocates,
+so it can no longer live in a caller-provided struct or a static variable. Access the pixels through 
+<ApiLink name="lv_draw_buf_map"/> and <ApiLink name="lv_draw_buf_unmap"/>, which also do any cache maintenance the memory needs.
+
+| Removed | Replacement |
+|---|---|
+| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_draw_buf_get_default_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
+| `lv_draw_buf_init()`, `LV_DRAW_BUF_DEFINE_STATIC()`, `LV_DRAW_BUF_INIT_STATIC()`, `lv_draw_buf_from_image()` | <ApiLink name="lv_draw_buf_import"/> on your memory, and <ApiLink name="lv_draw_buf_destroy"/> when done |
+| `lv_draw_buf_to_image()` | The draw buffer is already an image source |
+| `lv_draw_buf_dup()`, `lv_draw_buf_dup_ex()` | `lv_draw_buf_create_image()` and <ApiLink name="lv_draw_buf_copy"/> |
+| `lv_draw_buf_align()`, `lv_draw_buf_align_ex()` | <ApiLink name="lv_draw_buf_import"/> aligns the start; <ApiLink name="lv_draw_buf_get_import_align"/> |
+| `lv_draw_buf_width_to_stride_ex()` | <ApiLink name="lv_draw_buf_get_import_stride"/> |
+| `lv_draw_buf_invalidate_cache()`, `lv_draw_buf_flush_cache()` | <ApiLink name="lv_draw_buf_map"/> / <ApiLink name="lv_draw_buf_unmap"/> |
+| `lv_draw_buf_handlers_t`, `lv_draw_buf_get_handlers()`, `lv_draw_buf_get_font_handlers()`, `lv_draw_buf_get_image_handlers()`, `lv_draw_buf_init_with_default_handlers()`, `lv_draw_buf_handlers_init()` | The draw unit's interface; data cache operations go through `LV_DCACHE_PROVIDER` |
+| `lv_display_set_draw_buf_handlers()` | The draw unit's interface |
 
 ### lv_snapshot
 

@@ -27,8 +27,6 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void init_handlers(lv_draw_buf_handlers_t * handlers);
-
 static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format);
 
 static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
@@ -47,13 +45,6 @@ static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-
-void lv_draw_buf_vg_lite_init_handlers(void)
-{
-    init_handlers(lv_draw_buf_get_handlers());
-    init_handlers(lv_draw_buf_get_font_handlers());
-    init_handlers(lv_draw_buf_get_image_handlers());
-}
 
 void lv_draw_buf_vg_lite_init_interface(struct _lv_draw_vg_lite_unit_t * u)
 {
@@ -92,12 +83,6 @@ static uint32_t width_to_stride(uint32_t w, lv_color_format_t color_format)
     }
 
     return lv_vg_lite_width_to_stride(w, fmt);
-}
-
-static void init_handlers(lv_draw_buf_handlers_t * handlers)
-{
-    LV_ASSERT_NULL(handlers);
-    handlers->width_to_stride_cb = width_to_stride;
 }
 
 static uint32_t buf_import_stride(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf)

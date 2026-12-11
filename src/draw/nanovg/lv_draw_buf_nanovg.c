@@ -14,13 +14,11 @@
 #include "lv_draw_nanovg_private.h"
 #include "../../libs/nanovg/nanovg_gl_utils.h"
 #include "../../drivers/opengles/lv_opengles_private.h"
-#include "../../core/lv_global.h"
 
 /*********************
  *      DEFINES
  *********************/
 
-#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS
@@ -438,7 +436,6 @@ static lv_draw_nanovg_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format
     base->unaligned_data = data;
     base->data_size = data_size;
     /* fbo is NULL: CPU memory until buf_alloc_layer sets it */
-    base->handlers = &cpu_draw_buf_handlers;
     return buf;
 }
 

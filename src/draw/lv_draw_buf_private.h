@@ -24,17 +24,6 @@ extern "C" {
  *      TYPEDEFS
  **********************/
 
-struct _lv_draw_buf_handlers_t {
-    lv_draw_buf_malloc_cb_t buf_malloc_cb;
-    lv_draw_buf_free_cb_t buf_free_cb;
-    lv_draw_buf_copy_cb_t buf_copy_cb;
-    lv_draw_buf_align_cb_t align_pointer_cb;
-    lv_draw_buf_cache_operation_cb_t invalidate_cache_cb;
-    lv_draw_buf_cache_operation_cb_t flush_cache_cb;
-    lv_draw_buf_width_to_stride_cb_t width_to_stride_cb;
-    lv_draw_buf_clear_cb_t buf_clear_cb;
-};
-
 typedef lv_draw_buf_t * (*lv_draw_buf_interface_alloc_cb_t)(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                                             lv_color_format_t cf);
 
@@ -198,23 +187,7 @@ struct _lv_draw_buf_interface_t {
  **********************/
 
 /**
- * Called internally to initialize the draw_buf_handlers in lv_global
- */
-void lv_draw_buf_init_handlers(void);
-
-/**
- * The interface of buffers made with draw buffer handlers (`lv_draw_buf_create_ex()`, `lv_draw_buf_init()`):
- * map invalidates the area through `invalidate_cache_cb`, unmap after WRITE or RW flushes it through
- * `flush_cache_cb`. Allocates from today's handler set for each purpose: images from
- * `lv_draw_buf_get_image_handlers()`, glyphs from `lv_draw_buf_get_font_handlers()`, layers and displays from
- * `lv_draw_buf_get_handlers()`. The default interface until draw units have their own. Goes away with the handlers.
- */
-extern const lv_draw_buf_interface_t lv_draw_buf_handlers_interface;
-
-/**
  * Plain CPU memory that no other unit reads or writes: map is a view of the memory, with no cache operations.
- * Its buffers use handlers of their own, without cache callbacks, so the cache callbacks a draw unit sets on the
- * global handler sets never reach them.
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
@@ -230,6 +203,18 @@ extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
  */
 lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                       lv_color_format_t cf);
+
+/**
+ * Create a CPU interface buffer with an exact stride, for data whose row layout is given (e.g. a file's or an
+ * upload's). Free it with `lv_draw_buf_destroy()`.
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    bytes between the start of two rows, at least the row's pixels; `LV_STRIDE_AUTO` for
+ *                  `lv_draw_buf_get_import_stride()`
+ * @return          the new buffer, or NULL on failure
+ */
+lv_draw_buf_t * lv_draw_buf_cpu_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 
 /**
  * `free_cb` for interfaces whose memory is CPU memory: frees the buffer and, unless it's `imported`, its memory.
@@ -271,17 +256,6 @@ lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void
 lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                         uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                         lv_draw_buf_import_flag_t flags);
-
-/**
- * TODO(v10): the draw buffer should describe its own storage well enough that the
- *            layer isn't needed. Merge this back into `lv_draw_buf_clear()` then.
- *
- * @param draw_buf          pointer to draw buffer
- * @param a                 the area to clear @nullable. When NULL the whole buffer is cleared
- * @param layer             the layer `draw_buf` belongs to @nullable
- */
-void lv_draw_buf_clear_ex(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
-
 
 /**
  * For given width, height, color format, and stride, calculate the size needed for a new draw buffer.

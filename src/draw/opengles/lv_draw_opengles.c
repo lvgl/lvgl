@@ -41,7 +41,7 @@ typedef struct {
     lv_draw_buf_interface_t buf_ifc;
     lv_cache_t * texture_cache;
     unsigned int framebuffer;
-    lv_draw_buf_t render_draw_buf;
+    lv_draw_buf_t * render_draw_buf;
 } lv_draw_opengles_unit_t;
 
 /** A buffer of the OpenGL ES interface: layers and displays are a texture OpenGL ES draws into, the rest is CPU
@@ -195,14 +195,12 @@ void lv_draw_opengles_init(void)
     });
     lv_cache_set_name(draw_opengles_unit->texture_cache, "OPENGLES_TEXTURE");
 
-    lv_draw_buf_init(&draw_opengles_unit->render_draw_buf, 0, 0, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, NULL, 0);
-
     g_unit = draw_opengles_unit;
 }
 
 void lv_draw_opengles_deinit(void)
 {
-    lv_free(g_unit->render_draw_buf.unaligned_data);
+    lv_draw_buf_destroy(g_unit->render_draw_buf);
     lv_cache_destroy(g_unit->texture_cache, g_unit);
     if(g_unit->framebuffer != 0) {
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
@@ -369,25 +367,24 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
     int32_t texture_w = lv_area_get_width(real_area);
     int32_t texture_h = lv_area_get_height(real_area);
 
-    if(NULL == lv_draw_buf_reshape(&u->render_draw_buf, LV_COLOR_FORMAT_ARGB8888, texture_w, texture_h, LV_STRIDE_AUTO)) {
-        uint8_t * data = u->render_draw_buf.unaligned_data;
-        uint32_t data_size = LV_DRAW_BUF_SIZE(texture_w, texture_h, LV_COLOR_FORMAT_ARGB8888);
-        data = lv_realloc(data, data_size);
-        LV_ASSERT_MALLOC(data);
-        lv_result_t init_result = lv_draw_buf_init(&u->render_draw_buf, texture_w, texture_h, LV_COLOR_FORMAT_ARGB8888,
-                                                   LV_STRIDE_AUTO, data, data_size);
-        LV_ASSERT(init_result == LV_RESULT_OK);
-        LV_UNUSED(init_result);
+    if(NULL == lv_draw_buf_reshape(u->render_draw_buf, LV_COLOR_FORMAT_ARGB8888, texture_w, texture_h, LV_STRIDE_AUTO)) {
+        lv_draw_buf_destroy(u->render_draw_buf);
+        u->render_draw_buf = lv_draw_buf_create_layer(lv_draw_buf_get_cpu_interface(), texture_w, texture_h,
+                                                      LV_COLOR_FORMAT_ARGB8888);
+        if(u->render_draw_buf == NULL) {
+            LV_PROFILER_DRAW_END;
+            return 0;
+        }
     }
 
     lv_layer_t dest_layer;
     lv_layer_init(&dest_layer);
-    dest_layer.draw_buf = &u->render_draw_buf;
+    dest_layer.draw_buf = u->render_draw_buf;
     dest_layer.color_format = LV_COLOR_FORMAT_ARGB8888;
     dest_layer.buf_area = *real_area;
     dest_layer._clip_area = *real_area;
     dest_layer.phy_clip_area = *real_area;
-    lv_memzero(u->render_draw_buf.data, lv_area_get_size(real_area) * 4);
+    lv_memzero(u->render_draw_buf->data, lv_area_get_size(real_area) * 4);
 
     if(cache_data != NULL) {
         cache_data->draw_dsc = lv_malloc(dsc->dsc_size);
@@ -433,7 +430,7 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
             return 0;
     }
 
-    unsigned int texture = create_texture(texture_w, texture_h, u->render_draw_buf.data);
+    unsigned int texture = create_texture(texture_w, texture_h, u->render_draw_buf->data);
 
     if(cache_data != NULL) {
         cache_data->w = texture_w;
@@ -841,7 +838,6 @@ static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_form
     base->data = data;
     base->unaligned_data = data;
     base->data_size = data_size;
-    base->handlers = &LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers;
     return buf;
 }
 

@@ -16,7 +16,6 @@
 #include "lv_draw_g2d.h"
 
 #if LV_USE_DRAW_G2D
-#include "../../../core/lv_global.h"
 #include <g2d.h>
 #include "lv_g2d_utils.h"
 
@@ -24,7 +23,6 @@
  *      DEFINES
  *********************/
 
-#define cpu_draw_buf_handlers LV_GLOBAL_DEFAULT()->cpu_draw_buf_handlers
 
 /**********************
  *      TYPEDEFS
@@ -86,9 +84,9 @@ void lv_draw_buf_g2d_init_interface(lv_draw_g2d_unit_t * u)
 
 struct g2d_buf * lv_draw_g2d_buf_get_mem(const lv_draw_buf_t * buf)
 {
-    if(buf == NULL || buf->ifc == NULL || buf->ifc->map_cb != _map) {
-        return NULL;
-    }
+    if(buf == NULL) return NULL;
+    LV_ASSERT_NULL(buf->ifc);
+    if(buf->ifc->map_cb != _map) return NULL;
     return ((const lv_draw_g2d_buf_t *)buf)->g2d;
 }
 
@@ -230,7 +228,6 @@ static lv_draw_g2d_buf_t * _buf_create(uint32_t w, uint32_t h, lv_color_format_t
     buf->data = data;
     buf->unaligned_data = data;
     buf->data_size = data_size;
-    buf->handlers = &cpu_draw_buf_handlers;
     return g2d_buf;
 }
 
