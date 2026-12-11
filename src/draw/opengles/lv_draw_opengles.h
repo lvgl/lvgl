@@ -47,6 +47,26 @@ void lv_draw_opengles_clear_layer_area(lv_layer_t * layer, const lv_area_t * are
 
 const lv_draw_buf_handlers_t * lv_draw_opengles_get_draw_buf_handlers(void);
 
+/**
+ * Create a draw buffer that OpenGL ES draws into an existing texture.
+ * The texture has to be RGBA, `w` x `h` pixels, and stay valid until the buffer is destroyed.
+ * Destroying the buffer doesn't delete the texture.
+ * @param texture   the OpenGL texture
+ * @param w         width of the texture in pixels
+ * @param h         height of the texture in pixels
+ * @param cf        color format of the buffer
+ * @return          the draw buffer, or NULL on error. Destroy it with `lv_draw_buf_destroy()`
+ */
+lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, uint32_t w, uint32_t h,
+                                                        lv_color_format_t cf);
+
+/**
+ * Get the texture OpenGL ES draws into for a draw buffer, e.g. to show the display's buffer.
+ * @param draw_buf  a draw buffer
+ * @return          the texture, or 0 if the buffer isn't a texture of OpenGL ES
+ */
+unsigned int lv_draw_opengles_buf_get_texture(const lv_draw_buf_t * draw_buf);
+
 /**********************
  *      MACROS
  **********************/
