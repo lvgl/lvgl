@@ -38,9 +38,6 @@ struct _lv_opengles_window_t {
     lv_indev_state_t mouse_last_state;
     uint8_t use_indev : 1;
     uint8_t closing : 1;
-#if LV_USE_DRAW_OPENGLES
-    uint8_t direct_render_invalidated: 1;
-#endif
 };
 
 struct _lv_opengles_window_texture_t {
@@ -75,8 +72,10 @@ static void proc_mouse(lv_opengles_window_t * window);
 static void indev_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 static void framebuffer_size_callback(GLFWwindow * window, int width, int height);
 static void window_display_delete_cb(lv_event_t * e);
-static void window_display_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
-#if !LV_USE_DRAW_OPENGLES
+#if LV_USE_DRAW_OPENGLES
+    static void window_display_draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
+#else
+    static void window_display_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
     static void ensure_init_window_display_texture(void);
 #endif
 
@@ -138,9 +137,6 @@ lv_opengles_window_t * lv_opengles_glfw_window_create_ex(int32_t hor_res, int32_
 
     lv_ll_init(&window->textures, sizeof(lv_opengles_window_texture_t));
     window->use_indev = use_mouse_indev;
-#if LV_USE_DRAW_OPENGLES
-    window->direct_render_invalidated = 1;
-#endif
 
     glfwSetWindowUserPointer(window->window, window);
     lv_glfw_timer_init();
@@ -249,9 +245,6 @@ lv_opengles_window_texture_t * lv_opengles_window_add_texture(lv_opengles_window
         lv_indev_set_display(indev, texture->disp);
     }
 
-#if LV_USE_DRAW_OPENGLES
-    window->direct_render_invalidated = 1;
-#endif
 
     return texture;
 }
@@ -268,9 +261,6 @@ void lv_opengles_window_texture_remove(lv_opengles_window_texture_t * texture)
         lv_indev_delete(texture->indev);
     }
 
-#if LV_USE_DRAW_OPENGLES
-    texture->window->direct_render_invalidated = 1;
-#endif
 
     lv_ll_remove(&texture->window->textures, texture);
     lv_free(texture);
@@ -298,10 +288,13 @@ lv_display_t * lv_opengles_window_display_create(lv_opengles_window_t * window, 
     dsc->opa = LV_OPA_COVER;
 
 #if LV_USE_DRAW_OPENGLES
-    static size_t LV_ATTRIBUTE_MEM_ALIGN dummy_buf;
-    lv_display_set_buffers(disp, &dummy_buf, NULL, h * lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_ARGB8888),
-                           LV_DISPLAY_RENDER_MODE_FULL);
-    lv_display_set_draw_buf_handlers(disp, lv_draw_opengles_get_draw_buf_handlers());
+    /*OpenGL ES draws into the texture of the display's buffer, which keeps its content between frames*/
+    if(lv_display_create_draw_buffers(disp, 1, 0, LV_DISPLAY_RENDER_MODE_DIRECT) != LV_RESULT_OK) {
+        lv_display_delete(disp);
+        lv_ll_remove(&window->textures, dsc);
+        lv_free(dsc);
+        return NULL;
+    }
 #else
     uint32_t stride = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(disp));
     uint32_t buf_size = stride * h;
@@ -334,12 +327,13 @@ lv_display_t * lv_opengles_window_display_create(lv_opengles_window_t * window, 
 
     lv_display_set_driver_data(disp, dsc);
     lv_display_delete_refr_timer(disp);
+#if LV_USE_DRAW_OPENGLES
+    lv_display_set_draw_buf_flush_cb(disp, window_display_draw_buf_flush_cb);
+#else
     lv_display_set_flush_cb(disp, window_display_flush_cb);
+#endif
     lv_display_add_event_cb(disp, window_display_delete_cb, LV_EVENT_DELETE, disp);
 
-#if LV_USE_DRAW_OPENGLES
-    window->direct_render_invalidated = 1;
-#endif
 
     return disp;
 }
@@ -356,9 +350,6 @@ void lv_opengles_window_texture_set_x(lv_opengles_window_texture_t * texture, in
 
     lv_area_set_pos(&texture->area, x, texture->area.y1);
 
-#if LV_USE_DRAW_OPENGLES
-    texture->window->direct_render_invalidated = 1;
-#endif
 }
 
 void lv_opengles_window_texture_set_y(lv_opengles_window_texture_t * texture, int32_t y)
@@ -367,9 +358,6 @@ void lv_opengles_window_texture_set_y(lv_opengles_window_texture_t * texture, in
 
     lv_area_set_pos(&texture->area, texture->area.x1, y);
 
-#if LV_USE_DRAW_OPENGLES
-    texture->window->direct_render_invalidated = 1;
-#endif
 }
 
 void lv_opengles_window_texture_set_opa(lv_opengles_window_texture_t * texture, lv_opa_t opa)
@@ -378,9 +366,6 @@ void lv_opengles_window_texture_set_opa(lv_opengles_window_texture_t * texture, 
 
     texture->opa = opa;
 
-#if LV_USE_DRAW_OPENGLES
-    texture->window->direct_render_invalidated = 1;
-#endif
 }
 
 lv_indev_t * lv_opengles_window_texture_get_mouse_indev(lv_opengles_window_texture_t * texture)
@@ -497,42 +482,27 @@ static void window_update_handler(lv_timer_t * t)
         glfwMakeContextCurrent(window->window);
         lv_opengles_viewport(0, 0, window->hor_res, window->ver_res);
 
-#if LV_USE_DRAW_OPENGLES
-        lv_opengles_window_texture_t * textures_head;
-        bool window_display_direct_render =
-            !window->direct_render_invalidated
-            && (textures_head = lv_ll_get_head(&window->textures))
-            && textures_head->texture_id == 0 /* it's a window display */
-            && lv_ll_get_next(&window->textures, textures_head) == NULL /* it's the only one */
-            && textures_head->opa == LV_OPA_COVER
-            && textures_head->area.x1 == 0
-            && textures_head->area.y1 == 0
-            && textures_head->area.x2 == window->hor_res - 1
-            && textures_head->area.y2 == window->ver_res - 1
-            ;
-        window->direct_render_invalidated = 0;
-        if(!window_display_direct_render) {
-            lv_opengles_render_clear();
-        }
-#else
         lv_opengles_render_clear();
-#endif
 
         /* render each texture in the window */
         lv_opengles_window_texture_t * texture;
         LV_LL_READ(&window->textures, texture) {
             if(texture->texture_id == 0) { /* it's a window display */
-#if LV_USE_DRAW_OPENGLES
-                lv_display_set_render_mode(texture->disp,
-                                           window_display_direct_render ? LV_DISPLAY_RENDER_MODE_DIRECT : LV_DISPLAY_RENDER_MODE_FULL);
-#endif
-
                 lv_display_t * default_save = lv_display_get_default();
                 lv_display_set_default(texture->disp);
                 lv_display_refr_timer(NULL);
                 lv_display_set_default(default_save);
 
-#if !LV_USE_DRAW_OPENGLES
+#if LV_USE_DRAW_OPENGLES
+                /*The draw unit rendered into the texture of the display's buffer and changed the viewport*/
+                unsigned int display_texture = lv_draw_opengles_buf_get_texture(lv_display_get_buf_active(texture->disp));
+                if(display_texture == 0) {
+                    continue;
+                }
+                lv_opengles_viewport(0, 0, window->hor_res, window->ver_res);
+                lv_opengles_render_texture(display_texture, &texture->area, texture->opa, window->hor_res,
+                                           window->ver_res, &texture->area, window->h_flip, !window->v_flip);
+#else
                 ensure_init_window_display_texture();
 
                 /* set the dimensions and format to complete the texture */
@@ -689,6 +659,17 @@ static void window_display_delete_cb(lv_event_t * e)
     lv_opengles_window_texture_remove(dsc);
 }
 
+#if LV_USE_DRAW_OPENGLES
+/**
+ * The draw unit has drawn into the texture of the display's buffer, which the window update shows
+ */
+static void window_display_draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(draw_buf);
+    lv_display_flush_ready(disp);
+}
+#else
 static void window_display_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
     LV_UNUSED(area);
@@ -696,7 +677,6 @@ static void window_display_flush_cb(lv_display_t * disp, const lv_area_t * area,
     lv_display_flush_ready(disp);
 }
 
-#if !LV_USE_DRAW_OPENGLES
 static void ensure_init_window_display_texture(void)
 {
     if(window_display_texture) {
