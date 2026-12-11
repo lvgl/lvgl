@@ -49,6 +49,8 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent);
  *
  * Use lv_canvas_set_draw_buf() instead if you need to set a buffer with alignment requirement.
  *
+ * A buffer created by lv_canvas_create_draw_buf() is freed here, so don't pass its data as `buf`.
+ *
  * @param obj    pointer to a canvas object
  * @param buf    buffer where content of canvas will be.
  *                 The required size is (lv_image_color_format_get_px_size(cf) * w) / 8 * h)
@@ -69,6 +71,17 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
  * @param draw_buf  pointer to a draw buffer
  */
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
+
+/**
+ * Create a draw buffer for the canvas. The canvas owns it: it's freed when the canvas is deleted
+ * or gets another buffer.
+ * @param obj       pointer to a canvas object
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format. `LV_COLOR_FORMAT...`
+ * @return          the new draw buffer, or NULL on failure (the current buffer is kept)
+ */
+lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf);
 
 /**
  * Set a pixel's color and opacity

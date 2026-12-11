@@ -37,17 +37,13 @@ void lv_example_canvas_rotate(void)
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = lv_palette_main(LV_PALETTE_ORANGE);
     label_dsc.text = "Some text on text canvas";
-    /*Create a buffer for the canvas*/
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_16bpp, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_16bpp);
-
-    lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_draw_buf(canvas, &draw_buf_16bpp);
-    lv_obj_center(canvas);
-    lv_canvas_fill_bg(canvas, lv_palette_lighten(LV_PALETTE_GREY, 3), LV_OPA_COVER);
+    lv_obj_t * canvas_16bpp = lv_canvas_create(lv_screen_active());
+    lv_canvas_create_draw_buf(canvas_16bpp, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_RGB565);
+    lv_obj_center(canvas_16bpp);
+    lv_canvas_fill_bg(canvas_16bpp, lv_palette_lighten(LV_PALETTE_GREY, 3), LV_OPA_COVER);
 
     lv_layer_t layer;
-    lv_canvas_init_layer(canvas, &layer);
+    lv_canvas_init_layer(canvas_16bpp, &layer);
 
     lv_area_t coords_rect = {30, 20, 100, 70};
     lv_draw_rect(&layer, &rect_dsc, &coords_rect);
@@ -55,16 +51,12 @@ void lv_example_canvas_rotate(void)
     lv_area_t coords_text = {40, 80, 100, 120};
     lv_draw_label(&layer, &label_dsc, &coords_text);
 
-    lv_canvas_finish_layer(canvas, &layer);
+    lv_canvas_finish_layer(canvas_16bpp, &layer);
 
     /*Test the rotation. It requires another buffer where the original image is stored.
      *So use previous canvas as image and rotate it to the new canvas*/
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_32bpp, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_32bpp);
-
-    /*Create a canvas and initialize its palette*/
-    canvas = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_draw_buf(canvas, &draw_buf_32bpp);
+    lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
+    lv_canvas_create_draw_buf(canvas, CANVAS_WIDTH, CANVAS_HEIGHT, LV_COLOR_FORMAT_ARGB8888);
     lv_canvas_fill_bg(canvas, lv_color_hex3(0xccc), LV_OPA_COVER);
     lv_obj_center(canvas);
 
@@ -72,7 +64,7 @@ void lv_example_canvas_rotate(void)
 
     lv_canvas_init_layer(canvas, &layer);
     lv_image_dsc_t img;
-    lv_draw_buf_to_image(&draw_buf_16bpp, &img);
+    lv_draw_buf_to_image(lv_canvas_get_draw_buf(canvas_16bpp), &img);
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
     img_dsc.rotation = 120;
