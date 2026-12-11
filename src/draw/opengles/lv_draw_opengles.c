@@ -91,7 +91,6 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
                           const lv_draw_triangle_dsc_t * dsc);
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
-static void gpu_buf_clear_cb(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
 
 static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                            void * data, uint32_t data_size);
@@ -108,7 +107,6 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
  **********************/
 
 static lv_draw_opengles_unit_t * g_unit;
-static lv_draw_buf_handlers_t gpu_draw_buf_handlers;
 
 static const lv_draw_unit_draw_cbs_t draw_cbs = {
     .draw_fill_cb = draw_fill,
@@ -162,9 +160,6 @@ void lv_draw_opengles_init(void)
 
     lv_draw_buf_init(&draw_opengles_unit->render_draw_buf, 0, 0, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, NULL, 0);
 
-    lv_draw_buf_init_with_default_handlers(&gpu_draw_buf_handlers);
-    gpu_draw_buf_handlers.buf_clear_cb = gpu_buf_clear_cb;
-
     g_unit = draw_opengles_unit;
 }
 
@@ -177,52 +172,6 @@ void lv_draw_opengles_deinit(void)
         GL_CALL(glDeleteFramebuffers(1, &g_unit->framebuffer));
     }
     g_unit = NULL;
-}
-
-const lv_draw_buf_handlers_t * lv_draw_opengles_get_draw_buf_handlers(void)
-{
-    return &gpu_draw_buf_handlers;
-}
-
-static void gpu_buf_clear_cb(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer)
-{
-    if(layer == NULL) return;
-
-    /*Tiled rendering uses temporary tile layers that have no texture of their own.
-     *They render into the display's backing layer, so clear that one instead.*/
-    if(layer->user_data == NULL) {
-        lv_display_t * disp = lv_refr_get_disp_refreshing();
-        if(disp == NULL || disp->layer_head == NULL) return;
-        layer = disp->layer_head;
-    }
-
-    /*`a` is relative to the draw buffer, `lv_draw_opengles_clear_layer_area()` takes
-     *screen coordinates.*/
-    lv_area_t screen_area;
-    if(a == NULL) {
-        screen_area = layer->buf_area;
-    }
-    else {
-        screen_area = *a;
-        lv_area_move(&screen_area, layer->buf_area.x1, layer->buf_area.y1);
-    }
-
-    LV_UNUSED(draw_buf);
-    lv_draw_opengles_clear_layer_area(layer, &screen_area);
-}
-
-void lv_draw_opengles_clear_layer_area(lv_layer_t * layer, const lv_area_t * area)
-{
-    if(g_unit == NULL) return;
-    unsigned int target_texture = layer_get_texture(layer);
-    if(target_texture == 0) return;
-
-    lv_area_t a;
-    if(!lv_area_intersect(&a, area, &layer->_clip_area)) return;
-    lv_area_move(&a, -layer->buf_area.x1, -layer->buf_area.y1);
-    if(lv_area_get_width(&a) <= 0 || lv_area_get_height(&a) <= 0) return;
-
-    clear_texture_area(target_texture, lv_area_get_height(&layer->buf_area), &a);
 }
 
 lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, uint32_t w, uint32_t h,
@@ -735,13 +684,7 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 
 static unsigned int layer_get_texture(lv_layer_t * layer)
 {
-    /*Child layers have a texture in their buffer. The display's layer gets its texture from the driver.*/
-    lv_draw_buf_t * draw_buf = layer->draw_buf;
-    if(g_unit && draw_buf && draw_buf->ifc == &g_unit->buf_ifc) {
-        unsigned int texture = ((lv_draw_opengles_buf_t *)draw_buf)->texture;
-        if(texture) return texture;
-    }
-    return (unsigned int)(uintptr_t)layer->user_data;
+    return lv_draw_opengles_buf_get_texture(layer->draw_buf);
 }
 
 unsigned int lv_draw_opengles_get_framebuffer(lv_draw_opengles_unit_t * u)
