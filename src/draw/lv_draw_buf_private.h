@@ -44,6 +44,20 @@ struct _lv_draw_buf_handlers_t {
  */
 void lv_draw_buf_init_handlers(void);
 
+/*
+ * Shared memory model, for draw units whose hardware reads and writes the memory the CPU uses.
+ * - Buffers are CPU buffers (`lv_draw_buf_cpu_t`): `lv_draw_buf_cpu_alloc()`, `lv_draw_buf_cpu_import()` and
+ *   `lv_draw_buf_cpu_free()`. Memory that doesn't fit the interface's `stride_cb` and `align` is wrapped when it's
+ *   read-only (`lv_draw_buf_import_copy()` copies it) and refused when it's writable.
+ * - `lv_draw_buf_shared_map()` invalidates the data cache of the area for every access mode, except for read-only
+ *   buffers, so the CPU reads what the hardware wrote. `lv_draw_buf_shared_unmap()` cleans it after WRITE and RW, so
+ *   the hardware reads what the CPU wrote.
+ * - A draw that blocks until the hardware is done needs no `finish_cb`. A draw that doesn't sets a `finish_cb` that
+ *   waits, which `lv_draw_buf_map()` calls before every map, and a `free_cb` that waits before the memory is released.
+ * - `clear_cb`, `copy_cb` and `reshape_cb` are not set: the core clears and copies through a mapping, and a reshape
+ *   has to fit `data_size`.
+ */
+
 /**
  * TODO(v10): the draw buffer should describe its own storage well enough that the
  *            layer isn't needed. Merge this back into `lv_draw_buf_clear()` then.
