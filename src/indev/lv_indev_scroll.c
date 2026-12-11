@@ -26,12 +26,14 @@
  *  STATIC PROTOTYPES
  **********************/
 static void init_scroll_limits(lv_indev_t * indev);
-static int32_t find_snap_point_x(const lv_obj_t * obj, int32_t min, int32_t max, int32_t ofs);
-static int32_t find_snap_point_y(const lv_obj_t * obj, int32_t min, int32_t max, int32_t ofs);
+static int32_t find_snap_point(const lv_obj_t * obj, lv_dir_t dir, int32_t min, int32_t max, int32_t ofs);
 static void scroll_limit_diff(lv_indev_t * indev, int32_t * diff_x, int32_t * diff_y);
 static int32_t elastic_diff(lv_obj_t * scroll_obj, int32_t diff, int32_t scroll_start, int32_t scroll_end,
                             lv_dir_t dir);
 static void has_more_snap_points(lv_obj_t * scroll_obj, lv_dir_t dir, bool * has_start_snap, bool * has_end_snap);
+static int32_t get_snap_pos(lv_scroll_snap_t align, int32_t start, int32_t end);
+static int32_t get_parent_snap_pos(const lv_obj_t * obj, lv_dir_t dir);
+static void send_snap_changed(lv_indev_t * indev, lv_obj_t * scroll_obj, int32_t ofs_x, int32_t ofs_y);
 
 /**********************
  *  STATIC VARIABLES
@@ -59,6 +61,7 @@ void lv_indev_scroll_handler(lv_indev_t * indev)
 
         init_scroll_limits(indev);
 
+        indev->pointer.snap_child = NULL;
         lv_obj_remove_state(indev->pointer.act_obj, LV_STATE_PRESSED);
         lv_obj_send_event(scroll_obj, LV_EVENT_SCROLL_BEGIN, NULL);
         if(indev->reset_query) return;
@@ -120,6 +123,8 @@ void lv_indev_scroll_handler(lv_indev_t * indev)
     if(indev->reset_query) return;
     indev->pointer.scroll_sum.x += diff_x;
     indev->pointer.scroll_sum.y += diff_y;
+
+    send_snap_changed(indev, scroll_obj, 0, 0);
 }
 
 void lv_indev_scroll_throw_handler(lv_indev_t * indev)
@@ -159,7 +164,9 @@ void lv_indev_scroll_throw_handler(lv_indev_t * indev)
             int32_t diff_y = lv_indev_scroll_throw_predict(indev, LV_DIR_VER);
             indev->pointer.scroll_throw_vect.y = 0;
             scroll_limit_diff(indev, NULL, &diff_y);
-            int32_t y = find_snap_point_y(scroll_obj, LV_COORD_MIN, LV_COORD_MAX, diff_y);
+            int32_t y = find_snap_point(scroll_obj, LV_DIR_VER, LV_COORD_MIN, LV_COORD_MAX, diff_y);
+            send_snap_changed(indev, scroll_obj, 0, diff_y);
+            if(indev->reset_query) return;
             lv_obj_scroll_by(scroll_obj, 0, diff_y + y, LV_ANIM_ON);
             if(indev->reset_query) return;
         }
@@ -185,7 +192,9 @@ void lv_indev_scroll_throw_handler(lv_indev_t * indev)
             int32_t diff_x = lv_indev_scroll_throw_predict(indev, LV_DIR_HOR);
             indev->pointer.scroll_throw_vect.x = 0;
             scroll_limit_diff(indev, &diff_x, NULL);
-            int32_t x = find_snap_point_x(scroll_obj, LV_COORD_MIN, LV_COORD_MAX, diff_x);
+            int32_t x = find_snap_point(scroll_obj, LV_DIR_HOR, LV_COORD_MIN, LV_COORD_MAX, diff_x);
+            send_snap_changed(indev, scroll_obj, diff_x, 0);
+            if(indev->reset_query) return;
             lv_obj_scroll_by(scroll_obj, x + diff_x, 0, LV_ANIM_ON);
             if(indev->reset_query) return;
         }
@@ -261,8 +270,41 @@ int32_t lv_indev_scroll_throw_predict(lv_indev_t * indev, lv_dir_t dir)
 
 void lv_indev_scroll_get_snap_dist(lv_obj_t * obj, lv_point_t * p)
 {
-    p->x = find_snap_point_x(obj, obj->coords.x1, obj->coords.x2, 0);
-    p->y = find_snap_point_y(obj, obj->coords.y1, obj->coords.y2, 0);
+    p->x = find_snap_point(obj, LV_DIR_HOR, obj->coords.x1, obj->coords.x2, 0);
+    p->y = find_snap_point(obj, LV_DIR_VER, obj->coords.y1, obj->coords.y2, 0);
+}
+
+lv_obj_t * lv_indev_scroll_get_snap_child(const lv_obj_t * obj, int32_t ofs_x, int32_t ofs_y)
+{
+    lv_scroll_snap_t align_x = lv_obj_get_scroll_snap_x(obj);
+    lv_scroll_snap_t align_y = lv_obj_get_scroll_snap_y(obj);
+    if(align_x == LV_SCROLL_SNAP_NONE && align_y == LV_SCROLL_SNAP_NONE) return NULL;
+
+    int32_t parent_x = get_parent_snap_pos(obj, LV_DIR_HOR);
+    int32_t parent_y = get_parent_snap_pos(obj, LV_DIR_VER);
+
+    lv_obj_t * closest = NULL;
+    int32_t closest_dist = INT32_MAX;
+    uint32_t child_cnt = lv_obj_get_child_count(obj);
+    for(uint32_t i = 0; i < child_cnt; i++) {
+        lv_obj_t * child = obj->spec_attr->children[i];
+        if(!lv_obj_is_snap_target(child)) continue;
+
+        int32_t dist = 0;
+        if(align_x != LV_SCROLL_SNAP_NONE) {
+            dist += LV_ABS(get_snap_pos(align_x, child->coords.x1 + ofs_x, child->coords.x2 + ofs_x) - parent_x);
+        }
+        if(align_y != LV_SCROLL_SNAP_NONE) {
+            dist += LV_ABS(get_snap_pos(align_y, child->coords.y1 + ofs_y, child->coords.y2 + ofs_y) - parent_y);
+        }
+
+        if(dist < closest_dist) {
+            closest_dist = dist;
+            closest = child;
+        }
+    }
+
+    return closest;
 }
 
 lv_obj_t * lv_indev_find_scroll_obj(lv_indev_t * indev)
@@ -456,17 +498,17 @@ static void init_scroll_limits(lv_indev_t * indev)
     else {
         switch(lv_obj_get_scroll_snap_y(obj)) {
             case LV_SCROLL_SNAP_START:
-                indev->pointer.scroll_area.y1 = find_snap_point_y(obj, obj->coords.y1 + 1, LV_COORD_MAX, 0);
-                indev->pointer.scroll_area.y2 = find_snap_point_y(obj, LV_COORD_MIN, obj->coords.y1 - 1, 0);
+                indev->pointer.scroll_area.y1 = find_snap_point(obj, LV_DIR_VER, obj->coords.y1 + 1, LV_COORD_MAX, 0);
+                indev->pointer.scroll_area.y2 = find_snap_point(obj, LV_DIR_VER, LV_COORD_MIN, obj->coords.y1 - 1, 0);
                 break;
             case LV_SCROLL_SNAP_END:
-                indev->pointer.scroll_area.y1 = find_snap_point_y(obj, obj->coords.y2, LV_COORD_MAX, 0);
-                indev->pointer.scroll_area.y2 = find_snap_point_y(obj, LV_COORD_MIN, obj->coords.y2, 0);
+                indev->pointer.scroll_area.y1 = find_snap_point(obj, LV_DIR_VER, obj->coords.y2, LV_COORD_MAX, 0);
+                indev->pointer.scroll_area.y2 = find_snap_point(obj, LV_DIR_VER, LV_COORD_MIN, obj->coords.y2, 0);
                 break;
             case LV_SCROLL_SNAP_CENTER: {
                     int32_t y_mid = obj->coords.y1 + lv_area_get_height(&obj->coords) / 2;
-                    indev->pointer.scroll_area.y1 = find_snap_point_y(obj, y_mid + 1, LV_COORD_MAX, 0);
-                    indev->pointer.scroll_area.y2 = find_snap_point_y(obj, LV_COORD_MIN, y_mid - 1, 0);
+                    indev->pointer.scroll_area.y1 = find_snap_point(obj, LV_DIR_VER, y_mid + 1, LV_COORD_MAX, 0);
+                    indev->pointer.scroll_area.y2 = find_snap_point(obj, LV_DIR_VER, LV_COORD_MIN, y_mid - 1, 0);
                     break;
                 }
             default:
@@ -477,17 +519,17 @@ static void init_scroll_limits(lv_indev_t * indev)
 
         switch(lv_obj_get_scroll_snap_x(obj)) {
             case LV_SCROLL_SNAP_START:
-                indev->pointer.scroll_area.x1 = find_snap_point_x(obj, obj->coords.x1, LV_COORD_MAX, 0);
-                indev->pointer.scroll_area.x2 = find_snap_point_x(obj, LV_COORD_MIN, obj->coords.x1, 0);
+                indev->pointer.scroll_area.x1 = find_snap_point(obj, LV_DIR_HOR, obj->coords.x1, LV_COORD_MAX, 0);
+                indev->pointer.scroll_area.x2 = find_snap_point(obj, LV_DIR_HOR, LV_COORD_MIN, obj->coords.x1, 0);
                 break;
             case LV_SCROLL_SNAP_END:
-                indev->pointer.scroll_area.x1 = find_snap_point_x(obj, obj->coords.x2, LV_COORD_MAX, 0);
-                indev->pointer.scroll_area.x2 = find_snap_point_x(obj, LV_COORD_MIN, obj->coords.x2, 0);
+                indev->pointer.scroll_area.x1 = find_snap_point(obj, LV_DIR_HOR, obj->coords.x2, LV_COORD_MAX, 0);
+                indev->pointer.scroll_area.x2 = find_snap_point(obj, LV_DIR_HOR, LV_COORD_MIN, obj->coords.x2, 0);
                 break;
             case LV_SCROLL_SNAP_CENTER: {
                     int32_t x_mid = obj->coords.x1 + lv_area_get_width(&obj->coords) / 2;
-                    indev->pointer.scroll_area.x1 = find_snap_point_x(obj, x_mid + 1, LV_COORD_MAX, 0);
-                    indev->pointer.scroll_area.x2 = find_snap_point_x(obj, LV_COORD_MIN, x_mid - 1, 0);
+                    indev->pointer.scroll_area.x1 = find_snap_point(obj, LV_DIR_HOR, x_mid + 1, LV_COORD_MAX, 0);
+                    indev->pointer.scroll_area.x2 = find_snap_point(obj, LV_DIR_HOR, LV_COORD_MIN, x_mid - 1, 0);
                     break;
                 }
             default:
@@ -497,7 +539,7 @@ static void init_scroll_limits(lv_indev_t * indev)
         }
     }
 
-    /*`find_snap_point_x/y()` return LV_COORD_MAX is not snap point was found,
+    /*`find_snap_point()` returns LV_COORD_MAX is not snap point was found,
      *but x1/y1 should be small. */
     if(indev->pointer.scroll_area.x1 == LV_COORD_MAX) indev->pointer.scroll_area.x1 = LV_COORD_MIN;
     if(indev->pointer.scroll_area.y1 == LV_COORD_MAX) indev->pointer.scroll_area.y1 = LV_COORD_MIN;
@@ -512,109 +554,34 @@ static void init_scroll_limits(lv_indev_t * indev)
 /**
  * Search for snap point in the min..max range.
  * @param obj the object on which snap point should be found
- * @param min ignore snap points smaller than this. (Absolute coordinate)
- * @param max ignore snap points greater than this. (Absolute coordinate)
- * @param ofs offset to snap points. Useful the get a snap point in an imagined case
- *            what if children are already moved by this value
- * @return the absolute x coordinate of the nearest snap point
- *         or `LV_COORD_MAX` if there is no snap point in the min..max range
- */
-static int32_t find_snap_point_x(const lv_obj_t * obj, int32_t min, int32_t max, int32_t ofs)
-{
-    lv_scroll_snap_t align = lv_obj_get_scroll_snap_x(obj);
-    if(align == LV_SCROLL_SNAP_NONE) return LV_COORD_MAX;
-
-    int32_t dist = LV_COORD_MAX;
-
-    int32_t pad_left = lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
-    int32_t pad_right = lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN);
-
-    uint32_t i;
-    uint32_t child_cnt = lv_obj_get_child_count(obj);
-    for(i = 0; i < child_cnt; i++) {
-        lv_obj_t * child = obj->spec_attr->children[i];
-        if((lv_obj_is_hidden(child) || lv_obj_is_floating(child))) continue;
-        if(lv_obj_is_snappable(child)) {
-            int32_t x_child = 0;
-            int32_t x_parent = 0;
-            switch(align) {
-                case LV_SCROLL_SNAP_START:
-                    x_child = child->coords.x1;
-                    x_parent = obj->coords.x1 + pad_left;
-                    break;
-                case LV_SCROLL_SNAP_END:
-                    x_child = child->coords.x2;
-                    x_parent = obj->coords.x2 - pad_right;
-                    break;
-                case LV_SCROLL_SNAP_CENTER:
-                    x_child = child->coords.x1 + lv_area_get_width(&child->coords) / 2;
-                    x_parent = obj->coords.x1 + pad_left + (lv_area_get_width(&obj->coords) - pad_left - pad_right) / 2;
-                    break;
-                default:
-                    continue;
-            }
-
-            x_child += ofs;
-            if(x_child >= min && x_child <= max) {
-                int32_t x = x_child -  x_parent;
-                if(LV_ABS(x) < LV_ABS(dist)) dist = x;
-            }
-        }
-    }
-
-    return dist == LV_COORD_MAX ? LV_COORD_MAX : -dist;
-}
-
-/**
- * Search for snap point in the min..max range.
- * @param obj the object on which snap point should be found
+ * @param dir LV_DIR_HOR or LV_DIR_VER
  * @param min ignore snap points smaller than this. (Absolute coordinate)
  * @param max ignore snap points greater than this. (Absolute coordinate)
  * @param ofs offset to snap points. Useful to get a snap point in an imagined case
  *            what if children are already moved by this value
- * @return the absolute y coordinate of the nearest snap point
+ * @return the distance to scroll to the nearest snap point
  *         or `LV_COORD_MAX` if there is no snap point in the min..max range
  */
-static int32_t find_snap_point_y(const lv_obj_t * obj, int32_t min, int32_t max, int32_t ofs)
+static int32_t find_snap_point(const lv_obj_t * obj, lv_dir_t dir, int32_t min, int32_t max, int32_t ofs)
 {
-    lv_scroll_snap_t align = lv_obj_get_scroll_snap_y(obj);
+    bool hor = dir == LV_DIR_HOR;
+    lv_scroll_snap_t align = hor ? lv_obj_get_scroll_snap_x(obj) : lv_obj_get_scroll_snap_y(obj);
     if(align == LV_SCROLL_SNAP_NONE) return LV_COORD_MAX;
 
+    int32_t parent_pos = get_parent_snap_pos(obj, dir);
     int32_t dist = LV_COORD_MAX;
 
-    int32_t pad_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN);
-    int32_t pad_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_MAIN);
-
-    uint32_t i;
     uint32_t child_cnt = lv_obj_get_child_count(obj);
-    for(i = 0; i < child_cnt; i++) {
+    for(uint32_t i = 0; i < child_cnt; i++) {
         lv_obj_t * child = obj->spec_attr->children[i];
-        if((lv_obj_is_hidden(child) || lv_obj_is_floating(child))) continue;
-        if(lv_obj_is_snappable(child)) {
-            int32_t y_child = 0;
-            int32_t y_parent = 0;
-            switch(align) {
-                case LV_SCROLL_SNAP_START:
-                    y_child = child->coords.y1;
-                    y_parent = obj->coords.y1 + pad_top;
-                    break;
-                case LV_SCROLL_SNAP_END:
-                    y_child = child->coords.y2;
-                    y_parent = obj->coords.y2 - pad_bottom;
-                    break;
-                case LV_SCROLL_SNAP_CENTER:
-                    y_child = child->coords.y1 + lv_area_get_height(&child->coords) / 2;
-                    y_parent = obj->coords.y1 + pad_top + (lv_area_get_height(&obj->coords) - pad_top - pad_bottom) / 2;
-                    break;
-                default:
-                    continue;
-            }
+        if(!lv_obj_is_snap_target(child)) continue;
 
-            y_child += ofs;
-            if(y_child >= min && y_child <= max) {
-                int32_t y = y_child -  y_parent;
-                if(LV_ABS(y) < LV_ABS(dist)) dist = y;
-            }
+        int32_t child_pos = hor ? get_snap_pos(align, child->coords.x1, child->coords.x2) :
+                            get_snap_pos(align, child->coords.y1, child->coords.y2);
+        child_pos += ofs;
+        if(child_pos >= min && child_pos <= max) {
+            int32_t d = child_pos - parent_pos;
+            if(LV_ABS(d) < LV_ABS(dist)) dist = d;
         }
     }
 
@@ -714,61 +681,55 @@ static int32_t elastic_diff(lv_obj_t * scroll_obj, int32_t diff, int32_t scroll_
  */
 static void has_more_snap_points(lv_obj_t * scroll_obj, lv_dir_t dir, bool * has_start_snap, bool * has_end_snap)
 {
-    *has_start_snap = true;
-    *has_end_snap = true;
-    lv_scroll_snap_t snap;
-    snap = dir == LV_DIR_HOR ? lv_obj_get_scroll_snap_x(scroll_obj) : lv_obj_get_scroll_snap_y(scroll_obj);
+    int32_t pos = get_parent_snap_pos(scroll_obj, dir);
+    *has_end_snap = find_snap_point(scroll_obj, dir, pos + 1, LV_COORD_MAX, 0) != LV_COORD_MAX;
+    *has_start_snap = find_snap_point(scroll_obj, dir, LV_COORD_MIN, pos - 1, 0) != LV_COORD_MAX;
+}
 
-    if(dir == LV_DIR_HOR) {
-        int32_t x = 0;
-        switch(snap) {
-            case LV_SCROLL_SNAP_CENTER: {
-                    int32_t pad_left = lv_obj_get_style_pad_left_internal(scroll_obj, LV_PART_MAIN);
-                    int32_t pad_right = lv_obj_get_style_pad_right_internal(scroll_obj, LV_PART_MAIN);
-                    x = scroll_obj->coords.x1;
-                    x += (lv_area_get_width(&scroll_obj->coords) - pad_left - pad_right) / 2;
-                    x += pad_left;
-                }
-                break;
-            case LV_SCROLL_SNAP_START:
-                x = scroll_obj->coords.x1 + lv_obj_get_style_pad_left_internal(scroll_obj, LV_PART_MAIN);
-                break;
-            case LV_SCROLL_SNAP_END:
-                x = scroll_obj->coords.x2 - lv_obj_get_style_pad_right_internal(scroll_obj, LV_PART_MAIN);
-                break;
-            default:
-                break;
-        }
-        int32_t d;
-        d = find_snap_point_x(scroll_obj, x + 1, LV_COORD_MAX, 0);
-        if(d == LV_COORD_MAX) *has_end_snap = false;
-        d = find_snap_point_x(scroll_obj, LV_COORD_MIN, x - 1, 0);
-        if(d == LV_COORD_MAX) *has_start_snap = false;
-    }
-    else {
-        int32_t y = 0;
-        switch(snap) {
-            case LV_SCROLL_SNAP_CENTER: {
-                    int32_t pad_top = lv_obj_get_style_pad_top_internal(scroll_obj, LV_PART_MAIN);
-                    int32_t pad_bottom = lv_obj_get_style_pad_bottom_internal(scroll_obj, LV_PART_MAIN);
-                    y = scroll_obj->coords.y1;
-                    y += (lv_area_get_height(&scroll_obj->coords) - pad_top - pad_bottom) / 2;
-                    y += pad_top;
-                }
-                break;
-            case LV_SCROLL_SNAP_START:
-                y = scroll_obj->coords.y1 + lv_obj_get_style_pad_top_internal(scroll_obj, LV_PART_MAIN);
-                break;
-            case LV_SCROLL_SNAP_END:
-                y = scroll_obj->coords.y2 - lv_obj_get_style_pad_bottom_internal(scroll_obj, LV_PART_MAIN);
-                break;
-            default:
-                break;
-        }
-        int32_t d;
-        d = find_snap_point_y(scroll_obj, y + 1, LV_COORD_MAX, 0);
-        if(d == LV_COORD_MAX) *has_end_snap = false;
-        d = find_snap_point_y(scroll_obj, LV_COORD_MIN, y - 1, 0);
-        if(d == LV_COORD_MAX) *has_start_snap = false;
+/**
+ * Get the snap position of the `start`..`end` range
+ */
+static int32_t get_snap_pos(lv_scroll_snap_t align, int32_t start, int32_t end)
+{
+    switch(align) {
+        case LV_SCROLL_SNAP_START:
+            return start;
+        case LV_SCROLL_SNAP_END:
+            return end;
+        case LV_SCROLL_SNAP_CENTER:
+            return start + (end - start + 1) / 2;
+        default:
+            return 0;
     }
 }
+
+/**
+ * Get the position on the parent where the children are snapped to
+ */
+static int32_t get_parent_snap_pos(const lv_obj_t * obj, lv_dir_t dir)
+{
+    if(dir == LV_DIR_HOR) {
+        return get_snap_pos(lv_obj_get_scroll_snap_x(obj),
+                            obj->coords.x1 + lv_obj_get_style_space_left_internal(obj, LV_PART_MAIN),
+                            obj->coords.x2 - lv_obj_get_style_space_right_internal(obj, LV_PART_MAIN));
+    }
+    else {
+        return get_snap_pos(lv_obj_get_scroll_snap_y(obj),
+                            obj->coords.y1 + lv_obj_get_style_space_top_internal(obj, LV_PART_MAIN),
+                            obj->coords.y2 - lv_obj_get_style_space_bottom_internal(obj, LV_PART_MAIN));
+    }
+}
+
+/**
+ * Send `LV_EVENT_SCROLL_SNAP_CHANGED` if the child closest to the snap position
+ * differs from the one reported last time while scrolling with `indev`.
+ */
+static void send_snap_changed(lv_indev_t * indev, lv_obj_t * scroll_obj, int32_t ofs_x, int32_t ofs_y)
+{
+    lv_obj_t * child = lv_indev_scroll_get_snap_child(scroll_obj, ofs_x, ofs_y);
+    if(child == NULL || child == indev->pointer.snap_child) return;
+
+    indev->pointer.snap_child = child;
+    lv_obj_send_event(scroll_obj, LV_EVENT_SCROLL_SNAP_CHANGED, child);
+}
+

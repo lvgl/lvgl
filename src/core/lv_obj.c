@@ -14,6 +14,7 @@
 #include "lv_obj_style_private.h"
 #include "lv_obj_event_private.h"
 #include "lv_obj_class_private.h"
+#include "lv_obj_scroll_private.h"
 #include "../indev/lv_indev_private.h"
 #include "../display/lv_display_private.h"
 #include "lv_obj_draw_private.h"
@@ -1726,6 +1727,21 @@ static void lv_obj_event(const lv_obj_class_t * class_p, lv_event_t * e)
     }
     else if(code == LV_EVENT_DEFOCUSED) {
         lv_obj_remove_state(obj, LV_STATE_FOCUSED | LV_STATE_EDITED | LV_STATE_FOCUS_KEY);
+    }
+    else if(code == LV_EVENT_CHILD_CREATED) {
+        /*Snap the first child now. Otherwise the child closest to the snap point
+         *would be snapped once all the children are created.
+         *The layout update sends `LV_EVENT_CHILD_CHANGED` which does the snapping.*/
+        if(lv_obj_get_child_count(obj) == 1 &&
+           (lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE ||
+            lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE)) {
+            lv_obj_update_layout(obj);
+        }
+    }
+    else if(code == LV_EVENT_CHILD_CHANGED) {
+        /*The content size might have changed, so the scrollbars too*/
+        lv_obj_scrollbar_invalidate_track(obj);
+        lv_obj_readjust_snap(obj);
     }
     else if(code == LV_EVENT_CHILD_DELETED) {
         obj->readjust_scroll_after_layout = 1;
