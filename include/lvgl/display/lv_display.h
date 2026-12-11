@@ -281,18 +281,26 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
  * Set the buffers for a display, accept a draw buffer pointer.
  * Normally use `lv_display_set_buffers` is enough for most cases.
  * Use this function when an existing lv_draw_buf_t is available.
+ * Buffers created by `lv_display_create_draw_buffers()` are freed here, so don't pass them back in.
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer @nullable
+ * @param buf2              second buffer @nullable. Required when buf3 is set
+ * @param buf3              third buffer @nullable
  */
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2);
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2,
+                                 lv_draw_buf_t * buf3);
 
 /**
- * Set the third draw buffer for a display.
+ * Create the draw buffers of a display. The display owns them: they're freed when the display is
+ * deleted or gets other buffers.
  * @param disp              pointer to a display
- * @param buf3              third buffer @nullable. Use NULL to stop using triple buffering
+ * @param count             number of buffers, 1 to 3
+ * @param buf_size          size of each buffer in bytes, 0 for the whole screen. DIRECT/FULL need a whole-screen size
+ * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  LV_RESULT_OK on success, LV_RESULT_INVALID on failure (the current buffers are kept)
  */
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3);
+lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode);
 
 /**
  * Set display render mode

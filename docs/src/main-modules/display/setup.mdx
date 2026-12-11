@@ -82,6 +82,25 @@ static uint8_t buf1[MY_DISP_HOR_RES * MY_DISP_VER_RES / 10 * BYTES_PER_PIXEL];
 lv_display_set_buffers(display1, buf1, NULL, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
 ```
 
+### Display Allocated Buffers
+
+Instead of providing the memory, the display can allocate its buffers itself with
+<ApiLink name="lv_display_create_draw_buffers" display="lv_display_create_draw_buffers(display, count, buf_size, render_mode)" />. It frees them when it's deleted or
+when it gets other buffers.
+
+```c
+/* One buffer of 1/10 screen size for partial rendering */
+lv_display_create_draw_buffers(display1, 1, MY_DISP_HOR_RES * MY_DISP_VER_RES / 10 * BYTES_PER_PIXEL,
+                               LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+/* Two full-screen buffers */
+lv_display_create_draw_buffers(display1, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT);
+```
+
+- `count`: 1 to 3 buffers
+- `buf_size`: size of each buffer in bytes, `0` for the whole screen
+- It returns `LV_RESULT_INVALID` if an allocation fails; the display keeps its previous buffers.
+
 ### One Buffer
 
 If only one buffer is used, LVGL draws the content of the screen into
@@ -104,7 +123,8 @@ Triple buffering enhances parallelism between rendering and data transfer compar
 to double buffering. When one buffer has completed rendering and another is actively
 undergoing DMA transfer, the third buffer enables immediate rendering of the next frame,
 eliminating CPU/GPU idle time caused by waiting for DMA completion.
-The third buffer is configured using the <ApiLink name="lv_display_set_3rd_draw_buffer" /> function.
+The third buffer is passed as the last argument of <ApiLink name="lv_display_set_draw_buffers" />.
+With <ApiLink name="lv_display_create_draw_buffers" />, pass `3` as the count.
 
 ## Flush Callback
 
