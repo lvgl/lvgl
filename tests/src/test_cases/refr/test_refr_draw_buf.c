@@ -106,7 +106,7 @@ void test_refr_indexed_format_partial_mode(void)
     uint32_t stride = lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), (uint32_t)w,
                                                     LV_COLOR_FORMAT_I1);
     uint32_t overhead = LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I1) * sizeof(lv_color32_t);
-    uint32_t data_size = refr_ctx.disp->buf_act->data_size;
+    uint32_t data_size = lv_display_get_draw_buf_size(refr_ctx.disp);
     uint32_t max_row = refr_max_row_of(w, h);
 
     /*The rendered rows and the palette together have to fit into the buffer*/
