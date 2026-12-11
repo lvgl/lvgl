@@ -69,7 +69,9 @@ void test_get_drawbuf_size_double_buffered(void)
 
     lv_display_set_buffers(disp, aligned_start(buf0), aligned_start(buf1), 200, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
-    TEST_ASSERT_EQUAL(200, lv_display_get_draw_buf_size(disp));
+    /*Whole rows of the 200 bytes*/
+    const uint32_t stride = import_stride(10, LV_COLOR_FORMAT_RGB888);
+    TEST_ASSERT_EQUAL_UINT32(200 / stride * stride, lv_display_get_draw_buf_size(disp));
     lv_display_delete(disp);
 }
 
@@ -83,21 +85,25 @@ void test_get_drawbuf_size_single_buffered(void)
     lv_display_set_buffers(disp, aligned_start(buf0), NULL, 200,
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
 
-    TEST_ASSERT_EQUAL(200,  lv_display_get_draw_buf_size(disp));
+    /*Whole rows of the 200 bytes*/
+    const uint32_t stride = import_stride(10, LV_COLOR_FORMAT_RGB888);
+    TEST_ASSERT_EQUAL_UINT32(200 / stride * stride, lv_display_get_draw_buf_size(disp));
     lv_display_delete(disp);
 }
 
 static void exec_invalidated_drawbuf_size_test(const struct display_area_test_set * test_set)
 {
-    uint32_t buffer_size = import_stride(test_set->width, test_set->color_format) * test_set->height;
+    /*The rows and the palette of an indexed format*/
+    uint32_t buffer_size = import_stride(test_set->width, test_set->color_format) * test_set->height +
+                           LV_COLOR_INDEXED_PALETTE_SIZE(test_set->color_format) * sizeof(lv_color32_t);
 
     uint8_t * buf0 = lv_malloc(buffer_size + LV_DRAW_BUF_ALIGN);
 
     lv_display_t * disp = lv_display_create(test_set->width, test_set->height);
     lv_display_set_color_format(disp, test_set->color_format);
 
-    lv_display_set_buffers(disp, aligned_start(buf0), NULL, buffer_size,
-                           test_set->render_mode);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers(disp, aligned_start(buf0), NULL, buffer_size,
+                                                           test_set->render_mode));
     uint32_t invalidated_size = lv_display_get_invalidated_draw_buf_size(disp, test_set->invalidated_width,
                                                                          test_set->invalidated_height);
 
@@ -540,36 +546,48 @@ void test_display_delete_refr_timer(void)
     lv_display_delete(disp);
 }
 
+/*The memory a READ mapping of a display buffer shows: the caller's memory when it was imported in place*/
+static const uint8_t * mapped_data(lv_draw_buf_t * buf)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    const uint8_t * data = mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    return data;
+}
+
 void test_display_buffers_with_stride(void)
 {
     lv_display_t * disp = lv_display_create(32, 64);
     TEST_ASSERT_NOT_NULL(disp);
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
 
-    lv_draw_buf_t * buf1 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 32, 64,
-                                                      LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_NOT_NULL(buf1);
-    lv_draw_buf_t * buf2 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 32, 64,
-                                                      LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_NOT_NULL(buf2);
+    const uint32_t size = 32 * sizeof(uint32_t) * 64;
+    uint8_t * mem1 = lv_malloc(size + LV_DRAW_BUF_ALIGN);
+    uint8_t * mem2 = lv_malloc(size + LV_DRAW_BUF_ALIGN);
+    TEST_ASSERT_NOT_NULL(mem1);
+    TEST_ASSERT_NOT_NULL(mem2);
+    uint8_t * buf1 = aligned_start(mem1);
+    uint8_t * buf2 = aligned_start(mem2);
 
-    lv_display_set_buffers_with_stride(disp, buf1->data, buf2->data, buf1->data_size, LV_STRIDE_AUTO,
-                                       LV_DISPLAY_RENDER_MODE_PARTIAL);
-    TEST_ASSERT_EQUAL_PTR(buf1->data, disp->buf_1->data);
-    TEST_ASSERT_EQUAL_PTR(buf2->data, disp->buf_2->data);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers_with_stride(disp, buf1, buf2, size, LV_STRIDE_AUTO,
+                                                                       LV_DISPLAY_RENDER_MODE_PARTIAL));
+    TEST_ASSERT_EQUAL_PTR(buf1, mapped_data(disp->buf_1));
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(disp->buf_2));
 
-    lv_display_set_buffers_with_stride(disp, buf1->data, buf2->data, buf1->data_size, 32 * sizeof(uint32_t),
-                                       LV_DISPLAY_RENDER_MODE_PARTIAL);
-    TEST_ASSERT_EQUAL_PTR(buf1->data, disp->buf_1->data);
-    TEST_ASSERT_EQUAL_PTR(buf2->data, disp->buf_2->data);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers_with_stride(disp, buf1, buf2, size, 32 * sizeof(uint32_t),
+                                                                       LV_DISPLAY_RENDER_MODE_PARTIAL));
+    TEST_ASSERT_EQUAL_PTR(buf1, mapped_data(disp->buf_1));
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(disp->buf_2));
 
-    lv_display_set_buffers_with_stride(disp, buf1->data, buf2->data, buf1->data_size, 32 * sizeof(uint32_t),
-                                       LV_DISPLAY_RENDER_MODE_DIRECT);
-    TEST_ASSERT_EQUAL_PTR(buf1->data, disp->buf_1->data);
-    TEST_ASSERT_EQUAL_PTR(buf2->data, disp->buf_2->data);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_buffers_with_stride(disp, buf1, buf2, size, 32 * sizeof(uint32_t),
+                                                                       LV_DISPLAY_RENDER_MODE_DIRECT));
+    TEST_ASSERT_EQUAL_PTR(buf1, mapped_data(disp->buf_1));
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(disp->buf_2));
 
-    lv_draw_buf_destroy(buf1);
-    lv_draw_buf_destroy(buf2);
     lv_display_delete(disp);
+    lv_free(mem1);
+    lv_free(mem2);
 }
 
 void test_display_layers(void)
@@ -856,7 +874,7 @@ void test_display_set_buffers_imports_the_memory(void)
     for(uint32_t i = 0; i < 2; i++) {
         TEST_ASSERT_NOT_NULL(bufs[i]);
         TEST_ASSERT_EQUAL_PTR(ifc, bufs[i]->ifc);
-        TEST_ASSERT_EQUAL_PTR(mems[i], bufs[i]->data);
+        TEST_ASSERT_EQUAL_PTR(mems[i], mapped_data(bufs[i]));
         const lv_image_header_t * header = lv_draw_buf_get_header(bufs[i]);
         TEST_ASSERT_EQUAL_UINT32(80, header->w);
         TEST_ASSERT_EQUAL_UINT32(10, header->h);
@@ -904,7 +922,7 @@ void test_display_set_buffers_again_frees_the_previous_imports(void)
     lv_display_set_buffers(g_disp, buf1, buf2, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_buffers(g_disp, buf2, NULL, buf_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
     TEST_ASSERT_FALSE(lv_display_is_double_buffered(g_disp));
-    TEST_ASSERT_EQUAL_PTR(buf2, g_disp->buf_1->data);
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(g_disp->buf_1));
 
     lv_display_delete(g_disp);
     g_disp = NULL;
@@ -960,7 +978,7 @@ void test_display_set_buffers_aligns_an_unaligned_start(void)
 
     /*The rows are what fits after the start is aligned*/
     TEST_ASSERT_NOT_NULL(g_disp->buf_1);
-    TEST_ASSERT_EQUAL_PTR(aligned, g_disp->buf_1->data);
+    TEST_ASSERT_EQUAL_PTR(aligned, mapped_data(g_disp->buf_1));
     TEST_ASSERT_EQUAL_UINT32(10, lv_draw_buf_get_header(g_disp->buf_1)->h);
 
     lv_obj_invalidate(lv_display_get_screen_active(g_disp));
