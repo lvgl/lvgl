@@ -91,20 +91,6 @@ By default, the SDL driver uses pure software rendering with no additional confi
 
 No additional configuration needed - this is the default when only <ApiLink name="LV_USE_SDL" /> is enabled.
 
-### SDL Draw Unit
-
-The SDL Draw Unit uses software rendering to create SDL textures which are then cached and blended together by the GPU,
-providing a hybrid approach that combines software rendering flexibility with hardware-accelerated texture composition.
-
-**Configuration:**
-
-```c
-#define LV_USE_SDL 1
-#define LV_USE_DRAW_SDL 1
-```
-
-For complete details, see [SDL Draw Unit](/hardware/gpu/sdl).
-
 ### OpenGL-Based Rendering
 
 The SDL driver can leverage OpenGL for hardware-accelerated rendering. LVGL provides two OpenGL-based rendering options:
@@ -139,7 +125,6 @@ regular SDL renderer instead.
 
 ## See Also
 
-- [SDL Draw Unit](/hardware/gpu/sdl) - SDL texture-based rendering
 - [OpenGL Overview](/platforms/embedded_linux/opengl) - Complete OpenGL integration overview
 - [NanoVG Draw Unit](/hardware/gpu/nanovg) - NanoVG vector graphics rendering
 - [OpenGL ES Draw Unit](/hardware/gpu/opengles) - OpenGL ES for embedded systems

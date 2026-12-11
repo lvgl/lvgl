@@ -12,7 +12,7 @@ parameters, or an OpenGL context; see the GPU's own page for it.
 
 - The GPU receives every drawing operation it can handle.
 - Everything else goes to the [software renderer](/hardware/gpu/sw), so <ApiLink name="LV_USE_DRAW_SW" /> should
-  normally stay enabled. (EVE, NanoVG, OpenGL ES, and SDL are exceptions: they have no software fallback.)
+  normally stay enabled. (EVE, NanoVG, and OpenGL ES are exceptions: they have no software fallback.)
 - Enable only one GPU draw unit at a time. If more are enabled, only the one created last
   draws.
 
@@ -36,7 +36,6 @@ How draw tasks are assigned is explained in the
 | [NanoVG](/hardware/gpu/nanovg) | <ApiLink name="LV_USE_DRAW_NANOVG" /> | Any OpenGL ES 2.0+ GPU |
 | [OpenGL ES](/hardware/gpu/opengles) | <ApiLink name="LV_USE_DRAW_OPENGLES" /> | Any OpenGL ES 2.0+ GPU |
 | IPA | <ApiLink name="LV_USE_DRAW_IPA" /> | GigaDevice GD32 |
-| [SDL](/hardware/gpu/sdl) | <ApiLink name="LV_USE_DRAW_SDL" /> | PCs, through SDL's renderer |
 
 For the chip vendors, see also the [Chip Vendors](/hardware/chip_vendors) pages,
 which cover the display drivers and ready-to-use projects as well.

@@ -107,9 +107,8 @@
 #define LV_LINUX_DRM_BACKEND_EGL     2
 
 /* Rendering backend */
-#define LV_SDL_BACKEND_SW        0
-#define LV_SDL_BACKEND_TEXTURE   1
-#define LV_SDL_BACKEND_EGL       2
+#define LV_SDL_BACKEND_SW    0
+#define LV_SDL_BACKEND_EGL   2
 
 /* SDL mousewheel mode */
 #define LV_SDL_MOUSEWHEEL_MODE_ENCODER   0
@@ -1204,14 +1203,6 @@
         #define LV_USE_DRAW_IPA_INTERRUPT CONFIG_LV_USE_DRAW_IPA_INTERRUPT
     #else
         #define LV_USE_DRAW_IPA_INTERRUPT 0
-    #endif
-#endif
-
-#ifndef LV_USE_DRAW_SDL
-    #ifdef CONFIG_LV_USE_DRAW_SDL
-        #define LV_USE_DRAW_SDL CONFIG_LV_USE_DRAW_SDL
-    #else
-        #define LV_USE_DRAW_SDL 0
     #endif
 #endif
 
@@ -4713,6 +4704,10 @@
     #warning LV_DRAW_SW_DRAW_UNIT_CNT has been removed: drawing runs on the calling thread. For ThorVG use LV_THORVG_THREAD_COUNT. See the v10 migration guide
 #endif
 
+#if defined(LV_USE_DRAW_SDL) && LV_USE_DRAW_SDL
+    #warning LV_USE_DRAW_SDL has been removed together with LV_SDL_BACKEND_TEXTURE: the SDL driver renders in software. For GPU rendering use LV_SDL_BACKEND_EGL with LV_USE_DRAW_NANOVG. See the v10 migration guide
+#endif
+
 /*----------------------------------
  * End of outdated config check block
  -----------------------------------*/
@@ -4828,7 +4823,7 @@
 #endif
 
 #ifndef LV_DRAW_DISABLE_TILED_RENDERING
-    #if (LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES || LV_USE_DRAW_SDL)
+    #if (LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES)
         #define LV_DRAW_DISABLE_TILED_RENDERING 1
     #else
         #define LV_DRAW_DISABLE_TILED_RENDERING 0
@@ -5012,8 +5007,8 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
     #error "LV_USE_THORVG must be enabled: Kconfig selects it from LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE"
 #endif
 
-#if (LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES || LV_USE_DRAW_SDL) && !LV_USE_DRAW_SW
-    #error "LV_USE_DRAW_SW must be enabled: Kconfig selects it from LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES || LV_USE_DRAW_SDL"
+#if (LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES) && !LV_USE_DRAW_SW
+    #error "LV_USE_DRAW_SW must be enabled: Kconfig selects it from LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES"
 #endif
 
 #if (LV_USE_THORVG && LV_USE_DRAW_SW) && !LV_DRAW_SW_SUPPORT_ARGB8888
@@ -5126,10 +5121,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_USE_DRAW_IPA_INTERRUPT && !(LV_USE_OS == LV_OS_FREERTOS && LV_USE_DRAW_IPA)
     #error "LV_USE_DRAW_IPA_INTERRUPT requires LV_USE_OS == LV_OS_FREERTOS && LV_USE_DRAW_IPA (Kconfig depends on)"
-#endif
-
-#if (LV_SDL_BACKEND == LV_SDL_BACKEND_TEXTURE) && !LV_USE_DRAW_SDL
-    #error "LV_USE_DRAW_SDL must be enabled: Kconfig selects it from LV_SDL_BACKEND == LV_SDL_BACKEND_TEXTURE"
 #endif
 
 #if (LV_USE_MATRIX || LV_USE_GESTURE_RECOGNITION) && !LV_USE_FLOAT

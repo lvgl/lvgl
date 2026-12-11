@@ -21,7 +21,7 @@ need platform setup, for example an SDK driver, board parameters (EVE), or an Op
 - For every drawing, the default draw unit is asked whether it can draw it. If not, the
   fallback draws it. So a GPU accelerates what it supports, and the rest is still drawn in
   software.
-- EVE, NanoVG, OpenGL ES, and SDL have no fallback: they drop what they can't draw.
+- EVE, NanoVG, and OpenGL ES have no fallback: they drop what they can't draw.
 - If several GPU draw units are enabled, only the last one created draws. Enable one GPU
   draw unit at a time.
 
@@ -63,5 +63,3 @@ accelerators. Their configuration options and supported chips are summarized on 
   composites them with OpenGL ES.
 - IPA: the Image Processing Accelerator of GigaDevice GD32 MCUs accelerates fills, images, and
   layer blending (<ApiLink name="LV_USE_DRAW_IPA" />).
-- [SDL](/hardware/gpu/sdl): caches software-rendered Widgets as SDL textures and lets SDL's
-  renderer composite them, mainly on PCs.

@@ -233,7 +233,4 @@ menu "IPA"
 rsource "gigadevice/ipa/Kconfig"
 endmenu
 
-menu "SDL"
-rsource "sdl/Kconfig"
-endmenu
 endmenu

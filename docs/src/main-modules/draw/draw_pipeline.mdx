@@ -61,7 +61,7 @@ Learn more about [Draw Units](/main-modules/draw/draw_units)
 During LVGL's initialization (in <ApiLink name="lv_init" />), a list of Draw Units is created
 from the enabled built-in draw units. For example, if <ApiLink name="LV_USE_DRAW_SW" /> is
 enabled, it will be automatically initialized and used for rendering. The same applies for
-<ApiLink name="LV_USE_DRAW_OPENGLES" />, <ApiLink name="LV_USE_DRAW_PXP" />, <ApiLink name="LV_USE_DRAW_SDL" />, or
+<ApiLink name="LV_USE_DRAW_OPENGLES" />, <ApiLink name="LV_USE_DRAW_PXP" />, or
 <ApiLink name="LV_USE_DRAW_VG_LITE" />.
 
 You can also add your own Draw Unit(s) after <ApiLink name="lv_init" /> by calling
@@ -95,7 +95,7 @@ Draw Units enabled, the one with the highest priority draws and the others draw 
 Each Draw Unit sets its own `fallback` when it's created: the built-in GPU Draw Units set it to
 the software renderer, never to another GPU Draw Unit. Without <ApiLink name="LV_USE_DRAW_SW" />
 it's `NULL`, so what the default Draw Unit can't draw isn't drawn.
-A Draw Unit that leaves `fallback` `NULL` (e.g. EVE, NanoVG, OpenGL ES, and SDL) drops what it can't draw.
+A Draw Unit that leaves `fallback` `NULL` (e.g. EVE, NanoVG, and OpenGL ES) drops what it can't draw.
 
 When a drawing function is called, the default Draw Unit is asked whether it can draw the
 descriptor, through the `can_draw_*_cb` callback for its type in the `draw_cbs` table. If the
