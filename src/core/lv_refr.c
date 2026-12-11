@@ -15,6 +15,7 @@
 #include "../display/lv_display_private.h"
 #include "../misc/lv_timer_private.h"
 #include "../draw/lv_draw_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "lv_global.h"
 #include "../lvgl_public.h"
 #include "lv_obj_style_internal.h"
@@ -411,7 +412,7 @@ void lv_display_refr_timer(lv_timer_t * timer)
     }
 
     lv_draw_buf_t * buf_act = disp_refr->buf_act;
-    if(!(buf_act && buf_act->data && buf_act->data_size)) {
+    if(!(buf_act && buf_act->data && disp_refr->buf_size)) {
         LV_LOG_WARN("No draw buffer");
         LV_PROFILER_REFR_END;
         return;
@@ -988,7 +989,7 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
          * and set the tile count and tile height accordingly.
          */
         uint32_t max_tile_cnt = disp_refr->tile_cnt;
-        uint32_t total_buf_size = layer->draw_buf->data_size;
+        uint32_t total_buf_size = disp_refr->buf_size;
         uint32_t ideal_tile_size = total_buf_size / max_tile_cnt;
         uint32_t area_buf_size = lv_area_get_size(area_p) * lv_color_format_get_size(layer->color_format);
 
@@ -1409,7 +1410,7 @@ static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h)
         return 0;
     }
 
-    int32_t max_row = (uint32_t)(disp->buf_act->data_size - overhead) / stride;
+    int32_t max_row = (uint32_t)(disp->buf_size - overhead) / stride;
 
     if(max_row > area_h) max_row = area_h;
 
