@@ -67,7 +67,6 @@
 #include "draw/opengles/lv_draw_opengles.h"
 #include "draw/renesas/dave2d/lv_draw_dave2d.h"
 #include "draw/renesas/dave2d/lv_draw_dave2d_utils.h"
-#include "draw/sdl/lv_draw_sdl.h"
 #include "draw/sw/arm2d/lv_draw_sw_arm2d.h"
 #include "draw/sw/arm2d/lv_draw_sw_helium.h"
 #include "draw/sw/blend/arm2d/lv_blend_arm2d.h"

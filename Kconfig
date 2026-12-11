@@ -1209,15 +1209,6 @@ config LV_USE_DRAW_IPA_INTERRUPT
 endif
 endmenu
 
-menu "SDL"
-config LV_USE_DRAW_SDL
-	bool "SDL renderer"
-	select LV_USE_DRAW_SW
-	select LV_DRAW_DISABLE_TILED_RENDERING
-	default n
-	help
-		Render with the SDL renderer API, caching widgets and images as SDL textures.
-endmenu
 endmenu
 menu "Input Devices"
 
@@ -2787,12 +2778,6 @@ choice
 		help
 		  Render in software and upload via an SDL surface.
 
-	config LV_SDL_BACKEND_TEXTURE
-		bool "Cached SDL textures"
-		select LV_USE_DRAW_SDL
-		help
-		  Render into cached SDL textures. Enables the SDL renderer.
-
 	config LV_SDL_BACKEND_EGL
 		bool "EGL (OpenGL ES, hardware-accelerated)"
 		depends on LV_USE_DRAW_OPENGLES || LV_USE_DRAW_NANOVG
@@ -2805,7 +2790,6 @@ endchoice
 config LV_SDL_BACKEND
 	int
 	default 0 if LV_SDL_BACKEND_SW
-	default 1 if LV_SDL_BACKEND_TEXTURE
 	default 2 if LV_SDL_BACKEND_EGL
 
 config LV_SDL_USE_EGL

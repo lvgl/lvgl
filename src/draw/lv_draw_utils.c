@@ -21,7 +21,6 @@
 #include "nxp/pxp/lv_draw_pxp.h"
 #include "opengles/lv_draw_opengles.h"
 #include "renesas/dave2d/lv_draw_dave2d.h"
-#include "sdl/lv_draw_sdl.h"
 #include "vg_lite/lv_draw_vg_lite.h"
 
 /*********************

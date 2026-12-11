@@ -2106,7 +2106,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_DRAW_NANOVG=1            \
                          LV_USE_DRAW_OPENGLES=1          \
                          LV_USE_DRAW_PXP=1               \
-                         LV_USE_DRAW_SDL=1               \
                          LV_USE_DRAW_SW=1                \
                          LV_USE_DRAW_SW_ASM=1            \
                          LV_USE_DRAW_SW_COMPLEX_GRADIENTS=1 \

@@ -14,7 +14,6 @@
     "g2d",
     "nanovg",
     "opengles",
-    "sdl",
     "---External GPUs---",
     "eve"
   ]

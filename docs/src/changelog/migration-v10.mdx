@@ -287,7 +287,6 @@ enable each of its backends individually and resolves between them at runtime. S
   | Value | Backend |
   |---|---|
   | `LV_SDL_BACKEND_SW` | Software (SDL surface) |
-  | `LV_SDL_BACKEND_TEXTURE` | Cached SDL textures (enable: `LV_USE_DRAW_SDL`) |
   | `LV_SDL_BACKEND_EGL` | EGL (OpenGL ES, hardware-accelerated; requires `LV_USE_DRAW_OPENGLES` or `LV_USE_DRAW_NANOVG`) |
 
   On Kconfig's side, buffer count is now a single integer instead of two separate flags:
@@ -597,6 +596,13 @@ These options have been removed:
   <ApiLink name="LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED" />. With an `lv_conf.h`, enable it when the software
   renderer is enabled too.
   See [Render Target Color Formats](/hardware/gpu/vg_lite#render-target-color-formats).
+
+### SDL draw unit
+
+The SDL draw unit is removed, together with the SDL driver's texture backend that existed only for it:
+`LV_USE_DRAW_SDL` and `LV_SDL_BACKEND_TEXTURE` are gone. The SDL driver renders in software by default
+(`LV_SDL_BACKEND_SW`). For GPU rendering in an SDL window, select `LV_SDL_BACKEND_EGL` with the
+[NanoVG draw unit](/hardware/gpu/nanovg).
 
 ### Image
 

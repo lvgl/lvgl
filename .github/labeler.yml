@@ -1280,12 +1280,6 @@ sdl:
           - 'env_support/cmake/dependencies/sdl2*.cmake'
           - 'docs/src/platforms/pc/sdl.mdx'
 
-draw-sdl:
-  - changed-files:
-      - any-glob-to-any-file:
-          - 'src/draw/sdl/**'
-          - 'docs/src/hardware/gpu/sdl.mdx'
-
 opengl:
   - changed-files:
       - any-glob-to-any-file:

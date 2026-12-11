@@ -14,7 +14,7 @@
 
 #include "lv_sdl_private.h"
 
-#if LV_USE_SDL && !LV_SDL_USE_EGL && !LV_USE_DRAW_SDL
+#if LV_USE_SDL && !LV_SDL_USE_EGL
 
 #ifndef _WIN32
     #include <stdlib.h>
@@ -353,4 +353,4 @@ static lv_result_t window_update(lv_display_t * display)
     return LV_RESULT_OK;
 }
 
-#endif /*LV_USE_SDL && !LV_SDL_USE_EGL && !LV_USE_DRAW_SDL*/
+#endif /*LV_USE_SDL && !LV_SDL_USE_EGL*/

@@ -667,13 +667,6 @@
 #endif /*LV_USE_OS == LV_OS_FREERTOS*/
 #endif /*LV_USE_DRAW_IPA*/
 
-/** Render with the SDL renderer API, caching widgets and images as SDL textures.
- *
- *  Enable: LV_USE_DRAW_SW
- */
-#define LV_USE_DRAW_SDL 0
-
-
 
 /*============================================================================
  * INPUT DEVICES
@@ -1796,7 +1789,6 @@
 /** Select how the SDL driver presents rendered frames.
  *  Possible values:
  *  - LV_SDL_BACKEND_SW: Software (SDL surface)
- *  - LV_SDL_BACKEND_TEXTURE: Cached SDL textures (enable: LV_USE_DRAW_SDL)
  *  - LV_SDL_BACKEND_EGL: EGL (OpenGL ES, hardware-accelerated) (requires LV_USE_DRAW_OPENGLES || LV_USE_DRAW_NANOVG)
  */
 #define LV_SDL_BACKEND LV_SDL_BACKEND_SW
