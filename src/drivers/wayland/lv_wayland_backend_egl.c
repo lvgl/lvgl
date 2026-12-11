@@ -212,8 +212,8 @@ static void egl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * 
     /* Request frame callback for vsync */
     struct wl_callback * callback = wl_surface_frame(surface);
     wl_callback_add_listener(callback, &frame_listener, disp);
-    wl_surface_damage(surface, 0, 0, lv_display_get_horizontal_resolution(disp),
-                      lv_display_get_vertical_resolution(disp));
+    wl_surface_damage(surface, 0, 0, lv_display_get_original_horizontal_resolution(disp),
+                      lv_display_get_original_vertical_resolution(disp));
     wl_surface_commit(surface);
 }
 
@@ -243,8 +243,8 @@ static void * wl_egl_resize_display(void * backend_ctx, lv_display_t * display)
     LV_UNUSED(backend_ctx);
     lv_wl_egl_display_data_t * ddata = lv_wayland_get_backend_display_data(display);
 
-    int32_t width = lv_display_get_horizontal_resolution(display);
-    int32_t height = lv_display_get_vertical_resolution(display);
+    int32_t width = lv_display_get_original_horizontal_resolution(display);
+    int32_t height = lv_display_get_original_vertical_resolution(display);
     lv_result_t res = lv_opengles_texture_reshape(&ddata->texture, display, width, height);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to resize display");
@@ -309,8 +309,8 @@ static void * wl_egl_create_window(void * driver_data, const lv_egl_native_windo
     }
 
     ddata->egl_window = wl_egl_window_create(wl_surface,
-                                             lv_display_get_horizontal_resolution(display),
-                                             lv_display_get_vertical_resolution(display));
+                                             lv_display_get_original_horizontal_resolution(display),
+                                             lv_display_get_original_vertical_resolution(display));
     if(!ddata->egl_window) {
         LV_LOG_WARN("Failed to create wl_egl_window");
         return NULL;
