@@ -87,6 +87,7 @@ typedef struct _lv_draw_nanovg_unit_t {
 typedef struct  {
     lv_draw_buf_t base;
     lv_nanovg_fbo_t * fbo;
+    uint32_t fbo_px_capacity; /** pixels of the shape the buffer was created with: reshaping never grows it */
     uint8_t * cpu_memory; /** pointer to writeable imported memory */
     uint32_t cpu_stride; /** stride of `cpu_memory` */
     uint32_t frame_id; /** last frame this buffer was used */

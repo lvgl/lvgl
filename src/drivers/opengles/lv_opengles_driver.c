@@ -346,11 +346,12 @@ void lv_opengles_render_display(lv_display_t * display, const lv_opengles_render
     LV_ASSERT(display != NULL);
     LV_ASSERT(params != NULL);
     LV_PROFILER_DRAW_BEGIN;
-    unsigned int texture = (lv_uintptr_t)display->layer_head->user_data;
+    /*Without a texture in the parameters, the display layer holds it*/
+    unsigned int texture = params->texture ? params->texture : (lv_uintptr_t)display->layer_head->user_data;
     GL_CALL(glActiveTexture(GL_TEXTURE0));
     GL_CALL(glBindTexture(GL_TEXTURE_2D, texture));
 
-    lv_rotation_t rotation = lv_display_get_rotation(display);
+    lv_rotation_t rotation = lv_display_get_matrix_rotation(display) ? LV_ROTATION_0 : lv_display_get_rotation(display);
     bool h_flip = params->h_flip;
     bool v_flip = params->v_flip;
 

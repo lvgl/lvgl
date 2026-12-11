@@ -43,6 +43,9 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
                                   uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                   lv_draw_buf_import_flag_t flags);
 static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
+static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_color_format_t cf,
+                               uint32_t w, uint32_t h, uint32_t stride);
+static void release_fbo(lv_draw_nanovg_unit_t * u, lv_draw_nanovg_buf_t * nanovg_buf);
 static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                            lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
 static void buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
@@ -72,18 +75,18 @@ static void apply_pending_premultiplication(lv_draw_nanovg_buf_t * nanovg_buf);
 
 void lv_draw_nanovg_init_buf_interface(lv_draw_nanovg_unit_t * u)
 {
-    /*Layers are GPU memory NanoVG draws into: an FBO each.
-     *Displays, images and glyphs are CPU memory: NanoVG draws the display into the window framebuffer, and its caches turn images and glyphs into GPU handles
-     *(a texture, a place in an atlas)*/
+    /*Layers, displays and images are GPU memory NanoVG draws into: an FBO each. The display driver shows the
+     *display's FBO. Glyphs are CPU memory: the font engine writes them and NanoVG's caches upload them*/
     u->buf_ifc = (lv_draw_buf_interface_t) {
         .alloc_layer_cb = buf_alloc_layer,
-        .alloc_display_cb = buf_alloc_cpu,
+        .alloc_display_cb = buf_alloc_image,
         .alloc_image_cb = buf_alloc_image,
         .alloc_glyph_cb = buf_alloc_cpu,
         .free_cb = buf_free,
         .import_cb = buf_import,
         .import_unaligned_cb = lv_draw_buf_import_copy,
         .finish_cb = buf_finish,
+        .reshape_cb = buf_reshape,
         .map_cb = buf_map,
         .unmap_cb = buf_unmap,
         .clear_cb = buf_clear,
@@ -183,6 +186,7 @@ static lv_draw_buf_t * buf_alloc_fbo(const lv_draw_buf_interface_t * ifc, uint32
     }
     buf->base.header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE;
     buf->fbo = lv_nanovg_fbo_cache_get(u, w, h, 0, NVG_TEXTURE_RGBA);
+    buf->fbo_px_capacity = w * h;
     if(!buf->fbo) {
         lv_free(buf);
         return NULL;
@@ -217,20 +221,7 @@ static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
-    if(nanovg_buf->fbo) {
-        buf_finish(ifc, buf, LV_DRAW_BUF_ACCESS_READ);
-        if(u->current_fbo == nanovg_buf->fbo) {
-            u->fbo_bound = false;
-        }
-        lv_nanovg_fbo_cache_release(u, nanovg_buf->fbo);
-        nanovg_buf->fbo = NULL;
-    }
-    for(uint32_t i = 0; i < LV_ARRAYLEN(nanovg_buf->image_handles); ++i) {
-        if(nanovg_buf->image_handles[i] == 0) {
-            continue;
-        }
-        nvgDeleteImage(u->vg, nanovg_buf->image_handles[i]);
-    }
+    release_fbo(u, nanovg_buf);
     lv_draw_buf_cpu_free(ifc, buf);
 
 }
@@ -281,6 +272,58 @@ static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf,
         lv_area_set(&area, 0, 0, buf->header.w - 1, buf->header.h - 1);
         read_back_area(nanovg_buf, &area, nanovg_buf->cpu_memory, nanovg_buf->cpu_stride);
         nanovg_buf->cpu_stale = false;
+    }
+}
+
+static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_color_format_t cf,
+                               uint32_t w, uint32_t h, uint32_t stride)
+{
+    lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
+    lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
+    if(nanovg_buf->fbo == NULL) {
+        return lv_draw_buf_calculate_size(w, h, cf, stride) <= buf->data_size ? LV_RESULT_OK : LV_RESULT_INVALID;
+    }
+
+    /*Imported memory keeps its shape, and the FBO holds only the formats it was made for*/
+    if(nanovg_buf->cpu_memory || !cf_has_layer_fbo(cf) || w * h == 0) {
+        return LV_RESULT_INVALID;
+    }
+    /*Like CPU memory, a buffer doesn't grow*/
+    if(w * h > nanovg_buf->fbo_px_capacity) {
+        return LV_RESULT_INVALID;
+    }
+    if(w == buf->header.w && h == buf->header.h) {
+        return LV_RESULT_OK;
+    }
+
+    /*An FBO has the size of its buffer: another size needs another FBO*/
+    lv_nanovg_fbo_t * fbo = lv_nanovg_fbo_cache_get(u, w, h, 0, NVG_TEXTURE_RGBA);
+    if(fbo == NULL) {
+        return LV_RESULT_INVALID;
+    }
+    release_fbo(u, nanovg_buf);
+    nanovg_buf->fbo = fbo;
+    nanovg_buf->pending_premultiplication = false;
+    return LV_RESULT_OK;
+}
+
+static void release_fbo(lv_draw_nanovg_unit_t * u, lv_draw_nanovg_buf_t * nanovg_buf)
+{
+    if(nanovg_buf->fbo) {
+        buf_finish(&u->buf_ifc, &nanovg_buf->base, LV_DRAW_BUF_ACCESS_READ);
+        if(u->current_fbo == nanovg_buf->fbo) {
+            u->fbo_bound = false;
+        }
+        lv_nanovg_fbo_cache_release(u, nanovg_buf->fbo);
+        nanovg_buf->fbo = NULL;
+    }
+    /*The images were made on the FBO's texture*/
+    for(uint32_t i = 0; i < LV_ARRAYLEN(nanovg_buf->image_handles); ++i) {
+        if(nanovg_buf->image_handles[i] == 0) {
+            continue;
+        }
+        nvgDeleteImage(u->vg, nanovg_buf->image_handles[i]);
+        nanovg_buf->image_handles[i] = 0;
     }
 }
 
