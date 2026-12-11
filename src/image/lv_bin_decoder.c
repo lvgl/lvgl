@@ -8,6 +8,7 @@
  *********************/
 
 #include "lv_image_decoder_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "../libs/rle/lv_rle_private.h"
 #include "../core/lv_global.h"
 
@@ -370,7 +371,9 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = dsc->decoded->data_size;
+    search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+                                                      dsc->decoded->header.cf,
+                                                      dsc->decoded->header.stride);
 
     lv_cache_entry_t * cache_entry = lv_image_decoder_add_to_cache(decoder, &search_key, dsc->decoded, dsc->user_data);
     if(cache_entry == NULL) {
