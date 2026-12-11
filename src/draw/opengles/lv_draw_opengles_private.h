@@ -35,7 +35,7 @@ typedef struct {
     lv_draw_buf_interface_t buf_ifc;
     lv_cache_t * texture_cache;
     unsigned int framebuffer;
-    lv_draw_buf_t render_draw_buf;
+    lv_draw_buf_t * render_draw_buf;
 } lv_draw_opengles_unit_t;
 
 /** A buffer of the OpenGL ES interface: layers and displays are a texture OpenGL ES draws into, the rest is CPU

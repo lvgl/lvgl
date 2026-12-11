@@ -141,8 +141,6 @@ void lv_draw_vg_lite_init(void)
     lv_vg_lite_dump_info();
     lv_vg_lite_utils_init();
 
-    lv_draw_buf_vg_lite_init_handlers();
-
     lv_draw_vg_lite_unit_t * unit = lv_draw_create_unit(sizeof(lv_draw_vg_lite_unit_t));
     lv_draw_buf_vg_lite_init_interface(unit);
     unit->base_unit.buf_ifc = &unit->buf_ifc;

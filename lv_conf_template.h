@@ -1690,15 +1690,6 @@
 #define LV_USE_NUTTX 0
 
 #if LV_USE_NUTTX
-/** Allocate cached image buffers from a separate NuttX heap to keep the main heap from fragmenting. */
-#define LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP 0
-
-#if LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-/** Independent image heap for the default draw buffer */
-#define LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP 0
-
-#endif /*LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP*/
-
 /** Drive the LVGL timer handler and the display/input timers from a libuv loop instead of the default timer loop. */
 #define LV_USE_NUTTX_LIBUV 0
 

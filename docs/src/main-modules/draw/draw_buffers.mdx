@@ -1,0 +1,137 @@
+---
+title: Draw Buffers
+description: "A draw buffer holds the pixels LVGL draws into or reads from: display buffers, layers, decoded images, glyphs, and canvas content. This page explains how to create one, how to wrap your own memory, and how to access the pixels."
+---
+
+A draw buffer (<ApiLink name="lv_draw_buf_t" />) holds the pixels LVGL draws into or reads
+from: the buffers of a display, the buffers of a [draw layer](/main-modules/draw/draw_layers),
+decoded images, rasterized glyphs, and the content of a [Canvas](/widgets/canvas).
+
+A draw buffer is opaque: its size, color format and stride are read with
+<ApiLink name="lv_draw_buf_get_header" />, and its pixels are reached only through a
+[mapping](#accessing-pixels). The memory of a draw buffer can be CPU memory, but it can also
+be a GPU object, such as a texture or a framebuffer object, that the CPU can't read directly.
+
+## Interfaces
+
+Every [draw unit](/main-modules/draw/draw_units) has a draw buffer interface
+(<ApiLink name="lv_draw_buf_interface_t" />) that creates the buffers it draws into and reads
+from, so it can use them without copying. A buffer is always created from an interface, and the
+interface frees it again.
+
+- <ApiLink name="lv_draw_buf_get_default_interface" /> returns the interface of the main draw
+  unit: the draw unit that draws first. Use it unless there is a reason not to, so the buffers
+  are where the draw unit draws.
+- <ApiLink name="lv_draw_buf_get_cpu_interface" /> returns the interface of plain CPU memory.
+  Use it for data that only the CPU reads and writes. Draw units that need their own memory
+  don't draw into these buffers.
+
+## Creating Draw Buffers
+
+Buffers are created for a purpose, because an interface can provide different memory for each:
+
+| Function | Purpose |
+|---|---|
+| <ApiLink name="lv_draw_buf_create_display" /> | A buffer a display renders into |
+| <ApiLink name="lv_draw_buf_create_layer" /> | A draw target other than the display |
+| <ApiLink name="lv_draw_buf_create_image" /> | An image: decoded images, the content of a Canvas |
+| <ApiLink name="lv_draw_buf_create_glyph" /> | A rasterized letter |
+
+They return `NULL` on failure, or if the interface doesn't provide buffers for that purpose.
+Free a buffer with <ApiLink name="lv_draw_buf_destroy" />.
+
+```c
+lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100,
+                                               LV_COLOR_FORMAT_ARGB8888);
+if(buf == NULL) return;
+
+/* Use the buffer, for example as the source of an image */
+lv_image_set_src(img, buf);
+
+/* Later, when nothing uses it any more */
+lv_draw_buf_destroy(buf);
+```
+
+For display buffers, <ApiLink name="lv_display_create_draw_buffers" /> creates them and sets
+them on a display, see [Display Allocated Buffers](/main-modules/display/setup#display-allocated-buffers).
+
+## Using Your Own Memory
+
+<ApiLink name="lv_draw_buf_import" /> wraps memory you own in a draw buffer, for example a
+frame buffer, a static array, or an image in flash. LVGL never frees the memory and it must stay
+valid as long as the buffer exists; <ApiLink name="lv_draw_buf_destroy" /> frees only the buffer.
+
+The memory must fit the interface: its rows start `stride` bytes apart, with a stride that holds
+a row, and its start is aligned. Ask the interface what it needs:
+
+- <ApiLink name="lv_draw_buf_get_stride" /> returns the smallest stride. Pass
+  `LV_STRIDE_AUTO` as the stride to use it.
+- <ApiLink name="lv_draw_buf_get_align" /> returns the alignment of the start. Memory
+  that starts lower is moved up to the alignment.
+- <ApiLink name="lv_draw_buf_get_import_size" /> returns how many bytes to allocate so memory at
+  any address fits: the pixels, the palette of an indexed format, and room to align the start.
+
+```c
+static uint8_t mem[LV_DRAW_BUF_SIZE(100, 100, LV_COLOR_FORMAT_RGB565)];
+
+lv_draw_buf_t * buf = lv_draw_buf_import(lv_draw_buf_get_default_interface(), mem, sizeof(mem),
+                                         100, 100, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO,
+                                         LV_DRAW_BUF_IMPORT_FLAG_NONE);
+```
+
+Memory that is never written, for example an image in flash, is imported with
+`LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`. It is accepted at any address and with any stride that
+holds a row, and the interface may copy it if its draw unit can't read it as it is. Writing to
+a read-only buffer, with <ApiLink name="lv_draw_buf_map" /> or by drawing, isn't possible.
+
+`NULL` is returned if the interface can't import, or the memory doesn't fit.
+
+## Accessing Pixels
+
+The CPU reaches the pixels of a draw buffer with <ApiLink name="lv_draw_buf_map" />, which
+fills a <ApiLink name="lv_draw_buf_mapping_t" /> that is valid until
+<ApiLink name="lv_draw_buf_unmap" />. The mapping is how LVGL knows when the CPU reads or
+writes memory that a draw unit uses as well: mapping waits for the drawing that is still queued
+for the buffer, and unmapping makes what the CPU wrote visible to the draw unit.
+
+The access tells what the CPU does with the area:
+
+| Access | The CPU |
+|---|---|
+| `LV_DRAW_BUF_ACCESS_READ` | only reads the area |
+| `LV_DRAW_BUF_ACCESS_WRITE` | writes every pixel of the area and doesn't read it |
+| `LV_DRAW_BUF_ACCESS_RW` | reads and writes the area |
+
+The mapping holds the address of the first pixel of the area (`data`), the `stride`, and, for
+indexed formats, the `palette`. Use the `stride` to move between rows: it is not the width of a
+row. <ApiLink name="lv_draw_buf_mapping_goto_xy" /> returns the address of a pixel.
+
+```c
+lv_draw_buf_mapping_t mapping;
+if(lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) == LV_RESULT_OK) {
+    for(uint32_t y = 0; y < 100; y++) {
+        /* 100 ARGB8888 pixels: 4 bytes each */
+        lv_memset(mapping.data + y * mapping.stride, 0xFF, 100 * 4);
+    }
+    lv_draw_buf_unmap(&mapping);
+}
+```
+
+- Pass `NULL` as the area to map the whole buffer.
+- Don't keep `data` after <ApiLink name="lv_draw_buf_unmap" />. The next mapping can return
+  a different address, or a copy of the pixels.
+- Mapping fails if the area isn't inside the buffer, or the access is `WRITE` or `RW` on a
+  read-only buffer.
+
+Mapping can be slow for a buffer that isn't in CPU memory, because the pixels may have to be
+copied. Map the area you need, not the whole buffer, and unmap as soon as you are done.
+
+## Image Sources
+
+A draw buffer is an image source: pass it where an image source is accepted, for example
+<ApiLink name="lv_image_set_src" /> or an image descriptor of a draw task. <ApiLink name="lv_image_src_get_type" />
+returns `LV_IMAGE_SRC_DRAW_BUF` for it. The buffer isn't copied, so it must stay valid as long
+as it's shown.
+
+When the content of a draw buffer changes, for example after a write mapping, LVGL redraws
+what shows it.

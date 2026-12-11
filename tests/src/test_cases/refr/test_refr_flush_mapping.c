@@ -49,7 +49,6 @@ static lv_draw_buf_t * copy_alloc_cb(const lv_draw_buf_interface_t * ifc, uint32
     buf->base.header.cf = cf;
     buf->base.header.stride = w * lv_color_format_get_size(cf);
     buf->base.header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE;
-    buf->base.handlers = lv_draw_buf_get_handlers();
     buf->store = lv_malloc_zeroed(buf->base.header.stride * h);
     TEST_ASSERT_NOT_NULL(buf->store);
     buf->base.data = buf->store;

@@ -68,6 +68,8 @@ You can also add your own Draw Unit(s) after <ApiLink name="lv_init" /> by calli
 <ApiLink name="lv_draw_create_unit" display="lv_draw_create_unit(sizeof(your_draw_unit_t))" />. You also need to
 set its `draw_cbs` table (optionally with `can_draw_*_cb` callbacks) and its `fallback`.
 
+A Draw Unit draws into [draw buffers](/main-modules/draw/draw_buffers).
+
 For an example of how draw-unit creation and initialization is done, see
 <ApiLink name="lv_draw_sw_init" /> in lv_draw_sw.c_ or the other draw units whose `init`
 functions are in <ApiLink name="lv_init" />.

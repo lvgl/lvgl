@@ -345,8 +345,7 @@ void test_canvas_buffer_operations(void)
     /* Test lv_canvas_fill_bg to ensure no out-of-bounds access */
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
 
-    /* Test draw buffer with handlers */
-
+    /* Test a draw buffer the canvas creates */
     lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 50, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(canvas));
 }
