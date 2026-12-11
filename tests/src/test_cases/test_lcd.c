@@ -284,7 +284,7 @@ void test_lcd_ft81x(void)
     params.hor_res = TEST_LCD_WIDTH;
     params.ver_res = TEST_LCD_HEIGHT;
 
-    lv_draw_buf_t * partial_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), TEST_LCD_WIDTH,
+    lv_draw_buf_t * partial_buf = lv_draw_buf_create_display(lv_draw_buf_get_cpu_interface(), TEST_LCD_WIDTH,
                                                              TEST_LCD_HEIGHT, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(partial_buf);
 

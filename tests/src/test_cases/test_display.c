@@ -736,8 +736,8 @@ void test_display_create_draw_buffers_full_screen(void)
     TEST_ASSERT_TRUE(lv_display_is_double_buffered(g_disp));
     TEST_ASSERT_NULL(g_disp->buf_3);
     uint32_t full_size = import_stride(80, LV_COLOR_FORMAT_RGB565) * 60;
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_1->data_size);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, g_disp->buf_2->data_size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, lv_draw_buf_get_content_size(g_disp->buf_1));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(full_size, lv_draw_buf_get_content_size(g_disp->buf_2));
 
     /*The buffers are usable for rendering*/
     lv_obj_invalidate(lv_display_get_screen_active(g_disp));

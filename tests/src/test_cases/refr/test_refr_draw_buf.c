@@ -48,7 +48,12 @@ void test_refr_transparent_screen_is_cleared(void)
     lv_obj_set_style_bg_opa(lv_display_get_layer_bottom(refr_ctx.disp), LV_OPA_TRANSP, 0);
 
     /*Fill the buffer with garbage to prove that it gets cleared*/
-    lv_memset(refr_ctx.buf[0]->data, 0xAB, refr_ctx.buf[0]->data_size);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(refr_ctx.buf[0], NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    for(int32_t y = 0; y < (int32_t)refr_ctx.buf[0]->header.h; y++) {
+        lv_memset(lv_draw_buf_mapping_goto_xy(&mapping, 0, y), 0xAB, refr_ctx.buf[0]->header.w * 4);
+    }
+    lv_draw_buf_unmap(&mapping);
 
     refr_rect_create(scr, 10, 10, 20, 20, REFR_COLOR_RED);
     lv_obj_invalidate(scr);

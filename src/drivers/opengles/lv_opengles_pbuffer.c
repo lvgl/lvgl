@@ -12,7 +12,6 @@
 
 #include "lv_opengles_pbuffer.h"
 #include "glad/include/glad/egl.h"
-#include "lv_opengles_debug.h"
 #include "lv_opengles_private.h"
 #include "lv_opengles_egl_private.h"
 
@@ -28,9 +27,6 @@ struct _lv_opengles_pbuffer {
     lv_opengles_egl_t * egl_ctx;
     lv_egl_interface_t egl_interface;
     lv_draw_buf_t * draw_buf;
-    GLuint fbo;
-    GLuint color_tex;
-    GLuint stencil_rbo;
     int32_t width;
     int32_t height;
 };
@@ -41,9 +37,7 @@ typedef struct _lv_opengles_pbuffer lv_pbuffer_ctx_t;
  *  STATIC PROTOTYPES
  **********************/
 
-static lv_result_t init_render_target(lv_pbuffer_ctx_t * ctx);
-static void deinit_render_target(lv_pbuffer_ctx_t * ctx);
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 static void display_delete_cb(lv_event_t * e);
 static void * create_surface_cb(void * driver_data, const lv_egl_create_surface_params_t * params);
 static size_t select_config_cb(void * driver_data, const lv_egl_config_t * configs, size_t config_count);
@@ -100,12 +94,6 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
         return NULL;
     }
 
-    if(init_render_target(ctx) != LV_RESULT_OK) {
-        lv_display_delete(disp);
-        lv_opengles_pbuffer_destroy(ctx);
-        return NULL;
-    }
-
     ctx->draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res,
                                                LV_COLOR_FORMAT_XRGB8888);
     if(!ctx->draw_buf) {
@@ -120,7 +108,7 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
     lv_display_set_draw_buffers(disp, ctx->draw_buf, NULL, NULL);
     lv_display_add_event_cb(disp, display_delete_cb, LV_EVENT_DELETE, ctx);
     lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
-    lv_display_set_flush_cb(disp, flush_cb);
+    lv_display_set_draw_buf_flush_cb(disp, flush_cb);
 
     LV_LOG_INFO("EGL pbuffer display created (%" LV_PRId32 "x%" LV_PRId32 ", OpenGL ES %d)",
                 hor_res, ver_res, (int)lv_opengles_egl_get_gles_version(ctx->egl_ctx));
@@ -145,39 +133,33 @@ lv_result_t lv_opengles_pbuffer_read_to_draw_buf(lv_display_t * display, lv_draw
         return LV_RESULT_INVALID;
     }
 
-    const lv_color_format_t cf = draw_buf->header.cf;
-    if(cf != LV_COLOR_FORMAT_XRGB8888 && cf != LV_COLOR_FORMAT_ARGB8888) {
-        LV_LOG_ERROR("Unsupported color format for readback: %d", (int)cf);
+    if(draw_buf->header.cf != ctx->draw_buf->header.cf) {
+        LV_LOG_ERROR("Unsupported color format for readback: %d", (int)draw_buf->header.cf);
         return LV_RESULT_INVALID;
     }
 
-    lv_draw_buf_mapping_t mapping;
-    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+    if(draw_buf == ctx->draw_buf) {
+        return LV_RESULT_OK;
+    }
+
+    lv_draw_buf_mapping_t src;
+    if(lv_draw_buf_map(ctx->draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &src) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the display's draw buffer");
+        return LV_RESULT_INVALID;
+    }
+    lv_draw_buf_mapping_t dest;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &dest) != LV_RESULT_OK) {
         LV_LOG_ERROR("Couldn't map the draw buffer for readback");
+        lv_draw_buf_unmap(&src);
         return LV_RESULT_INVALID;
     }
 
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, ctx->fbo));
-
-    /* OpenGL's origin is bottom-left and LVGL's is top-left,
-     * so the rows are read back in reverse.
-     */
+    const uint32_t row_size = w * lv_color_format_get_size(draw_buf->header.cf);
     for(int32_t y = 0; y < h; y++) {
-        uint8_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, h - 1 - y);
-        GL_CALL(glReadPixels(0, y, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, row));
-
-        /* GL returns RGBA byte order
-         * LVGL XRGB8888/ARGB8888 is BGRA
-         */
-        uint8_t * px = row;
-        for(int32_t x = 0; x < w; x++) {
-            const uint8_t r = px[0];
-            px[0] = px[2];
-            px[2] = r;
-            px += 4;
-        }
+        lv_memcpy(lv_draw_buf_mapping_goto_xy(&dest, 0, y), lv_draw_buf_mapping_goto_xy(&src, 0, y), row_size);
     }
-    lv_draw_buf_unmap(&mapping);
+    lv_draw_buf_unmap(&dest);
+    lv_draw_buf_unmap(&src);
 
     return LV_RESULT_OK;
 }
@@ -203,7 +185,6 @@ void lv_opengles_pbuffer_destroy(lv_opengles_pbuffer_t * pbuffer)
     }
 
     lv_opengles_deinit();
-    deinit_render_target(pbuffer);
     lv_opengles_egl_context_destroy(pbuffer->egl_ctx);
 
     /* Left only if the display wasn't fully created: otherwise it went with the display */
@@ -216,72 +197,13 @@ void lv_opengles_pbuffer_destroy(lv_opengles_pbuffer_t * pbuffer)
  *   STATIC FUNCTIONS
  **********************/
 
-static lv_result_t init_render_target(lv_pbuffer_ctx_t * ctx)
-{
-    /* Render into an FBO rather than straight into the pbuffer. Mesa refuses
-     * glReadPixels on a multisampled pbuffer, and the FBO carries its own stencil
-     * buffer for NanoVG's clipping regardless of the config.
-     */
-    GL_CALL(glGenFramebuffers(1, &ctx->fbo));
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, ctx->fbo));
-
-    GL_CALL(glGenTextures(1, &ctx->color_tex));
-    GL_CALL(glBindTexture(GL_TEXTURE_2D, ctx->color_tex));
-    GL_CALL(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ctx->width, ctx->height, 0,
-                         GL_RGBA, GL_UNSIGNED_BYTE, NULL));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE));
-    GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ctx->color_tex, 0));
-
-    GL_CALL(glGenRenderbuffers(1, &ctx->stencil_rbo));
-    GL_CALL(glBindRenderbuffer(GL_RENDERBUFFER, ctx->stencil_rbo));
-    GL_CALL(glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, ctx->width, ctx->height));
-    GL_CALL(glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, ctx->stencil_rbo));
-
-    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    if(status != GL_FRAMEBUFFER_COMPLETE) {
-        LV_LOG_ERROR("Pbuffer framebuffer is incomplete: %#x", status);
-        deinit_render_target(ctx);
-        return LV_RESULT_INVALID;
-    }
-
-    GL_CALL(glViewport(0, 0, ctx->width, ctx->height));
-
-    return LV_RESULT_OK;
-}
-
-static void deinit_render_target(lv_pbuffer_ctx_t * ctx)
-{
-    if(ctx->stencil_rbo) {
-        GL_CALL(glDeleteRenderbuffers(1, &ctx->stencil_rbo));
-        ctx->stencil_rbo = 0;
-    }
-    if(ctx->color_tex) {
-        GL_CALL(glDeleteTextures(1, &ctx->color_tex));
-        ctx->color_tex = 0;
-    }
-    if(ctx->fbo) {
-        GL_CALL(glDeleteFramebuffers(1, &ctx->fbo));
-        ctx->fbo = 0;
-    }
-}
-
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+/**
+ * NanoVG has drawn into the FBO of the display's buffer, which is read through a mapping: nothing to show
+ */
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
 {
     LV_UNUSED(area);
-    LV_UNUSED(px_map);
-
-    if(!lv_display_flush_is_last(disp)) {
-        lv_display_flush_ready(disp);
-        return;
-    }
-
-    lv_pbuffer_ctx_t * ctx = lv_display_get_driver_data(disp);
-
-    lv_opengles_pbuffer_read_to_draw_buf(disp, ctx->draw_buf);
-
+    LV_UNUSED(draw_buf);
     lv_display_flush_ready(disp);
 }
 
