@@ -426,6 +426,8 @@ void lv_deinit(void)
 
     lv_display_set_default(NULL);
 
+    lv_draw_wait_for_finish();
+
     lv_cleanup_devices(LV_GLOBAL_DEFAULT());
 
 #if LV_USE_EVDEV
