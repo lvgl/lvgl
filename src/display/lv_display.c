@@ -11,6 +11,7 @@
 #include "../misc/lv_event_private.h"
 #include "../misc/lv_anim_private.h"
 #include "../draw/lv_draw_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "../core/lv_obj_private.h"
 #include "../core/lv_refr_private.h"
 #include "../core/lv_global.h"
@@ -454,6 +455,9 @@ void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_d
     disp->buf_2 = buf2;
     disp->buf_3 = buf3;
     disp->buf_act = disp->buf_1;
+    disp->buf_size = lv_draw_buf_get_content_size(buf1);
+    if(buf2) disp->buf_size = LV_MIN(disp->buf_size, lv_draw_buf_get_content_size(buf2));
+    if(buf3) disp->buf_size = LV_MIN(disp->buf_size, lv_draw_buf_get_content_size(buf3));
 
     disp->stride_is_auto = 0;
 }
@@ -1298,7 +1302,7 @@ uint32_t lv_display_get_draw_buf_size(lv_display_t * disp)
 {
     LV_CHECK_ARG(disp != NULL, return 0);
     LV_CHECK_ARG(disp->buf_1 != NULL, return 0);
-    return disp->buf_1->data_size;
+    return disp->buf_size;
 }
 
 uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t width, uint32_t height)
@@ -1315,9 +1319,7 @@ uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t 
     uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
     uint32_t buf_size = stride * height;
 
-    LV_ASSERT(disp->buf_1 == NULL || disp->buf_1->data_size >= buf_size);
-    LV_ASSERT(disp->buf_2 == NULL || disp->buf_2->data_size >= buf_size);
-    LV_ASSERT(disp->buf_3 == NULL || disp->buf_3->data_size >= buf_size);
+    LV_ASSERT(disp->buf_1 == NULL || disp->buf_size >= buf_size);
 
     return buf_size;
 }
@@ -1598,6 +1600,10 @@ static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_
         return 0;
     }
 
+    /*The palette of an indexed format is stored in front of the rows*/
+    const uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(disp->color_format) * sizeof(lv_color32_t);
+    buf_size = buf_size > palette_size ? buf_size - palette_size : 0;
+
     if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
         uint32_t rows = buf_size / stride;
         if(rows == 0) LV_LOG_WARN("the buffer is too small");
@@ -1628,4 +1634,5 @@ static void delete_draw_buffers(lv_display_t * display)
     display->buf_2_owned = 0;
     display->buf_3_owned = 0;
     display->buf_1 = display->buf_2 = display->buf_3 = NULL;
+    display->buf_size = 0;
 }

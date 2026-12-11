@@ -785,7 +785,8 @@ void lv_display_rotate_area(lv_display_t * disp, lv_area_t * area);
 void lv_display_rotate_point(lv_display_t * disp, lv_point_t * point);
 
 /**
- * Get the size of the draw buffers
+ * Get the size of the draw buffers: the bytes their rows take, which can be less than the memory given
+ * to `lv_display_set_buffers()`
  * @param disp      pointer to a display
  * @return          the size of the draw buffer in bytes for valid display, 0 otherwise
  */
