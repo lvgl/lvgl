@@ -12,6 +12,7 @@
 #if LV_USE_LIBWEBP
 
 #include "lv_image_decoder_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include <webp/decode.h>
 #include "../core/lv_global.h"
 
@@ -164,7 +165,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = decoded->data_size;
+        search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+                                                          decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
 
