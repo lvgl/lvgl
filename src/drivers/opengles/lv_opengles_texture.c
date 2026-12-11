@@ -197,8 +197,21 @@ void lv_opengles_texture_render_display(lv_opengles_texture_t * texture, lv_disp
     LV_UNUSED(texture);
     lv_opengles_render_display_texture_internal(display, false, true);
 #elif LV_USE_DRAW_NANOVG
-    /*NanoVG has rendered into the framebuffer directly*/
+    /*NanoVG has rendered into the FBO of the display's buffer: draw its texture into the window*/
     LV_UNUSED(texture);
+    lv_opengles_render_params_t params;
+    lv_opengles_render_params_init(&params);
+    params.texture = lv_draw_nanovg_buf_get_texture(lv_display_get_buf_active(display));
+    if(params.texture == 0) {
+        return;
+    }
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
+    lv_opengles_reinit_state();
+    /*The FBO holds premultiplied RGBA with GL's bottom-up rows*/
+    params.v_flip = true;
+    params.rb_swap = false;
+    params.cf = LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED;
+    lv_opengles_render_display(display, &params);
 #else
     /*Upload the software rendered buffer of the display, then render it*/
     if(lv_opengles_texture_upload_display_buf(texture->texture_id, display, texture->fb1) != LV_RESULT_OK) {

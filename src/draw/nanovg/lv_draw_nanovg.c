@@ -215,6 +215,19 @@ lv_nanovg_fbo_t * lv_draw_nanovg_buf_get_fbo(const lv_draw_buf_t * buf)
     return ((const lv_draw_nanovg_buf_t *)buf)->fbo;
 }
 
+unsigned int lv_draw_nanovg_buf_get_texture(const lv_draw_buf_t * buf)
+{
+    lv_nanovg_fbo_t * fbo = lv_draw_nanovg_buf_get_fbo(buf);
+    if(fbo == NULL) {
+        return 0;
+    }
+
+    lv_nanovg_end_frame(g_unit);
+    /*The caller may bind another framebuffer: bind the target again before the next draw*/
+    g_unit->fbo_bound = false;
+    return lv_nanovg_fb_get_texture(lv_nanovg_fbo_cache_entry_to_fb(fbo));
+}
+
 void lv_draw_nanovg_bind_framebuffer(lv_nanovg_fbo_t * fbo)
 {
     if(fbo == NULL) {
