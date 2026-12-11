@@ -1473,7 +1473,7 @@ static void draw_buf_flush(lv_display_t * disp)
 
     bool flushing_last = disp->flushing_last;
 
-    if(disp->flush_cb) {
+    if(disp->flush_cb || disp->draw_buf_flush_cb) {
         call_flush_cb(disp, &disp->refreshed_area, layer->draw_buf);
     }
     /*If there are 2 buffers swap them. With direct mode swap only on the last area*/
@@ -1501,9 +1501,21 @@ static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_b
         .y2 = area->y2 + disp->offset_y
     };
 
+    /*The driver takes the draw buffer itself, e.g. when its content lives on a GPU*/
+    if(disp->draw_buf_flush_cb) {
+        LV_TRACE_REFR("Calling draw_buf_flush_cb on (%d;%d)(%d;%d) area with %p draw buffer",
+                      (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_START, &offset_area);
+        disp->draw_buf_flush_cb(disp, &offset_area, draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_FINISH, &offset_area);
+        LV_PROFILER_REFR_END;
+        return;
+    }
+
     if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &disp->flush_mapping) != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to map draw buffer for flushing");
         lv_display_flush_ready(disp);
+        LV_PROFILER_REFR_END;
         return;
     }
     LV_TRACE_REFR("Calling flush_cb on (%d;%d)(%d;%d) area with %p image pointer",

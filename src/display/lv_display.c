@@ -581,6 +581,21 @@ void lv_display_set_flush_cb(lv_display_t * disp, lv_display_flush_cb_t flush_cb
     LV_CHECK_ARG(disp != NULL, return);
 
     disp->flush_cb = flush_cb;
+    disp->draw_buf_flush_cb = NULL;
+}
+
+lv_display_draw_buf_flush_cb_t lv_display_get_draw_buf_flush_cb(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    return disp->draw_buf_flush_cb;
+}
+
+void lv_display_set_draw_buf_flush_cb(lv_display_t * disp, lv_display_draw_buf_flush_cb_t flush_cb)
+{
+    LV_CHECK_ARG(disp != NULL, return);
+
+    disp->draw_buf_flush_cb = flush_cb;
+    disp->flush_cb = NULL;
 }
 
 void lv_display_set_flush_wait_cb(lv_display_t * disp, lv_display_flush_wait_cb_t wait_cb)

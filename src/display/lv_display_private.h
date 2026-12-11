@@ -77,6 +77,9 @@ struct _lv_display_t {
      * called when finished*/
     lv_display_flush_cb_t flush_cb;
 
+    /** Called instead of `flush_cb` when set: gets the draw buffer instead of its pixels*/
+    lv_display_draw_buf_flush_cb_t draw_buf_flush_cb;
+
     /**
      * Used to wait while flushing is ready.
      * It can do any complex logic to wait, including semaphores, mutexes, polling flags, etc.
