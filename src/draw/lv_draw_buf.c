@@ -500,6 +500,14 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
     LV_PROFILER_DRAW_BEGIN;
     /*If color format is unknown, keep using the original color format.*/
     if(cf == LV_COLOR_FORMAT_UNKNOWN) cf = draw_buf->header.cf;
+
+    /*The current shape fits whatever memory holds the pixels*/
+    if(cf == draw_buf->header.cf && w == draw_buf->header.w && h == draw_buf->header.h &&
+       (stride == LV_STRIDE_AUTO || stride == draw_buf->header.stride)) {
+        LV_PROFILER_DRAW_END;
+        return draw_buf;
+    }
+
     if(stride == LV_STRIDE_AUTO) stride = lv_draw_buf_width_to_stride(w, cf);
 
     uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
