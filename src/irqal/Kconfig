@@ -1,8 +1,4 @@
 menu "IRQ Abstraction Layer (IRQ)"
-# An IRQ provider defines lv_irq_attach_<source>() and lv_irq_detach_<source>()
-# for the sources it serves, and turns on their LV_IRQ_PROVIDES_<SOURCE>. Where
-# it comes from does not matter: picking a bundled one turns on the sources it
-# can serve, and it serves those the device has.
 
 choice LV_IRQ_PROVIDER
 	prompt "IRQ provider"

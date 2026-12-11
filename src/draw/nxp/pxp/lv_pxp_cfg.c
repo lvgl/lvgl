@@ -60,8 +60,8 @@ void lv_pxp_init(void)
 
 void lv_pxp_deinit(void)
 {
-    _pxp_cfg->pxp_interrupt_deinit();
     PXP_DisableInterrupts(PXP_ID, kPXP_CompleteInterruptEnable);
+    _pxp_cfg->pxp_interrupt_deinit();
     PXP_Deinit(PXP_ID);
 }
 
