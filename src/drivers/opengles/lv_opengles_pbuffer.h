@@ -25,7 +25,7 @@ extern "C" {
  *      TYPEDEFS
  **********************/
 
-/** An off-screen EGL pbuffer context and its render target */
+/** An off-screen EGL pbuffer context */
 typedef struct _lv_opengles_pbuffer lv_opengles_pbuffer_t;
 
 /**********************
@@ -33,8 +33,8 @@ typedef struct _lv_opengles_pbuffer lv_opengles_pbuffer_t;
  **********************/
 
 /**
- * Create a display that renders off-screen into an EGL pbuffer and reads the result
- * back into its draw buffer, so no window system is needed.
+ * Create a display that renders off-screen with an EGL pbuffer context, so no window
+ * system is needed. Its draw buffer is read through a mapping.
  *
  * The resolution and color format are fixed at creation; changing either on the
  * returned display is not supported.
@@ -46,9 +46,8 @@ typedef struct _lv_opengles_pbuffer lv_opengles_pbuffer_t;
 lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res);
 
 /**
- * Read the pbuffer display's current framebuffer contents into a draw buffer.
- * Called automatically when the display is flushed; use it directly only to take an
- * extra copy. The draw buffer must match the display resolution.
+ * Copy the pbuffer display's rendered content into a draw buffer.
+ * The draw buffer must match the display's resolution and color format.
  * @param display   a display created by `lv_opengles_pbuffer_create`
  * @param draw_buf  the draw buffer to read the pixels into
  * @return          LV_RESULT_OK on success, LV_RESULT_INVALID on error

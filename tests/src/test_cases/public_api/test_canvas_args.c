@@ -17,48 +17,20 @@ void tearDown(void)
     lv_obj_clean(g_screen_active);
 }
 
-static void canvas_draw_buf_reshape(lv_draw_buf_t * draw_buf)
-{
-#if LV_USE_DRAW_VG_LITE
-    /* VG-Lite requires automatic stride calculation */
-    lv_draw_buf_t * buf = lv_draw_buf_reshape(draw_buf,
-                                              draw_buf->header.cf,
-                                              draw_buf->header.w,
-                                              draw_buf->header.h,
-                                              LV_STRIDE_AUTO);
-    TEST_ASSERT(buf == draw_buf);
-#else
-    LV_UNUSED(draw_buf);
-#endif
-}
-
-/*A draw buffer that was never initialised has no handlers to draw with*/
-void test_canvas_args_uninitialized_draw_buf(void)
-{
-    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
-
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_DEFAULT);
-
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
-    TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
-    TEST_ASSERT_NULL(lv_canvas_get_image(canvas));
-    TEST_ASSERT_NULL(lv_canvas_get_buf(canvas));
-}
-
 void test_canvas_empty_draw_buf(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
     TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
     TEST_ASSERT_NULL(lv_canvas_get_image(canvas));
-    TEST_ASSERT_NULL(lv_canvas_get_buf(canvas));
     lv_layer_t layer;
 
-    LV_DRAW_BUF_DEFINE_STATIC(src_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(src_buf);
-    canvas_draw_buf_reshape(&src_buf);
+    lv_draw_buf_t * src_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+                                                       LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(src_buf);
 
-    lv_canvas_copy_buf(canvas, NULL, &src_buf, NULL);
+    lv_canvas_copy_buf(canvas, NULL, src_buf, NULL);
+    lv_draw_buf_destroy(src_buf);
     lv_canvas_fill_bg(canvas, lv_color_hex(0xFFFFFF), LV_OPA_COVER);
     lv_canvas_init_layer(canvas, &layer);
     lv_canvas_set_px(canvas, 0, 0, lv_color_hex(0x000000), LV_OPA_COVER);
@@ -75,10 +47,7 @@ void test_canvas_out_of_area(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     lv_color_t test_color = lv_color_hex(0x1234);
 

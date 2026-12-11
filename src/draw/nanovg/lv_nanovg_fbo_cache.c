@@ -34,7 +34,6 @@ struct _lv_nanovg_fbo_t {
     int flags;
     int format;
     bool in_use;
-    bool drawn;
 };
 
 /**********************
@@ -141,18 +140,6 @@ struct NVGLUframebuffer * lv_nanovg_fbo_cache_entry_to_fb(lv_nanovg_fbo_t * item
 {
     LV_ASSERT_NULL(item);
     return item->fbo;
-}
-
-void lv_nanovg_fbo_cache_set_drawn(lv_nanovg_fbo_t * item, bool drawn)
-{
-    LV_ASSERT_NULL(item);
-    item->drawn = drawn;
-}
-
-bool lv_nanovg_fbo_cache_is_drawn(const lv_nanovg_fbo_t * item)
-{
-    LV_ASSERT_NULL(item);
-    return item->drawn;
 }
 
 /**********************

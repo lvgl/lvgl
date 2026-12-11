@@ -12,6 +12,7 @@
 #if LV_USE_LIBPNG
 
 #include "lv_image_decoder_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include <png.h>
 #include <string.h>
 #include "../core/lv_global.h"
@@ -22,7 +23,6 @@
 
 #define DECODER_NAME    "PNG"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -174,7 +174,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = decoded->data_size;
+    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+                                                      decoded->header.stride);
 
     lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
 
@@ -251,7 +252,7 @@ static lv_draw_buf_t * decode_png(lv_image_decoder_dsc_t * dsc)
 
     /*Alloc image buffer*/
     lv_draw_buf_t * decoded;
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, image.width, image.height, cf, LV_STRIDE_AUTO);
+    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), image.width, image.height, cf);
     if(decoded == NULL) {
 
         if(dsc->src_type == LV_IMAGE_SRC_FILE) {
@@ -269,13 +270,21 @@ static lv_draw_buf_t * decode_png(lv_image_decoder_dsc_t * dsc)
         return NULL;
     }
 
-    void * palette = decoded->data;
-    void * map = decoded->data + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("can't map the draw buffer");
+        lv_draw_buf_destroy(decoded);
+        if(dsc->src_type == LV_IMAGE_SRC_FILE) lv_free(png_data);
+        png_image_free(&image);
+        LV_PROFILER_DECODER_END;
+        return NULL;
+    }
 
     /*Start decoding*/
     LV_PROFILER_DECODER_BEGIN_TAG("png_image_finish_read");
-    ret = png_image_finish_read(&image, NULL, map, decoded->header.stride, palette);
+    ret = png_image_finish_read(&image, NULL, mapping.data, mapping.stride, mapping.palette);
     LV_PROFILER_DECODER_END_TAG("png_image_finish_read");
+    lv_draw_buf_unmap(&mapping);
     LV_PROFILER_DECODER_BEGIN_TAG("png_image_free");
     png_image_free(&image);
     LV_PROFILER_DECODER_END_TAG("png_image_free");

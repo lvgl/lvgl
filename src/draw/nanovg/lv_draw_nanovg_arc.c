@@ -147,7 +147,8 @@ void lv_draw_nanovg_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
 
     if(dsc->img_src) {
         lv_image_header_t header;
-        int image_handle = lv_nanovg_image_cache_get_handle(u, dsc->img_src, 0, &header);
+        int image_flags = 0;
+        int image_handle = lv_nanovg_image_cache_get_handle(u, dsc->img_src, &image_flags, &header);
         if(image_handle < 0) {
             LV_PROFILER_DRAW_END;
             return;

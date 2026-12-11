@@ -246,6 +246,56 @@ config LV_OS_IDLE_PERCENT_CUSTOM
 endmenu
 endif #LV_OS_FREERTOS
 endmenu
+menu "Data Cache Abstraction (DCACHE)"
+
+choice LV_DCACHE_PROVIDER
+	prompt "Data cache provider"
+	default LV_DCACHE_NUTTX if LV_USE_NUTTX
+	default LV_DCACHE_NONE
+	help
+		Cleans and invalidates the data cache for memory that the CPU shares with
+		a GPU, a DMA or a display controller.
+
+	config LV_DCACHE_NONE
+		bool "None (no data cache, or coherent memory)"
+	config LV_DCACHE_CMSIS
+		bool "CMSIS"
+	config LV_DCACHE_ZEPHYR
+		bool "Zephyr"
+	config LV_DCACHE_ESP_IDF
+		bool "ESP-IDF"
+	config LV_DCACHE_NUTTX
+		bool "NuttX"
+	config LV_DCACHE_CUSTOM
+		bool "Custom"
+		help
+			Link your own lv_dcache_clean(), lv_dcache_invalidate(),
+			lv_dcache_clean_invalidate() and lv_dcache_get_line_size().
+endchoice
+
+config LV_DCACHE_PROVIDER
+	int
+	default 0 if LV_DCACHE_NONE
+	default 1 if LV_DCACHE_CMSIS
+	default 2 if LV_DCACHE_ZEPHYR
+	default 3 if LV_DCACHE_ESP_IDF
+	default 4 if LV_DCACHE_NUTTX
+	default 255 if LV_DCACHE_CUSTOM
+
+config LV_DCACHE_USE_CUSTOM_INCLUDE
+	bool "Include a custom header"
+	help
+		Include the header given by LV_DCACHE_CUSTOM_INCLUDE, e.g. the device
+		header that declares the CMSIS SCB_*DCache_by_Addr functions.
+
+config LV_DCACHE_CUSTOM_INCLUDE
+	string "Custom header"
+	default ""
+	depends on LV_DCACHE_USE_CUSTOM_INCLUDE
+	help
+		For example "stm32h7xx.h".
+
+endmenu
 menu "Rendering Configuration"
 
 menu "Color Settings"
@@ -761,18 +811,6 @@ config LV_USE_NEMA_GFX
 
 if LV_USE_NEMA_GFX
 
-config LV_NEMA_USE_CACHE
-	bool "Cache maintenance"
-	default n
-	help
-		Clean and invalidate the CPU cache around draw buffers so the GPU sees
-		coherent data. Needed on cores with a data cache.
-
-config LV_NEMA_CACHE_HAL_INCLUDE
-	string "Cache HAL header"
-	default "stm32u5xx_hal.h"
-	depends on LV_NEMA_USE_CACHE
-
 choice LV_USE_NEMA_LIB
 	prompt "NemaGFX static library"
 	default LV_NEMA_LIB_NONE
@@ -1054,13 +1092,6 @@ config LV_USE_DRAW_G2D
 
 if LV_USE_DRAW_G2D
 
-config LV_G2D_HASH_TABLE_SIZE
-	int "Buffer hash table size (entries)"
-	default 50
-	help
-		Maximum number of buffers mapped for the G2D draw unit, including frame
-		buffers and assets. Drawing asserts once the table is full.
-
 config LV_USE_G2D_ASSERT
 	bool "Asserts"
 	depends on LV_USE_DRAW_G2D
@@ -1178,15 +1209,6 @@ config LV_USE_DRAW_IPA_INTERRUPT
 endif
 endmenu
 
-menu "SDL"
-config LV_USE_DRAW_SDL
-	bool "SDL renderer"
-	select LV_USE_DRAW_SW
-	select LV_DRAW_DISABLE_TILED_RENDERING
-	default n
-	help
-		Render with the SDL renderer API, caching widgets and images as SDL textures.
-endmenu
 endmenu
 menu "Input Devices"
 
@@ -2585,17 +2607,6 @@ config LV_USE_NUTTX
 
 if LV_USE_NUTTX
 
-config LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap"
-	default n
-	help
-		Allocate cached image buffers from a separate NuttX heap to keep the main heap from fragmenting.
-
-config LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap for the default draw buffer"
-	depends on LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	default n
-
 config LV_USE_NUTTX_LIBUV
 	bool "libuv event loop"
 	default n
@@ -2756,12 +2767,6 @@ choice
 		help
 		  Render in software and upload via an SDL surface.
 
-	config LV_SDL_BACKEND_TEXTURE
-		bool "Cached SDL textures"
-		select LV_USE_DRAW_SDL
-		help
-		  Render into cached SDL textures. Enables the SDL renderer.
-
 	config LV_SDL_BACKEND_EGL
 		bool "EGL (OpenGL ES, hardware-accelerated)"
 		depends on LV_USE_DRAW_OPENGLES || LV_USE_DRAW_NANOVG
@@ -2774,7 +2779,6 @@ endchoice
 config LV_SDL_BACKEND
 	int
 	default 0 if LV_SDL_BACKEND_SW
-	default 1 if LV_SDL_BACKEND_TEXTURE
 	default 2 if LV_SDL_BACKEND_EGL
 
 config LV_SDL_USE_EGL

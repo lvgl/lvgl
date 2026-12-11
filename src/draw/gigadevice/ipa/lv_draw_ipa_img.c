@@ -132,7 +132,6 @@ static void lv_draw_ipa_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t
         conf.bg_alpha = 0xff;
     }
 
-    lv_draw_buf_flush_cache(decoded, NULL);
     lv_draw_ipa_configure_and_start_transfer(user_data, &conf);
 }
 

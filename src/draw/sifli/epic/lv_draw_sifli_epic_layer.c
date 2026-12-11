@@ -63,8 +63,6 @@ void lv_draw_sifli_epic_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, co
     /* Keep layer composition on the same image path as normal draw_buf sources.
      * This matches the mature downstream route and avoids duplicating source
      * layout/format handling for temporary layers. */
-    lv_draw_buf_flush_cache(layer_to_draw->draw_buf, NULL);
-
     lv_draw_image_dsc_t new_draw_dsc = *dsc;
     new_draw_dsc.src = layer_to_draw->draw_buf;
 

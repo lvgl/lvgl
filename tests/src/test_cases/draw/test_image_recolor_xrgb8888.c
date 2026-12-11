@@ -50,15 +50,18 @@ void test_image_recolor_xrgb8888_preserves_opaque_x_byte(void)
     lv_draw_buf_t * buf = lv_display_get_buf_active(disp);
     int32_t w = buf->header.w;
     int32_t h = buf->header.h;
-    uint32_t stride = buf->header.stride;
-    const uint8_t * data = buf->data;
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
 
+    uint32_t wrong_x_bytes = 0;
     for(int32_t y = 0; y < h; y++) {
-        const uint8_t * row = data + y * stride;
+        const uint8_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, y);
         for(int32_t x = 0; x < w; x++) {
-            TEST_ASSERT_EQUAL_HEX8(0xff, row[x * 4 + 3]);
+            if(row[x * 4 + 3] != 0xff) wrong_x_bytes++;
         }
     }
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT32(0, wrong_x_bytes);
 }
 
 #endif

@@ -155,6 +155,10 @@ INTERNAL_OUTDATED_CONFIG_CHECK_BLOCK = r"""
     #warning LV_DRAW_SW_DRAW_UNIT_CNT has been removed: drawing runs on the calling thread. For ThorVG use LV_THORVG_THREAD_COUNT. See the v10 migration guide
 #endif
 
+#if defined(LV_USE_DRAW_SDL) && LV_USE_DRAW_SDL
+    #warning LV_USE_DRAW_SDL has been removed together with LV_SDL_BACKEND_TEXTURE: the SDL driver renders in software. For GPU rendering use LV_SDL_BACKEND_EGL with LV_USE_DRAW_NANOVG. See the v10 migration guide
+#endif
+
 /*----------------------------------
  * End of outdated config check block
  -----------------------------------*/

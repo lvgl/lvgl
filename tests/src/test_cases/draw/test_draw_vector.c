@@ -304,7 +304,8 @@ static void canvas_draw(const char * name, draw_cb_t draw_cb)
 {
     LV_UNUSED(name);
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(640, 480, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 640, 480,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     lv_draw_buf_clear(draw_buf, NULL);
@@ -338,7 +339,8 @@ static lv_obj_t * draw_blended_square(lv_color_t bg, lv_opa_t bg_opa, lv_color_t
     TEST_IGNORE_MESSAGE("Tests the software renderer's ThorVG path");
 #endif
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(40, 40, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 40,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
     lv_canvas_set_draw_buf(canvas, draw_buf);
     lv_canvas_fill_bg(canvas, bg, bg_opa);

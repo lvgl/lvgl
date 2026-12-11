@@ -565,47 +565,60 @@ bool lv_vg_lite_is_src_cf_supported(lv_color_format_t cf)
     return false;
 }
 
-vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+bool lv_vg_lite_try_vg_fmt(lv_color_format_t cf, vg_lite_buffer_format_t * fmt)
 {
     switch(cf) {
         case LV_COLOR_FORMAT_A4:
-            return VG_LITE_A4;
+            *fmt = VG_LITE_A4;
+            return true;
 
         case LV_COLOR_FORMAT_A8:
-            return VG_LITE_A8;
+            *fmt = VG_LITE_A8;
+            return true;
 
         case LV_COLOR_FORMAT_L8:
-            return VG_LITE_L8;
+            *fmt = VG_LITE_L8;
+            return true;
 
         case LV_COLOR_FORMAT_I1:
-            return VG_LITE_INDEX_1;
+            *fmt = VG_LITE_INDEX_1;
+            return true;
 
         case LV_COLOR_FORMAT_I2:
-            return VG_LITE_INDEX_2;
+            *fmt = VG_LITE_INDEX_2;
+            return true;
 
         case LV_COLOR_FORMAT_I4:
-            return VG_LITE_INDEX_4;
+            *fmt = VG_LITE_INDEX_4;
+            return true;
 
         case LV_COLOR_FORMAT_I8:
-            return VG_LITE_INDEX_8;
+            *fmt = VG_LITE_INDEX_8;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB1555:
-            return VG_LITE_BGRA5551;
+            *fmt = VG_LITE_BGRA5551;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB4444:
-            return VG_LITE_BGRA4444;
+            *fmt = VG_LITE_BGRA4444;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB2222:
-            return  VG_LITE_BGRA2222;
+            *fmt = VG_LITE_BGRA2222;
+            return true;
 
         case LV_COLOR_FORMAT_RGB565:
-            return VG_LITE_BGR565;
+            *fmt = VG_LITE_BGR565;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB8565:
-            return VG_LITE_BGRA5658;
+            *fmt = VG_LITE_BGRA5658;
+            return true;
 
         case LV_COLOR_FORMAT_RGB888:
-            return VG_LITE_BGR888;
+            *fmt = VG_LITE_BGR888;
+            return true;
 
         /**
          * The lv_vg_lite_blend_mode function will automatically select the appropriate blend mode,
@@ -613,24 +626,38 @@ vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
          */
         case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
-            return VG_LITE_BGRA8888;
+            *fmt = VG_LITE_BGRA8888;
+            return true;
 
         case LV_COLOR_FORMAT_XRGB8888:
-            return VG_LITE_BGRX8888;
+            *fmt = VG_LITE_BGRX8888;
+            return true;
 
         case LV_COLOR_FORMAT_NV12:
-            return VG_LITE_NV12;
+            *fmt = VG_LITE_NV12;
+            return true;
 
         case LV_COLOR_FORMAT_YUY2:
-            return VG_LITE_YUY2;
+            *fmt = VG_LITE_YUY2;
+            return true;
 
         default:
-            LV_LOG_ERROR("unsupported color format: %d", cf);
             break;
     }
 
-    LV_ASSERT(false);
-    return 0;
+    return false;
+}
+
+vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+{
+    vg_lite_buffer_format_t fmt;
+    if(!lv_vg_lite_try_vg_fmt(cf, &fmt)) {
+        LV_LOG_ERROR("unsupported color format: %d", cf);
+        LV_ASSERT(false);
+        return 0;
+    }
+
+    return fmt;
 }
 
 uint32_t lv_vg_lite_width_to_stride(uint32_t w, vg_lite_buffer_format_t color_format)
@@ -846,16 +873,29 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
     }
 
     if(LV_COLOR_FORMAT_IS_INDEXED(decoded->header.cf)) {
+        /*Perf: Map only the first pixel as we only care about the palette which keeps the cache work small*/
+        lv_area_t first_px;
+        lv_area_set(&first_px, 0, 0, 0, 0);
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map((lv_draw_buf_t *)decoded, &first_px, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+            lv_image_decoder_close(decoder_dsc);
+            LV_LOG_ERROR("Failed to map the palette");
+            return false;
+        }
+
         uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(decoded->header.cf);
+        vg_lite_uint32_t * palette = (vg_lite_uint32_t *)mapping.palette;
         LV_PROFILER_DRAW_BEGIN_TAG("vg_lite_set_CLUT");
         LV_VG_LITE_CHECK_ERROR(
-        vg_lite_set_CLUT(palette_size, (vg_lite_uint32_t *)decoded->data), {
+        vg_lite_set_CLUT(palette_size, palette), {
             for(uint32_t i = 0; i < palette_size; i++)
             {
-                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, ((vg_lite_uint32_t *)decoded->data)[i]);
+                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, palette[i]);
             }
         });
         LV_PROFILER_DRAW_END_TAG("vg_lite_set_CLUT");
+
+        lv_draw_buf_unmap(&mapping);
     }
 
     lv_vg_lite_buffer_from_draw_buf(buffer, decoded);
@@ -1433,7 +1473,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     LV_PROFILER_DRAW_BEGIN;
 
     /* Avoid setting the same scissor frequently */
-    if(lv_area_is_equal(area, &u->current_scissor_area)) {
+    if(u->scissor_valid && lv_area_is_equal(area, &u->current_scissor_area)) {
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -1462,6 +1502,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     });
 
     u->current_scissor_area = *area;
+    u->scissor_valid = true;
     LV_PROFILER_DRAW_END;
 }
 
@@ -1540,8 +1581,7 @@ void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u)
     lv_vg_lite_pending_remove_all(u->bitmap_font_pending);
     lv_vg_lite_pending_remove_all(u->letter_pending);
 
-    /* Reset scissor area */
-    lv_memzero(&u->current_scissor_area, sizeof(u->current_scissor_area));
+    u->scissor_valid = false;
 
     u->flush_count = 0;
     u->letter_count = 0;

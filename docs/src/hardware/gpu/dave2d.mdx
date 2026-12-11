@@ -12,6 +12,8 @@ faqs:
     answer: "A8, RGB565, ARGB1555, ARGB4444, ARGB8888, and XRGB8888. The 3 byte RGB888 format is not supported by the hardware, so images in other formats are drawn by the software renderer."
   - question: "How much CPU time does Dave2D save?"
     answer: "In practice CPU usage during rendering drops to one half or one third, depending on how much of the screen is covered by accelerated operations."
+  - question: "My core has a data cache. What do I need to configure?"
+    answer: "Pick a data cache provider (see the Data Cache page): LV_DCACHE_CMSIS on Cortex-M cores such as the RA8 or Alif Ensemble, LV_DCACHE_ZEPHYR on Zephyr. RZ/A devices have Cortex-A cores, so use LV_DCACHE_CUSTOM there."
 ---
 
 [Dave2D](https://www.renesas.com/document/mas/tes-dave2d-driver-documentation) (also written as
@@ -64,8 +66,12 @@ Set <ApiLink name="LV_USE_DRAW_DAVE2D" /> to `1` in your `lv_conf.h`:
 #define LV_USE_DRAW_DAVE2D 1
 ```
 
-There is nothing else to do. No platform-specific function needs to be implemented and no
-drawing code needs to be changed.
+No drawing code needs to be changed. On cores with a data cache, also select a
+[data cache provider](/integration/data_cache):
+
+- Cortex-M cores, such as the RA8 or Alif Ensemble: `LV_DCACHE_CMSIS`, or `LV_DCACHE_ZEPHYR` on Zephyr.
+- RZ/A devices, which have Cortex-A cores: `LV_DCACHE_CUSTOM`, implemented with the cache functions of the
+  Renesas BSP.
 
 ### Supported image color formats
 

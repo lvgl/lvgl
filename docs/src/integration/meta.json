@@ -3,6 +3,7 @@
   "pages": [
     "overview",
     "configuration",
+    "data_cache",
     "building"
   ]
 }

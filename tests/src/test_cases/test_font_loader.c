@@ -214,7 +214,8 @@ static void request_glyph_bitmap(lv_font_t * font, uint32_t letter)
     lv_font_glyph_dsc_t g_dsc;
     TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &g_dsc, letter, 0));
 
-    lv_draw_buf_t * buf = lv_draw_buf_create(g_dsc.box_w, g_dsc.box_h, LV_COLOR_FORMAT_A8, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), g_dsc.box_w, g_dsc.box_h,
+                                                   LV_COLOR_FORMAT_A8);
     TEST_ASSERT_NOT_NULL(buf);
 
     /*Must return without reading past the glyph's stored data.*/

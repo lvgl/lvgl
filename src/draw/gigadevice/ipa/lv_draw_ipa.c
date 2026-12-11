@@ -47,8 +47,7 @@ static int32_t delete_cb(lv_draw_unit_t * draw_unit);
     static int32_t wait_finish_cb(lv_draw_unit_t * draw_unit);
 #endif
 
-static bool draw_begin(lv_draw_ipa_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
-                       const lv_area_t * coords);
+static bool draw_begin(lv_draw_ipa_unit_t * u, const lv_area_t * clip_area, const lv_area_t * coords);
 static void draw_end(lv_draw_ipa_unit_t * u, lv_layer_t * layer);
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
@@ -58,9 +57,10 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
 
 
-#if LV_DRAW_IPA_CACHE
-    static void invalidate_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
-    static void flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
+static void init_buf_interface(lv_draw_ipa_unit_t * u);
+#if LV_DRAW_IPA_ASYNC
+    static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
+    static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 #endif
 
 /**********************
@@ -87,25 +87,11 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-void lv_draw_buf_ipa_init_handlers(void)
-{
-#if LV_DRAW_IPA_CACHE
-    lv_draw_buf_handlers_t * handlers = lv_draw_buf_get_handlers();
-    lv_draw_buf_handlers_t * font_handlers = lv_draw_buf_get_font_handlers();
-    lv_draw_buf_handlers_t * image_handlers = lv_draw_buf_get_image_handlers();
-    handlers->invalidate_cache_cb = invalidate_cache;
-    handlers->flush_cache_cb = flush_cache;
-    font_handlers->invalidate_cache_cb = invalidate_cache;
-    font_handlers->flush_cache_cb = flush_cache;
-    image_handlers->invalidate_cache_cb = invalidate_cache;
-    image_handlers->flush_cache_cb = flush_cache;
-#endif
-}
-
 void lv_draw_ipa_init(void)
 {
-    lv_draw_buf_ipa_init_handlers();
     lv_draw_ipa_unit_t * draw_ipa_unit = lv_draw_create_unit(sizeof(lv_draw_ipa_unit_t));
+    init_buf_interface(draw_ipa_unit);
+    draw_ipa_unit->base_unit.buf_ifc = &draw_ipa_unit->buf_ifc;
     draw_ipa_unit->base_unit.delete_cb = delete_cb;
 #if LV_DRAW_IPA_ASYNC
     draw_ipa_unit->base_unit.wait_for_finish_cb = wait_finish_cb;
@@ -301,65 +287,6 @@ void lv_draw_ipa_configure_and_start_transfer(lv_draw_ipa_unit_t * u, const lv_d
 }
 
 
-#if LV_DRAW_IPA_CACHE
-static void __invalidate_flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area,
-                                     bool flush)
-{
-    LV_ASSERT(draw_buf != NULL);
-    LV_ASSERT(area != NULL);
-
-    const lv_image_header_t * header = &draw_buf->header;
-    uint32_t stride = header->stride;
-    lv_color_format_t cf = header->cf;
-
-    uint32_t bpp = lv_color_format_get_bpp(cf);
-    int32_t lines = lv_area_get_height(area);
-
-    if(lines <= 0 || bpp == 0U || stride == 0U) {
-        return;
-    }
-
-    /* As area coordinates, x1, x2 and y1 are always expected to be values > 0 */
-    LV_ASSERT(area->x1 >= 0);
-    LV_ASSERT(area->x2 >= 0);
-    LV_ASSERT(area->y1 >= 0);
-    LV_ASSERT(area->x2 >= area->x1);
-
-    uint64_t start_bit = (uint64_t)(uint32_t)area->x1 * (uint64_t)bpp;
-    uint64_t end_bit = (uint64_t)((uint32_t)area->x2 + 1U) * (uint64_t)bpp;
-    uint32_t start_byte = (uint32_t)(start_bit >> 3);
-    uint32_t end_byte = (uint32_t)((end_bit + 7U) >> 3);
-    int32_t bytes_to_flush_per_line = (int32_t)(end_byte - start_byte);
-    uint8_t * address = draw_buf->data + start_byte + (stride * (uint32_t)area->y1);
-    int32_t i = 0;
-
-    if(bytes_to_flush_per_line <= 0) {
-        return;
-    }
-
-    for(i = 0; i < lines; i++) {
-        if(SCB->CCR & SCB_CCR_DC_Msk) {
-            if(flush) {
-                SCB_CleanDCache_by_Addr(address, bytes_to_flush_per_line);
-            }
-            else {
-                SCB_InvalidateDCache_by_Addr(address, bytes_to_flush_per_line);
-            }
-        }
-        address += stride;
-    }
-}
-
-static void invalidate_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    __invalidate_flush_cache(draw_buf, area, false);
-}
-
-static void flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    __invalidate_flush_cache(draw_buf, area, true);
-}
-#endif
 
 /**********************
  *   STATIC FUNCTIONS
@@ -454,20 +381,59 @@ static int32_t wait_finish_cb(lv_draw_unit_t * draw_unit)
 
     /* Wait for the transfer complete interrupt */
     lv_thread_sync_wait(&u->interrupt_signal);
-
-    /* Invalidate cache after drawing. This is a no-op when IPA_CACHE is disabled */
-    lv_draw_buf_invalidate_cache(u->pending_buf, &u->last_clipped_area);
     u->pending_buf = NULL;
     return 0;
 }
 #endif /*LV_DRAW_IPA_ASYNC*/
 
+static void init_buf_interface(lv_draw_ipa_unit_t * u)
+{
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_layer_cb = lv_draw_buf_cpu_alloc,
+#if LV_DRAW_IPA_ASYNC
+        .free_cb = buf_free,
+        .finish_cb = buf_finish,
+#else
+        /*Every draw waits for the transfer before it returns, so a mapping has nothing to wait for*/
+        .free_cb = lv_draw_buf_cpu_free,
+#endif
+        .map_cb = lv_draw_buf_shared_map,
+        .unmap_cb = lv_draw_buf_shared_unmap,
+        .import_cb = lv_draw_buf_cpu_import,
+        .import_unaligned_cb = lv_draw_buf_import_copy,
+        .ctx = u,
+    };
+}
+
+#if LV_DRAW_IPA_ASYNC
 /**
- * Prepare a transfer: wait for the previous one and write the CPU cache of the drawn area back.
+ * Wait for the transfer in flight before the CPU accesses a buffer: it may write the buffer or read it
+ */
+static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access)
+{
+    LV_UNUSED(buf);
+    LV_UNUSED(access);
+    wait_finish_cb(ifc->ctx);
+}
+
+/**
+ * Wait for the transfer in flight before the memory goes back to the heap: it may still access it
+ */
+static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
+{
+    wait_finish_cb(ifc->ctx);
+    lv_draw_buf_cpu_free(ifc, buf);
+}
+#endif /*LV_DRAW_IPA_ASYNC*/
+
+/**
+ * Prepare a transfer: wait for the previous one. The CPU's writes are already in memory: unmapping cleaned them.
  * Return false if there is nothing to draw.
  */
-static bool draw_begin(lv_draw_ipa_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
-                       const lv_area_t * coords)
+static bool draw_begin(lv_draw_ipa_unit_t * u, const lv_area_t * clip_area, const lv_area_t * coords)
 {
 #if LV_DRAW_IPA_ASYNC
     /* The IPA runs one transfer at a time */
@@ -476,12 +442,6 @@ static bool draw_begin(lv_draw_ipa_unit_t * u, lv_layer_t * layer, const lv_area
 
     lv_area_t clipped_coords;
     if(!lv_area_intersect(&clipped_coords, coords, clip_area)) return false;
-
-    u->last_clipped_area = clipped_coords;
-    lv_area_move(&u->last_clipped_area, -layer->buf_area.x1, -layer->buf_area.y1);
-
-    /* Flush cache before drawing. This is a no-op when IPA_CACHE is disabled */
-    lv_draw_buf_flush_cache(layer->draw_buf, &u->last_clipped_area);
 
     u->transfer_started = false;
     return true;
@@ -498,10 +458,8 @@ static void draw_end(lv_draw_ipa_unit_t * u, lv_layer_t * layer)
 #if LV_DRAW_IPA_ASYNC
     u->pending_buf = layer->draw_buf;
 #else
+    LV_UNUSED(layer);
     while(IPA_CTL & IPA_CTL_TEN);
-
-    /* Invalidate cache after drawing. This is a no-op when IPA_CACHE is disabled */
-    lv_draw_buf_invalidate_cache(layer->draw_buf, &u->last_clipped_area);
 #endif
 }
 
@@ -509,7 +467,7 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
     lv_draw_ipa_unit_t * u = (lv_draw_ipa_unit_t *) draw_unit;
-    if(!draw_begin(u, layer, clip_area, coords)) return;
+    if(!draw_begin(u, clip_area, coords)) return;
     lv_draw_ipa_fill(draw_unit, layer, clip_area, dsc, coords);
     draw_end(u, layer);
 }
@@ -518,7 +476,7 @@ static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
     lv_draw_ipa_unit_t * u = (lv_draw_ipa_unit_t *) draw_unit;
-    if(!draw_begin(u, layer, clip_area, coords)) return;
+    if(!draw_begin(u, clip_area, coords)) return;
     lv_draw_ipa_image(draw_unit, layer, clip_area, dsc, coords);
     draw_end(u, layer);
 }
@@ -527,7 +485,7 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
     lv_draw_ipa_unit_t * u = (lv_draw_ipa_unit_t *) draw_unit;
-    if(!draw_begin(u, layer, clip_area, coords)) return;
+    if(!draw_begin(u, clip_area, coords)) return;
     lv_draw_ipa_layer(draw_unit, layer, clip_area, dsc, coords);
     draw_end(u, layer);
 }

@@ -26,25 +26,28 @@ void tearDown(void)
     }
 }
 
+/*The first address at or after `p` that the default interface imports from*/
+static uint8_t * aligned_start(void * p)
+{
+    lv_uintptr_t align = lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface());
+    return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
+}
+
+/*The memory a READ mapping of the canvas buffer shows: the caller's memory when it was imported in place*/
+static const uint8_t * mapped_data(lv_obj_t * canvas)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(lv_canvas_get_draw_buf(canvas), NULL, LV_DRAW_BUF_ACCESS_READ,
+                                                    &mapping));
+    const uint8_t * data = mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    return data;
+}
+
 static void draw_event_cb(lv_event_t * e)
 {
     int * draw_counter = lv_event_get_user_data(e);
     (*draw_counter)++;
-}
-
-static void canvas_draw_buf_reshape(lv_draw_buf_t * draw_buf)
-{
-#if LV_USE_DRAW_VG_LITE
-    /* VG-Lite requires automatic stride calculation */
-    lv_draw_buf_t * buf = lv_draw_buf_reshape(draw_buf,
-                                              draw_buf->header.cf,
-                                              draw_buf->header.w,
-                                              draw_buf->header.h,
-                                              LV_STRIDE_AUTO);
-    TEST_ASSERT(buf == draw_buf);
-#else
-    LV_UNUSED(draw_buf);
-#endif
 }
 
 void test_canvas_functions_invalidate(void)
@@ -55,16 +58,9 @@ void test_canvas_functions_invalidate(void)
     lv_refr_now(NULL);
     TEST_ASSERT(draw_counter == 0);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_DEFAULT);
-
-
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
-    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_draw_buf(canvas), &draw_buf);
-    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_image(canvas), &draw_buf);
-    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_buf(canvas), draw_buf.unaligned_data);
+    lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_DEFAULT);
+    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_draw_buf(canvas), draw_buf);
+    TEST_ASSERT_EQUAL_PTR(lv_canvas_get_image(canvas), draw_buf);
 
     lv_refr_now(NULL);
     TEST_ASSERT(draw_counter == 1);
@@ -100,74 +96,50 @@ void test_canvas_fill_and_set_px(void)
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
     lv_obj_center(canvas);
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_i1, 10, 10, LV_COLOR_FORMAT_I1);
-    LV_DRAW_BUF_INIT_STATIC(buf_i1);
-    canvas_draw_buf_reshape(&buf_i1);
-    lv_canvas_set_draw_buf(canvas, &buf_i1);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_I1));
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0x00, 0xff, 0x00, 0xff));
     lv_canvas_set_palette(canvas, 1, lv_color32_make(0x00, 0x00, 0xff, 0xff));
     lv_canvas_fill_bg(canvas, lv_color_hex(0), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(1), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_i2, 10, 10, LV_COLOR_FORMAT_I2);
-    LV_DRAW_BUF_INIT_STATIC(buf_i2);
-    canvas_draw_buf_reshape(&buf_i2);
-    lv_canvas_set_draw_buf(canvas, &buf_i2);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_I2));
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0x00, 0xff, 0x00, 0xff));
     lv_canvas_set_palette(canvas, 3, lv_color32_make(0x00, 0x00, 0xff, 0xff));
     lv_canvas_fill_bg(canvas, lv_color_hex(0), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(3), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_i4, 10, 10, LV_COLOR_FORMAT_I4);
-    LV_DRAW_BUF_INIT_STATIC(buf_i4);
-    canvas_draw_buf_reshape(&buf_i4);
-    lv_canvas_set_draw_buf(canvas, &buf_i4);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_I4));
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0x00, 0xff, 0x00, 0xff));
     lv_canvas_set_palette(canvas, 15, lv_color32_make(0x00, 0x00, 0xff, 0xff));
     lv_canvas_fill_bg(canvas, lv_color_hex(0), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(15), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_i8, 10, 10, LV_COLOR_FORMAT_I8);
-    LV_DRAW_BUF_INIT_STATIC(buf_i8);
-    canvas_draw_buf_reshape(&buf_i8);
-    lv_canvas_set_draw_buf(canvas, &buf_i8);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_I8));
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0x00, 0xff, 0x00, 0xff));
     lv_canvas_set_palette(canvas, 255, lv_color32_make(0x00, 0x00, 0xff, 0xff));
     lv_canvas_fill_bg(canvas, lv_color_hex(0), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(255), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_rgb888, 10, 10, LV_COLOR_FORMAT_RGB888);
-    LV_DRAW_BUF_INIT_STATIC(buf_rgb888);
-    canvas_draw_buf_reshape(&buf_rgb888);
-    lv_canvas_set_draw_buf(canvas, &buf_rgb888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB888));
     lv_canvas_fill_bg(canvas, lv_color_hex(0x00ff00), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(0x0000ff), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_rgb565, 10, 10, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(buf_rgb565);
-    canvas_draw_buf_reshape(&buf_rgb565);
-    lv_canvas_set_draw_buf(canvas, &buf_rgb565);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB565));
     lv_canvas_fill_bg(canvas, lv_color_hex(0x00ff00), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(0x0000ff), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_xrgb8888, 10, 10, LV_COLOR_FORMAT_XRGB8888);
-    LV_DRAW_BUF_INIT_STATIC(buf_xrgb8888);
-    canvas_draw_buf_reshape(&buf_xrgb8888);
-    lv_canvas_set_draw_buf(canvas, &buf_xrgb8888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_XRGB8888));
     lv_canvas_fill_bg(canvas, lv_color_hex(0x00ff00), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(0x0000ff), 0);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_argb8888, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(buf_argb8888);
-    canvas_draw_buf_reshape(&buf_argb8888);
-    lv_canvas_set_draw_buf(canvas, &buf_argb8888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
     lv_canvas_fill_bg(canvas, lv_color_hex(0x00ff00), LV_OPA_COVER);
     lv_canvas_set_px(canvas, 1, 7, lv_color_hex(0x0000ff), LV_OPA_COVER);
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/canvas_1.png");
@@ -178,10 +150,7 @@ void test_canvas_triangles(void)
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
     lv_obj_center(canvas);
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf, 500, 500, LV_COLOR_FORMAT_RGB888);
-    LV_DRAW_BUF_INIT_STATIC(buf);
-    canvas_draw_buf_reshape(&buf);
-    lv_canvas_set_draw_buf(canvas, &buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 500, 500, LV_COLOR_FORMAT_RGB888));
 
     lv_layer_t layer;
     lv_canvas_init_layer(canvas, &layer);
@@ -369,21 +338,16 @@ void test_canvas_buffer_operations(void)
 
     /* Test uninitialized buffer */
     static LV_ATTRIBUTE_MEM_ALIGN uint8_t buf[LV_DRAW_BUF_SIZE(100, 50, LV_COLOR_FORMAT_RGB565)];
-    lv_canvas_set_buffer(canvas, buf, 100, 50, LV_COLOR_FORMAT_RGB565);
+    lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(lv_canvas_get_draw_buf(canvas));
     TEST_ASSERT_NOT_NULL(lv_canvas_get_image(canvas));
-    TEST_ASSERT_NOT_NULL(lv_canvas_get_buf(canvas));
 
     /* Test lv_canvas_fill_bg to ensure no out-of-bounds access */
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
 
-    /* Test draw buffer with handlers */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 50, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
-    TEST_ASSERT_EQUAL_PTR(&draw_buf, lv_canvas_get_draw_buf(canvas));
+    /* Test a draw buffer the canvas creates */
+    lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 50, LV_COLOR_FORMAT_RGB565);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(canvas));
 }
 
 void test_canvas_layer_operations(void)
@@ -392,15 +356,12 @@ void test_canvas_layer_operations(void)
     int draw_counter = 0;
     lv_obj_add_event_cb(canvas, draw_event_cb, LV_EVENT_DRAW_MAIN, &draw_counter);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_RGB565);
 
     /* Test layer initialization */
     lv_layer_t layer;
     lv_canvas_init_layer(canvas, &layer);
-    TEST_ASSERT_EQUAL_PTR(&draw_buf, layer.draw_buf);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, layer.draw_buf);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, layer.color_format);
 
     /* Test drawing on layer */
@@ -429,21 +390,14 @@ void test_canvas_image_operations(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 10, 10, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB565);
 
     /* Test get_image */
     lv_image_dsc_t * img = lv_canvas_get_image(canvas);
     TEST_ASSERT_NOT_NULL(img);
     TEST_ASSERT_EQUAL_UINT32(10, img->header.w);
     TEST_ASSERT_EQUAL_UINT32(10, img->header.h);
-
-    /* Test get_buf */
-    const void * buf = lv_canvas_get_buf(canvas);
-    TEST_ASSERT_NOT_NULL(buf);
-    TEST_ASSERT_EQUAL_PTR(draw_buf.unaligned_data, buf);
+    TEST_ASSERT_EQUAL_PTR(draw_buf, lv_canvas_get_draw_buf(canvas));
 }
 
 static void verify_canvas_px(lv_obj_t * canvas, lv_color_t expected_color, lv_opa_t expected_opa)
@@ -476,49 +430,34 @@ void test_canvas_fill_background_formats(void)
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
     /* Test ARGB8888 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_argb, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_argb);
-    canvas_draw_buf_reshape(&draw_buf_argb);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_argb);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     lv_color_t fill_color_argb = lv_color_hex(0xABCDEF);
     lv_canvas_fill_bg(canvas, fill_color_argb, 0x80);
     verify_canvas_px(canvas, fill_color_argb, 0x80);
 
     /* Test RGB565 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_rgb565, 10, 10, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_rgb565);
-    canvas_draw_buf_reshape(&draw_buf_rgb565);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_rgb565);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB565));
 
     lv_color_t fill_color_rgb565 = lv_color_hex(0x123456);
     lv_canvas_fill_bg(canvas, fill_color_rgb565, LV_OPA_COVER);
     verify_canvas_px(canvas, canvas_convert_c16(fill_color_rgb565), LV_OPA_COVER);
 
     /* Test A8 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_a8, 10, 10, LV_COLOR_FORMAT_A8);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_a8);
-    canvas_draw_buf_reshape(&draw_buf_a8);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_a8);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_A8));
 
     lv_canvas_fill_bg(canvas, lv_color_black(), 0x80);
     verify_canvas_px(canvas, lv_obj_get_style_image_recolor(canvas, LV_PART_MAIN), 0x80);
 
     /* Test RGB888 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_rgb888, 10, 10, LV_COLOR_FORMAT_RGB888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_rgb888);
-    canvas_draw_buf_reshape(&draw_buf_rgb888);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_rgb888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB888));
 
     lv_color_t fill_color_rgb888 = lv_color_hex(0x123456);
     lv_canvas_fill_bg(canvas, fill_color_rgb888, LV_OPA_COVER);
     verify_canvas_px(canvas, fill_color_rgb888, LV_OPA_COVER);
 
     /* Test unsupported format (default case) */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_unsupported, 10, 10, LV_COLOR_FORMAT_ARGB8565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_unsupported);
-    canvas_draw_buf_reshape(&draw_buf_unsupported);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_unsupported);
+    lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8565);
     verify_canvas_px(canvas, lv_color_black(), 0);
 }
 
@@ -528,10 +467,9 @@ void test_canvas_layer_complex_drawing(void)
     int draw_counter = 0;
     lv_obj_add_event_cb(canvas, draw_event_cb, LV_EVENT_DRAW_MAIN, &draw_counter);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    lv_draw_buf_t * draw_buf = lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    lv_draw_buf_clear(draw_buf, NULL);
 
     /* Initialize layer */
     lv_layer_t layer;
@@ -571,10 +509,7 @@ void test_canvas_pixel_operations(void)
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
     /* Test RGB565 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_rgb565, 10, 10, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_rgb565);
-    canvas_draw_buf_reshape(&draw_buf_rgb565);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_rgb565);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_RGB565));
 
     /* Test basic color conversion */
     lv_canvas_set_px(canvas, 0, 0, lv_color_hex(0x0000FF), 0);
@@ -585,10 +520,7 @@ void test_canvas_pixel_operations(void)
     TEST_ASSERT_EQUAL_UINT8(0xFF, px_blue.alpha);
 
     /* Test ARGB8888 format */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_argb, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_argb);
-    canvas_draw_buf_reshape(&draw_buf_argb);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_argb);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     lv_color_t test_color = lv_color_hex(0x1234);
 
@@ -604,10 +536,7 @@ void test_canvas_fill_background(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     lv_color_t fill_color = lv_color_hex(0xABCD);
     lv_canvas_fill_bg(canvas, fill_color, LV_OPA_COVER);
@@ -627,15 +556,8 @@ void test_canvas_copy_buffer(void)
     lv_obj_t * src_canvas = lv_canvas_create(g_screen_active);
     lv_obj_t * dst_canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(src_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_DEFINE_STATIC(dst_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(src_buf);
-    LV_DRAW_BUF_INIT_STATIC(dst_buf);
-    canvas_draw_buf_reshape(&src_buf);
-    canvas_draw_buf_reshape(&dst_buf);
-
-    lv_canvas_set_draw_buf(src_canvas, &src_buf);
-    lv_canvas_set_draw_buf(dst_canvas, &dst_buf);
+    lv_draw_buf_t * src_buf = lv_canvas_create_draw_buf(src_canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(dst_canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     /* Fill source with pattern */
     for(int32_t y = 0; y < 10; y++) {
@@ -648,7 +570,7 @@ void test_canvas_copy_buffer(void)
     /* Copy area */
     lv_area_t dst_area = {2, 2, 7, 7};
     lv_area_t src_area = {0, 0, 5, 5};
-    lv_canvas_copy_buf(dst_canvas, &dst_area, &src_buf, &src_area);
+    lv_canvas_copy_buf(dst_canvas, &dst_area, src_buf, &src_area);
 
     /* Verify copied pixels */
     for(int32_t y = 0; y < 6; y++) {
@@ -668,10 +590,7 @@ void test_canvas_palette_operations(void)
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
     /* Test with supported color formats */
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 10, 10, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_ARGB8888));
 
     /* Test directly setting and getting pixel colors */
     lv_color32_t test_color = {.red = 0x12, .green = 0x34, .blue = 0x56, .alpha = 0xFF};
@@ -688,15 +607,8 @@ void test_canvas_copy_buffer_partial(void)
     lv_obj_t * src_canvas = lv_canvas_create(g_screen_active);
     lv_obj_t * dst_canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(src_buf, 20, 20, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_DEFINE_STATIC(dst_buf, 20, 20, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(src_buf);
-    LV_DRAW_BUF_INIT_STATIC(dst_buf);
-    canvas_draw_buf_reshape(&src_buf);
-    canvas_draw_buf_reshape(&dst_buf);
-
-    lv_canvas_set_draw_buf(src_canvas, &src_buf);
-    lv_canvas_set_draw_buf(dst_canvas, &dst_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(src_canvas, 20, 20, LV_COLOR_FORMAT_ARGB8888));
+    lv_draw_buf_t * dst_buf = lv_canvas_create_draw_buf(dst_canvas, 20, 20, LV_COLOR_FORMAT_ARGB8888);
 
     /* Fill source with pattern */
     for(int32_t y = 0; y < 20; y++) {
@@ -709,7 +621,7 @@ void test_canvas_copy_buffer_partial(void)
     /* Copy partial area with offset */
     lv_area_t src_area = {5, 5, 15, 15};
     lv_area_t dst_area = {0, 0, 10, 10};
-    lv_canvas_copy_buf(src_canvas, &src_area, &dst_buf, &dst_area);
+    lv_canvas_copy_buf(src_canvas, &src_area, dst_buf, &dst_area);
 
     /* Verify copied pixels */
     for(int32_t y = 0; y < 11; y++) {
@@ -725,12 +637,10 @@ void test_line_bigger_than_display_resolution(void)
 {
     int32_t hor_res = lv_display_get_horizontal_resolution(lv_display_get_default());
     int32_t ver_res = lv_display_get_vertical_resolution(lv_display_get_default());
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, LV_TEST_DISPLAY_HOR_RES + 1, LV_TEST_DISPLAY_VER_RES + 1, LV_COLOR_FORMAT_DEFAULT);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    draw_buf.header.stride = LV_STRIDE_AUTO;
 
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, LV_TEST_DISPLAY_HOR_RES + 1, LV_TEST_DISPLAY_VER_RES + 1,
+                                                   LV_COLOR_FORMAT_DEFAULT));
     lv_canvas_fill_bg(canvas, lv_color_hex3(0xccc), LV_OPA_COVER);
     lv_obj_center(canvas);
 
@@ -758,10 +668,7 @@ void test_canvas_draw_sub_layer(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_ARGB8888));
     lv_canvas_fill_bg(canvas, lv_color_white(), LV_OPA_COVER);
 
     lv_layer_t layer;
@@ -786,10 +693,7 @@ void test_canvas_draw_nested_sub_layer(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf, 100, 100, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf);
-    canvas_draw_buf_reshape(&draw_buf);
-    lv_canvas_set_draw_buf(canvas, &draw_buf);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 100, 100, LV_COLOR_FORMAT_ARGB8888));
     lv_canvas_fill_bg(canvas, lv_color_white(), LV_OPA_COVER);
 
     lv_layer_t layer;
@@ -850,13 +754,13 @@ static bool image_cache_has_src(const void * src)
 void test_canvas_delete_drops_the_buffer_from_the_image_cache(void)
 {
 #if LV_BIN_DECODER_RAM_LOAD
-    /*#10824: an I1 buffer is decoded into the image cache, keyed by the canvas' static_buf.
+    /*#10824: an I1 buffer is decoded into the image cache, keyed by the canvas' draw buffer.
      *Deleting the canvas must drop that entry, or a new canvas at the same address reuses it.*/
     static LV_ATTRIBUTE_MEM_ALIGN uint8_t buf[LV_DRAW_BUF_SIZE(32, 32, LV_COLOR_FORMAT_I1)];
     lv_memzero(buf, sizeof(buf));
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
-    lv_canvas_set_buffer(canvas, buf, 32, 32, LV_COLOR_FORMAT_I1);
+    lv_canvas_set_buffer(canvas, buf, sizeof(buf), 32, 32, LV_COLOR_FORMAT_I1);
     lv_canvas_set_palette(canvas, 0, lv_color32_make(0, 0, 0, 0xff));
     lv_canvas_set_palette(canvas, 1, lv_color32_make(0xff, 0xff, 0xff, 0xff));
     lv_refr_now(NULL);
@@ -877,7 +781,8 @@ static void free_draw_buf_on_delete(lv_event_t * e)
 void test_canvas_draw_buf_freed_on_delete_event(void)
 {
     /*The canvas must not touch its buffer after the user's LV_EVENT_DELETE handler freed it*/
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(32, 32, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 32, 32,
+                                                        LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_clear(draw_buf, NULL);
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
@@ -892,26 +797,31 @@ void test_canvas_al88_opa(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
-    LV_DRAW_BUF_DEFINE_STATIC(draw_buf_al88, 10, 10, LV_COLOR_FORMAT_AL88);
-    LV_DRAW_BUF_INIT_STATIC(draw_buf_al88);
-    lv_canvas_set_draw_buf(canvas, &draw_buf_al88);
+    lv_draw_buf_t * draw_buf_al88 = lv_canvas_create_draw_buf(canvas, 10, 10, LV_COLOR_FORMAT_AL88);
+
+    lv_area_t area = {3, 3, 3, 3};
+    lv_draw_buf_mapping_t mapping;
 
     lv_canvas_fill_bg(canvas, lv_color_white(), LV_OPA_50);
-    lv_color16a_t * px = lv_draw_buf_goto_xy(&draw_buf_al88, 3, 3);
-    TEST_ASSERT_EQUAL_UINT8(255, px->lumi);
-    TEST_ASSERT_EQUAL_UINT8(LV_OPA_50, px->alpha);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf_al88, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    lv_color16a_t px = *(lv_color16a_t *)mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT8(255, px.lumi);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_50, px.alpha);
 
     lv_canvas_set_px(canvas, 3, 3, lv_color_black(), LV_OPA_20);
-    TEST_ASSERT_EQUAL_UINT8(0, px->lumi);
-    TEST_ASSERT_EQUAL_UINT8(LV_OPA_20, px->alpha);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf_al88, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    px = *(lv_color16a_t *)mapping.data;
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_EQUAL_UINT8(0, px.lumi);
+    TEST_ASSERT_EQUAL_UINT8(LV_OPA_20, px.alpha);
 }
 
 void test_canvas_finish_layer_waits_for_the_draw_units(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
-    g_draw_buf = lv_draw_buf_create(20, 20, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
+    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 20, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
-    canvas_draw_buf_reshape(g_draw_buf);
     lv_canvas_set_draw_buf(canvas, g_draw_buf);
 
     deferred_draw_unit_create();
@@ -932,6 +842,244 @@ void test_canvas_finish_layer_waits_for_the_draw_units(void)
 
     /*The buffer can be read once the layer is finished*/
     TEST_ASSERT_FALSE(deferred_draw_unit_has_pending());
+}
+
+void test_canvas_create_draw_buf(void)
+{
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_RGB565);
+
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(40, buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(30, buf->header.h);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_RGB565, buf->header.cf);
+}
+
+void test_canvas_create_draw_buf_again_frees_the_previous_one(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 20, 10, LV_COLOR_FORMAT_L8);
+
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(20, buf->header.w);
+    TEST_ASSERT_EQUAL_UINT32(LV_COLOR_FORMAT_L8, buf->header.cf);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_with_the_created_one_keeps_it(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(buf);
+    lv_canvas_set_draw_buf(canvas, buf);
+    TEST_ASSERT_EQUAL_PTR(buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas still owns it, so deleting the canvas frees it*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_frees_the_created_one_but_not_the_users(void)
+{
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_canvas_set_draw_buf(canvas, g_draw_buf);
+    TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas doesn't free a buffer it was given*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_EQUAL_UINT32(20, g_draw_buf->header.w);
+
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_frees_the_created_one(void)
+{
+    static LV_ATTRIBUTE_MEM_ALIGN uint8_t user_buf[LV_DRAW_BUF_SIZE(20, 10, LV_COLOR_FORMAT_ARGB8888)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_UINT32(20, lv_canvas_get_draw_buf(canvas)->header.w);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+
+void test_canvas_set_buffer_imports_the_memory(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    uint8_t * buf = aligned_start(user_buf);
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10,
+                                                         LV_COLOR_FORMAT_ARGB8888));
+
+    lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(canvas);
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    TEST_ASSERT_EQUAL_PTR(ifc, draw_buf->ifc);
+    TEST_ASSERT_EQUAL_PTR(buf, mapped_data(canvas));
+    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
+    TEST_ASSERT_EQUAL_UINT32(20, header->w);
+    TEST_ASSERT_EQUAL_UINT32(10, header->h);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);
+    TEST_ASSERT_EQUAL_UINT32(lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888), header->stride);
+
+    /*The imported buffer is usable for drawing*/
+    lv_canvas_fill_bg(canvas, lv_color_hex(0x112233), LV_OPA_COVER);
+    lv_color32_t px = lv_canvas_get_px(canvas, 19, 9);
+    TEST_ASSERT_EQUAL_HEX8(0x11, px.red);
+    TEST_ASSERT_EQUAL_HEX8(0x22, px.green);
+    TEST_ASSERT_EQUAL_HEX8(0x33, px.blue);
+    TEST_ASSERT_EQUAL_HEX8(0xff, px.alpha);
+}
+
+void test_canvas_set_buffer_import_is_freed_on_delete(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(lv_canvas_get_draw_buf(canvas));
+
+    /*Frees the imported buffer, but not the static memory (ASan reports a bad free)*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_again_frees_the_previous_import(void)
+{
+    static uint8_t user_buf1[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    static uint8_t user_buf2[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    uint8_t * buf2 = aligned_start(user_buf2);
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf1, sizeof(user_buf1), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    lv_canvas_set_buffer(canvas, user_buf2, sizeof(user_buf2), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_EQUAL_PTR(buf2, mapped_data(canvas));
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_draw_buf_frees_the_import_but_not_the_users(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_draw_buf);
+    lv_canvas_set_draw_buf(canvas, g_draw_buf);
+    TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
+
+    /*The canvas doesn't free a buffer it was given*/
+    lv_obj_delete(canvas);
+    TEST_ASSERT_EQUAL_UINT32(20, g_draw_buf->header.w);
+
+    lv_draw_buf_destroy(g_draw_buf);
+    g_draw_buf = NULL;
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_uses_an_unaligned_buffer_from_the_next_aligned_address(void)
+{
+    /*Room to skip up to the first aligned address, then one byte, then to the next one*/
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN) + LV_DRAW_BUF_ALIGN];
+    if(lv_draw_buf_get_import_align(lv_draw_buf_get_default_interface()) <= 1) {
+        TEST_IGNORE_MESSAGE("every address is aligned");
+    }
+
+    /*One byte past an aligned address: the bytes up to the next aligned address are skipped*/
+    uint8_t * unaligned = aligned_start(user_buf) + 1;
+    uint32_t size = sizeof(user_buf) - (uint32_t)(unaligned - user_buf);
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, unaligned, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(aligned_start(unaligned), mapped_data(canvas));
+}
+
+void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, buf, size, 20, 10, LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(buf, mapped_data(canvas));
+}
+
+void test_canvas_set_buffer_accepts_an_indexed_buffer_with_its_palette(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(32, 32, 1, LV_DRAW_BUF_STRIDE_ALIGN) + 2 * sizeof(lv_color32_t)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 32, LV_COLOR_FORMAT_I1) * 32 + 2 * sizeof(lv_color32_t);
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, buf, size, 32, 32, LV_COLOR_FORMAT_I1));
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, buf, size - 1, 32, 32, LV_COLOR_FORMAT_I1));
+}
+
+void test_canvas_set_buffer_refuses_a_buffer_too_small(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    uint8_t * buf = aligned_start(user_buf);
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_draw_buf_t * previous = lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(previous);
+
+    /*One byte short: the canvas keeps its previous buffer*/
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, buf, size - 1, 20, 10,
+                                                              LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_EQUAL_PTR(previous, lv_canvas_get_draw_buf(canvas));
+    TEST_ASSERT_EQUAL_UINT32(40, lv_canvas_get_draw_buf(canvas)->header.w);
+
+    lv_obj_delete(canvas);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
+void test_canvas_set_buffer_refuses_an_unaligned_buffer_without_room_to_align(void)
+{
+    static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    if(lv_draw_buf_get_import_align(ifc) <= 1) {
+        TEST_IGNORE_MESSAGE("every address is aligned");
+    }
+    uint8_t * unaligned = aligned_start(user_buf) + 1;
+    uint32_t size = lv_draw_buf_get_import_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
+
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_canvas_set_buffer(canvas, unaligned, size, 20, 10,
+                                                              LV_COLOR_FORMAT_ARGB8888));
+    TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
 }
 
 #endif

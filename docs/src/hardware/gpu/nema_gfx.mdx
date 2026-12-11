@@ -11,7 +11,7 @@ faqs:
   - question: "How do I draw vector graphics or SVGs with NeoChrom?"
     answer: "Enable LV_USE_NEMA_GFX, LV_USE_NEMA_VG, LV_USE_VECTOR_GRAPHIC, LV_USE_MATRIX, and LV_USE_FLOAT, plus LV_USE_SVG for the SVG widget. Set LV_NEMA_GFX_MAX_RESX and LV_NEMA_GFX_MAX_RESY to your display size so enough static memory is reserved."
   - question: "My core has a data cache. What do I need to configure?"
-    answer: "Either set LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM to an attribute that places the CPU/GPU shared memory in a non-cached region, which needs linker script and MPU coordination, or set LV_NEMA_USE_CACHE to 1 and LV_NEMA_CACHE_HAL_INCLUDE to a HAL header exposing the CMSIS cache functions."
+    answer: "Either set LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM to an attribute that places the CPU/GPU shared memory in a non-cached region, which needs linker script and MPU coordination, or pick a data cache provider for your platform (see the Data Cache page)."
 ---
 
 LVGL integrates NeoChrom as a [draw unit](/main-modules/draw/draw_pipeline).
@@ -95,11 +95,8 @@ that will place the memory shared between the CPU and the GPU in a region of mem
 not cached. This requires coordination from the linker script and memory protection unit
 configuration. See [lv_port_stm32h7s78-dk](https://github.com/lvgl/lv_port_stm32h7s78-dk)
 as a reference.
-Alternatively, <ApiLink name="LV_NEMA_USE_CACHE" /> can be set to 1 to perform necessary
-cache management on the buffers, avoiding the need to place buffers in non-cached area.
-For that purpose, the <ApiLink name="LV_NEMA_CACHE_HAL_INCLUDE" /> must also be set to
-a HAL include file exposing the CMSIS cache handling functions and SCB pointer,
-such as for example "stm32u5xx_hal.h".
+Alternatively, keep the buffers in cached memory: NeoChrom then needs a
+[data cache provider](/integration/data_cache) to keep the cache and the memory in sync.
 
 ## Vector Graphics
 

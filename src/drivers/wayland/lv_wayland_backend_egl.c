@@ -44,7 +44,12 @@ static void wl_egl_deinit_display(void * backend_ctx, lv_display_t * display);
 static void wl_egl_global_handler(void * backend_ctx, struct wl_registry * registry, uint32_t name,
                                   const char * interface, uint32_t version);
 
-static void egl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void present(lv_display_t * disp);
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    static void egl_draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
+#else
+    static void egl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+#endif
 static void flush_wait_cb(lv_display_t * disp);
 static void frame_done(void * data, struct wl_callback * callback, uint32_t time);
 
@@ -186,11 +191,30 @@ static void flush_wait_cb(lv_display_t * disp)
     }
 }
 
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+/**
+ * The draw unit has drawn into the texture of the display's buffer, which is shown
+ */
+static void egl_draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(draw_buf);
+    present(disp);
+}
+#else
 static void egl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
     LV_UNUSED(area);
     LV_UNUSED(px_map);
+    present(disp);
+}
+#endif
 
+/**
+ * Show the rendered frame once its last area is flushed. The frame callback reports the flush ready
+ */
+static void present(lv_display_t * disp)
+{
     if(!lv_display_flush_is_last(disp)) {
         lv_display_flush_ready(disp);
         return;
@@ -212,8 +236,8 @@ static void egl_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * 
     /* Request frame callback for vsync */
     struct wl_callback * callback = wl_surface_frame(surface);
     wl_callback_add_listener(callback, &frame_listener, disp);
-    wl_surface_damage(surface, 0, 0, lv_display_get_horizontal_resolution(disp),
-                      lv_display_get_vertical_resolution(disp));
+    wl_surface_damage(surface, 0, 0, lv_display_get_original_horizontal_resolution(disp),
+                      lv_display_get_original_vertical_resolution(disp));
     wl_surface_commit(surface);
 }
 
@@ -230,9 +254,13 @@ static void * wl_egl_init_display(void * backend_ctx, lv_display_t * display, in
         return NULL;
     }
 
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    lv_display_set_draw_buf_flush_cb(display, egl_draw_buf_flush_cb);
+#else
     lv_display_set_flush_cb(display, egl_flush_cb);
+#endif
     lv_display_set_flush_wait_cb(display, flush_wait_cb);
-    lv_display_set_render_mode(display, LV_USE_DRAW_NANOVG ? LV_DISPLAY_RENDER_MODE_FULL : LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_render_mode(display, LV_DISPLAY_RENDER_MODE_DIRECT);
 
     has_display = true;
     return ddata;
@@ -243,8 +271,8 @@ static void * wl_egl_resize_display(void * backend_ctx, lv_display_t * display)
     LV_UNUSED(backend_ctx);
     lv_wl_egl_display_data_t * ddata = lv_wayland_get_backend_display_data(display);
 
-    int32_t width = lv_display_get_horizontal_resolution(display);
-    int32_t height = lv_display_get_vertical_resolution(display);
+    int32_t width = lv_display_get_original_horizontal_resolution(display);
+    int32_t height = lv_display_get_original_vertical_resolution(display);
     lv_result_t res = lv_opengles_texture_reshape(&ddata->texture, display, width, height);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to resize display");
@@ -309,8 +337,8 @@ static void * wl_egl_create_window(void * driver_data, const lv_egl_native_windo
     }
 
     ddata->egl_window = wl_egl_window_create(wl_surface,
-                                             lv_display_get_horizontal_resolution(display),
-                                             lv_display_get_vertical_resolution(display));
+                                             lv_display_get_original_horizontal_resolution(display),
+                                             lv_display_get_original_vertical_resolution(display));
     if(!ddata->egl_window) {
         LV_LOG_WARN("Failed to create wl_egl_window");
         return NULL;

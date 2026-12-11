@@ -122,7 +122,8 @@ lv_image_decoder_args_t args = { 0 }; /* Custom decoder behavior via args */
 res = lv_image_decoder_open(&dsc, &my_img_dsc, &args);
 
 if(res == LV_RESULT_OK) {
-    /* Do something with `dsc->decoded`. You can copy out the decoded image by `lv_draw_buf_dup(dsc.decoded)`*/
+    /* Do something with `dsc.decoded`. To keep the image after closing, create a buffer with
+     * `lv_draw_buf_create_image()` and `lv_draw_buf_copy()` `dsc.decoded` into it. */
     lv_image_decoder_close(&dsc);
 ```
 

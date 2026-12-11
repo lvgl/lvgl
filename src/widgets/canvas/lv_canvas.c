@@ -36,6 +36,7 @@
  **********************/
 static void lv_canvas_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
 static void lv_canvas_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
+static void set_px_at(uint8_t * data, lv_color_format_t cf, int32_t x, lv_color_t color, lv_opa_t opa);
 
 /**********************
  *  STATIC VARIABLES
@@ -69,18 +70,25 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent)
  * Setter functions
  *====================*/
 
-void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_color_format_t cf)
+lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h,
+                                 lv_color_format_t cf)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_CHECK_ARG(buf != NULL, return);
+    LV_CHECK_OBJ(obj, MY_CLASS, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
-    uint32_t stride = lv_draw_buf_width_to_stride(w, cf);
-    lv_result_t res = lv_draw_buf_init(&canvas->static_buf, w, h, cf, stride, buf, stride * h);
-    if(res != LV_RESULT_OK) {
-        return;
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, w, cf);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_import(ifc, buf, buf_size, w, h, cf, stride, 0);
+    if(!draw_buf) {
+        return LV_RESULT_INVALID;
     }
-    canvas->draw_buf = &canvas->static_buf;
+
+    lv_draw_buf_t * old_buf = canvas->draw_buf;
+    bool old_owned = canvas->draw_buf_owned;
+
+    canvas->draw_buf_owned = true;
+    canvas->draw_buf = draw_buf;
 
     const void * src = lv_image_get_src(obj);
     if(src) {
@@ -89,16 +97,42 @@ void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_c
 
     lv_image_set_src(obj, canvas->draw_buf);
     lv_image_cache_drop(canvas->draw_buf);
+
+    if(old_owned) {
+        lv_draw_buf_destroy(old_buf);
+    }
+    return LV_RESULT_OK;
+}
+
+lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, cf);
+    if(!draw_buf) {
+        return NULL;
+    }
+    lv_canvas_set_draw_buf(obj, draw_buf);
+
+    lv_canvas_t * canvas = (lv_canvas_t *)obj;
+    canvas->draw_buf_owned = true;
+    return draw_buf;
 }
 
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
     LV_CHECK_ARG(draw_buf != NULL, return);
-    LV_CHECK_ARG_MSG(draw_buf->handlers != NULL, return, "draw_buf has no handlers, is it initialized?");
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
+    if(draw_buf == canvas->draw_buf) {
+        return;
+    }
+
+    lv_draw_buf_t * old_buf = canvas->draw_buf;
+    bool old_owned = canvas->draw_buf_owned;
+
     canvas->draw_buf = draw_buf;
+    canvas->draw_buf_owned = false;
 
     const void * src = lv_image_get_src(obj);
     if(src) {
@@ -107,6 +141,9 @@ void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
 
     lv_image_set_src(obj, draw_buf);
     lv_image_cache_drop(draw_buf);
+    if(old_owned) {
+        lv_draw_buf_destroy(old_buf);
+    }
 }
 
 void lv_canvas_set_px(lv_obj_t * obj, int32_t x, int32_t y, lv_color_t color, lv_opa_t opa)
@@ -117,72 +154,14 @@ void lv_canvas_set_px(lv_obj_t * obj, int32_t x, int32_t y, lv_color_t color, lv
     lv_draw_buf_t * draw_buf = canvas->draw_buf;
 
     if(draw_buf == NULL) return;
+    if(!lv_draw_buf_is_position_valid(draw_buf, x, y)) return;
 
-    lv_color_format_t cf = draw_buf->header.cf;
-    uint8_t * data = lv_draw_buf_goto_xy(draw_buf, x, y);
-    if(data == NULL) return;
+    lv_area_t area = {x, y, x, y};
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) return;
+    set_px_at(mapping.data, mapping.cf, x, color, opa);
+    lv_draw_buf_unmap(&mapping);
 
-    if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
-        uint8_t shift;
-        uint8_t c_int = color.blue;
-        switch(cf) {
-            case LV_COLOR_FORMAT_I1:
-                shift = 7 - (x & 0x7);
-                break;
-            case LV_COLOR_FORMAT_I2:
-                shift = 6 - 2 * (x & 0x3);
-                break;
-            case LV_COLOR_FORMAT_I4:
-                shift = 4 - 4 * (x & 0x1);
-                break;
-            case LV_COLOR_FORMAT_I8:
-                /*Indexed8 format is a easy case, process and return.*/
-                shift = 0;
-                *data = c_int;
-            default:
-                return;
-        }
-
-        uint8_t bpp = lv_color_format_get_bpp(cf);
-        uint8_t mask = (1 << bpp) - 1;
-        c_int &= mask;
-        *data = (*data & ~(mask << shift)) | (c_int << shift);
-    }
-    else if(cf == LV_COLOR_FORMAT_L8) {
-        *data = lv_color_luminance(color);
-    }
-    else if(cf == LV_COLOR_FORMAT_A8) {
-        *data = opa;
-    }
-    else if(cf == LV_COLOR_FORMAT_RGB565) {
-        lv_color16_t * buf = (lv_color16_t *)data;
-        buf->red = color.red >> 3;
-        buf->green = color.green >> 2;
-        buf->blue = color.blue >> 3;
-    }
-    else if(cf == LV_COLOR_FORMAT_RGB888) {
-        data[2] = color.red;
-        data[1] = color.green;
-        data[0] = color.blue;
-    }
-    else if(cf == LV_COLOR_FORMAT_XRGB8888) {
-        data[2] = color.red;
-        data[1] = color.green;
-        data[0] = color.blue;
-        data[3] = 0xFF;
-    }
-    else if(cf == LV_COLOR_FORMAT_ARGB8888) {
-        lv_color32_t * buf = (lv_color32_t *)data;
-        buf->red = color.red;
-        buf->green = color.green;
-        buf->blue = color.blue;
-        buf->alpha = opa;
-    }
-    else if(cf == LV_COLOR_FORMAT_AL88) {
-        lv_color16a_t * buf = (lv_color16a_t *)data;
-        buf->lumi = lv_color_luminance(color);
-        buf->alpha = opa;
-    }
     lv_obj_invalidate(obj);
 }
 
@@ -219,8 +198,10 @@ lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y)
     LV_CHECK_ARG(lv_draw_buf_is_position_valid(canvas->draw_buf, x, y), return ret);
 
     lv_image_header_t * header = &canvas->draw_buf->header;
-    const uint8_t * px = lv_draw_buf_goto_xy(canvas->draw_buf, x, y);
-    LV_ASSERT(px != NULL);
+    lv_area_t area = {x, y, x, y};
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(canvas->draw_buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) return ret;
+    const uint8_t * px = mapping.data;
 
     switch(header->cf) {
         case LV_COLOR_FORMAT_ARGB8888:
@@ -261,6 +242,7 @@ lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y)
             break;
     }
 
+    lv_draw_buf_unmap(&mapping);
     return ret;
 }
 
@@ -311,8 +293,10 @@ void lv_canvas_fill_bg(lv_obj_t * obj, lv_color_t color, lv_opa_t opa)
     uint32_t x;
     uint32_t y;
 
-    uint32_t stride = header->stride;
-    uint8_t * data = draw_buf->data;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) return;
+    uint32_t stride = mapping.stride;
+    uint8_t * data = mapping.data;
     if(header->cf == LV_COLOR_FORMAT_RGB565) {
         uint16_t c16 = lv_color_to_u16(color);
         for(y = 0; y < header->h; y++) {
@@ -369,12 +353,12 @@ void lv_canvas_fill_bg(lv_obj_t * obj, lv_color_t color, lv_opa_t opa)
     else {
         for(y = 0; y < header->h; y++) {
             for(x = 0; x < header->w; x++) {
-                lv_canvas_set_px(obj, x, y, color, opa);
+                set_px_at(lv_draw_buf_mapping_goto_xy(&mapping, x, y), header->cf, x, color, opa);
             }
         }
     }
 
-    lv_draw_buf_flush_cache(canvas->draw_buf, NULL);
+    lv_draw_buf_unmap(&mapping);
     lv_obj_invalidate(obj);
 }
 
@@ -435,7 +419,78 @@ static void lv_canvas_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
 
-    if(canvas->draw_buf == &canvas->static_buf) lv_image_cache_drop(&canvas->static_buf);
+    if(canvas->draw_buf_owned) {
+        lv_image_cache_drop(canvas->draw_buf);
+        lv_draw_buf_destroy(canvas->draw_buf);
+        canvas->draw_buf_owned = false;
+    }
     canvas->draw_buf = NULL;
 }
+
+static void set_px_at(uint8_t * data, lv_color_format_t cf, int32_t x, lv_color_t color, lv_opa_t opa)
+{
+    if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
+        uint8_t shift;
+        uint8_t c_int = color.blue;
+        switch(cf) {
+            case LV_COLOR_FORMAT_I1:
+                shift = 7 - (x & 0x7);
+                break;
+            case LV_COLOR_FORMAT_I2:
+                shift = 6 - 2 * (x & 0x3);
+                break;
+            case LV_COLOR_FORMAT_I4:
+                shift = 4 - 4 * (x & 0x1);
+                break;
+            case LV_COLOR_FORMAT_I8:
+                /*Indexed8 format is a easy case, process and return.*/
+                shift = 0;
+                *data = c_int;
+                return;
+            default:
+                return;
+        }
+
+        uint8_t bpp = lv_color_format_get_bpp(cf);
+        uint8_t mask = (1 << bpp) - 1;
+        c_int &= mask;
+        *data = (*data & ~(mask << shift)) | (c_int << shift);
+    }
+    else if(cf == LV_COLOR_FORMAT_L8) {
+        *data = lv_color_luminance(color);
+    }
+    else if(cf == LV_COLOR_FORMAT_A8) {
+        *data = opa;
+    }
+    else if(cf == LV_COLOR_FORMAT_RGB565) {
+        lv_color16_t * buf = (lv_color16_t *)data;
+        buf->red = color.red >> 3;
+        buf->green = color.green >> 2;
+        buf->blue = color.blue >> 3;
+    }
+    else if(cf == LV_COLOR_FORMAT_RGB888) {
+        data[2] = color.red;
+        data[1] = color.green;
+        data[0] = color.blue;
+    }
+    else if(cf == LV_COLOR_FORMAT_XRGB8888) {
+        data[2] = color.red;
+        data[1] = color.green;
+        data[0] = color.blue;
+        data[3] = 0xFF;
+    }
+    else if(cf == LV_COLOR_FORMAT_ARGB8888) {
+        lv_color32_t * buf = (lv_color32_t *)data;
+        buf->red = color.red;
+        buf->green = color.green;
+        buf->blue = color.blue;
+        buf->alpha = opa;
+    }
+    else if(cf == LV_COLOR_FORMAT_AL88) {
+        lv_color16a_t * buf = (lv_color16a_t *)data;
+        buf->lumi = lv_color_luminance(color);
+        buf->alpha = opa;
+    }
+}
+
 #endif

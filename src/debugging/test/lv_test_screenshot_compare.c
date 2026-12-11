@@ -141,11 +141,19 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
     }
 
 
+    lv_draw_buf_mapping_t ref_mapping;
+    if(lv_draw_buf_map(ref_draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &ref_mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the %s reference image", fn_ref_full);
+        lv_free(screen_buf_xrgb8888);
+        lv_draw_buf_destroy(ref_draw_buf);
+        return LV_TEST_SCREENSHOT_RESULT_FAILED;
+    }
+
     unsigned x, y;
     bool err = false;
     for(y = 0; y < ref_img_height; y++) {
         uint8_t * screen_buf_tmp = screen_buf_xrgb8888 + draw_buf->header.w * 4 * y;
-        uint8_t * ref_row = (uint8_t *)ref_draw_buf->data + y * ref_draw_buf->header.stride;
+        uint8_t * ref_row = ref_mapping.data + y * ref_mapping.stride;
         for(x = 0; x < ref_img_width; x++) {
             uint8_t * ptr_ref = &(ref_row[x * 4]);
             uint8_t * ptr_act = &screen_buf_tmp[x * 4];
@@ -171,6 +179,7 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
         }
         if(err) break;
     }
+    lv_draw_buf_unmap(&ref_mapping);
 
     if(err) {
         char fn_ref_no_ext[128];
@@ -219,13 +228,21 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
 {
     LV_ASSERT(draw_buf != NULL);
     LV_ASSERT(buf_out != NULL);
-    uint32_t stride = draw_buf->header.stride;
     lv_color_format_t cf_in = draw_buf->header.cf;
-    const uint8_t * buf_in = draw_buf->data;
+
+    /*RGB565_SWAPPED is swapped in place*/
+    lv_draw_buf_access_t access = cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED ? LV_DRAW_BUF_ACCESS_RW : LV_DRAW_BUF_ACCESS_READ;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map((lv_draw_buf_t *)draw_buf, NULL, access, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the display buffer");
+        return;
+    }
+    uint32_t stride = mapping.stride;
+    const uint8_t * buf_in = mapping.data;
 
     if(cf_in == LV_COLOR_FORMAT_RGB565 || cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
         if(cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
-            lv_draw_rgb565_swap(draw_buf->data, draw_buf->header.w * draw_buf->header.h);
+            lv_draw_rgb565_swap(mapping.data, draw_buf->header.w * draw_buf->header.h);
         }
         uint32_t y;
         for(y = 0; y < draw_buf->header.h; y++) {
@@ -306,7 +323,6 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
         }
     }
     else if(cf_in == LV_COLOR_FORMAT_I1) {
-        buf_in += 8;
         uint32_t y;
         for(y = 0; y < draw_buf->header.h; y++) {
             uint32_t x;
@@ -325,6 +341,8 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
             buf_out += draw_buf->header.w * 4;
         }
     }
+
+    lv_draw_buf_unmap(&mapping);
 }
 
 static void create_folders_if_needed(const char * path)

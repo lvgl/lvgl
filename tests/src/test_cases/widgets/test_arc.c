@@ -82,15 +82,18 @@ void test_arc_a8_image(void)
     /*An A8 image is an alpha mask: the arc is drawn in its own color through it.
      *Drawn over a checkerboard so that translucency shows.*/
     LV_IMAGE_DECLARE(test_image_cogwheel_a8);
-    checker = lv_draw_buf_create(100, 100, LV_COLOR_FORMAT_XRGB8888, LV_STRIDE_AUTO);
+    checker = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(checker);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(checker, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     uint32_t x, y;
     for(y = 0; y < checker->header.h; y++) {
-        uint32_t * row = lv_draw_buf_goto_xy(checker, 0, y);
+        uint32_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, y);
         for(x = 0; x < checker->header.w; x++) {
             row[x] = (x / 10 + y / 10) % 2 ? 0xffffffff : 0xff000000;
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     static const lv_opa_t opas[] = {LV_OPA_MIN, LV_OPA_10, LV_OPA_COVER * 25 / 100, LV_OPA_50, LV_OPA_COVER * 75 / 100,
                                     LV_OPA_90, LV_OPA_COVER * 95 / 100, LV_OPA_MAX, LV_OPA_COVER

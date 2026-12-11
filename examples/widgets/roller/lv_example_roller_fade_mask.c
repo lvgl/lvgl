@@ -20,11 +20,12 @@ static void generate_mask(lv_draw_buf_t * mask)
     rect_dsc.bg_grad.stops[1].color = lv_color_white();
     rect_dsc.bg_grad.stops[0].opa = LV_OPA_COVER;
     rect_dsc.bg_grad.stops[1].opa = LV_OPA_COVER;
-    lv_area_t a = {0, 0, mask->header.w - 1, mask->header.h / 2 - 10};
+    const lv_image_header_t * header = lv_draw_buf_get_header(mask);
+    lv_area_t a = {0, 0, header->w - 1, header->h / 2 - 10};
     lv_draw_rect(&layer, &rect_dsc, &a);
 
-    a.y1 = mask->header.h / 2 + 10;
-    a.y2 = mask->header.h - 1;
+    a.y1 = header->h / 2 + 10;
+    a.y2 = header->h - 1;
     rect_dsc.bg_grad.stops[0].color = lv_color_white();
     rect_dsc.bg_grad.stops[1].color = lv_color_black();
     lv_draw_rect(&layer, &rect_dsc, &a);
@@ -82,10 +83,11 @@ void lv_example_roller_fade_mask(void)
 
     /* Create the mask to make the top and bottom part of roller faded.
      * The width and height are empirical values for simplicity*/
-    LV_DRAW_BUF_DEFINE_STATIC(mask, 130, 150, LV_COLOR_FORMAT_L8);
-    LV_DRAW_BUF_INIT_STATIC(mask);
+    lv_draw_buf_t * mask = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 130, 150,
+                                                    LV_COLOR_FORMAT_L8);
+    if(mask == NULL) return;
 
-    generate_mask(&mask);
-    lv_obj_set_style_bitmap_mask_src(roller1, &mask, 0);
+    generate_mask(mask);
+    lv_obj_set_style_bitmap_mask_src(roller1, mask, 0);
 }
 #endif

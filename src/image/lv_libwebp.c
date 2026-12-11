@@ -12,6 +12,7 @@
 #if LV_USE_LIBWEBP
 
 #include "lv_image_decoder_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include <webp/decode.h>
 #include "../core/lv_global.h"
 
@@ -21,7 +22,6 @@
 
 #define DECODER_NAME    "LIBWEBP"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #define WEBP_HEADER_SIZE    64
 
@@ -165,7 +165,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = decoded->data_size;
+        search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+                                                          decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
 
@@ -205,10 +206,19 @@ static lv_draw_buf_t * decode_webp_file(lv_image_decoder_dsc_t * dsc, const char
 
     /*Alloc image buffer*/
     lv_draw_buf_t * decoded;
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, dsc->header.w, dsc->header.h, dsc->header.cf,
-                                    LV_STRIDE_AUTO);
+    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w, dsc->header.h,
+                                       dsc->header.cf);
     if(decoded == NULL) {
         LV_LOG_ERROR("alloc draw buffer failed: %s", filename);
+        lv_free(data);
+        LV_PROFILER_DECODER_END;
+        return NULL;
+    }
+
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("map draw buffer failed: %s", filename);
+        lv_draw_buf_destroy(decoded);
         lv_free(data);
         LV_PROFILER_DECODER_END;
         return NULL;
@@ -218,14 +228,15 @@ static lv_draw_buf_t * decode_webp_file(lv_image_decoder_dsc_t * dsc, const char
     WebPInitDecoderConfig(&config);
 
     config.output.colorspace = MODE_BGRA;
-    config.output.u.RGBA.rgba = (uint8_t *) decoded->data;
-    config.output.u.RGBA.stride = decoded->header.stride;
-    config.output.u.RGBA.size = decoded->data_size;
+    config.output.u.RGBA.rgba = mapping.data;
+    config.output.u.RGBA.stride = mapping.stride;
+    config.output.u.RGBA.size = (size_t)mapping.stride * decoded->header.h;
     config.output.is_external_memory = 1;
 
     LV_PROFILER_DECODER_BEGIN_TAG("WebPDecode");
     int status = WebPDecode(data, data_size, &config);
     LV_PROFILER_DECODER_END_TAG("WebPDecode");
+    lv_draw_buf_unmap(&mapping);
 
     if(status != VP8_STATUS_OK) {
         LV_LOG_ERROR("decode webp failed: %s, status: %d", filename, status);

@@ -20,7 +20,6 @@
 #define img_decoder_ll_p &(LV_GLOBAL_DEFAULT()->img_decoder_ll)
 #define img_cache_p (LV_GLOBAL_DEFAULT()->img_cache)
 #define img_header_cache_p (LV_GLOBAL_DEFAULT()->img_header_cache)
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #if LV_USE_OS != LV_OS_NONE
     #define img_decoder_info_lock_p &(LV_GLOBAL_DEFAULT()->img_decoder_info_lock)
@@ -174,11 +173,11 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
     }
 
     if(res == LV_RESULT_OK && dsc->decoded != NULL) {
-        LV_ASSERT_MSG(dsc->decoded->unaligned_data && dsc->decoded->handlers, "Invalid draw buffer");
+        LV_ASSERT_MSG(dsc->decoded->ifc, "Invalid draw buffer");
 
         /* Flush the D-Cache if enabled and the image was successfully opened */
-        if(dsc->args.flush_cache) {
-            lv_draw_buf_flush_cache(dsc->decoded, NULL);
+        if(dsc->args.flush_cache && dsc->decoded->data) {
+            lv_draw_buf_dcache_clean(dsc->decoded, NULL);
             LV_LOG_INFO("Flushed D-cache: src %p (%s) (W%d x H%d, data: %p cf: %d)",
                         src,
                         dsc->src_type == LV_IMAGE_SRC_FILE ? (const char *)src : "c-array",
@@ -338,13 +337,14 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
 
     lv_image_decoder_args_t * args = &dsc->args;
     if(args->stride_align && decoded->header.cf != LV_COLOR_FORMAT_RGB565A8) {
-        uint32_t stride_expect = lv_draw_buf_width_to_stride(decoded->header.w, decoded->header.cf);
+        const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+        uint32_t stride_expect = lv_draw_buf_get_import_stride(ifc, decoded->header.w, decoded->header.cf);
         if(decoded->header.stride != stride_expect) {
             LV_LOG_TRACE("Stride mismatch");
             lv_result_t res = lv_draw_buf_adjust_stride(decoded, stride_expect);
             if(res != LV_RESULT_OK) {
-                lv_draw_buf_t * aligned = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, decoded->header.w, decoded->header.h,
-                                                                decoded->header.cf, stride_expect);
+                lv_draw_buf_t * aligned = lv_draw_buf_create_image(ifc, decoded->header.w, decoded->header.h,
+                                                                   decoded->header.cf);
                 if(aligned == NULL) {
                     LV_LOG_ERROR("No memory for Stride adjust.");
                     LV_PROFILER_DECODER_END;
@@ -373,14 +373,17 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
             lv_draw_buf_premultiply(decoded);
         }
         else {
-            decoded = lv_draw_buf_dup_ex(image_cache_draw_buf_handlers, decoded);
-            if(decoded == NULL) {
+            lv_draw_buf_t * premultiplied = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
+                                                                     decoded->header.w, decoded->header.h,
+                                                                     decoded->header.cf);
+            if(premultiplied == NULL) {
                 LV_LOG_ERROR("No memory for premultiplying.");
                 LV_PROFILER_DECODER_END;
                 return NULL;
             }
-
-            lv_draw_buf_premultiply(decoded);
+            lv_draw_buf_copy(premultiplied, NULL, decoded, NULL);
+            lv_draw_buf_premultiply(premultiplied);
+            decoded = premultiplied;
         }
     }
 
@@ -404,7 +407,7 @@ static lv_image_decoder_t * image_decoder_get_info(lv_image_decoder_dsc_t * dsc,
 
     if(src_type == LV_IMAGE_SRC_VARIABLE) {
         const lv_image_dsc_t * img_dsc = src;
-        if(img_dsc->data == NULL) {
+        if(img_dsc->data == NULL && !(img_dsc->header.flags & LV_IMAGE_FLAGS_ALLOCATED)) {
             LV_PROFILER_DECODER_END;
             return NULL;
         }

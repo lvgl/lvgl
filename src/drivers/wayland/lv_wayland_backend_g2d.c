@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include "../../draw/nxp/g2d/lv_draw_g2d.h"
 #include "../../draw/nxp/g2d/lv_g2d_utils.h"
 #include <stdio.h>
 #include <sys/mman.h>
@@ -228,10 +229,10 @@ static void init_buffer(lv_wl_g2d_ctx_t * ctx, lv_wl_buffer_t * buffer, uint32_t
                         lv_color_format_t cf)
 {
     uint32_t drm_cf = lv_cf_to_drm_cf(cf);
-    uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
-    buffer->lv_draw_buf = lv_draw_buf_create(width, height, cf, stride);
+    /*G2D memory, so the compositor can import it as a dmabuf*/
+    buffer->lv_draw_buf = lv_draw_buf_create_display(lv_draw_g2d_get_buf_interface(), width, height, cf);
     buffer->dmabuf_fd = g2d_get_buf_fd(buffer->lv_draw_buf);
-    buffer->stride = stride;
+    buffer->stride = buffer->lv_draw_buf->header.stride;
     buffer->offset = 0;
     buffer->busy = false;
 
@@ -309,7 +310,7 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
     }
 
     if(rotation == LV_ROTATION_0) {
-        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf);
+        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf, NULL);
         return ddata;
     }
 
@@ -319,7 +320,7 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
         LV_LOG_ERROR("DMABUF creation failed");
         return NULL;
     }
-    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL);
+    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL, NULL);
 
     return ddata;
 }
@@ -644,15 +645,12 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
         LV_LOG_WARN("Rendered into a buffer the compositor still owns");
     }
 
-    lv_draw_buf_invalidate_cache(buf->lv_draw_buf, NULL);
-
     /*Rerender the whole surface if we're using rotation*/
     if(rotation != LV_ROTATION_0) {
         wl_surface_damage(surface, 0, 0,
                           lv_display_get_original_horizontal_resolution(disp),
                           lv_display_get_original_vertical_resolution(disp));
 
-        lv_draw_buf_invalidate_cache(ddata->rotate_buffer.lv_draw_buf, NULL);
         g2d_rotate(ddata->rotate_buffer.lv_draw_buf, buf->lv_draw_buf,
                    lv_display_get_original_horizontal_resolution(disp),
                    lv_display_get_original_vertical_resolution(disp),
@@ -660,6 +658,9 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
                    lv_display_get_color_format(disp));
 
     }
+
+    /*The compositor reads the buffer through its dmabuf: write back what the CPU drew*/
+    lv_draw_g2d_buf_access(buf->lv_draw_buf, LV_DRAW_BUF_ACCESS_READ);
 
     /* Finally, attach buffer and commit to surface */
     struct wl_callback * cb = wl_surface_frame(surface);

@@ -39,13 +39,19 @@ extern "C" {
 lv_obj_t  * lv_lottie_create(lv_obj_t * parent);
 
 /**
- * Set a buffer for the animation. It also defines the size of the animation
+ * Set a buffer for the animation. It also defines the size of the animation.
+ * The memory stays the caller's: the widget never frees it. A buffer that doesn't start on
+ * `LV_DRAW_BUF_ALIGN` is used from the next aligned address; the bytes skipped don't count.
+ * If the buffer can't be used, the widget keeps its previous buffer.
  * @param obj       pointer to a lottie widget
+ * @param buf       the memory. Size it with `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)`, which
+ *                  leaves room for the alignment.
+ * @param buf_size  size of `buf` in bytes
  * @param w         width of the animation and buffer
  * @param h         height of the animation and buffer
- * @param buf       a static buffer with `width x height x 4` byte size
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the buffer can't be used, e.g. it's too small
  */
-void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf);
+lv_result_t lv_lottie_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h);
 
 /**
  * Set a draw buffer for the animation. It also defines the size of the animation
@@ -53,6 +59,16 @@ void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf);
  * @param draw_buf  an initialized draw buffer with ARGB8888 color format
  */
 void lv_lottie_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
+
+/**
+ * Create a draw buffer for the animation. It also defines the size of the animation.
+ * The widget owns the buffer: it's freed when the widget is deleted or gets another buffer.
+ * @param obj       pointer to a lottie widget
+ * @param w         width of the animation and buffer
+ * @param h         height of the animation and buffer
+ * @return          the new draw buffer, or NULL on failure (the current buffer is kept)
+ */
+lv_draw_buf_t * lv_lottie_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h);
 
 /**
  * Set the source for the animation as an array

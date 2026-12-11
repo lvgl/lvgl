@@ -72,6 +72,7 @@ typedef enum {
 } lv_screen_load_anim_t;
 
 typedef void (*lv_display_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+typedef void (*lv_display_draw_buf_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 typedef void (*lv_display_flush_wait_cb_t)(lv_display_t * disp);
 typedef void (*lv_display_sync_cb_t)(lv_display_t * disp, const lv_area_t * area);
 typedef void (*lv_display_sync_wait_cb_t)(lv_display_t * disp);
@@ -253,29 +254,34 @@ int32_t lv_display_get_dpi(const lv_display_t * disp);
  * Set the buffers for a display, similarly to `lv_display_set_draw_buffers`, but accept the raw buffer pointers.
  * For DIRECT/FULL rending modes, the buffer size must be at least
  * `hor_res * ver_res * lv_color_format_get_size(lv_display_get_color_format(disp))`
+ * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
+ * the bytes skipped don't count. The memory stays the caller's: the display never frees it.
+ * If a buffer can't be used, the display keeps its previous buffers.
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer @nullable
  * @param buf_size          buffer size in byte
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                            lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                   lv_display_render_mode_t render_mode);
 
 /**
  * Set the frame buffers for a display, similarly to `lv_display_set_buffers`, but allow
  * for a custom stride as required by a display controller.
  * This allows the frame buffers to have a stride alignment different from the rest of
- * the buffers.
+ * the buffers. The stride must hold a row and be a multiple of `LV_DRAW_BUF_STRIDE_ALIGN`.
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer (can be `NULL`)
  * @param buf_size          buffer size in byte
  * @param stride            buffer stride in bytes
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                                        uint32_t stride, lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                               uint32_t stride, lv_display_render_mode_t render_mode);
 
 /**
  * Set the buffers for a display, accept a draw buffer pointer.
@@ -283,16 +289,23 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
  * Use this function when an existing lv_draw_buf_t is available.
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer @nullable
+ * @param buf2              second buffer @nullable. Required when buf3 is set
+ * @param buf3              third buffer @nullable
  */
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2);
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2,
+                                 lv_draw_buf_t * buf3);
 
 /**
- * Set the third draw buffer for a display.
+ * Create the draw buffers of a display. The display owns them: they're freed when the display is
+ * deleted or gets other buffers.
  * @param disp              pointer to a display
- * @param buf3              third buffer @nullable. Use NULL to stop using triple buffering
+ * @param count             number of buffers, 1 to 3
+ * @param buf_size          size of each buffer in bytes, 0 for the whole screen
+ * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  LV_RESULT_OK on success, LV_RESULT_INVALID on failure (the current buffers are kept)
  */
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3);
+lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode);
 
 /**
  * Set display render mode
@@ -303,6 +316,7 @@ void lv_display_set_render_mode(lv_display_t * disp, lv_display_render_mode_t re
 
 /**
  * Set the flush callback which will be called to copy the rendered image to the display.
+ * Clears the draw buffer flush callback.
  * @param disp      pointer to a display
  * @param flush_cb  the flush callback (`px_map` contains the rendered image as raw pixel map and it should be copied to `area` on the display)
  */
@@ -314,6 +328,22 @@ void lv_display_set_flush_cb(lv_display_t * disp, lv_display_flush_cb_t flush_cb
  * @return          the flush callback
  */
 lv_display_flush_cb_t lv_display_get_flush_cb(lv_display_t * disp);
+
+/**
+ * Set a flush callback that gets the rendered draw buffer instead of its pixels.
+ * Clears the flush callback. `area` is the display area to update, `draw_buf`
+ * holds the rendered content and must not be changed until `lv_display_flush_ready()` is called.
+ * @param disp      pointer to a display
+ * @param flush_cb  the draw buffer flush callback, or NULL
+ */
+void lv_display_set_draw_buf_flush_cb(lv_display_t * disp, lv_display_draw_buf_flush_cb_t flush_cb);
+
+/**
+ * Get the draw buffer flush callback.
+ * @param disp      pointer to a display
+ * @return          the draw buffer flush callback
+ */
+lv_display_draw_buf_flush_cb_t lv_display_get_draw_buf_flush_cb(lv_display_t * disp);
 
 /**
  * Set a callback to be used while LVGL is waiting flushing to be finished.
@@ -773,7 +803,8 @@ void lv_display_rotate_area(lv_display_t * disp, lv_area_t * area);
 void lv_display_rotate_point(lv_display_t * disp, lv_point_t * point);
 
 /**
- * Get the size of the draw buffers
+ * Get the size of the draw buffers: the bytes their rows take, which can be less than the memory given
+ * to `lv_display_set_buffers()`
  * @param disp      pointer to a display
  * @return          the size of the draw buffer in bytes for valid display, 0 otherwise
  */

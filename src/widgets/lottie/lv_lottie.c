@@ -47,6 +47,7 @@ static void anim_exec_cb(void * var, int32_t v);
 static lv_anim_t * lottie_anim_create(lv_obj_t * obj);
 static void lottie_restart(lv_obj_t * obj);
 static void lottie_update(lv_lottie_t * lottie, int32_t v);
+static void set_target(lv_lottie_t * lottie, const lv_draw_buf_mapping_t * mapping);
 
 /**********************
  *  STATIC VARIABLES
@@ -81,28 +82,41 @@ lv_obj_t * lv_lottie_create(lv_obj_t * parent)
     return obj;
 }
 
-void lv_lottie_set_buffer(lv_obj_t * obj, int32_t w, int32_t h, void * buf)
+lv_result_t lv_lottie_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_CHECK_ARG(buf != NULL, return);
+    LV_CHECK_OBJ(obj, MY_CLASS, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
 
     lv_lottie_t * lottie = (lv_lottie_t *)obj;
-    int32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-    buf = lv_draw_buf_align(buf, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-
-    tvg_swcanvas_set_target(lottie->tvg_canvas, buf, stride / 4, w, h, TVG_COLORSPACE_ARGB8888);
-    tvg_canvas_push(lottie->tvg_canvas, lottie->tvg_paint);
-    lv_canvas_set_buffer(obj, buf, w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
+    /*Keep rendering into the previous buffer if the canvas can't use this one*/
+    if(lv_canvas_set_buffer(obj, buf, buf_size, w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED) != LV_RESULT_OK) {
+        return LV_RESULT_INVALID;
+    }
+    lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(obj);
     tvg_picture_set_size(lottie->tvg_paint, w, h);
 
     /* Rendered output images are premultiplied */
-    lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(obj);
     lv_draw_buf_set_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
 
     /*Force updating when the buffer changes*/
     float f_current;
     tvg_animation_get_frame(lottie->tvg_anim, &f_current);
     anim_exec_cb(obj, (int32_t) f_current);
+    return LV_RESULT_OK;
+}
+
+lv_draw_buf_t * lv_lottie_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
+                                                        LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
+    if(!draw_buf) {
+        return NULL;
+    }
+    lv_lottie_set_draw_buf(obj, draw_buf);
+    lv_lottie_t * lottie = (lv_lottie_t *)obj;
+    lottie->canvas.draw_buf_owned = true;
+    return draw_buf;
 }
 
 void lv_lottie_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
@@ -116,9 +130,6 @@ void lv_lottie_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
     }
 
     lv_lottie_t * lottie = (lv_lottie_t *)obj;
-    tvg_swcanvas_set_target(lottie->tvg_canvas, (void *)draw_buf->data, draw_buf->header.stride / 4,
-                            draw_buf->header.w, draw_buf->header.h, TVG_COLORSPACE_ARGB8888);
-    tvg_canvas_push(lottie->tvg_canvas, lottie->tvg_paint);
     lv_canvas_set_draw_buf(obj, draw_buf);
     tvg_picture_set_size(lottie->tvg_paint, draw_buf->header.w, draw_buf->header.h);
 
@@ -257,19 +268,52 @@ static void lottie_update(lv_lottie_t * lottie, int32_t v)
     lv_obj_t * obj = (lv_obj_t *) lottie;
 
     lv_draw_buf_t * draw_buf = lv_canvas_get_draw_buf(obj);
+    lv_draw_buf_mapping_t mapping = {0};
     if(draw_buf) {
         lv_draw_buf_clear(draw_buf, NULL);
 
         /*Drop old cached image*/
         lv_image_cache_drop(lv_image_get_src(obj));
+
+        if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+            return;
+        }
+        set_target(lottie, &mapping);
     }
 
     tvg_animation_set_frame(lottie->tvg_anim, v);
     tvg_canvas_update(lottie->tvg_canvas);
     tvg_canvas_draw(lottie->tvg_canvas);
     tvg_canvas_sync(lottie->tvg_canvas);
+    lv_draw_buf_unmap(&mapping);
 
     lv_obj_invalidate(obj);
+}
+
+static void set_target(lv_lottie_t * lottie, const lv_draw_buf_mapping_t * mapping)
+{
+    int32_t w = lv_area_get_width(&mapping->area);
+    int32_t h = lv_area_get_height(&mapping->area);
+    if(lottie->tvg_target == mapping->data && lottie->tvg_target_stride == mapping->stride &&
+       lottie->tvg_target_w == w && lottie->tvg_target_h == h) {
+        return;
+    }
+
+    Tvg_Result res = tvg_swcanvas_set_target(lottie->tvg_canvas, (uint32_t *)mapping->data, mapping->stride / 4, w, h,
+                                             TVG_COLORSPACE_ARGB8888);
+    if(res != TVG_RESULT_SUCCESS) {
+        LV_LOG_WARN("ThorVG refused the %" LV_PRId32 "x%" LV_PRId32 " target (stride %" LV_PRIu32 "): %d", w, h,
+                    mapping->stride, (int)res);
+        return;
+    }
+
+    if(lottie->tvg_target == NULL) {
+        tvg_canvas_push(lottie->tvg_canvas, lottie->tvg_paint);
+    }
+    lottie->tvg_target = mapping->data;
+    lottie->tvg_target_stride = mapping->stride;
+    lottie->tvg_target_w = w;
+    lottie->tvg_target_h = h;
 }
 
 #endif /*LV_USE_LOTTIE*/

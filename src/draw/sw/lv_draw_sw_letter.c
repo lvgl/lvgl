@@ -176,13 +176,19 @@ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_layer_t * layer, const lv_ar
                             lv_memzero(&blend_dsc, sizeof(blend_dsc));
                             blend_dsc.color = glyph_draw_dsc->color;
                             blend_dsc.opa = glyph_draw_dsc->opa;
-                            const lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
-                            blend_dsc.mask_buf = draw_buf->data;
+                            lv_draw_buf_t * draw_buf = (lv_draw_buf_t *) glyph_draw_dsc->glyph_data;
+                            lv_draw_buf_mapping_t mask_map;
+                            if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mask_map) != LV_RESULT_OK) {
+                                LV_LOG_WARN("Couldn't map the bitmap of a glyph");
+                                break;
+                            }
+                            blend_dsc.mask_buf = mask_map.data;
                             blend_dsc.mask_area = &mask_area;
                             blend_dsc.mask_stride = draw_buf->header.stride;
                             blend_dsc.blend_area = glyph_draw_dsc->letter_coords;
                             blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
                             lv_draw_sw_blend(layer, clip_area, &blend_dsc);
+                            lv_draw_buf_unmap(&mask_map);
                         }
                     }
                     else {
@@ -240,7 +246,6 @@ static void draw_letter_outline(lv_layer_t * layer, const lv_area_t * clip_area,
 
     int32_t w;
     int32_t h;
-    uint32_t stride;
     lv_area_t buf_area;
 
     float scale = 1.0f;
@@ -256,8 +261,8 @@ static void draw_letter_outline(lv_layer_t * layer, const lv_area_t * clip_area,
     lv_area_set_width(&buf_area, w);
     lv_area_set_height(&buf_area, h);
 
-    stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-    draw_buf = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, stride);
+    draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_cpu_interface(), w, h,
+                                        LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     lv_draw_buf_clear(draw_buf, NULL);
 
     lv_memzero(&glyph_layer, sizeof(lv_layer_t));

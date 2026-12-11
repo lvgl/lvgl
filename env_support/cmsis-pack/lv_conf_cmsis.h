@@ -585,11 +585,6 @@
 #define LV_USE_DRAW_G2D 0
 
 #if LV_USE_DRAW_G2D
-/** Maximum number of buffers mapped for the G2D draw unit, including frame
- *  buffers and assets. Drawing asserts once the table is full.
- */
-#define LV_G2D_HASH_TABLE_SIZE 50
-
 #if LV_USE_OS != LV_OS_NONE
 /** Dispatch G2D operations from their own thread so the CPU can keep
  *  rendering in parallel. Needs an OS.

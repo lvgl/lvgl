@@ -114,6 +114,13 @@ struct _lv_draw_unit_t {
     lv_color_format_t layer_alpha_cf;
 
     /**
+     * The interface of the buffers the unit can draw into and read from. Set by the unit itself.
+     * The main unit's is the default interface (see `lv_draw_buf_get_default_interface()`).
+     * NULL: the unit draws into CPU memory (`lv_draw_buf_get_cpu_interface()`).
+     */
+    const lv_draw_buf_interface_t * buf_ifc;
+
+    /**
      * Wait until the unit has finished everything it has queued (e.g. a GPU command list),
      * so that the CPU can read or flush the buffers it drew to.
      * NULL if the unit draws before its draw callbacks return.

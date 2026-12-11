@@ -125,6 +125,34 @@
 
 
 /*============================================================================
+ * DATA CACHE ABSTRACTION (DCACHE)
+ *============================================================================*/
+
+/** Cleans and invalidates the data cache for memory that the CPU shares with
+ *  a GPU, a DMA or a display controller.
+ *  Possible values:
+ *  - LV_DCACHE_NONE: None (no data cache, or coherent memory)
+ *  - LV_DCACHE_CMSIS
+ *  - LV_DCACHE_ZEPHYR
+ *  - LV_DCACHE_ESP_IDF
+ *  - LV_DCACHE_NUTTX
+ *  - LV_DCACHE_CUSTOM
+ */
+#define LV_DCACHE_PROVIDER LV_DCACHE_NONE
+
+/** Include the header given by LV_DCACHE_CUSTOM_INCLUDE, e.g. the device
+ *  header that declares the CMSIS SCB_*DCache_by_Addr functions.
+ */
+#define LV_DCACHE_USE_CUSTOM_INCLUDE 0
+
+#if LV_DCACHE_USE_CUSTOM_INCLUDE
+/** For example "stm32h7xx.h". */
+#define LV_DCACHE_CUSTOM_INCLUDE ""
+
+#endif /*LV_DCACHE_USE_CUSTOM_INCLUDE*/
+
+
+/*============================================================================
  * RENDERING CONFIGURATION
  *============================================================================*/
 
@@ -407,17 +435,6 @@
 #define LV_USE_NEMA_GFX 0
 
 #if LV_USE_NEMA_GFX
-/** Clean and invalidate the CPU cache around draw buffers so the GPU sees
- *  coherent data. Needed on cores with a data cache.
- */
-#define LV_NEMA_USE_CACHE 0
-
-#if LV_NEMA_USE_CACHE
-/** Cache HAL header */
-#define LV_NEMA_CACHE_HAL_INCLUDE "stm32u5xx_hal.h"
-
-#endif /*LV_NEMA_USE_CACHE*/
-
 /** Bundled NemaGFX library and headers to use, per target CPU core.
  *  None warns at build time and falls back to Cortex-M33 (Rev C).
  *  Possible values:
@@ -584,11 +601,6 @@
 #define LV_USE_DRAW_G2D 0
 
 #if LV_USE_DRAW_G2D
-/** Maximum number of buffers mapped for the G2D draw unit, including frame
- *  buffers and assets. Drawing asserts once the table is full.
- */
-#define LV_G2D_HASH_TABLE_SIZE 50
-
 /** Check the status of every G2D call and assert on failure. Useful while
  *  bringing up a board.
  */
@@ -654,13 +666,6 @@
 
 #endif /*LV_USE_OS == LV_OS_FREERTOS*/
 #endif /*LV_USE_DRAW_IPA*/
-
-/** Render with the SDL renderer API, caching widgets and images as SDL textures.
- *
- *  Enable: LV_USE_DRAW_SW
- */
-#define LV_USE_DRAW_SDL 0
-
 
 
 /*============================================================================
@@ -1685,15 +1690,6 @@
 #define LV_USE_NUTTX 0
 
 #if LV_USE_NUTTX
-/** Allocate cached image buffers from a separate NuttX heap to keep the main heap from fragmenting. */
-#define LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP 0
-
-#if LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-/** Independent image heap for the default draw buffer */
-#define LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP 0
-
-#endif /*LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP*/
-
 /** Drive the LVGL timer handler and the display/input timers from a libuv loop instead of the default timer loop. */
 #define LV_USE_NUTTX_LIBUV 0
 
@@ -1784,7 +1780,6 @@
 /** Select how the SDL driver presents rendered frames.
  *  Possible values:
  *  - LV_SDL_BACKEND_SW: Software (SDL surface)
- *  - LV_SDL_BACKEND_TEXTURE: Cached SDL textures (enable: LV_USE_DRAW_SDL)
  *  - LV_SDL_BACKEND_EGL: EGL (OpenGL ES, hardware-accelerated) (requires LV_USE_DRAW_OPENGLES || LV_USE_DRAW_NANOVG)
  */
 #define LV_SDL_BACKEND LV_SDL_BACKEND_SW

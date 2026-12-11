@@ -62,16 +62,9 @@ static bool _epic_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
  */
 static int32_t _epic_wait_for_finish(lv_draw_unit_t * draw_unit);
 
-/**
- * Wait for EPIC and write the CPU cache of the clip area back before it draws.
- */
-static bool _epic_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area,
-                             lv_area_t * buf_area);
-
-/**
- * Wait for EPIC to finish drawing and invalidate the CPU cache of the clip area.
- */
-static void _epic_draw_end(lv_layer_t * layer, const lv_area_t * buf_area);
+static void _epic_init_buf_interface(lv_draw_sifli_epic_unit_t * u);
+static bool _epic_draw_begin(const lv_area_t * clip_area, const lv_area_t * area);
+static void _epic_draw_end(void);
 
 static void _epic_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
@@ -151,11 +144,10 @@ void lv_draw_sifli_epic_init(void)
         return;
     }
 
-    /* Initialize draw buffer handlers */
-    lv_draw_buf_sifli_epic_init_handlers();
-
     /* Create EPIC draw unit */
     lv_draw_sifli_epic_unit_t * draw_epic_unit = lv_draw_create_unit(sizeof(lv_draw_sifli_epic_unit_t));
+    _epic_init_buf_interface(draw_epic_unit);
+    draw_epic_unit->base_unit.buf_ifc = &draw_epic_unit->buf_ifc;
     draw_epic_unit->base_unit.name = "SiFli_EPIC";
     draw_epic_unit->base_unit.draw_cbs = &draw_cbs;
     draw_epic_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
@@ -330,57 +322,63 @@ static int32_t _epic_wait_for_finish(lv_draw_unit_t * draw_unit)
     return 1;
 }
 
-/**
- * Wait for EPIC, then write the CPU cache of the part of `area` inside the clip area back
- * @param buf_area  store that part here, relative to the layer's buffer
- * @return          false if `area` is fully clipped
- */
-static bool _epic_draw_begin(lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * area,
-                             lv_area_t * buf_area)
+static void _epic_init_buf_interface(lv_draw_sifli_epic_unit_t * u)
 {
-    if(!lv_area_intersect(buf_area, area, clip_area)) return false;
-
-    /* Wait for previous operation to complete */
-    lv_epic_wait();
-
-    lv_area_move(buf_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    lv_draw_buf_flush_cache(layer->draw_buf, buf_area);
-    return true;
+    /*Every draw waits for EPIC before it returns, so a mapping has nothing to wait for: no finish_cb*/
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_layer_cb = lv_draw_buf_cpu_alloc,
+        .free_cb = lv_draw_buf_cpu_free,
+        .map_cb = lv_draw_buf_shared_map,
+        .unmap_cb = lv_draw_buf_shared_unmap,
+        .import_cb = lv_draw_buf_cpu_import,
+        .import_unaligned_cb = lv_draw_buf_import_copy,
+        .ctx = u,
+    };
 }
 
-static void _epic_draw_end(lv_layer_t * layer, const lv_area_t * buf_area)
+/**
+ * Skip draws the clip area hides. The CPU's writes are already in memory: unmapping cleaned them.
+ * @return false if `area` is fully clipped
+ */
+static bool _epic_draw_begin(const lv_area_t * clip_area, const lv_area_t * area)
 {
-    /* Wait for operation to complete */
-    lv_epic_wait();
+    lv_area_t draw_area;
+    return lv_area_intersect(&draw_area, area, clip_area);
+}
 
-    lv_draw_buf_invalidate_cache(layer->draw_buf, buf_area);
+/**
+ * Wait for EPIC, so the draw is complete when it returns
+ */
+static void _epic_draw_end(void)
+{
+    lv_epic_wait();
 }
 
 static void _epic_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_area_t buf_area;
-    if(!_epic_draw_begin(layer, clip_area, coords, &buf_area)) return;
+    if(!_epic_draw_begin(clip_area, coords)) return;
     lv_draw_sifli_epic_fill(draw_unit, layer, clip_area, dsc, coords);
-    _epic_draw_end(layer, &buf_area);
+    _epic_draw_end();
 }
 
 static void _epic_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                               const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_area_t buf_area;
-    if(!_epic_draw_begin(layer, clip_area, coords, &buf_area)) return;
+    if(!_epic_draw_begin(clip_area, coords)) return;
     lv_draw_sifli_epic_border(draw_unit, layer, clip_area, dsc, coords);
-    _epic_draw_end(layer, &buf_area);
+    _epic_draw_end();
 }
 
 static void _epic_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                              const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_area_t buf_area;
-    if(!_epic_draw_begin(layer, clip_area, coords, &buf_area)) return;
+    if(!_epic_draw_begin(clip_area, coords)) return;
     lv_draw_sifli_epic_label(draw_unit, layer, clip_area, dsc, coords);
-    _epic_draw_end(layer, &buf_area);
+    _epic_draw_end();
 }
 
 static void _epic_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -388,10 +386,9 @@ static void _epic_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, con
 {
     lv_area_t area;
     lv_draw_image_get_transformed_area(&area, dsc, coords);
-    lv_area_t buf_area;
-    if(!_epic_draw_begin(layer, clip_area, &area, &buf_area)) return;
+    if(!_epic_draw_begin(clip_area, &area)) return;
     lv_draw_sifli_epic_img(draw_unit, layer, clip_area, dsc, coords);
-    _epic_draw_end(layer, &buf_area);
+    _epic_draw_end();
 }
 
 static void _epic_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -399,10 +396,9 @@ static void _epic_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, con
 {
     lv_area_t area;
     lv_draw_image_get_transformed_area(&area, dsc, coords);
-    lv_area_t buf_area;
-    if(!_epic_draw_begin(layer, clip_area, &area, &buf_area)) return;
+    if(!_epic_draw_begin(clip_area, &area)) return;
     lv_draw_sifli_epic_layer(draw_unit, layer, clip_area, dsc, coords);
-    _epic_draw_end(layer, &buf_area);
+    _epic_draw_end();
 }
 
 #endif /*LV_USE_SIFLI_EPIC*/

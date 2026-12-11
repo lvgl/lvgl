@@ -103,7 +103,6 @@ void lv_draw_ipa_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
         conf.bg_alpha = LV_OPA_COVER;
     }
 
-    lv_draw_buf_flush_cache(source_buf, &source_area);
     lv_draw_ipa_configure_and_start_transfer((lv_draw_ipa_unit_t *)draw_unit, &conf);
 }
 

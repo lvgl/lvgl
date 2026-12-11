@@ -12,7 +12,7 @@
 #if LV_USE_LODEPNG
 
 #include "lv_image_decoder_private.h"
-#include "../core/lv_global.h"
+#include "../draw/lv_draw_buf_private.h"
 
 #include "../libs/lodepng/lodepng.h"
 #include <stdlib.h>
@@ -23,7 +23,6 @@
 
 #define DECODER_NAME    "LODEPNG"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -217,7 +216,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = decoded->data_size;
+    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+                                                      decoded->header.stride);
 
     lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
 
@@ -262,7 +262,13 @@ static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_si
     }
 
     /*Convert the image to LVGLv9's BGRA8888 */
-    convert_color_depth(decoded->data,  png_width * png_height);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        return NULL;
+    }
+    convert_color_depth(mapping.data,  png_width * png_height);
+    lv_draw_buf_unmap(&mapping);
 
     return decoded;
 }

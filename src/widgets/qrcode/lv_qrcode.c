@@ -69,7 +69,8 @@ void lv_qrcode_set_size(lv_obj_t * obj, int32_t size)
     LV_CHECK_OBJ(obj, MY_CLASS, return);
 
     lv_draw_buf_t * old_buf = lv_canvas_get_draw_buf(obj);
-    lv_draw_buf_t * new_buf = lv_draw_buf_create(size, size, LV_COLOR_FORMAT_I1, LV_STRIDE_AUTO);
+    lv_draw_buf_t * new_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), size, size,
+                                                       LV_COLOR_FORMAT_I1);
     if(new_buf == NULL) {
         LV_LOG_ERROR("malloc failed for canvas buffer");
         return;
@@ -429,19 +430,22 @@ static lv_result_t qrcode_encode(lv_obj_t * obj)
         return LV_RESULT_INVALID;
     }
 
-    /* Temporarily disable invalidation to improve the efficiency of lv_canvas_set_px */
-    lv_display_enable_invalidation(lv_obj_get_display(obj), false);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        lv_free(qr0);
+        lv_free(data_tmp);
+        return LV_RESULT_INVALID;
+    }
 
     int32_t obj_w = draw_buf->header.w;
     int scaled = qr_size * scale;
     int margin = (obj_w - scaled) / 2;
-    uint8_t * buf_u8 = draw_buf->data + 8;    /*+8 skip the palette*/
-    lv_color_t c = lv_color_hex(1);
+    uint8_t * buf_u8 = mapping.data;
 
     /* Copy the qr code canvas:
-     * A simple `lv_canvas_set_px` would work but it's slow for so many pixels.
+     * Setting the pixels one by one would work but it's slow for so many pixels.
      * So buffer 1 byte (8 px) from the qr code and set it in the canvas image */
-    uint32_t row_byte_cnt = draw_buf->header.stride;
+    uint32_t row_byte_cnt = mapping.stride;
     int y;
     for(y = margin; y < scaled + margin; y += scale) {
         uint8_t b = 0;
@@ -455,7 +459,7 @@ static lv_result_t qrcode_encode(lv_obj_t * obj)
 
             if(aligned == false) {
                 if(a) {
-                    lv_canvas_set_px(obj, x, y, c, LV_OPA_COVER);
+                    buf_u8[row_byte_cnt * y + (x >> 3)] |= 0x80 >> (x & 0x7);  /*Palette index 1: dark*/
                 }
             }
             else {
@@ -487,7 +491,7 @@ static lv_result_t qrcode_encode(lv_obj_t * obj)
         }
     }
 
-    lv_display_enable_invalidation(lv_obj_get_display(obj), true);
+    lv_draw_buf_unmap(&mapping);
 
     lv_free(qr0);
     lv_free(data_tmp);

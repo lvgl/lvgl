@@ -72,6 +72,16 @@ lv_display_set_buffers(display1, buf1, buf2, buf_size_in_bytes, render_mode)
       the [Flush Callback](/main-modules/display/setup) callback only has to update the address of the frame buffer to
       the `px_map` parameter.
 
+<Callout type="info">
+The memory is owned by the user and never freed by LVGL.
+</Callout>
+
+<Callout type="tip">
+A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address, and
+the bytes skipped don't count toward `buf_size_in_bytes`. Size static buffers with
+<ApiLink name="LV_DRAW_BUF_SIZE" />, which leaves room for the alignment.
+</Callout>
+
 ### Simple Example
 
 ```c
@@ -81,6 +91,25 @@ static uint8_t buf1[MY_DISP_HOR_RES * MY_DISP_VER_RES / 10 * BYTES_PER_PIXEL];
 /* Set display buffer for display `display1`. */
 lv_display_set_buffers(display1, buf1, NULL, sizeof(buf1), LV_DISPLAY_RENDER_MODE_PARTIAL);
 ```
+
+### Letting the Display Allocate the Buffers
+
+Instead of providing the memory, the display can allocate its buffers itself with
+<ApiLink name="lv_display_create_draw_buffers" />. It frees them when it's deleted or
+when it gets other buffers.
+
+```c
+/* One buffer of 1/10 screen size for partial rendering */
+lv_display_create_draw_buffers(display1, 1, MY_DISP_HOR_RES * MY_DISP_VER_RES / 10 * BYTES_PER_PIXEL,
+                               LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+/* Two full-screen buffers */
+lv_display_create_draw_buffers(display1, 2, 0, LV_DISPLAY_RENDER_MODE_DIRECT);
+```
+
+- `count`: 1 to 3 buffers
+- `buf_size`: size of each buffer in bytes, `0` for the whole screen
+- It returns `LV_RESULT_INVALID` if an allocation fails; the display keeps its previous buffers.
 
 ### One Buffer
 
@@ -104,7 +133,8 @@ Triple buffering enhances parallelism between rendering and data transfer compar
 to double buffering. When one buffer has completed rendering and another is actively
 undergoing DMA transfer, the third buffer enables immediate rendering of the next frame,
 eliminating CPU/GPU idle time caused by waiting for DMA completion.
-The third buffer is configured using the <ApiLink name="lv_display_set_3rd_draw_buffer" /> function.
+The third buffer is passed as the last argument of <ApiLink name="lv_display_set_draw_buffers" />.
+With <ApiLink name="lv_display_create_draw_buffers" />, pass `3` as the count.
 
 ## Flush Callback
 
@@ -155,6 +185,43 @@ into it.
 LVGL might render the screen in multiple chunks and therefore call your Flush
 Callback multiple times.  To see whether the current call is for the last chunk being
 rendered, use <ApiLink name="lv_display_flush_is_last" display="lv_display_flush_is_last(display1)" />.
+
+To get the draw buffer itself instead of its pixels, set a Draw Buffer Flush Callback
+with <ApiLink name="lv_display_set_draw_buf_flush_cb" /> instead. A display has one of
+the two: setting one clears the other. It has to call
+<ApiLink name="lv_display_flush_ready" /> the same way.
+
+For example:
+
+```c
+void my_draw_buf_flush_cb(lv_display_t * display, const lv_area_t * area, lv_draw_buf_t * draw_buf)
+{
+    lv_draw_buf_map_t mapping;
+
+    if(lv_draw_buf_map(draw_buf, area, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to map draw buffer");
+        lv_display_flush_ready(display);
+        return;
+    }
+
+    /* Show the mapped draw buffer content on the display */
+    my_display_flush(area, mapping.data);
+
+    lv_draw_buf_unmap(draw_buf, &mapping);
+
+    lv_display_flush_ready(display);
+}
+```
+
+<Callout type="tip">
+Prefer the Draw Buffer Flush Callback unless the draw buffers are plain CPU memory.
+
+For compatibility, the traditional Flush Callback automatically maps the entire draw buffer before calling the callback.
+With CPU-only rendering, this adds little overhead. However, when using a GPU,
+mapping may involve cache operations or even copying data from GPU memory back to CPU memory on every flush.
+
+The Draw Buffer Flush Callback gives you control over mapping and unmapping the draw buffer, allowing you to avoid unnecessary operations.
+</Callout>
 
 ## Flush-Wait Callback
 

@@ -790,21 +790,6 @@ static lv_obj_t * create_blend_mode_obj(lv_obj_t * parent, int32_t col, int32_t 
     return obj;
 }
 
-static void canvas_draw_buf_reshape(lv_draw_buf_t * draw_buf)
-{
-#if LV_USE_DRAW_VG_LITE
-    /* VG-Lite requires automatic stride calculation */
-    lv_draw_buf_t * buf = lv_draw_buf_reshape(draw_buf,
-                                              draw_buf->header.cf,
-                                              draw_buf->header.w,
-                                              draw_buf->header.h,
-                                              LV_STRIDE_AUTO);
-    LV_ASSERT_MSG(buf == draw_buf, "Reshape failed");
-#else
-    LV_UNUSED(draw_buf);
-#endif
-}
-
 static void blend_mode_cb(lv_obj_t * parent)
 {
 
@@ -815,24 +800,16 @@ static void blend_mode_cb(lv_obj_t * parent)
     /*Make the parent darker for additive blending*/
     lv_obj_set_style_bg_color(parent, lv_color_hex(0x808080), 0);
 
-    LV_DRAW_BUF_DEFINE_STATIC(buf_rgb565, 36, 30, LV_COLOR_FORMAT_RGB565);
-    LV_DRAW_BUF_DEFINE_STATIC(buf_rgb888, 36, 30, LV_COLOR_FORMAT_RGB888);
-    LV_DRAW_BUF_DEFINE_STATIC(buf_xrgb8888, 36, 30, LV_COLOR_FORMAT_XRGB8888);
-    LV_DRAW_BUF_DEFINE_STATIC(buf_argb8888, 36, 30, LV_COLOR_FORMAT_ARGB8888);
-    LV_DRAW_BUF_DEFINE_STATIC(buf_argb8888_premul, 36, 30, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
-
-    LV_DRAW_BUF_INIT_STATIC(buf_rgb565);
-    LV_DRAW_BUF_INIT_STATIC(buf_rgb888);
-    LV_DRAW_BUF_INIT_STATIC(buf_xrgb8888);
-    LV_DRAW_BUF_INIT_STATIC(buf_argb8888);
-    LV_DRAW_BUF_INIT_STATIC(buf_argb8888_premul);
+    /*The images below keep using these buffers, so they're created once and never freed*/
+    static const lv_color_format_t cfs[] = {LV_COLOR_FORMAT_RGB565, LV_COLOR_FORMAT_RGB888, LV_COLOR_FORMAT_XRGB8888,
+                                            LV_COLOR_FORMAT_ARGB8888
+                                           };
+    static lv_draw_buf_t * cf_bufs[4];
 
     /*The canvas will stay in the top left corner to show the original image*/
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
 
-    const char * cf_txt[] = {"RGB565", "RGB888.", "XRGB8888", "ARGB8888", "ARGB8888_PREMUL"};
-    lv_draw_buf_t * cf_bufs[] = {&buf_rgb565, &buf_rgb888, &buf_xrgb8888, &buf_argb8888, &buf_argb8888_premul};
-    static lv_draw_buf_t image_dscs[4];
+    const char * cf_txt[] = {"RGB565", "RGB888.", "XRGB8888", "ARGB8888"};
 
     const char * mode_txt[] = {"Add.", "Sub.", "Mul."};
     lv_blend_mode_t mode_values[] = {LV_BLEND_MODE_ADDITIVE, LV_BLEND_MODE_SUBTRACTIVE, LV_BLEND_MODE_MULTIPLY};
@@ -850,23 +827,25 @@ static void blend_mode_cb(lv_obj_t * parent)
         lv_label_set_text(cf_label, cf_txt[cf]);
         lv_obj_set_grid_cell(cf_label, LV_GRID_ALIGN_CENTER, 1 + cf * 2, 2, LV_GRID_ALIGN_CENTER, 0, 1);
 
-        canvas_draw_buf_reshape(cf_bufs[cf]);
+        if(cf_bufs[cf] == NULL) {
+            cf_bufs[cf] = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 36, 30, cfs[cf]);
+            LV_ASSERT_MALLOC(cf_bufs[cf]);
+            if(cf_bufs[cf] == NULL) return;
+        }
         lv_canvas_set_draw_buf(canvas, cf_bufs[cf]);
         create_blend_mode_image_buffer(canvas);
-        lv_draw_buf_t * img_src = lv_canvas_get_draw_buf(canvas);
-        image_dscs[cf] = *img_src;
 
         for(m = 0; m < 3; m++) {
             lv_obj_t * img;
-            img = create_blend_mode_obj(parent, 1 + cf * 2, 1 + m * 2, &image_dscs[cf], mode_values[m]);
+            img = create_blend_mode_obj(parent, 1 + cf * 2, 1 + m * 2, cf_bufs[cf], mode_values[m]);
 
-            img = create_blend_mode_obj(parent, 2 + cf * 2, 1 + m * 2, &image_dscs[cf], mode_values[m]);
+            img = create_blend_mode_obj(parent, 2 + cf * 2, 1 + m * 2, cf_bufs[cf], mode_values[m]);
             lv_image_set_rotation(img, 200);
 
-            img = create_blend_mode_obj(parent, 1 + cf * 2, 2 + m * 2, &image_dscs[cf], mode_values[m]);
+            img = create_blend_mode_obj(parent, 1 + cf * 2, 2 + m * 2, cf_bufs[cf], mode_values[m]);
             lv_obj_set_style_image_recolor_opa(img, LV_OPA_50, 0);
 
-            img = create_blend_mode_obj(parent, 2 + cf * 2, 2 + m * 2, &image_dscs[cf], mode_values[m]);
+            img = create_blend_mode_obj(parent, 2 + cf * 2, 2 + m * 2, cf_bufs[cf], mode_values[m]);
             lv_image_set_rotation(img, 200);
             lv_obj_set_style_image_recolor_opa(img, LV_OPA_50, 0);
         }

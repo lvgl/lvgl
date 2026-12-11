@@ -46,16 +46,14 @@ void lv_draw_nanovg_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)draw_unit;
     lv_layer_t * layer_to_draw = (lv_layer_t *)dsc->src;
 
-    if(!layer_to_draw->user_data) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-
-    int image_handle = lv_nanovg_fb_get_image_handle(lv_nanovg_fbo_cache_entry_to_fb(layer_to_draw->user_data));
+    int image_handle = lv_draw_nanovg_buf_get_image(layer_to_draw->draw_buf, 0);
     if(image_handle <= 0) {
         LV_LOG_WARN("Invalid image handle: %d", image_handle);
         LV_PROFILER_DRAW_END;
         return;
+    }
+    if(layer->draw_buf->ifc == &u->buf_ifc) {
+        ((lv_draw_nanovg_buf_t *)layer->draw_buf)->frame_id = u->frame_id;
     }
 
     lv_draw_image_dsc_t new_draw_dsc = *dsc;

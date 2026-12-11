@@ -1,9 +1,11 @@
 #if LV_BUILD_TEST
 #include "../lvgl.h"
+#include "../../lvgl_private.h"
 
 #include "unity/unity.h"
 
 static lv_display_t * disp_def;
+static lv_display_t * g_disp;
 
 void setUp(void)
 {
@@ -13,6 +15,8 @@ void setUp(void)
 
 void tearDown(void)
 {
+    lv_display_delete(g_disp);
+    g_disp = NULL;
     lv_display_set_default(disp_def);
     lv_obj_clean(lv_screen_active());
 }
@@ -68,6 +72,32 @@ void test_display_args_activity_without_default_display(void)
     lv_display_trigger_activity(lv_display_get_default());
     lv_tick_inc(1000);
     TEST_ASSERT_EQUAL_UINT32(2000, lv_display_get_inactive_time(disp_def));
+}
+
+static void dummy_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(px_map);
+    lv_display_flush_ready(disp);
+}
+
+void test_display_args_set_buffers_too_small_keeps_the_previous_buffers(void)
+{
+    static uint8_t user_buf[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const uint32_t stride = lv_draw_buf_get_import_stride(ifc, 80, LV_COLOR_FORMAT_RGB565);
+
+    g_disp = lv_display_create(80, 60);
+    lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_flush_cb(g_disp, dummy_flush_cb);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 1, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
+    lv_draw_buf_t * buf_1 = g_disp->buf_1;
+
+    /*One byte short of a row: no row fits*/
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_buffers(g_disp, user_buf, NULL, stride - 1,
+                                                                LV_DISPLAY_RENDER_MODE_PARTIAL));
+    TEST_ASSERT_EQUAL_PTR(buf_1, g_disp->buf_1);
+    TEST_ASSERT_EQUAL(LV_DISPLAY_RENDER_MODE_DIRECT, lv_display_get_render_mode(g_disp));
 }
 
 #endif /*LV_BUILD_TEST*/

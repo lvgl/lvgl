@@ -326,7 +326,6 @@ static Result shape_append_rect(std::unique_ptr<Shape> & shape, const vg_lite_bu
 static Result canvas_set_target(vg_lite_ctx * ctx, vg_lite_buffer_t * target);
 static void canvas_premultiply_target(vg_lite_ctx * ctx);
 static void canvas_unpremultiply_target(vg_lite_ctx * ctx);
-static bool target_holds_premultiplied(const vg_lite_buffer_t * target);
 static Result picture_load(vg_lite_ctx * ctx, std::unique_ptr<Picture> & picture, const vg_lite_buffer_t * source,
                            vg_lite_blend_t blend, vg_lite_color_t color = 0);
 static bool blend_premultiplies_source(vg_lite_blend_t blend);
@@ -593,6 +592,9 @@ static vg_lite_converter<vg_color32_t, vg_color32_t> conv_bgra8888_to_bgra8888(
 
 extern "C" {
 
+    static bool picture_store_bgra8888(vg_lite_buffer_format_t format, void * dest, const vg_color32_t * src,
+                                       vg_lite_uint32_t px_size);
+
     void gpu_init(void)
     {
         vg_lite_init(0, 0);
@@ -675,15 +677,52 @@ extern "C" {
     vg_lite_error_t vg_lite_clear(vg_lite_buffer_t * target, vg_lite_rectangle_t * rectangle, vg_lite_color_t color)
     {
         auto ctx = vg_lite_ctx::get_instance();
-        TVG_CHECK_RETURN_VG_ERROR(canvas_set_target(ctx, target));
 
-        /* The color is written as it is, so it is in the target's alpha format, also for a target without alpha */
-        const vg_lite_color_t straight = target_holds_premultiplied(target) ? color_unpremultiply(color) : color;
-        auto shape = Shape::gen();
-        TVG_CHECK_RETURN_VG_ERROR(shape_append_rect(shape, target, rectangle));
-        TVG_CHECK_RETURN_VG_ERROR(shape->blend(BlendMethod::SrcOver));
-        TVG_CHECK_RETURN_VG_ERROR(shape->fill(TVG_COLOR(straight)));
-        TVG_CHECK_RETURN_VG_ERROR(ctx->canvas->push(std::move(shape)));
+        /* Like the GPU: the queued draws land first, then the color replaces the pixels, without blending. A shape
+         * can't do that: ThorVG blends it and skips it entirely when the color is transparent */
+        vg_lite_error_t error;
+        VG_LITE_RETURN_ERROR(vg_lite_finish());
+
+        vg_lite_int32_t x1 = 0;
+        vg_lite_int32_t y1 = 0;
+        vg_lite_int32_t x2 = target->width;
+        vg_lite_int32_t y2 = target->height;
+        if(rectangle) {
+            x1 = LV_MAX(x1, rectangle->x);
+            y1 = LV_MAX(y1, rectangle->y);
+            x2 = LV_MIN(x2, rectangle->x + rectangle->width);
+            y2 = LV_MIN(y2, rectangle->y + rectangle->height);
+        }
+        if(ctx->scissor_is_set) {
+            x1 = LV_MAX(x1, ctx->scissor_rect.x);
+            y1 = LV_MAX(y1, ctx->scissor_rect.y);
+            x2 = LV_MIN(x2, ctx->scissor_rect.x + ctx->scissor_rect.width);
+            y2 = LV_MIN(y2, ctx->scissor_rect.y + ctx->scissor_rect.height);
+        }
+
+        /* The color as it is, so in the target's alpha format. Its low byte is red, as in TVG_COLOR */
+        vg_color32_t px;
+        px.red = B(color);
+        px.green = G(color);
+        px.blue = R(color);
+        px.alpha = A(color);
+
+        if(x2 > x1 && y2 > y1) {
+            const std::vector<vg_color32_t> row((size_t)(x2 - x1), px);
+            vg_lite_uint32_t mul, div, bytes_align;
+            get_format_bytes(target->format, &mul, &div, &bytes_align);
+            for(vg_lite_int32_t y = y1; y < y2; y++) {
+                uint8_t * dest = (uint8_t *)target->memory + y * target->stride + x1 * mul / div;
+                if(!picture_store_bgra8888(target->format, dest, row.data(), (vg_lite_uint32_t)(x2 - x1))) {
+                    LV_LOG_ERROR("unsupported format: %d", target->format);
+                    return VG_LITE_NOT_SUPPORT;
+                }
+            }
+        }
+
+        /* A draw into the same target after a finish that had nothing to draw would reuse the temporary buffer of
+         * a non-native target, which holds the pixels from before the clear: bind it again */
+        ctx->target_buffer = nullptr;
 
         return VG_LITE_SUCCESS;
     }
@@ -872,6 +911,44 @@ extern "C" {
         }
     }
 
+    /* Writes `px_size` BGRA8888 pixels into memory of `format`. False for a format it can't write */
+    static bool picture_store_bgra8888(vg_lite_buffer_format_t format, void * dest, const vg_color32_t * src,
+                                       vg_lite_uint32_t px_size)
+    {
+        switch(format) {
+            case VG_LITE_BGR565:
+                picture_bgra8888_to_bgr565((vg_color16_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGRA5658:
+                picture_bgra8888_to_bgra5658((vg_color16_alpha_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGR888:
+                picture_bgra8888_to_bgr888((vg_color24_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_L8:
+                picture_bgra8888_to_l8((uint8_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_A8:
+                picture_bgra8888_to_alpha8((uint8_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGRA5551:
+                picture_bgra8888_to_bgra5551((vg_color_bgra5551_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGRA4444:
+                picture_bgra8888_to_bgra4444((vg_color_bgra4444_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGRA2222:
+                picture_bgra8888_to_bgra2222((vg_color_bgra2222_t *)dest, src, px_size);
+                return true;
+            case VG_LITE_BGRA8888:
+            case VG_LITE_BGRX8888:
+                lv_memcpy(dest, src, px_size * sizeof(vg_color32_t));
+                return true;
+            default:
+                return false;
+        }
+    }
+
 
     vg_lite_error_t vg_lite_finish(void)
     {
@@ -901,51 +978,6 @@ extern "C" {
 
         /* If target_buffer is not in a format supported by thorvg, software conversion is required. */
         switch(ctx->target_format) {
-            case VG_LITE_BGR565:
-                picture_bgra8888_to_bgr565(
-                    (vg_color16_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA5658:
-                picture_bgra8888_to_bgra5658(
-                    (vg_color16_alpha_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGR888:
-                picture_bgra8888_to_bgr888(
-                    (vg_color24_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_L8:
-                picture_bgra8888_to_l8(
-                    (uint8_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_A8:
-                picture_bgra8888_to_alpha8(
-                    (uint8_t *)ctx->target_buffer,
-                    (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                    ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA5551:
-                picture_bgra8888_to_bgra5551((vg_color_bgra5551_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA4444:
-                picture_bgra8888_to_bgra4444((vg_color_bgra4444_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
-            case VG_LITE_BGRA2222:
-                picture_bgra8888_to_bgra2222((vg_color_bgra2222_t *)ctx->target_buffer,
-                                             (const vg_color32_t *)ctx->get_temp_target_buffer(),
-                                             ctx->target_px_size);
-                break;
             case VG_LITE_BGRA8888:
             case VG_LITE_BGRX8888:
                 /* No conversion required, unless drawn into a copy */
@@ -960,8 +992,11 @@ extern "C" {
                 }
                 break;
             default:
-                LV_LOG_ERROR("unsupported format: %d", ctx->target_format);
-                LV_ASSERT(false);
+                if(!picture_store_bgra8888(ctx->target_format, ctx->target_buffer,
+                                           (const vg_color32_t *)ctx->get_temp_target_buffer(), ctx->target_px_size)) {
+                    LV_LOG_ERROR("unsupported format: %d", ctx->target_format);
+                    LV_ASSERT(false);
+                }
                 break;
         }
 
@@ -2792,12 +2827,6 @@ static bool target_is_straight(const vg_lite_buffer_t * target)
         default:
             return false;
     }
-}
-
-/* Without hardware premultiplication every buffer holds premultiplied pixels, flagged or not */
-static bool target_holds_premultiplied(const vg_lite_buffer_t * target)
-{
-    return g_hw_premultiply ? target->premultiplied : true;
 }
 
 /* Premultiply the straight target, only where the pushed paints can draw: LVGL flushes after every draw task */

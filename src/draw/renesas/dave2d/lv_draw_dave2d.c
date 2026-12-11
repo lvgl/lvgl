@@ -23,13 +23,8 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void draw_begin(lv_layer_t * layer, const lv_area_t * clip_area);
-static void draw_end(lv_layer_t * layer, const lv_area_t * clip_area);
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-    #if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-        static void _dave2d_buf_invalidate_cache_cb(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
-    #endif
-#endif
+static void draw_begin(void);
+static void draw_end(void);
 
 static bool _dave2d_grad_supported(const lv_grad_dsc_t * grad);
 static bool _dave2d_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
@@ -44,7 +39,7 @@ static int32_t _dave2d_delete(lv_draw_unit_t * draw_unit);
 
 static d2_s32 lv_dave2d_init(void);
 static void lv_dave2d_release(bool hw_bound);
-static void lv_draw_buf_dave2d_init_handlers(void);
+static void dave2d_init_buf_interface(lv_draw_dave2d_unit_t * u);
 static bool lv_draw_dave2d_image_color_format_supported(lv_color_format_t color_format);
 
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -111,9 +106,9 @@ void lv_draw_dave2d_init(void)
 {
     d2_s32 result = D2_OK;
 
-    lv_draw_buf_dave2d_init_handlers();
-
     lv_draw_dave2d_unit_t * draw_dave2d_unit = lv_draw_create_unit(sizeof(lv_draw_dave2d_unit_t));
+    dave2d_init_buf_interface(draw_dave2d_unit);
+    draw_dave2d_unit->base_unit.buf_ifc = &draw_dave2d_unit->buf_ifc;
     draw_dave2d_unit->base_unit.delete_cb = _dave2d_delete;
     draw_dave2d_unit->base_unit.name = "DAVE2D";
     draw_dave2d_unit->base_unit.draw_cbs = &draw_cbs;
@@ -138,46 +133,22 @@ void lv_draw_dave2d_init(void)
  *   STATIC FUNCTIONS
  **********************/
 
-static void lv_draw_buf_dave2d_init_handlers(void)
+static void dave2d_init_buf_interface(lv_draw_dave2d_unit_t * u)
 {
-
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-    lv_draw_buf_handlers_t * handlers = lv_draw_buf_get_handlers();
-    handlers->invalidate_cache_cb = _dave2d_buf_invalidate_cache_cb;
-#endif
-#endif
+    /*Every draw waits for Dave2D before it returns, so a mapping has nothing to wait for: no finish_cb*/
+    u->buf_ifc = (lv_draw_buf_interface_t) {
+        .alloc_display_cb = lv_draw_buf_cpu_alloc,
+        .alloc_glyph_cb = lv_draw_buf_cpu_alloc,
+        .alloc_image_cb = lv_draw_buf_cpu_alloc,
+        .alloc_layer_cb = lv_draw_buf_cpu_alloc,
+        .free_cb = lv_draw_buf_cpu_free,
+        .map_cb = lv_draw_buf_shared_map,
+        .unmap_cb = lv_draw_buf_shared_unmap,
+        .import_cb = lv_draw_buf_cpu_import,
+        .import_unaligned_cb = lv_draw_buf_import_copy,
+        .ctx = u,
+    };
 }
-
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-static void _dave2d_buf_invalidate_cache_cb(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    const lv_image_header_t * header = &draw_buf->header;
-    uint32_t stride = header->stride;
-    lv_color_format_t cf = header->cf;
-
-    uint8_t * address = draw_buf->data;
-    int32_t i = 0;
-    uint32_t bytes_per_pixel = lv_color_format_get_size(cf);
-    int32_t width = lv_area_get_width(area);
-    int32_t lines = lv_area_get_height(area);
-    int32_t bytes_to_flush_per_line = (int32_t)width * (int32_t)bytes_per_pixel;
-
-    /* Stride is in bytes, not pixels */
-    address = address + (area->x1 * (int32_t)bytes_per_pixel) + (stride * (uint32_t)area->y1);
-
-    for(i = 0; i < lines; i++) {
-#if defined(RENESAS_CORTEX_M85)
-        SCB_CleanInvalidateDCache_by_Addr(address, bytes_to_flush_per_line);
-#else /* _RENESAS_RZA_ */
-        R_BSP_CACHE_CleanInvalidateRange((uint64_t) address, (uint64_t) bytes_to_flush_per_line);
-#endif
-        address += stride;
-    }
-}
-#endif
-#endif
 
 /**
  * @todo
@@ -339,104 +310,76 @@ static int32_t _dave2d_delete(lv_draw_unit_t * draw_unit)
 }
 
 /**
- * Invalidate the CPU cache of the clip area (where the D-cache is on) and select the main render buffer
+ * Select the main render buffer. The CPU's writes are already in memory: unmapping cleaned them.
  */
-static void draw_begin(lv_layer_t * layer, const lv_area_t * clip_area)
+static void draw_begin(void)
 {
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-    lv_area_t buf_area = *clip_area;
-    lv_area_move(&buf_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
-#else
-    LV_UNUSED(layer);
-    LV_UNUSED(clip_area);
-#endif
-#else
-    LV_UNUSED(layer);
-    LV_UNUSED(clip_area);
-#endif
-
     d2_selectrenderbuffer(_d2_handle, _renderbuffer);
 }
 
 /**
- * Render the commands and wait for the GPU, then invalidate the CPU cache of the clip area again
+ * Render the commands and wait for the GPU, so the draw is complete when it returns
  */
-static void draw_end(lv_layer_t * layer, const lv_area_t * clip_area)
+static void draw_end(void)
 {
     d2_executerenderbuffer(_d2_handle, _renderbuffer, 0);
     d2_flushframe(_d2_handle);
-
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-    lv_area_t buf_area = *clip_area;
-    lv_area_move(&buf_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
-#else
-    LV_UNUSED(layer);
-    LV_UNUSED(clip_area);
-#endif
-#else
-    LV_UNUSED(layer);
-    LV_UNUSED(clip_area);
-#endif
 }
 
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_fill(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_border(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_label(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_image(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                      const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_arc(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_line_dsc_t * dsc)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_line_iterate(layer, clip_area, dsc, lv_draw_dave2d_line, draw_unit);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_triangle_dsc_t * dsc)
 {
-    draw_begin(layer, clip_area);
+    draw_begin();
     lv_draw_dave2d_triangle(draw_unit, layer, clip_area, dsc);
-    draw_end(layer, clip_area);
+    draw_end();
 }
 
 static d2_s32 lv_dave2d_init(void)

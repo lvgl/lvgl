@@ -103,7 +103,13 @@ uint32_t refr_screen_px(int32_t x, int32_t y)
 
 uint32_t refr_buf_px(const lv_draw_buf_t * buf, int32_t x, int32_t y)
 {
-    return refr_px_read(buf->data, buf->header.stride, refr_ctx.cf, x, y);
+    lv_area_t area;
+    lv_area_set(&area, x, y, x, y);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map((lv_draw_buf_t *)buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    uint32_t px = refr_px_read(mapping.data, mapping.stride, refr_ctx.cf, 0, 0);
+    lv_draw_buf_unmap(&mapping);
+    return px;
 }
 
 void refr_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
@@ -212,11 +218,11 @@ lv_display_t * refr_disp_create(int32_t w, int32_t h, lv_color_format_t cf,
     lv_display_set_color_format(disp, cf);
 
     for(i = 0; i < buf_cnt; i++) {
-        refr_ctx.buf[i] = lv_draw_buf_create(w, buf_h, cf, LV_STRIDE_AUTO);
+        refr_ctx.buf[i] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), w, buf_h, cf);
         TEST_ASSERT_NOT_NULL(refr_ctx.buf[i]);
     }
-    lv_display_set_draw_buffers(disp, refr_ctx.buf[0], buf_cnt > 1 ? refr_ctx.buf[1] : NULL);
-    if(buf_cnt > 2) lv_display_set_3rd_draw_buffer(disp, refr_ctx.buf[2]);
+    lv_display_set_draw_buffers(disp, refr_ctx.buf[0], buf_cnt > 1 ? refr_ctx.buf[1] : NULL,
+                                buf_cnt > 2 ? refr_ctx.buf[2] : NULL);
     lv_display_set_render_mode(disp, mode);
     lv_display_set_flush_cb(disp, refr_flush_cb);
 
@@ -257,9 +263,9 @@ void refr_frame(void)
 
 uint32_t refr_max_row_of(int32_t area_w, int32_t area_h)
 {
-    uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)area_w, refr_ctx.cf);
+    uint32_t stride = lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), (uint32_t)area_w, refr_ctx.cf);
     uint32_t overhead = LV_COLOR_INDEXED_PALETTE_SIZE(refr_ctx.cf) * sizeof(lv_color32_t);
-    uint32_t max_row = (refr_ctx.disp->buf_act->data_size - overhead) / stride;
+    uint32_t max_row = (lv_display_get_draw_buf_size(refr_ctx.disp) - overhead) / stride;
     if(max_row > (uint32_t)area_h) max_row = (uint32_t)area_h;
     return max_row;
 }
@@ -353,7 +359,7 @@ static void full_frame_buffer_copy(lv_display_t * disp, const lv_area_t * area, 
     if(a.x1 < 0 || a.y1 < 0 || a.x2 >= refr_ctx.hor_res || a.y2 >= refr_ctx.ver_res) return;
 
     uint32_t px_size = refr_ctx.full_frame_buffer_px_size;
-    uint32_t src_stride = disp->buf_act->header.stride;
+    uint32_t src_stride = disp->flush_mapping.stride;
     bool partial = lv_display_get_render_mode(disp) == LV_DISPLAY_RENDER_MODE_PARTIAL;
     int32_t w = lv_area_get_width(&a);
     int32_t h = lv_area_get_height(&a);

@@ -94,7 +94,11 @@ void lv_draw_nanovg_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
             }
         }
 
-        image_handle = lv_nanovg_image_cache_get_handle(u, dsc->src, image_flags, NULL);
+        image_handle = lv_nanovg_image_cache_get_handle(u, dsc->src, &image_flags, NULL);
+
+        if(dsc->tile && !(image_flags & NVG_IMAGE_REPEATX)) {
+            use_repeat_tile = true;
+        }
     }
 
     if(image_handle < 0) {

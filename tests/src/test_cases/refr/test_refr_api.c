@@ -50,9 +50,8 @@ void test_refr_now_refreshes_every_display(void)
     const size_t HEIGHT = 64;
     size_t buf_size = 4 * (WIDTH + LV_DRAW_BUF_STRIDE_ALIGN - 1) * HEIGHT + LV_DRAW_BUF_ALIGN;
     uint8_t * buf = malloc(buf_size);
-    uint8_t * aligned = lv_draw_buf_align(buf, LV_COLOR_FORMAT_XRGB8888);
     lv_display_t * disp = lv_display_create(WIDTH, HEIGHT);
-    lv_display_set_buffers(disp, aligned, NULL, buf_size, LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_buffers(disp, buf, NULL, buf_size, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(disp, flush_cb);
     lv_obj_invalidate(lv_display_get_screen_active(disp));
 

@@ -15,6 +15,7 @@
 #include "../display/lv_display_private.h"
 #include "../misc/lv_timer_private.h"
 #include "../draw/lv_draw_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "lv_global.h"
 #include "../lvgl_public.h"
 #include "lv_obj_style_internal.h"
@@ -41,7 +42,7 @@ static void refr_configured_layer(lv_layer_t * layer);
 static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj);
 static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h);
 static void draw_buf_flush(lv_display_t * disp);
-static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 static void call_sync_cb(lv_display_t * disp, const lv_area_t * area);
 static void wait_for_syncing(lv_display_t * disp);
 static lv_result_t layer_get_area(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
@@ -411,7 +412,7 @@ void lv_display_refr_timer(lv_timer_t * timer)
     }
 
     lv_draw_buf_t * buf_act = disp_refr->buf_act;
-    if(!(buf_act && buf_act->data && buf_act->data_size)) {
+    if(!(buf_act && disp_refr->buf_size)) {
         LV_LOG_WARN("No draw buffer");
         LV_PROFILER_REFR_END;
         return;
@@ -988,7 +989,7 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
          * and set the tile count and tile height accordingly.
          */
         uint32_t max_tile_cnt = disp_refr->tile_cnt;
-        uint32_t total_buf_size = layer->draw_buf->data_size;
+        uint32_t total_buf_size = disp_refr->buf_size;
         uint32_t ideal_tile_size = total_buf_size / max_tile_cnt;
         uint32_t area_buf_size = lv_area_get_size(area_p) * lv_color_format_get_size(layer->color_format);
 
@@ -1110,7 +1111,7 @@ static void refr_configured_layer(lv_layer_t * layer)
     if(lv_color_format_has_alpha(disp_refr->color_format)) {
         lv_area_t clear_area = layer->_clip_area;
         lv_area_move(&clear_area, -layer->buf_area.x1, -layer->buf_area.y1);
-        lv_draw_buf_clear_ex(layer->draw_buf, &clear_area, layer);
+        lv_draw_buf_clear(layer->draw_buf, &clear_area);
     }
 
     lv_obj_t * top_act_scr = NULL;
@@ -1409,7 +1410,7 @@ static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h)
         return 0;
     }
 
-    int32_t max_row = (uint32_t)(disp->buf_act->data_size - overhead) / stride;
+    int32_t max_row = (uint32_t)(disp->buf_size - overhead) / stride;
 
     if(max_row > area_h) max_row = area_h;
 
@@ -1472,8 +1473,8 @@ static void draw_buf_flush(lv_display_t * disp)
 
     bool flushing_last = disp->flushing_last;
 
-    if(disp->flush_cb) {
-        call_flush_cb(disp, &disp->refreshed_area, layer->draw_buf->data);
+    if(disp->flush_cb || disp->draw_buf_flush_cb) {
+        call_flush_cb(disp, &disp->refreshed_area, layer->draw_buf);
     }
     /*If there are 2 buffers swap them. With direct mode swap only on the last area*/
     if(lv_display_is_double_buffered(disp) && (disp->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || flushing_last)) {
@@ -1489,11 +1490,9 @@ static void draw_buf_flush(lv_display_t * disp)
     }
 }
 
-static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
 {
     LV_PROFILER_REFR_BEGIN;
-    LV_TRACE_REFR("Calling flush_cb on (%d;%d)(%d;%d) area with %p image pointer",
-                  (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)px_map);
 
     lv_area_t offset_area = {
         .x1 = area->x1 + disp->offset_x,
@@ -1502,9 +1501,28 @@ static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t *
         .y2 = area->y2 + disp->offset_y
     };
 
+    /*The driver takes the draw buffer itself, e.g. when its content lives on a GPU*/
+    if(disp->draw_buf_flush_cb) {
+        LV_TRACE_REFR("Calling draw_buf_flush_cb on (%d;%d)(%d;%d) area with %p draw buffer",
+                      (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_START, &offset_area);
+        disp->draw_buf_flush_cb(disp, &offset_area, draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_FINISH, &offset_area);
+        LV_PROFILER_REFR_END;
+        return;
+    }
+
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &disp->flush_mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to map draw buffer for flushing");
+        lv_display_flush_ready(disp);
+        LV_PROFILER_REFR_END;
+        return;
+    }
+    LV_TRACE_REFR("Calling flush_cb on (%d;%d)(%d;%d) area with %p image pointer",
+                  (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)disp->flush_mapping.data);
     lv_display_send_event(disp, LV_EVENT_FLUSH_START, &offset_area);
 
-    disp->flush_cb(disp, &offset_area, px_map);
+    disp->flush_cb(disp, &offset_area, disp->flush_mapping.data);
     lv_display_send_event(disp, LV_EVENT_FLUSH_FINISH, &offset_area);
 
     LV_PROFILER_REFR_END;

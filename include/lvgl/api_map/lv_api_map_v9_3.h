@@ -32,13 +32,6 @@ extern "C" {
  *      MACROS
  **********************/
 
-#define lv_draw_buf_malloc_cb               lv_draw_buf_malloc_cb_t
-#define lv_draw_buf_free_cb                 lv_draw_buf_free_cb_t
-#define lv_draw_buf_copy_cb                 lv_draw_buf_copy_cb_t
-#define lv_draw_buf_align_cb                lv_draw_buf_align_cb_t
-#define lv_draw_buf_cache_operation_cb      lv_draw_buf_cache_operation_cb_t
-#define lv_draw_buf_width_to_stride_cb      lv_draw_buf_width_to_stride_cb_t
-
 #define lv_glfw_window_t                 lv_opengles_window_t
 #define lv_glfw_texture_t                lv_opengles_window_texture_t
 #define lv_glfw_window_create            lv_opengles_glfw_window_create

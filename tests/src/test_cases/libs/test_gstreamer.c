@@ -9,14 +9,14 @@
 #include <unistd.h>
 
 /* Generated with:
- * gst-launch-1.0 videotestsrc num-buffers=15 pattern=solid-color \
+ * gst-launch-1.0 videotestsrc num-buffers=45 pattern=solid-color \
  *     foreground-color=0xff20a040 ! video/x-raw,width=64,height=64,framerate=15/1 \
  *   ! theoraenc quality=63 keyframe-force=1 keyframe-freq=1 ! oggmux \
  *   ! filesink location=src/test_assets/test_video_solid.ogv
  */
 #define TEST_VIDEO_PATH     "src/test_assets/test_video_solid.ogv"
 #define TEST_VIDEO_SIZE     64
-#define TEST_VIDEO_DURATION 1000
+#define TEST_VIDEO_DURATION 3000
 #define TEST_VIDEO_R        0x20
 #define TEST_VIDEO_G        0xa0
 #define TEST_VIDEO_B        0x40
@@ -71,18 +71,31 @@ static bool pump_until(const uint32_t * counter, uint32_t target, uint32_t timeo
 
 static void assert_frame_is_video_color(const lv_image_dsc_t * frame)
 {
-    const uint8_t * px = frame->data + frame->header.stride * (TEST_VIDEO_SIZE / 2);
+    /*Copy the center pixel out first, so a failed assertion leaves no mapping open*/
+    uint8_t px[4] = {0};
+    const uint32_t px_size = lv_color_format_get_size(frame->header.cf);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(px), px_size);
+    if(frame->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+        lv_draw_buf_t * buf = (lv_draw_buf_t *)frame;
+        const lv_area_t center = {TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2};
+        lv_draw_buf_mapping_t mapping;
+        TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &center, LV_DRAW_BUF_ACCESS_READ, &mapping));
+        lv_memcpy(px, mapping.data, px_size);
+        lv_draw_buf_unmap(&mapping);
+    }
+    else {
+        lv_memcpy(px, frame->data + frame->header.stride * (TEST_VIDEO_SIZE / 2) + (TEST_VIDEO_SIZE / 2) * px_size,
+                  px_size);
+    }
 
     switch(frame->header.cf) {
         case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_XRGB8888:
-            px += (TEST_VIDEO_SIZE / 2) * 4;
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_B, px[0]);
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_G, px[1]);
             TEST_ASSERT_INT_WITHIN(TEST_VIDEO_COLOR_TOLERANCE, TEST_VIDEO_R, px[2]);
             break;
         case LV_COLOR_FORMAT_RGB565: {
-                px += (TEST_VIDEO_SIZE / 2) * 2;
                 uint16_t color;
                 lv_memcpy(&color, px, sizeof(color));
                 TEST_ASSERT_INT_WITHIN(1, TEST_VIDEO_R >> 3, (color >> 11) & 0x1f);
@@ -210,7 +223,7 @@ void test_gstreamer_file_playback(void)
     TEST_ASSERT_INT_WITHIN(100, 500, lv_gstreamer_get_position(player));
 
     lv_gstreamer_play(player);
-    TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_END], 1, 3000));
+    TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_END], 1, 5000));
 }
 
 void test_gstreamer_follows_display_color_format(void)
@@ -231,7 +244,8 @@ void test_gstreamer_follows_display_color_format(void)
     const lv_image_dsc_t * frame = lv_image_get_src(player);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, frame->header.cf);
-    TEST_ASSERT_EQUAL(lv_draw_buf_width_to_stride(TEST_VIDEO_SIZE, LV_COLOR_FORMAT_RGB565), frame->header.stride);
+    TEST_ASSERT_EQUAL(lv_draw_buf_get_import_stride(lv_draw_buf_get_default_interface(), TEST_VIDEO_SIZE,
+                                                    LV_COLOR_FORMAT_RGB565), frame->header.stride);
     /* The pipeline really produced RGB16, the frame is not just labelled as such */
     assert_frame_is_video_color(frame);
 #endif

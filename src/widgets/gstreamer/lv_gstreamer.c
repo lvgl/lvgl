@@ -508,13 +508,18 @@ static void gstreamer_update_frame(lv_gstreamer_t * streamer)
     GstMapInfo map;
     if(!buffer || !gst_buffer_map(buffer, &map, GST_MAP_READ)) {
         gst_sample_unref(sample);
+        if(first_frame) {
+            streamer->is_video_info_valid = false;
+        }
+        return;
     }
     bool stored = gstreamer_store_frame(streamer, sample, buffer, &map);
     if(first_frame && !stored) {
         streamer->is_video_info_valid = false;
         return;
     }
-    lv_image_set_src((lv_obj_t *)streamer, &streamer->frame);
+    lv_image_set_src((lv_obj_t *)streamer, streamer->last_buffer ? (const void *)&streamer->frame :
+                     (const void *)streamer->aligned_frame);
 
     /* We send the event AFTER setting the image source so that users can query the
      * resolution on this specific event callback */
@@ -554,17 +559,20 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
         }
     }
 
-    const lv_draw_buf_t * copy = streamer->aligned_frame;
+    if(!aligned) {
+        return true;
+    }
+
     streamer->frame = (lv_image_dsc_t) {
-        .data = aligned ? map->data : copy->data,
-        .data_size = aligned ? map->size : copy->data_size,
+        .data = map->data,
+        .data_size = map->size,
         .header = {
             .magic = LV_IMAGE_HEADER_MAGIC,
             .cf = streamer->color_format,
             .flags = LV_IMAGE_FLAGS_MODIFIABLE,
             .h = h,
             .w = w,
-            .stride = aligned ? src_stride : copy->header.stride,
+            .stride = src_stride,
         }
     };
     return true;
@@ -581,7 +589,7 @@ static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const Gst
     }
 
     if(!dest) {
-        dest = lv_draw_buf_create(w, h, streamer->color_format, LV_STRIDE_AUTO);
+        dest = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, streamer->color_format);
         if(!dest) {
             LV_LOG_ERROR("Failed to allocate an aligned %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
             return false;
@@ -589,13 +597,16 @@ static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const Gst
         streamer->aligned_frame = dest;
     }
 
-    const uint32_t dest_stride = dest->header.stride;
-    const uint32_t row_size = LV_MIN(src_stride, dest_stride);
-    for(uint32_t y = 0; y < h; y++) {
-        lv_memcpy(dest->data + y * dest_stride, map->data + y * src_stride, row_size);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(dest, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to map the aligned frame");
+        return false;
     }
-
-    lv_draw_buf_flush_cache(dest, NULL);
+    const uint32_t row_size = LV_MIN(src_stride, w * lv_color_format_get_size(streamer->color_format));
+    for(uint32_t y = 0; y < h; y++) {
+        lv_memcpy(mapping.data + y * mapping.stride, map->data + y * src_stride, row_size);
+    }
+    lv_draw_buf_unmap(&mapping);
     return true;
 }
 

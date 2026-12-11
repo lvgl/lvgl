@@ -19,7 +19,6 @@
 
 #define DECODER_NAME    "BMP"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 /**********************
  *      TYPEDEFS
@@ -214,7 +213,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
                 decoded = NULL;
                 dsc->decoded = NULL;
             }
-            decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, w_px, 1, dsc->header.cf, LV_STRIDE_AUTO);
+            decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w_px, 1, dsc->header.cf);
             if(decoded == NULL) return LV_RESULT_INVALID;
         }
         else {
@@ -236,7 +235,12 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
         p += (decoded_area->x1) * (b->bpp / 8);
         lv_fs_seek(&b->f, p, LV_FS_SEEK_SET);
         uint32_t line_width_byte = lv_area_get_width(full_area) * (b->bpp / 8);
-        lv_fs_read(&b->f, decoded->data, line_width_byte, NULL);
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+            return LV_RESULT_INVALID;
+        }
+        lv_fs_read(&b->f, mapping.data, line_width_byte, NULL);
+        lv_draw_buf_unmap(&mapping);
 
         return LV_RESULT_OK;
     }

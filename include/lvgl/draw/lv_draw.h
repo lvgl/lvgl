@@ -67,6 +67,10 @@ struct _lv_layer_t  {
     /** Target draw buffer of the layer */
     lv_draw_buf_t * draw_buf;
 
+    /** CPU view of `draw_buf` while a unit that doesn't own it (the fallback) draws.
+     *  Empty otherwise. Used internally by lvgl */
+    lv_draw_buf_mapping_t draw_buf_mapping;
+
     /** The display assigned to this layer*/
     lv_display_t * display;
 
@@ -243,11 +247,12 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
                                const lv_area_t * area);
 
 /**
- * Got to a pixel at X and Y coordinate on a layer
+ * Get a pixel's address in a layer's buffer, for draw units that draw with the CPU.
+ * While the fallback unit draws, the address is in the layer's mapping, so only the clip area is reachable.
  * @param layer             pointer to a layer
- * @param x                 the target X coordinate
- * @param y                 the target X coordinate
- * @return                  `buf` offset to point to the given X and Y coordinate
+ * @param x                 X coordinate, relative to the layer's buffer
+ * @param y                 Y coordinate, relative to the layer's buffer
+ * @return                  the byte holding the pixel, or NULL if it's outside the mapped area
  */
 void * lv_draw_layer_go_to_xy(lv_layer_t * layer, int32_t x, int32_t y);
 

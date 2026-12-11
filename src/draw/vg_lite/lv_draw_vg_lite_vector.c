@@ -285,8 +285,25 @@ static void task_draw_cb(void * user_data, const lv_vector_path_t * path, const 
 
     /* clear area */
     if(!path) {
-        vg_lite_color_t c = lv_color32_to_vg(ctx->fill_dsc.color, OPA_MIX(ctx->fill_dsc.opa, layer_opa));
-        lv_vg_lite_clear(&u->target_buffer, &scissor_area, c);
+        const lv_opa_t opa = OPA_MIX(ctx->fill_dsc.opa, layer_opa);
+        if(opa >= LV_OPA_MAX) {
+            /* Opaque: replacing the pixels is the same as blending, and faster */
+            lv_vg_lite_clear(&u->target_buffer, &scissor_area, lv_color32_to_vg(ctx->fill_dsc.color, LV_OPA_COVER));
+        }
+        else {
+            /* vg_lite_clear replaces the pixels: blend a rectangle instead, as the other renderers do */
+            lv_vg_lite_path_t * rect = lv_vg_lite_path_get(u, VG_LITE_FP32);
+            lv_vg_lite_path_set_bounding_box_area(rect, &scissor_area);
+            lv_vg_lite_path_append_rect(rect, scissor_area.x1, scissor_area.y1,
+                                        lv_area_get_width(&scissor_area), lv_area_get_height(&scissor_area), 0);
+            lv_vg_lite_path_end(rect);
+
+            vg_lite_matrix_t identity;
+            vg_lite_identity(&identity);
+            lv_vg_lite_draw(&u->target_buffer, lv_vg_lite_path_get_path(rect), VG_LITE_FILL_NON_ZERO, &identity,
+                            VG_LITE_BLEND_SRC_OVER, lv_color32_to_vg(ctx->fill_dsc.color, opa));
+            lv_vg_lite_path_drop(u, rect);
+        }
         LV_PROFILER_DRAW_END;
         return;
     }

@@ -179,7 +179,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     lv_display_render_mode_t render_mode = LV_DISPLAY_RENDER_MODE_PARTIAL;
 #endif
 
-    draw_buf = lv_draw_buf_create(hor_res, ver_res, cf, LV_STRIDE_AUTO);
+    draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res, cf);
     if(draw_buf == NULL) {
         LV_LOG_ERROR("display draw_buf create failed");
         lv_free(lcd);
@@ -187,7 +187,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     }
 
 #if LV_NUTTX_LCD_BUFFER_COUNT == 2
-    draw_buf_2 = lv_draw_buf_create(hor_res, ver_res, cf, LV_STRIDE_AUTO);
+    draw_buf_2 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res, cf);
     if(draw_buf_2 == NULL) {
         LV_LOG_ERROR("display draw_buf_2 malloc failed");
         lv_free(lcd);
@@ -202,7 +202,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     }
 
     lcd->disp = disp;
-    lv_display_set_draw_buffers(lcd->disp, draw_buf, draw_buf_2);
+    lv_display_set_draw_buffers(lcd->disp, draw_buf, draw_buf_2, NULL);
     lv_display_set_render_mode(lcd->disp, render_mode);
     lv_display_set_flush_cb(lcd->disp, flush_cb);
     lv_display_add_event_cb(lcd->disp, rounder_cb, LV_EVENT_INVALIDATE_AREA, lcd);

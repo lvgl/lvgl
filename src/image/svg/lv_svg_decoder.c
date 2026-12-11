@@ -34,15 +34,21 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
 static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void svg_decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static uint8_t * alloc_file(const char * filename, uint32_t * size);
-static void svg_draw_buf_free(void * svg_buf);
+static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
+static lv_result_t svg_buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                               lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
+static void svg_buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
 
 static void svg_draw(lv_layer_t * layer, const lv_image_decoder_dsc_t * dsc, const lv_area_t * coords,
                      const lv_draw_image_dsc_t * draw_dsc, const lv_area_t * clip_area);
 /**********************
  *  STATIC VARIABLES
  **********************/
-static struct _lv_draw_buf_handlers_t _svg_draw_buf_handler = {
-    .buf_free_cb = svg_draw_buf_free,
+/*The buffer holds the SVG's draw list instead of pixels*/
+static const lv_draw_buf_interface_t svg_buf_ifc = {
+    .free_cb = svg_buf_free,
+    .map_cb = svg_buf_map,
+    .unmap_cb = svg_buf_unmap,
 };
 
 /**********************
@@ -251,7 +257,7 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     draw_buf->data = NULL;
     draw_buf->unaligned_data = (void *)draw_list;
     draw_buf->data_size = lv_svg_render_get_size(draw_list);
-    draw_buf->handlers = &_svg_draw_buf_handler;
+    draw_buf->ifc = &svg_buf_ifc;
 
     dsc->decoded = draw_buf;
 
@@ -338,10 +344,29 @@ failed:
     return data;
 }
 
-static void svg_draw_buf_free(void * svg_buf)
+static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
-    lv_svg_render_obj_t * draw_list = (lv_svg_render_obj_t *)svg_buf;
-    lv_svg_render_delete(draw_list);
+    LV_UNUSED(ifc);
+    lv_svg_render_delete((lv_svg_render_obj_t *)buf->unaligned_data);
+    buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
+    lv_free(buf);
+}
+
+static lv_result_t svg_buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
+                               lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(buf);
+    LV_UNUSED(area);
+    LV_UNUSED(access);
+    LV_UNUSED(mapping);
+    return LV_RESULT_INVALID;
+}
+
+static void svg_buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
+{
+    LV_UNUSED(ifc);
+    LV_UNUSED(mapping);
 }
 
 static void svg_draw(lv_layer_t * layer, const lv_image_decoder_dsc_t * decoder_dsc, const lv_area_t * coords,

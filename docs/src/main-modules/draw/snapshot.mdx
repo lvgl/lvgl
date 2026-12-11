@@ -30,9 +30,8 @@ Support for color formats depends on the drawing unit. Please check your drawing
 
 ### Freeing the Image
 
-The memory <ApiLink name="lv_snapshot_take" /> uses is dynamically allocated using
-<ApiLink name="lv_draw_buf_create" />. Use <ApiLink name="lv_draw_buf_destroy" /> to free the
-memory it allocated.
+<ApiLink name="lv_snapshot_take" /> creates a new draw buffer. Use
+<ApiLink name="lv_draw_buf_destroy" /> to free it.
 
 The snapshot image which is the draw buffer returned by <ApiLink name="lv_snapshot_take" />
 normally won't be added to the cache because it can be drawn directly. So you don't need

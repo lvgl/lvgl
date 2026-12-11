@@ -135,6 +135,7 @@ void lv_draw_sw_arc(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
         goto mask_buf_alloc_fail;
     }
 
+    lv_draw_buf_mapping_t img_mapping = {0};
     lv_area_t blend_area = clipped_area;
     lv_area_t img_area;
     lv_draw_sw_blend_dsc_t blend_dsc = {0};
@@ -155,6 +156,11 @@ void lv_draw_sw_arc(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
             LV_LOG_WARN("Can't decode the background image");
             blend_dsc.color = dsc->color;
         }
+        else if(lv_draw_buf_map((lv_draw_buf_t *)decoder_dsc.decoded, NULL, LV_DRAW_BUF_ACCESS_READ,
+                                &img_mapping) != LV_RESULT_OK) {
+            LV_LOG_WARN("Can't map the background image");
+            blend_dsc.color = dsc->color;
+        }
         else {
             img_area.x1 = 0;
             img_area.y1 = 0;
@@ -165,12 +171,12 @@ void lv_draw_sw_arc(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
             if(decoder_dsc.decoded->header.cf == LV_COLOR_FORMAT_A8) {
                 /*An alpha only image masks the arc's color*/
                 blend_dsc.color = dsc->color;
-                img_mask = decoder_dsc.decoded->data;
+                img_mask = img_mapping.data;
                 img_mask_stride = decoder_dsc.decoded->header.stride;
             }
             else {
                 blend_dsc.src_area = &img_area;
-                blend_dsc.src_buf = decoder_dsc.decoded->data;
+                blend_dsc.src_buf = img_mapping.data;
                 blend_dsc.src_stride = decoder_dsc.decoded->header.stride;
                 blend_dsc.src_color_format = decoder_dsc.decoded->header.cf;
                 if(blend_dsc.src_color_format == LV_COLOR_FORMAT_RGB565A8) {
@@ -233,6 +239,7 @@ void lv_draw_sw_arc(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
     }
 
     lv_free(mask_buf);
+    lv_draw_buf_unmap(&img_mapping);
     if(dsc->img_src) lv_image_decoder_close(&decoder_dsc);
     if(circle_mask) lv_free(circle_mask);
     return;

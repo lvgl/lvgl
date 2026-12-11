@@ -69,10 +69,16 @@ struct _lv_display_t {
 
     /** Internal, used by the library*/
     lv_draw_buf_t * buf_act;
+    /** Bytes each draw buffer holds, from its shape when it was set: rendering reshapes the buffers*/
+    uint32_t buf_size;
+    lv_draw_buf_mapping_t flush_mapping;
 
     /** MANDATORY: Write the internal buffer (draw_buf) to the display. 'lv_display_flush_ready()' has to be
      * called when finished*/
     lv_display_flush_cb_t flush_cb;
+
+    /** Called instead of `flush_cb` when set: gets the draw buffer instead of its pixels*/
+    lv_display_draw_buf_flush_cb_t draw_buf_flush_cb;
 
     /**
      * Used to wait while flushing is ready.
@@ -116,6 +122,9 @@ struct _lv_display_t {
     uint32_t antialiasing : 1;       /**< 1: anti-aliasing is enabled on this display.*/
     uint32_t tile_cnt     : 8;       /**< Divide the display buffer into these number of tiles */
     uint32_t stride_is_auto : 1;     /**< 1: The stride of the buffers was not set explicitly. */
+    uint32_t buf_1_owned : 1;        /**< 1: `buf_1` was created by the display, which frees it. */
+    uint32_t buf_2_owned : 1;        /**< 1: `buf_2` was created by the display, which frees it. */
+    uint32_t buf_3_owned : 1;        /**< 1: `buf_3` was created by the display, which frees it. */
 
 
     /** 1: The current screen rendering is in progress*/
@@ -129,8 +138,6 @@ struct _lv_display_t {
     uint32_t inv_p;
     int32_t inv_en_cnt;
 
-    lv_draw_buf_t _static_buf1; /**< Used when user pass in a raw buffer as display draw buffer */
-    lv_draw_buf_t _static_buf2;
     /*---------------------
      * Layer
      *--------------------*/
@@ -187,20 +194,11 @@ struct _lv_display_t {
 #if LV_USE_MEM_MONITOR
     lv_obj_t * mem_label;
 #endif
-
 };
 
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
-
-/**
- * TODO(v10): rework the draw buffer abstraction so a buffer describes its own storage, and remove this.
- *
- * @param disp      pointer to a display
- * @param handlers  the handlers to set on every draw buffer of the display
- */
-void lv_display_set_draw_buf_handlers(lv_display_t * disp, const lv_draw_buf_handlers_t * handlers);
 
 /**********************
  *      MACROS
