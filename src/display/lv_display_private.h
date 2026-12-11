@@ -69,6 +69,8 @@ struct _lv_display_t {
 
     /** Internal, used by the library*/
     lv_draw_buf_t * buf_act;
+    /** Bytes each draw buffer holds, from its shape when it was set: rendering reshapes the buffers*/
+    uint32_t buf_size;
 
     /** MANDATORY: Write the internal buffer (draw_buf) to the display. 'lv_display_flush_ready()' has to be
      * called when finished*/
