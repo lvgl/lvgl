@@ -24,6 +24,7 @@ extern "C" {
 
 #include "lv_draw_eve_ram_g.h"
 #include "../lv_draw_private.h"
+#include "../lv_draw_buf_private.h"
 #include "../../core/lv_global.h"
 
 #if LV_DRAW_EVE_WRITE_BUFFER_SIZE != 0 && LV_DRAW_EVE_WRITE_BUFFER_SIZE < 4
@@ -55,6 +56,7 @@ typedef struct {
 
 struct _lv_draw_eve_unit_t {
     lv_draw_unit_t base_unit;
+    lv_draw_buf_interface_t buf_ifc;
     lv_display_t * disp;
     lv_draw_eve_ramg_t ramg;
     lv_draw_eve_parameters_t params;
