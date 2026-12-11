@@ -1602,6 +1602,10 @@ static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_
         return 0;
     }
 
+    /*The palette of an indexed format is stored in front of the rows*/
+    const uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(disp->color_format) * sizeof(lv_color32_t);
+    buf_size = buf_size > palette_size ? buf_size - palette_size : 0;
+
     if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
         uint32_t rows = buf_size / stride;
         if(rows == 0) LV_LOG_WARN("the buffer is too small");
