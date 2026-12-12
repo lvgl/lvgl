@@ -92,7 +92,6 @@ static int ffmpeg_image_allocate(struct ffmpeg_context_s * ffmpeg_ctx, int align
 static int ffmpeg_frame_allocate(struct ffmpeg_context_s * ffmpeg_ctx);
 static int ffmpeg_get_image_header(lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
 static int ffmpeg_get_frame_refr_period(struct ffmpeg_context_s * ffmpeg_ctx);
-static uint8_t * ffmpeg_get_image_data(struct ffmpeg_context_s * ffmpeg_ctx);
 static int ffmpeg_update_next_frame(struct ffmpeg_context_s * ffmpeg_ctx);
 static int ffmpeg_output_video_frame(struct ffmpeg_context_s * ffmpeg_ctx);
 static bool ffmpeg_pix_fmt_has_alpha(enum AVPixelFormat pix_fmt);
@@ -200,32 +199,21 @@ lv_result_t lv_ffmpeg_player_set_src(lv_obj_t * obj, const char * path)
     int width = player->ffmpeg_ctx->video_dec_ctx->width;
     int height = player->ffmpeg_ctx->video_dec_ctx->height;
 
-    if(!has_alpha) {
-        int lv_linesize = lv_color_format_get_size(LV_COLOR_FORMAT_DEFAULT) * width;
-        int dst_linesize = player->ffmpeg_ctx->video_dst_linesize[0];
-        if(dst_linesize != lv_linesize) {
-            LV_LOG_WARN("ffmpeg linesize = %d, but lvgl image require %d",
-                        dst_linesize,
-                        lv_linesize);
-            player->ffmpeg_ctx->video_dst_linesize[0] = lv_linesize;
-        }
-    }
+    /*The frames are converted into the draw buffer, so the context's own image isn't needed*/
+    av_freep(&player->ffmpeg_ctx->video_dst_data[0]);
 
-    uint8_t * data = ffmpeg_get_image_data(player->ffmpeg_ctx);
     lv_color_format_t cf = has_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT;
-    uint32_t stride = width * lv_color_format_get_size(cf);
-    uint32_t data_size = stride * height;
-    lv_memzero(data, data_size);
+    lv_image_set_src(&player->img.obj, NULL);
+    lv_draw_buf_destroy(player->draw_buf);
+    player->draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height, cf);
+    if(player->draw_buf == NULL) {
+        LV_LOG_ERROR("No memory for the video frame");
+        res = LV_RESULT_INVALID;
+        goto failed;
+    }
+    lv_draw_buf_clear(player->draw_buf, NULL);
 
-    player->imgdsc.header.w = width;
-    player->imgdsc.header.h = height;
-    player->imgdsc.data_size = data_size;
-    player->imgdsc.header.cf = cf;
-    player->imgdsc.header.stride = stride;
-    player->imgdsc.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
-    player->imgdsc.data = data;
-
-    lv_image_set_src(&player->img.obj, &(player->imgdsc));
+    lv_image_set_src(&player->img.obj, player->draw_buf);
 
     int period = ffmpeg_get_frame_refr_period(player->ffmpeg_ctx);
 
@@ -403,18 +391,6 @@ static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t *
     LV_ASSERT(dsc != NULL);
     LV_UNUSED(decoder);
     lv_draw_buf_destroy((lv_draw_buf_t *)dsc->decoded);
-}
-
-static uint8_t * ffmpeg_get_image_data(struct ffmpeg_context_s * ffmpeg_ctx)
-{
-    LV_ASSERT(ffmpeg_ctx != NULL);
-    uint8_t * img_data = ffmpeg_ctx->video_dst_data[0];
-
-    if(img_data == NULL) {
-        LV_LOG_ERROR("ffmpeg video dst data is NULL");
-    }
-
-    return img_data;
 }
 
 static bool ffmpeg_pix_fmt_has_alpha(enum AVPixelFormat pix_fmt)
@@ -981,10 +957,21 @@ static void lv_ffmpeg_player_frame_update_cb(lv_timer_t * timer)
     lv_obj_t * obj = (lv_obj_t *)lv_timer_get_user_data(timer);
     lv_ffmpeg_player_t * player = (lv_ffmpeg_player_t *)obj;
 
-    if(!player->ffmpeg_ctx) {
+    if(!player->ffmpeg_ctx || !player->draw_buf) {
+        return;
+    }
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(player->draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_WARN("The video frame can't be mapped");
         return;
     }
 
+    /*Convert straight into the draw buffer: the context doesn't own this memory*/
+    player->ffmpeg_ctx->video_dst_data[0] = mapping.data;
+    player->ffmpeg_ctx->video_dst_linesize[0] = (int)mapping.stride;
+
+    player->ffmpeg_ctx->video_dst_data[0] = NULL;
+    lv_draw_buf_unmap(&mapping);
     int has_next = ffmpeg_update_next_frame(player->ffmpeg_ctx);
 
     if(has_next < 0) {
@@ -1011,6 +998,7 @@ static void lv_ffmpeg_player_constructor(const lv_obj_class_t * class_p,
     lv_ffmpeg_player_t * player = (lv_ffmpeg_player_t *)obj;
 
     player->auto_restart = false;
+    player->draw_buf = NULL;
     player->ffmpeg_ctx = NULL;
     player->timer = lv_timer_create(lv_ffmpeg_player_frame_update_cb,
                                     FRAME_DEF_REFR_PERIOD, obj);
@@ -1040,6 +1028,9 @@ static void lv_ffmpeg_player_destructor(const lv_obj_class_t * class_p,
 
     ffmpeg_close(player->ffmpeg_ctx);
     player->ffmpeg_ctx = NULL;
+    lv_draw_buf_destroy(player->draw_buf);
+    player->draw_buf = NULL;
+
 
     if(player->decoder_name) {
         lv_free((void *)player->decoder_name);
