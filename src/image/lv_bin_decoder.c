@@ -597,6 +597,7 @@ static void free_decoder_data(lv_image_decoder_dsc_t * dsc)
  */
 static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
 {
+    LV_PROFILER_DECODER_BEGIN;
     /*An image without a stride is in the LVGL v8 format, with packed rows*/
     uint32_t stride = image->header.stride;
     if(stride == 0) {
@@ -607,11 +608,13 @@ static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
                                                   image->data_size, image->header.w, image->header.h,
                                                   image->header.cf, stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
     if(draw_buf == NULL) {
+        LV_PROFILER_DECODER_END;
         return NULL;
     }
 
     /*Keep what the flags say about the pixels (e.g. premultiplied), but the memory is the image's, never written*/
     lv_draw_buf_set_flag(draw_buf, image->header.flags);
+    LV_PROFILER_DECODER_END;
     return draw_buf;
 }
 

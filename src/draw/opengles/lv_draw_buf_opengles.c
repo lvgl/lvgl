@@ -84,8 +84,12 @@ void lv_draw_buf_opengles_init_interface(lv_draw_opengles_unit_t * u)
 lv_draw_opengles_buf_t * lv_draw_buf_opengles_create_texture(uint32_t w, uint32_t h, lv_color_format_t cf,
                                                              uint32_t stride)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_opengles_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
-    if(buf == NULL) return NULL;
+    if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
+        return NULL;
+    }
 
     lv_draw_buf_t * base = &buf->base;
     base->header.magic = LV_DRAW_BUF_HEADER_MAGIC;
@@ -93,6 +97,7 @@ lv_draw_opengles_buf_t * lv_draw_buf_opengles_create_texture(uint32_t w, uint32_
     base->header.h = h;
     base->header.cf = cf;
     base->header.stride = stride;
+    LV_PROFILER_DRAW_END;
     return buf;
 }
 
@@ -123,27 +128,37 @@ bool lv_draw_buf_opengles_cf_is_texture_readable(lv_color_format_t cf)
 static lv_draw_buf_t * buf_alloc_layer(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                        lv_color_format_t cf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(w * h == 0 || !lv_draw_buf_opengles_cf_is_texture_readable(cf)) {
-        return lv_draw_buf_cpu_alloc(ifc, w, h, cf);
+        lv_draw_buf_t * ret_ = lv_draw_buf_cpu_alloc(ifc, w, h, cf);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
 
     lv_draw_opengles_buf_t * buf = lv_draw_buf_opengles_create_texture(w, h, cf, lv_draw_buf_get_stride(ifc, w, cf));
-    if(buf == NULL) return NULL;
+    if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
+        return NULL;
+    }
 
     buf->texture = lv_draw_opengles_create_texture((int32_t)w, (int32_t)h, NULL);
     if(buf->texture == 0) {
         lv_free(buf);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     buf->texture_px_capacity = w * h;
     buf->owns_texture = true;
+    LV_PROFILER_DRAW_END;
     return &buf->base;
 }
 
 static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
         lv_draw_buf_cpu_free(ifc, buf);
+        LV_PROFILER_DRAW_END;
         return;
     }
 
@@ -156,6 +171,7 @@ static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(buf);
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -168,21 +184,27 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
                                uint32_t w, uint32_t h, uint32_t stride)
 {
     LV_UNUSED(ifc);
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
         const lv_draw_buf_cpu_t * cpu_buf = (const lv_draw_buf_cpu_t *)buf;
-        return lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size ? LV_RESULT_OK : LV_RESULT_INVALID;
+        const bool fits = lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size;
+        LV_PROFILER_DRAW_END;
+        return fits ? LV_RESULT_OK : LV_RESULT_INVALID;
     }
     lv_draw_opengles_buf_t * gl_buf = (lv_draw_opengles_buf_t *)buf;
 
     /*The application's texture keeps its size, and a texture holds only the formats it can be read in*/
     if(!gl_buf->owns_texture || !lv_draw_buf_opengles_cf_is_texture_readable(cf) || w * h == 0) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     /*Like CPU memory, a buffer doesn't grow*/
     if(w * h > gl_buf->texture_px_capacity) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     if(w == buf->header.w && h == buf->header.h) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_OK;
     }
 
@@ -190,6 +212,7 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
     GL_CALL(glBindTexture(GL_TEXTURE_2D, gl_buf->texture));
     GL_CALL(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)w, (GLsizei)h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL));
     GL_CALL(glBindTexture(GL_TEXTURE_2D, 0));
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
@@ -212,8 +235,11 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
 static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                            lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
-        return lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+        lv_result_t ret_ = lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
     lv_draw_opengles_buf_t * gl_buf = (lv_draw_opengles_buf_t *)buf;
 
@@ -222,6 +248,7 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
     uint8_t * block = lv_malloc(stride * lv_area_get_height(area));
     if(block == NULL) {
         LV_LOG_WARN("No memory to map %"LV_PRId32"x%"LV_PRId32, lv_area_get_width(area), lv_area_get_height(area));
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
 
@@ -230,6 +257,7 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
     }
     mapping->data = block;
     mapping->stride = stride;
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
@@ -241,13 +269,18 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
 static void buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
 {
     LV_UNUSED(ifc);
-    if(mapping->buf->is_cpu_buf) return;
+    LV_PROFILER_DRAW_BEGIN;
+    if(mapping->buf->is_cpu_buf) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
     lv_draw_opengles_buf_t * gl_buf = (lv_draw_opengles_buf_t *)mapping->buf;
 
     if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
         upload_area(gl_buf, &mapping->area, mapping->data, mapping->stride);
     }
     lv_free(mapping->data);
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -257,10 +290,15 @@ static void buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t
 static lv_result_t buf_clear(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area)
 {
     LV_UNUSED(ifc);
-    if(buf->is_cpu_buf) return LV_RESULT_INVALID;
+    LV_PROFILER_DRAW_BEGIN;
+    if(buf->is_cpu_buf) {
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
     lv_draw_opengles_buf_t * gl_buf = (lv_draw_opengles_buf_t *)buf;
 
     clear_texture_area(ifc->ctx, gl_buf->texture, (int32_t)buf->header.h, area);
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
@@ -399,6 +437,7 @@ static void upload_area(lv_draw_opengles_buf_t * buf, const lv_area_t * area, co
 static void clear_texture_area(lv_draw_opengles_unit_t * u, unsigned int texture, int32_t tex_h,
                                const lv_area_t * area)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const int32_t w = lv_area_get_width(area);
     const int32_t h = lv_area_get_height(area);
 
@@ -425,6 +464,7 @@ static void clear_texture_area(lv_draw_opengles_unit_t * u, unsigned int texture
     GL_CALL(glScissor(prev_scissor_box[0], prev_scissor_box[1], prev_scissor_box[2], prev_scissor_box[3]));
     GL_CALL(glClearColor(prev_clear_color[0], prev_clear_color[1], prev_clear_color[2], prev_clear_color[3]));
     GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fbo));
+    LV_PROFILER_DRAW_END;
 }
 
 #endif /*LV_USE_DRAW_OPENGLES*/

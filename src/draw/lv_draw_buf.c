@@ -232,7 +232,9 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
 {
     LV_CHECK_ARG(ifc != NULL, return NULL);
     LV_CHECK_ARG(data != NULL, return NULL);
+    LV_PROFILER_DRAW_BEGIN;
     if(!ifc->import_cb && !ifc->import_unaligned_cb) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
@@ -246,6 +248,7 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
     if(bpp == 0 || stride < min_stride) {
         LV_LOG_WARN("Stride %" LV_PRIu32 " can't hold %" LV_PRIu32 " pixels (minimum %" LV_PRIu32 ")",
                     stride, w, min_stride);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     /* always prioritize an aligned import as it's the no-copy and fast path for the draw units
@@ -259,10 +262,12 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
         LV_LOG_WARN("Can't import %" LV_PRIu32 "x%" LV_PRIu32 " cf %d (stride %" LV_PRIu32 ", %" LV_PRIu32
                     " bytes%s): the interface refused the layout",
                     w, h, cf, stride, data_size, read_only ? ", read-only" : "");
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     draw_buf->ifc = ifc;
     draw_buf->read_only = read_only;
+    LV_PROFILER_DRAW_END;
     return draw_buf;
 }
 
@@ -470,8 +475,10 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
 {
     LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
+    LV_PROFILER_DRAW_BEGIN;
     lv_memzero(mapping, sizeof(*mapping));
     if(draw_buf->read_only && access != LV_DRAW_BUF_ACCESS_READ) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
 
@@ -481,7 +488,7 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
         area = &full;
     }
     else {
-        LV_CHECK_ARG(lv_area_is_in(area, &full, 0), return LV_RESULT_INVALID);
+        LV_CHECK_ARG(lv_area_is_in(area, &full, 0), LV_PROFILER_DRAW_END; return LV_RESULT_INVALID);
     }
 
     const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
@@ -491,6 +498,7 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
 
     if(ifc->map_cb == NULL || ifc->map_cb(ifc, draw_buf, area, access, mapping) != LV_RESULT_OK) {
         lv_memzero(mapping, sizeof(*mapping));
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     mapping->area = *area;
@@ -501,12 +509,15 @@ lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv
     if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
         draw_buf->write_map_count++;
     }
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
 void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(!mapping || !mapping->buf) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     lv_draw_buf_t * draw_buf = mapping->buf;
@@ -522,6 +533,7 @@ void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
     }
     draw_buf->map_count--;
     lv_memzero(mapping, sizeof(*mapping));
+    LV_PROFILER_DRAW_END;
 }
 
 void * lv_draw_buf_mapping_goto_xy(const lv_draw_buf_mapping_t * mapping, int32_t x, int32_t y)
@@ -548,17 +560,20 @@ uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint3
 
 void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t cf, int32_t w, int32_t h)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const uint32_t line_bytes = (w * lv_color_format_get_bpp(cf) + 7) >> 3;
 
     for(int32_t y = 0; y < h; y++) {
         lv_memzero(data, line_bytes);
         data += stride;
     }
+    LV_PROFILER_DRAW_END;
 }
 
 void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
                            lv_color_format_t cf, int32_t w, int32_t h)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const uint32_t line_bytes = (w * lv_color_format_get_bpp(cf) + 7) >> 3;
 
     for(int32_t y = 0; y < h; y++) {
@@ -566,6 +581,7 @@ void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t *
         dest += dest_stride;
         src += src_stride;
     }
+    LV_PROFILER_DRAW_END;
 }
 
 uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
@@ -625,16 +641,24 @@ static void dcache_invalidate_op(uint8_t * addr, size_t size)
  */
 static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * area, dcache_op_t op)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
     if(!cpu_buf) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     const lv_image_header_t * header = &draw_buf->header;
     lv_area_t full;
     draw_buf_get_full_area(draw_buf, &full);
     lv_area_t clipped = full;
-    if(area && !lv_area_intersect(&clipped, area, &full)) return;
-    if(cpu_buf->data == NULL) return;
+    if(area && !lv_area_intersect(&clipped, area, &full)) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+    if(cpu_buf->data == NULL) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
 
     lv_color_format_t cf = header->cf;
     uint8_t * pixels = cpu_buf->data;
@@ -650,6 +674,7 @@ static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * 
         /*The alpha plane follows the pixel rows: one byte per pixel, half the stride*/
         dcache_rows(pixels + header->stride * header->h, header->stride / 2, 8, header->w, &clipped, op);
     }
+    LV_PROFILER_DRAW_END;
 }
 
 /**
@@ -659,9 +684,11 @@ static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * 
 static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w, const lv_area_t * area,
                         dcache_op_t op)
 {
+    LV_PROFILER_DRAW_BEGIN;
     int32_t h = lv_area_get_height(area);
     if(area->x1 == 0 && area->x2 == w - 1) {
         op(base + area->y1 * stride, (size_t)h * stride);
+        LV_PROFILER_DRAW_END;
         return;
     }
 
@@ -670,6 +697,7 @@ static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w
     for(int32_t y = area->y1; y <= area->y2; y++) {
         op(base + y * stride + start, end - start);
     }
+    LV_PROFILER_DRAW_END;
 }
 
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area)
@@ -681,14 +709,18 @@ static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * f
 static lv_draw_buf_t * create(const lv_draw_buf_interface_t * ifc, lv_draw_buf_interface_alloc_cb_t alloc_cb,
                               uint32_t width, uint32_t height, lv_color_format_t cf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(!alloc_cb) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_draw_buf_t * draw_buf = alloc_cb(ifc, width, height, cf);
     if(!draw_buf) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     draw_buf->ifc = ifc;
+    LV_PROFILER_DRAW_END;
     return draw_buf;
 }
 
@@ -698,8 +730,9 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
 {
     LV_ASSERT(ifc != NULL);
     LV_ASSERT(data != NULL);
-
+    LV_PROFILER_DRAW_BEGIN;
     if(!ifc->import_cb) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
@@ -711,6 +744,7 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
     if(import_stride != stride) {
         LV_LOG_TRACE("Stride %" LV_PRIu32 " doesn't match the interface's import stride %" LV_PRIu32,
                      stride, import_stride);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
@@ -719,6 +753,7 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
     uint8_t * start = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)data, (lv_uintptr_t)align);
     if(start != data && read_only) {
         LV_LOG_TRACE("Read-only data at %p isn't aligned to %" LV_PRIu32 " bytes", data, align);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     const uint32_t offset = (uint32_t)(start - (uint8_t *)data);
@@ -726,15 +761,18 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
     if(offset > data_size || data_size - offset < needed) {
         LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu32 " needed",
                      offset > data_size ? 0 : data_size - offset, needed);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_draw_buf_t * draw_buf = ifc->import_cb(ifc, start, data_size - offset, w, h, cf, stride, flags);
     if(!draw_buf) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
     if(cpu_buf) cpu_buf->unaligned_data = data;
     draw_buf->imported = 1;
+    LV_PROFILER_DRAW_END;
     return draw_buf;
 }
 
@@ -744,14 +782,19 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
 {
     LV_ASSERT(ifc != NULL);
     LV_ASSERT(data != NULL);
+    LV_PROFILER_DRAW_BEGIN;
     if(!ifc->import_unaligned_cb) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
     if(data_size < needed) {
         LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes, %" LV_PRIu32 " needed", data_size, needed);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
-    return ifc->import_unaligned_cb(ifc, data, data_size, w, h, cf, stride, flags);
+    lv_draw_buf_t * ret_ = ifc->import_unaligned_cb(ifc, data, data_size, w, h, cf, stride, flags);
+    LV_PROFILER_DRAW_END;
+    return ret_;
 }
 

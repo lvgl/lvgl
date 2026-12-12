@@ -95,8 +95,10 @@ struct g2d_buf * lv_draw_g2d_buf_get_mem(const lv_draw_buf_t * buf)
 
 struct g2d_buf * lv_draw_g2d_buf_access(lv_draw_buf_t * buf, lv_draw_buf_access_t access)
 {
+    LV_PROFILER_DRAW_BEGIN;
     struct g2d_buf * mem = lv_draw_g2d_buf_get_mem(buf);
     if(mem == NULL) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
@@ -109,6 +111,7 @@ struct g2d_buf * lv_draw_g2d_buf_access(lv_draw_buf_t * buf, lv_draw_buf_access_
     if(access != LV_DRAW_BUF_ACCESS_READ) {
         g2d_buf->gpu_wrote = true;
     }
+    LV_PROFILER_DRAW_END;
     return mem;
 }
 
@@ -122,6 +125,7 @@ struct g2d_buf * lv_draw_g2d_buf_access(lv_draw_buf_t * buf, lv_draw_buf_access_
 static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                   lv_color_format_t cf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
 
@@ -129,15 +133,18 @@ static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t 
     struct g2d_buf * mem = g2d_alloc((int)size, 1);
     if(mem == NULL) {
         LV_LOG_WARN("No G2D memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, %"LV_PRIu32" bytes", w, h, cf, size);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
     lv_draw_g2d_buf_t * g2d_buf = _buf_create(w, h, cf, stride, mem->buf_vaddr, size);
     if(g2d_buf == NULL) {
         g2d_free(mem);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     g2d_buf->g2d = mem;
+    LV_PROFILER_DRAW_END;
     return &g2d_buf->cpu.base;
 }
 
@@ -148,6 +155,7 @@ static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t 
 static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                   lv_color_format_t cf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     const uint32_t align = lv_draw_buf_get_align(ifc);
     const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
@@ -155,6 +163,7 @@ static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t 
     uint8_t * unaligned = lv_malloc(size + align - 1);
     if(unaligned == NULL) {
         LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, %"LV_PRIu32" bytes", w, h, cf, size);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
 
@@ -162,15 +171,18 @@ static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t 
                                               (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align), size);
     if(g2d_buf == NULL) {
         lv_free(unaligned);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     g2d_buf->cpu.unaligned_data = unaligned;
+    LV_PROFILER_DRAW_END;
     return &g2d_buf->cpu.base;
 }
 
 static void _free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
     LV_UNUSED(ifc);
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_g2d_buf_t * g2d_buf = (lv_draw_g2d_buf_t *)buf;
     if(g2d_buf->g2d) {
         g2d_free(g2d_buf->g2d);
@@ -184,6 +196,7 @@ static void _free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(g2d_buf);
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -209,6 +222,7 @@ static lv_draw_buf_t * _import(const lv_draw_buf_interface_t * ifc, void * data,
 static lv_result_t _map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                         lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_g2d_buf_t * g2d_buf = (lv_draw_g2d_buf_t *)buf;
     if(g2d_buf->gpu_wrote) {
         /*Drop the stale lines so the CPU sees what the device wrote. None is dirty: the device's access cleaned
@@ -216,7 +230,9 @@ static lv_result_t _map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf
         g2d_cache_op(g2d_buf->g2d, G2D_CACHE_INVALIDATE);
         g2d_buf->gpu_wrote = false;
     }
-    return lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+    lv_result_t ret_ = lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+    LV_PROFILER_DRAW_END;
+    return ret_;
 }
 
 /*
@@ -226,21 +242,26 @@ static lv_result_t _map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf
 static void _unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
 {
     LV_UNUSED(ifc);
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_g2d_buf_t * g2d_buf = (lv_draw_g2d_buf_t *)mapping->buf;
     /*Clean when a device uses the buffer next (lv_draw_g2d_buf_access()), not after every CPU draw*/
     if(g2d_buf->g2d && mapping->access != LV_DRAW_BUF_ACCESS_READ) {
         g2d_buf->cpu_dirty = true;
     }
+    LV_PROFILER_DRAW_END;
 }
 
 static lv_draw_g2d_buf_t * _buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                        void * data, uint32_t data_size)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_g2d_buf_t * g2d_buf = lv_malloc_zeroed(sizeof(*g2d_buf));
     if(g2d_buf == NULL) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_draw_buf_cpu_init(&g2d_buf->cpu, w, h, cf, stride, data, data_size);
+    LV_PROFILER_DRAW_END;
     return g2d_buf;
 }
 

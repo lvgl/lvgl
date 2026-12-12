@@ -110,8 +110,10 @@ static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf,
 
 static lv_result_t buf_clear(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area)
 {
+    LV_PROFILER_DRAW_BEGIN;
     vg_lite_buffer_format_t fmt;
     if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf) || !lv_vg_lite_try_vg_fmt(buf->header.cf, &fmt)) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     lv_draw_vg_lite_unit_t * u = (lv_draw_vg_lite_unit_t *)ifc->ctx;
@@ -122,6 +124,7 @@ static lv_result_t buf_clear(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t 
     lv_vg_lite_set_scissor_area(u, area);
     lv_vg_lite_clear(&vg_buf, area, 0);
     lv_vg_lite_set_scissor_area(u, &old_scissor_area);
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 

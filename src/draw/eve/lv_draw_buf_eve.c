@@ -72,8 +72,12 @@ void lv_draw_buf_eve_init_interface(lv_draw_eve_unit_t * u)
 static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                            lv_color_format_t cf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
-    if(buf == NULL) return NULL;
+    if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
+        return NULL;
+    }
 
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     buf->header.magic = LV_DRAW_BUF_HEADER_MAGIC;
@@ -81,6 +85,7 @@ static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, 
     buf->header.h = h;
     buf->header.cf = cf;
     buf->header.stride = stride;
+    LV_PROFILER_DRAW_END;
     return buf;
 }
 
@@ -114,14 +119,17 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
  */
 static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
         lv_draw_buf_cpu_free(ifc, buf);
+        LV_PROFILER_DRAW_END;
         return;
     }
 
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(buf);
+    LV_PROFILER_DRAW_END;
 }
 
 #endif /*LV_USE_DRAW_EVE*/

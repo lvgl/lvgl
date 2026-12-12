@@ -174,13 +174,17 @@ lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, u
     LV_CHECK_ARG(g_unit != NULL, return NULL);
     LV_CHECK_ARG(texture != 0, return NULL);
     LV_CHECK_ARG(lv_draw_buf_opengles_cf_is_texture_readable(cf), return NULL);
-
+    LV_PROFILER_DRAW_BEGIN;
     const uint32_t stride = lv_draw_buf_get_stride(&g_unit->buf_ifc, w, cf);
     lv_draw_opengles_buf_t * buf = lv_draw_buf_opengles_create_texture(w, h, cf, stride);
-    if(buf == NULL) return NULL;
+    if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
+        return NULL;
+    }
     buf->texture = texture;
     buf->texture_px_capacity = w * h;
     buf->base.ifc = &g_unit->buf_ifc;
+    LV_PROFILER_DRAW_END;
     return &buf->base;
 }
 
