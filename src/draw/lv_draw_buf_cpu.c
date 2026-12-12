@@ -233,7 +233,6 @@ static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w
     }
 
     lv_draw_buf_cpu_init(draw_buf, w, h, cf, stride, (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align), size);
-    draw_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     draw_buf->unaligned_data = unaligned;
     return &draw_buf->base;
 }

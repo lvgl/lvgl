@@ -339,7 +339,7 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
     uint32_t w = header->w;
     uint32_t h = header->h;
 
-    if(!lv_draw_buf_has_flag(src, LV_IMAGE_FLAGS_MODIFIABLE)) {
+    if(src->read_only) {
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
@@ -402,7 +402,7 @@ lv_result_t lv_draw_buf_premultiply(lv_draw_buf_t * draw_buf)
 {
     LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(!lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED), return LV_RESULT_INVALID);
-    LV_CHECK_ARG(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_MODIFIABLE), return LV_RESULT_INVALID);
+    LV_CHECK_ARG(!draw_buf->read_only, return LV_RESULT_INVALID);
 
     LV_PROFILER_DRAW_BEGIN;
 

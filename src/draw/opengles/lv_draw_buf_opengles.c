@@ -137,7 +137,6 @@ static lv_draw_buf_t * buf_alloc_layer(const lv_draw_buf_interface_t * ifc, uint
     }
     buf->texture_px_capacity = w * h;
     buf->owns_texture = true;
-    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     return &buf->base;
 }
 

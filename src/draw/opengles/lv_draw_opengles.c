@@ -180,7 +180,6 @@ lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, u
     if(buf == NULL) return NULL;
     buf->texture = texture;
     buf->texture_px_capacity = w * h;
-    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     buf->base.ifc = &g_unit->buf_ifc;
     return &buf->base;
 }
@@ -461,8 +460,8 @@ static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * la
     data_to_find.draw_dsc = key;
     data_to_find.w = lv_area_get_width(real_area);
     data_to_find.h = lv_area_get_height(real_area);
-    data_to_find.write_count = write_count;
     data_to_find.texture = 0;
+    data_to_find.write_count = write_count;
 
     lv_cache_entry_t * entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, &tex_data);
     if(!entry_cached) {
@@ -470,6 +469,7 @@ static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * la
         return;
     }
 
+    cache_data_t * data_cached = lv_cache_entry_get_data(entry_cached);
     if(data_cached->write_count != write_count) {
         /*The buffer was written after the texture was made: replace the entry instead of keeping both*/
         lv_cache_release(u->texture_cache, entry_cached, u);
@@ -481,13 +481,13 @@ static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * la
         }
         data_cached = lv_cache_entry_get_data(entry_cached);
     }
-    cache_data_t * data_cached = lv_cache_entry_get_data(entry_cached);
     draw_texture_to_framebuffer(u, layer, clip_area, data_cached->texture, real_area);
 
     lv_cache_release(u->texture_cache, entry_cached, u);
 
     LV_PROFILER_DRAW_END;
 }
+
 static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
                         lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area, bool cacheable)
 {
@@ -581,13 +581,13 @@ static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     lv_area_t real_area;
     lv_draw_image_get_transformed_area(&real_area, dsc, coords);
 
-    /*A draw buffer counts its writes, so its texture goes stale with the next one. An image source that is not
-     *a draw buffer and changes between frames carries the flag, and isn't cached.*/
+    /*A draw buffer counts its writes, so its texture goes stale with the next one*/
     uint32_t write_count = 0;
     if(lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF) {
         write_count = ((const lv_draw_buf_t *)dsc->src)->write_count;
     }
-    bool cacheable = !(dsc->header.flags & LV_IMAGE_FLAGS_MODIFIABLE);
+    draw_cached_with_writes((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, &real_area,
+                            true, write_count);
 }
 
 static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
