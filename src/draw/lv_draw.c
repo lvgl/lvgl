@@ -186,16 +186,6 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
     else if(main->fallback && unit_can_draw(main->fallback, layer, dsc)) {
         /* if we can't, check with its fallback */
 
-        /* before the fallback draws, ensure the pixels have been actually
-         * written in case the main draw unit queues instead of drawing immediately */
-        if(main->wait_for_finish_cb) {
-            LV_PROFILER_DRAW_BEGIN_TAG("wait_for_finish_cb");
-            LV_PROFILER_DRAW_BEGIN_TAG(main->name);
-            main->wait_for_finish_cb(main);
-            LV_PROFILER_DRAW_END_TAG(main->name);
-            LV_PROFILER_DRAW_END_TAG("wait_for_finish_cb");
-        }
-
         if(map_layer(layer, &clip, type) == LV_RESULT_OK) {
             unit_draw(main->fallback, layer, &clip, dsc, draw_coords);
             /* TODO: keep the mapping across consecutive fallback draws

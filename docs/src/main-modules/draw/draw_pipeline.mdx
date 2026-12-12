@@ -133,9 +133,11 @@ LV_LOG_USER("dropped: %" LV_PRIu32 " images", lv_draw_get_dropped_count(LV_DRAW_
 ## Waiting for the Draw Units
 
 A Draw Unit may queue the drawing instead of finishing it before its draw callback returns,
-for example in a GPU command list. Such a Draw Unit implements `wait_for_finish_cb`, which
-waits until everything it has queued is drawn. LVGL calls it before the fallback draws, and
-<ApiLink name="lv_draw_wait_for_finish" /> calls it for every Draw Unit, e.g. before a
+for example in a GPU command list. Mapping a buffer waits for what the Draw Unit queued for
+that buffer, through the `finish_cb` of its buffer interface.
+
+A Draw Unit can also implement `wait_for_finish_cb`, which waits until everything it has queued
+is drawn. <ApiLink name="lv_draw_wait_for_finish" /> calls it for every Draw Unit, e.g. before a
 rendered area is flushed to the display, a snapshot is returned, or a Canvas layer is
 finished.
 
