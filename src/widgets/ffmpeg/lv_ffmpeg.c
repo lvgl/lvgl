@@ -666,7 +666,6 @@ static int ffmpeg_get_image_header(lv_image_decoder_dsc_t * dsc,
         header->h = video_dec_ctx->height;
         header->cf = has_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT;
         header->stride = header->w * lv_color_format_get_size(header->cf);
-        header->flags = LV_IMAGE_FLAGS_MODIFIABLE;
 
         ret = 0;
     }
@@ -960,6 +959,7 @@ static void lv_ffmpeg_player_frame_update_cb(lv_timer_t * timer)
     if(!player->ffmpeg_ctx || !player->draw_buf) {
         return;
     }
+
     lv_draw_buf_mapping_t mapping;
     if(lv_draw_buf_map(player->draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
         LV_LOG_WARN("The video frame can't be mapped");
@@ -969,10 +969,9 @@ static void lv_ffmpeg_player_frame_update_cb(lv_timer_t * timer)
     /*Convert straight into the draw buffer: the context doesn't own this memory*/
     player->ffmpeg_ctx->video_dst_data[0] = mapping.data;
     player->ffmpeg_ctx->video_dst_linesize[0] = (int)mapping.stride;
-
+    int has_next = ffmpeg_update_next_frame(player->ffmpeg_ctx);
     player->ffmpeg_ctx->video_dst_data[0] = NULL;
     lv_draw_buf_unmap(&mapping);
-    int has_next = ffmpeg_update_next_frame(player->ffmpeg_ctx);
 
     if(has_next < 0) {
         lv_ffmpeg_player_set_cmd(obj, player->auto_restart ? LV_FFMPEG_PLAYER_CMD_START : LV_FFMPEG_PLAYER_CMD_STOP);
@@ -998,8 +997,8 @@ static void lv_ffmpeg_player_constructor(const lv_obj_class_t * class_p,
     lv_ffmpeg_player_t * player = (lv_ffmpeg_player_t *)obj;
 
     player->auto_restart = false;
-    player->draw_buf = NULL;
     player->ffmpeg_ctx = NULL;
+    player->draw_buf = NULL;
     player->timer = lv_timer_create(lv_ffmpeg_player_frame_update_cb,
                                     FRAME_DEF_REFR_PERIOD, obj);
     lv_timer_pause(player->timer);
@@ -1028,9 +1027,9 @@ static void lv_ffmpeg_player_destructor(const lv_obj_class_t * class_p,
 
     ffmpeg_close(player->ffmpeg_ctx);
     player->ffmpeg_ctx = NULL;
+
     lv_draw_buf_destroy(player->draw_buf);
     player->draw_buf = NULL;
-
 
     if(player->decoder_name) {
         lv_free((void *)player->decoder_name);

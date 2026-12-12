@@ -47,7 +47,6 @@ static lv_draw_buf_t * copy_alloc_cb(const lv_draw_buf_interface_t * ifc, uint32
     buf->store = lv_malloc_zeroed(stride * h);
     TEST_ASSERT_NOT_NULL(buf->store);
     lv_draw_buf_cpu_init(&buf->cpu, w, h, cf, stride, buf->store, stride * h);
-    buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     return &buf->cpu.base;
 }
 

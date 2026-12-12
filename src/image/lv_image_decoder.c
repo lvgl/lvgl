@@ -367,7 +367,7 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
        && decoded->header.cf != LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED /*Hasn't done yet*/
       ) {
         LV_LOG_TRACE("Alpha premultiply.");
-        if(lv_draw_buf_has_flag(decoded, LV_IMAGE_FLAGS_MODIFIABLE)) {
+        if(!decoded->read_only) {
             /*Do it directly*/
             lv_draw_buf_premultiply(decoded);
         }

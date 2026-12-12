@@ -69,12 +69,6 @@ typedef enum _lvimage_flags_t {
     /*Below flags are applicable only for draw buffer header.*/
 
     /**
-     * If the image data is malloced and can be processed in place.
-     * In image decoder post processing, this flag means we modify it in-place.
-     */
-    LV_IMAGE_FLAGS_MODIFIABLE       = 0x0020,
-
-    /**
      * The image has custom drawing methods.
      */
     LV_IMAGE_FLAGS_CUSTOM_DRAW      = 0x0040,

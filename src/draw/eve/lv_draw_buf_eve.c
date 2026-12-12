@@ -81,7 +81,6 @@ static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, 
     buf->header.h = h;
     buf->header.cf = cf;
     buf->header.stride = stride;
-    buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     return buf;
 }
 

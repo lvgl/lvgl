@@ -167,9 +167,6 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
             LV_LOG_WARN("Stride too small: %" LV_PRIu32 ", min: %" LV_PRIu32, (uint32_t)header->stride, min_stride);
             return LV_RESULT_INVALID;
         }
-
-        /*File is always read to buf, thus data can be modified.*/
-        header->flags |= LV_IMAGE_FLAGS_MODIFIABLE;
     }
     else if(src_type == LV_IMAGE_SRC_SYMBOL) {
         /*The size depend on the font but it is unknown here. It should be handled outside of the
@@ -614,7 +611,7 @@ static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
     }
 
     /*Keep what the flags say about the pixels (e.g. premultiplied), but the memory is the image's, never written*/
-    lv_draw_buf_set_flag(draw_buf, image->header.flags & ~LV_IMAGE_FLAGS_MODIFIABLE);
+    lv_draw_buf_set_flag(draw_buf, image->header.flags);
     return draw_buf;
 }
 

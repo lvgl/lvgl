@@ -195,7 +195,6 @@ static lv_draw_buf_t * buf_alloc_fbo(const lv_draw_buf_interface_t * ifc, uint32
     if(buf == NULL) {
         return NULL;
     }
-    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     buf->fbo = lv_nanovg_fbo_cache_get(u, w, h, 0, NVG_TEXTURE_RGBA);
     buf->fbo_px_capacity = w * h;
     if(!buf->fbo) {
