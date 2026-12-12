@@ -22,7 +22,6 @@ void test_canvas_empty_draw_buf(void)
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
 
     TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
-    TEST_ASSERT_NULL(lv_canvas_get_image(canvas));
     lv_layer_t layer;
 
     lv_draw_buf_t * src_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,

@@ -1189,6 +1189,9 @@ used afterwards.
   lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_ARGB8888);
   ```
 
+- `lv_canvas_get_image()` has been removed, use <ApiLink name="lv_canvas_get_draw_buf"/>: the draw buffer is
+  an image source, e.g. for <ApiLink name="lv_image_set_src"/>.
+
 ### lv_lottie
 
 - <ApiLink name="lv_lottie_set_buffer"/> takes the buffer and its size first, like
