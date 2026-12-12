@@ -75,7 +75,7 @@ static void assert_frame_is_video_color(const lv_image_dsc_t * frame)
     uint8_t px[4] = {0};
     const uint32_t px_size = lv_color_format_get_size(frame->header.cf);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(px), px_size);
-    if(frame->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+    if(frame->header.magic == LV_DRAW_BUF_HEADER_MAGIC) {
         lv_draw_buf_t * buf = (lv_draw_buf_t *)frame;
         const lv_area_t center = {TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2, TEST_VIDEO_SIZE / 2};
         lv_draw_buf_mapping_t mapping;

@@ -195,9 +195,13 @@ lv_image_src_t lv_image_src_get_type(const void * src)
     }
 
     /**
-     * Only LV_IMAGE_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY are valid.
+     * Only LV_IMAGE_HEADER_MAGIC, LV_DRAW_BUF_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY are valid.
      * Any other value indicates a freed or corrupted buffer.
      */
+    if(first_byte == LV_DRAW_BUF_HEADER_MAGIC) {
+        return LV_IMAGE_SRC_DRAW_BUF;
+    }
+
     if(first_byte == LV_IMAGE_HEADER_MAGIC || first_byte == LV_IMAGE_HEADER_LEGACY) {
         return LV_IMAGE_SRC_VARIABLE;
     }

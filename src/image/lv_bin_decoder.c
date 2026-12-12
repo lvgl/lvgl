@@ -78,6 +78,7 @@ static lv_fs_res_t fs_read_rows_at(lv_fs_file_t * f, uint32_t pos, uint8_t * des
 
 static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image_compressed_t * compressed);
 static const uint8_t * variable_data(const void * src, uint32_t * size);
+static bool is_memory_src(lv_image_src_t src_type);
 
 /**********************
  *  STATIC VARIABLES
@@ -124,7 +125,7 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
     const void * src = dsc->src;
     lv_image_src_t src_type = dsc->src_type;
 
-    if(src_type == LV_IMAGE_SRC_VARIABLE) {
+    if(is_memory_src(src_type)) {
         lv_image_dsc_t * image = (lv_image_dsc_t *)src;
         lv_memcpy(header, &image->header, sizeof(lv_image_header_t));
     }
@@ -190,7 +191,7 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
     }
 
     /*For backward compatibility, all images are not premultiplied for now.*/
-    if(header->magic != LV_IMAGE_HEADER_MAGIC) {
+    if(header->magic != LV_IMAGE_HEADER_MAGIC && header->magic != LV_DRAW_BUF_HEADER_MAGIC) {
         header->flags &= ~LV_IMAGE_FLAGS_PREMULTIPLIED;
     }
 
@@ -269,10 +270,10 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 #endif
     }
 
-    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+    else if(is_memory_src(dsc->src_type)) {
         /*The variables should have valid data*/
         lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        if(!(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) && image->data == NULL) {
+        if(dsc->src_type == LV_IMAGE_SRC_VARIABLE && image->data == NULL) {
             return LV_RESULT_INVALID;
         }
 
@@ -311,7 +312,7 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
             decoder_data_t * decoder_data = get_decoder_data(dsc);
             lv_draw_buf_t * decoded;
-            if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+            if(image->header.magic == LV_DRAW_BUF_HEADER_MAGIC) {
                 decoded = (lv_draw_buf_t *)image;
                 res = LV_RESULT_OK;
             }
@@ -613,7 +614,7 @@ static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
     }
 
     /*Keep what the flags say about the pixels (e.g. premultiplied), but the memory is the image's, never written*/
-    lv_draw_buf_set_flag(draw_buf, image->header.flags & ~(LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE));
+    lv_draw_buf_set_flag(draw_buf, image->header.flags & ~LV_IMAGE_FLAGS_MODIFIABLE);
     return draw_buf;
 }
 
@@ -679,7 +680,7 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
         }
 #endif
     }
-    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+    else if(is_memory_src(dsc->src_type)) {
         const uint8_t * data = variable_data(dsc->src, NULL);
         if(data == NULL) {
             return LV_RESULT_INVALID;
@@ -773,10 +774,10 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
         return LV_RESULT_OK;
     }
 
-    if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+    if(is_memory_src(dsc->src_type)) {
         lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
         lv_draw_buf_t * decoded;
-        if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+        if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
             decoded = (lv_draw_buf_t *)image;
         }
         else {
@@ -954,7 +955,7 @@ static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_deco
         }
         src = file_data;
     }
-    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+    else if(is_memory_src(dsc->src_type)) {
         src = variable_data(dsc->src, NULL);
     }
 
@@ -1058,7 +1059,7 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
         /*Decompress the image*/
         compressed->data = file_buf;
     }
-    else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
+    else if(is_memory_src(dsc->src_type)) {
         const uint8_t * data = variable_data(dsc->src, &compressed_len);
         if(data == NULL) {
             return LV_RESULT_INVALID;
@@ -1088,7 +1089,7 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
     }
 
     /*Depends on the cf, need to further decode image like an C-array image*/
-    if(dsc->src_type == LV_IMAGE_SRC_VARIABLE && variable_data(dsc->src, NULL) == NULL) {
+    if(is_memory_src(dsc->src_type) && variable_data(dsc->src, NULL) == NULL) {
         return LV_RESULT_INVALID;
     }
 
@@ -1467,15 +1468,20 @@ static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image
 
 /**
  * Get the bytes of a variable source: an `lv_image_dsc_t`, or a draw buffer in CPU memory
- * (`LV_IMAGE_FLAGS_ALLOCATED`)
+ * (`LV_DRAW_BUF_HEADER_MAGIC`)
  * @param src       the source
  * @param size      set to the size in bytes, or NULL
  * @return          the bytes, or NULL if there are none in CPU memory
  */
+static bool is_memory_src(lv_image_src_t src_type)
+{
+    return src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_DRAW_BUF;
+}
+
 static const uint8_t * variable_data(const void * src, uint32_t * size)
 {
     const lv_image_dsc_t * image = src;
-    if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+    if(image->header.magic == LV_DRAW_BUF_HEADER_MAGIC) {
         const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(src);
         if(cpu_buf == NULL) return NULL;
         if(size) *size = cpu_buf->data_size;

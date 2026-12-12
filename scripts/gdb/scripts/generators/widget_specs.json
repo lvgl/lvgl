@@ -321,7 +321,7 @@
         "scale_x": "int",
         "scale_y": "int",
         "pivot": "point",
-        "src_type": "enum:2",
+        "src_type": "enum:3",
         "cf": "enum:5",
         "antialias": "bool",
         "align": "enum:4",

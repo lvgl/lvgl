@@ -76,12 +76,12 @@ static lv_draw_buf_t * buf_alloc_no_memory(const lv_draw_buf_interface_t * ifc, 
     if(buf == NULL) return NULL;
 
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
-    buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    buf->header.magic = LV_DRAW_BUF_HEADER_MAGIC;
     buf->header.w = w;
     buf->header.h = h;
     buf->header.cf = cf;
     buf->header.stride = stride;
-    buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     return buf;
 }
 

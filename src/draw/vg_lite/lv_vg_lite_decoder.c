@@ -709,13 +709,14 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_result_t res = LV_RESULT_INVALID;
 
     switch(dsc->src_type) {
+        case LV_IMAGE_SRC_DRAW_BUF:
         case LV_IMAGE_SRC_VARIABLE: {
                 /*The CPU reads the image to convert it: a draw buffer is mapped, an image descriptor is wrapped
                  *as CPU memory where it is*/
                 const lv_image_dsc_t * image = dsc->src;
                 lv_draw_buf_t * src_buf;
                 lv_draw_buf_t * imported_buf = NULL;
-                if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+                if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
                     src_buf = (lv_draw_buf_t *)dsc->src;
                 }
                 else {

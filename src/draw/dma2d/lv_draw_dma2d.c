@@ -322,7 +322,8 @@ static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
            && dsc->scale_x == LV_SCALE_NONE
            && dsc->scale_y == LV_SCALE_NONE
            && dsc->rotation == 0
-           && lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE
+           && (lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE ||
+               lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF)
            && (dsc->header.cf == LV_COLOR_FORMAT_ARGB8888
                || dsc->header.cf == LV_COLOR_FORMAT_XRGB8888
                || dsc->header.cf == LV_COLOR_FORMAT_RGB888

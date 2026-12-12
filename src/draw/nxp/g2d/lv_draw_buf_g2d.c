@@ -137,7 +137,7 @@ static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t 
         g2d_free(mem);
         return NULL;
     }
-    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     g2d_buf->g2d = mem;
     return &g2d_buf->cpu.base;
 }
@@ -165,7 +165,7 @@ static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t 
         lv_free(unaligned);
         return NULL;
     }
-    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     g2d_buf->cpu.unaligned_data = unaligned;
     return &g2d_buf->cpu.base;
 }
