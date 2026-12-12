@@ -853,7 +853,7 @@ static void blend_mode_cb(lv_obj_t * parent)
 
     /*Show the recolored image to show the original image*/
     lv_obj_t * img_recolored = lv_image_create(parent);
-    lv_image_set_src(img_recolored, lv_canvas_get_image(canvas));
+    lv_image_set_src(img_recolored, lv_canvas_get_draw_buf(canvas));
     lv_obj_set_style_image_recolor(img_recolored, lv_color_hex(0x00ff00), 0);
     lv_obj_set_style_image_recolor_opa(img_recolored, LV_OPA_50, 0);
     lv_obj_set_y(img_recolored, 30);

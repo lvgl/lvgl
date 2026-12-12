@@ -247,14 +247,6 @@ lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y)
     return ret;
 }
 
-lv_image_dsc_t * lv_canvas_get_image(lv_obj_t * obj)
-{
-    LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
-
-    lv_canvas_t * canvas = (lv_canvas_t *)obj;
-    return (lv_image_dsc_t *)canvas->draw_buf;
-}
-
 const void * lv_canvas_get_buf(lv_obj_t * obj)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);

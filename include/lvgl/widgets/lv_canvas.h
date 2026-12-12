@@ -128,14 +128,6 @@ lv_draw_buf_t * lv_canvas_get_draw_buf(lv_obj_t * obj);
 lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y);
 
 /**
- * Get the canvas's draw buffer as an image source, e.g. for `lv_image_set_src()`.
- * Only its `header` can be read: the pixels are not in its `data`.
- * @param obj       pointer to a canvas object
- * @return          the image source, or NULL without a draw buffer
- */
-lv_image_dsc_t * lv_canvas_get_image(lv_obj_t * obj);
-
-/**
  * Get the memory the canvas's draw buffer was created or imported with.
  * @param obj       pointer to a canvas object
  * @return          the memory, or NULL without a draw buffer or if it is not in CPU memory
