@@ -17,6 +17,7 @@
 
 #include "../../libs/barcode/code128.h"
 #include "../../misc/cache/lv_cache.h"
+#include "../../draw/lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

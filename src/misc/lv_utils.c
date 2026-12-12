@@ -9,6 +9,7 @@
 
 #include "lv_utils.h"
 #include "cache/lv_cache.h"
+#include "../draw/lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

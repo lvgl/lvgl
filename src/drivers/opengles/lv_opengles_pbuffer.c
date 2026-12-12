@@ -14,6 +14,7 @@
 #include "glad/include/glad/egl.h"
 #include "lv_opengles_private.h"
 #include "lv_opengles_egl_private.h"
+#include "../../draw/lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

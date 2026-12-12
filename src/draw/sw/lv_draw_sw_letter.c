@@ -22,6 +22,7 @@
 #if LV_USE_DRAW_SW
 
 #include "../../core/lv_refr_private.h"
+#include "../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

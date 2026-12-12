@@ -45,20 +45,6 @@ LV_EXPORT_CONST_INT(LV_STRIDE_AUTO);
  *      TYPEDEFS
  **********************/
 
-struct _lv_draw_buf_t {
-    lv_image_header_t header;
-    const lv_draw_buf_interface_t * ifc;    /**< Who owns the memory and how to map it. Used internally by lvgl */
-    uint32_t write_count;     /**< Changes after each write mapping and each draw into the buffer.
-                               *   Used internally by lvgl */
-    uint16_t map_count;       /**< Live mappings. Used internally by lvgl */
-    uint16_t write_map_count; /**< Live WRITE and RW mappings. Used internally by lvgl */
-    uint8_t imported : 1;     /**< Wraps memory from `lv_draw_buf_import()`, which LVGL never frees.
-                               *   Used internally by lvgl */
-    uint8_t read_only : 1;    /**< Imported with `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`. Used internally by lvgl */
-    uint8_t is_cpu_buf : 1;   /**< The buffer is a `lv_draw_buf_cpu_t`: it holds the pointer to its memory.
-                               *   Used internally by lvgl */
-};
-
 /** How the CPU uses a mapped area of a draw buffer */
 typedef enum {
     LV_DRAW_BUF_ACCESS_READ  = 0x01,    /**< The CPU only reads the area */
