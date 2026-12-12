@@ -95,7 +95,9 @@ void lv_draw_nanovg_init_buf_interface(lv_draw_nanovg_unit_t * u)
 
 int lv_draw_nanovg_buf_get_image(const lv_draw_buf_t * buf, int flags)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(lv_draw_nanovg_buf_get_fbo(buf) == NULL) {
+        LV_PROFILER_DRAW_END;
         return -1;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
@@ -113,7 +115,9 @@ int lv_draw_nanovg_buf_get_image(const lv_draw_buf_t * buf, int flags)
 
     /* The FBO's own image covers the plain premultiplied case */
     if(image_flags == NVG_IMAGE_PREMULTIPLIED) {
-        return lv_nanovg_fb_get_image_handle(fb);
+        int ret_ = lv_nanovg_fb_get_image_handle(fb);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
 
     /* The other combinations are images on the same texture, made on first use */
@@ -121,6 +125,7 @@ int lv_draw_nanovg_buf_get_image(const lv_draw_buf_t * buf, int flags)
     if(nanovg_buf->image_handles[index] == 0) {
         nanovg_buf->image_handles[index] = lv_nanovg_fb_create_image(u->vg, fb, buf->header.w, buf->header.h, image_flags);
     }
+    LV_PROFILER_DRAW_END;
     return nanovg_buf->image_handles[index];
 }
 
@@ -131,11 +136,14 @@ int lv_draw_nanovg_buf_get_image(const lv_draw_buf_t * buf, int flags)
  */
 void lv_draw_nanovg_buf_begin_target(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * draw_buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(lv_draw_nanovg_buf_get_fbo(draw_buf) == NULL) {
+        LV_PROFILER_DRAW_END;
         return;
     }
 
     if(draw_buf->ifc != &u->buf_ifc) {
+        LV_PROFILER_DRAW_END;
         return;
     }
 
@@ -144,6 +152,7 @@ void lv_draw_nanovg_buf_begin_target(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * 
 
     nanovg_buf->frame_id = u->frame_id;
     nanovg_buf->mirror_stale = nanovg_buf->mirror != NULL;
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -152,15 +161,19 @@ void lv_draw_nanovg_buf_begin_target(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * 
  */
 void lv_draw_nanovg_buf_begin_source(lv_draw_nanovg_unit_t * u, lv_draw_buf_t * draw_buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(lv_draw_nanovg_buf_get_fbo(draw_buf) == NULL) {
+        LV_PROFILER_DRAW_END;
         return;
     }
 
     if(draw_buf->ifc != &u->buf_ifc) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *) draw_buf;
     nanovg_buf->frame_id = u->frame_id;
+    LV_PROFILER_DRAW_END;
 }
 
 /**********************
@@ -188,26 +201,31 @@ static lv_draw_buf_t * buf_alloc_image(const lv_draw_buf_interface_t * ifc, uint
 static lv_draw_buf_t * buf_alloc_fbo(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                      lv_color_format_t cf)
 {
-
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     lv_draw_nanovg_buf_t * buf = buf_create_fbo(w, h, cf, stride);
     if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     buf->fbo = lv_nanovg_fbo_cache_get(u, w, h, 0, NVG_TEXTURE_RGBA);
     buf->fbo_px_capacity = w * h;
     if(!buf->fbo) {
         lv_free(buf);
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
+    LV_PROFILER_DRAW_END;
     return &buf->base;
 }
 
 static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
         lv_draw_buf_cpu_free(ifc, buf);
+        LV_PROFILER_DRAW_END;
         return;
     }
 
@@ -217,6 +235,7 @@ static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(buf);
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -229,11 +248,15 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
                                   uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                   lv_draw_buf_import_flag_t flags)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(w * h == 0 || !cf_has_layer_fbo(cf)) {
-        return lv_draw_buf_cpu_import(ifc, data, data_size, w, h, cf, stride, flags);
+        lv_draw_buf_t * ret_ = lv_draw_buf_cpu_import(ifc, data, data_size, w, h, cf, stride, flags);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
     lv_draw_nanovg_buf_t * buf = (lv_draw_nanovg_buf_t *) buf_alloc_fbo(ifc, w, h, cf);
     if(!buf) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_area_t area;
@@ -247,6 +270,7 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
     buf->pending_premultiplication = cf == LV_COLOR_FORMAT_ARGB8888;
     buf->base.header.stride = stride;
     buf->base.imported = 1;
+    LV_PROFILER_DRAW_END;
     return &buf->base;
 }
 
@@ -258,7 +282,9 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
 static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access)
 {
     LV_UNUSED(access);
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
@@ -275,6 +301,7 @@ static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf,
         read_back_area(nanovg_buf, &area, nanovg_buf->mirror, nanovg_buf->mirror_stride);
         nanovg_buf->mirror_stale = false;
     }
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -287,33 +314,41 @@ static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf,
 static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_color_format_t cf,
                                uint32_t w, uint32_t h, uint32_t stride)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
     if(buf->is_cpu_buf) {
         const lv_draw_buf_cpu_t * cpu_buf = (const lv_draw_buf_cpu_t *)buf;
-        return lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size ? LV_RESULT_OK : LV_RESULT_INVALID;
+        const bool fits = lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size;
+        LV_PROFILER_DRAW_END;
+        return fits ? LV_RESULT_OK : LV_RESULT_INVALID;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
 
     /*Imported memory keeps its shape, and the FBO holds only the formats it was made for*/
     if(nanovg_buf->mirror || !cf_has_layer_fbo(cf) || w * h == 0) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     /*Like CPU memory, a buffer doesn't grow*/
     if(w * h > nanovg_buf->fbo_px_capacity) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     if(w == buf->header.w && h == buf->header.h) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_OK;
     }
 
     /*An FBO has the size of its buffer: another size needs another FBO*/
     lv_nanovg_fbo_t * fbo = lv_nanovg_fbo_cache_get(u, w, h, 0, NVG_TEXTURE_RGBA);
     if(fbo == NULL) {
+        LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
     release_fbo(u, nanovg_buf);
     nanovg_buf->fbo = fbo;
     nanovg_buf->pending_premultiplication = false;
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
@@ -323,6 +358,7 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
  */
 static void release_fbo(lv_draw_nanovg_unit_t * u, lv_draw_nanovg_buf_t * nanovg_buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(nanovg_buf->fbo) {
         buf_finish(&u->buf_ifc, &nanovg_buf->base, LV_DRAW_BUF_ACCESS_READ);
         if(u->current_fbo == nanovg_buf->fbo) {
@@ -339,6 +375,7 @@ static void release_fbo(lv_draw_nanovg_unit_t * u, lv_draw_nanovg_buf_t * nanovg
         nvgDeleteImage(u->vg, nanovg_buf->image_handles[i]);
         nanovg_buf->image_handles[i] = 0;
     }
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -349,8 +386,11 @@ static void release_fbo(lv_draw_nanovg_unit_t * u, lv_draw_nanovg_buf_t * nanovg
 static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                            lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
-        return lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+        lv_result_t ret_ = lv_draw_buf_cpu_map(ifc, buf, area, access, mapping);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
     uint8_t * block = NULL;
@@ -363,6 +403,7 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
     else {
         block = lv_malloc(stride * lv_area_get_height(area));
         if(!block) {
+            LV_PROFILER_DRAW_END;
             return LV_RESULT_INVALID;
         }
     }
@@ -374,6 +415,7 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
     }
     mapping->data = block;
     mapping->stride = stride;
+    LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
 }
 
@@ -384,7 +426,9 @@ static lv_result_t buf_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * 
 static void buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping)
 {
     LV_UNUSED(ifc);
+    LV_PROFILER_DRAW_BEGIN;
     if(mapping->buf->is_cpu_buf) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)mapping->buf;
@@ -401,6 +445,7 @@ static void buf_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t
     if(!nanovg_buf->mirror) {
         lv_free(mapping->data);
     }
+    LV_PROFILER_DRAW_END;
 }
 
 /*
@@ -452,8 +497,10 @@ static lv_result_t buf_clear(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t 
 
 static lv_draw_nanovg_buf_t * buf_create_fbo(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
 {
+    LV_PROFILER_DRAW_BEGIN;
     lv_draw_nanovg_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
     if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
         return NULL;
     }
     lv_draw_buf_t * base = &buf->base;
@@ -462,6 +509,7 @@ static lv_draw_nanovg_buf_t * buf_create_fbo(uint32_t w, uint32_t h, lv_color_fo
     base->header.h = h;
     base->header.cf = cf;
     base->header.stride = stride;
+    LV_PROFILER_DRAW_END;
     return buf;
 }
 
@@ -663,12 +711,15 @@ static bool cf_has_fbo(lv_color_format_t cf)
 
 static void apply_pending_premultiplication(lv_draw_nanovg_buf_t * nanovg_buf)
 {
+    LV_PROFILER_DRAW_BEGIN;
     if(LV_LIKELY(!nanovg_buf->pending_premultiplication)) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     /* premultiply the full buffer*/
     lv_draw_buf_mapping_t mapping;
     if(LV_UNLIKELY(lv_draw_buf_map(&nanovg_buf->base, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK)) {
+        LV_PROFILER_DRAW_END;
         return;
     }
     const uint32_t h = lv_area_get_height(&mapping.area);
@@ -682,6 +733,7 @@ static void apply_pending_premultiplication(lv_draw_nanovg_buf_t * nanovg_buf)
     nanovg_buf->pending_premultiplication = false;
     lv_draw_buf_set_flag(&nanovg_buf->base, LV_IMAGE_FLAGS_PREMULTIPLIED);
     lv_draw_buf_unmap(&mapping);
+    LV_PROFILER_DRAW_END;
 }
 
 #endif /*LV_USE_DRAW_NANOVG*/

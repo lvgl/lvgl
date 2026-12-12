@@ -723,12 +723,15 @@ static void unit_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 
 static lv_result_t map_layer(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_dsc_type_t type)
 {
+    LV_PROFILER_DRAW_BEGIN;
 #if LV_USE_VECTOR_GRAPHIC
     if(type == LV_DRAW_DSC_TYPE_VECTOR) {
         /* SW vector gives ThorVG the whole layer buffer as its target (start address, full width, height
          * and stride), so map all of it: with only the clip mapped, the start address would be outside
          * the mapping */
-        return lv_draw_buf_map(layer->draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+        lv_result_t ret_ = lv_draw_buf_map(layer->draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+        LV_PROFILER_DRAW_END;
+        return ret_;
     }
 #else
     LV_UNUSED(type);
@@ -737,5 +740,7 @@ static lv_result_t map_layer(lv_layer_t * layer, const lv_area_t * clip_area, lv
     /* draw_buf map area is relative to draw buf's area */
     lv_area_t map_area = *clip_area;
     lv_area_move(&map_area, -layer->buf_area.x1, -layer->buf_area.y1);
-    return lv_draw_buf_map(layer->draw_buf, &map_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+    lv_result_t ret_ = lv_draw_buf_map(layer->draw_buf, &map_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping);
+    LV_PROFILER_DRAW_END;
+    return ret_;
 }
