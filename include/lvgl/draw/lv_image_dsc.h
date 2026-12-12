@@ -25,6 +25,14 @@ extern "C" {
 #define LV_IMAGE_HEADER_MAGIC (0x19)
 LV_EXPORT_CONST_INT(LV_IMAGE_HEADER_MAGIC);
 
+/** Magic number of a draw buffer (`lv_draw_buf_t`), whose header is an image header but is followed by its
+ *  interface, not by `data`. An image source with this magic is read as a draw buffer, one with
+ *  `LV_IMAGE_HEADER_MAGIC` as an `lv_image_dsc_t`. See `lv_image_src_get_type`.
+ *  Must be < 0x20 and different from the other magic numbers.
+ */
+#define LV_DRAW_BUF_HEADER_MAGIC (0x1A)
+LV_EXPORT_CONST_INT(LV_DRAW_BUF_HEADER_MAGIC);
+
 /** Magic number for legacy image resources that don't set magic field (v8 compatible).
  *  `lv_image_src_get_type` accepts this value as a valid image source.
  */
@@ -32,7 +40,7 @@ LV_EXPORT_CONST_INT(LV_IMAGE_HEADER_MAGIC);
 
 /** Magic number set after lv_draw_buf is freed, used to detect use-after-free.
  *  If `lv_image_src_get_type` sees this value, the buffer has already been destroyed.
- *  Must be < 0x20 and != LV_IMAGE_HEADER_MAGIC and != LV_IMAGE_HEADER_LEGACY.
+ *  Must be < 0x20 and != LV_IMAGE_HEADER_MAGIC, LV_DRAW_BUF_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY.
  */
 #define LV_IMAGE_HEADER_DEADBEEF (0x1D)
 
@@ -59,12 +67,6 @@ typedef enum _lvimage_flags_t {
     LV_IMAGE_FLAGS_COMPRESSED       = 0x0008,
 
     /*Below flags are applicable only for draw buffer header.*/
-
-    /**
-     * The image is a draw buffer, from `lv_draw_buf_create_*()` or `lv_draw_buf_import()`, not an
-     * `lv_image_dsc_t`. Free it with `lv_draw_buf_destroy()`.
-     */
-    LV_IMAGE_FLAGS_ALLOCATED        = 0x0010,
 
     /**
      * If the image data is malloced and can be processed in place.

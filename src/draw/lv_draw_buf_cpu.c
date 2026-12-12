@@ -142,7 +142,7 @@ lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void
 void lv_draw_buf_cpu_init(lv_draw_buf_cpu_t * cpu_buf, uint32_t w, uint32_t h, lv_color_format_t cf,
                           uint32_t stride, uint8_t * data, uint32_t data_size)
 {
-    cpu_buf->base.header.magic = LV_IMAGE_HEADER_MAGIC;
+    cpu_buf->base.header.magic = LV_DRAW_BUF_HEADER_MAGIC;
     cpu_buf->base.header.w = w;
     cpu_buf->base.header.h = h;
     cpu_buf->base.header.cf = cf;
@@ -233,7 +233,7 @@ static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w
     }
 
     lv_draw_buf_cpu_init(draw_buf, w, h, cf, stride, (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align), size);
-    draw_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    draw_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     draw_buf->unaligned_data = unaligned;
     return &draw_buf->base;
 }

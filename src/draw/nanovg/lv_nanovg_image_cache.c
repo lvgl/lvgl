@@ -478,7 +478,7 @@ static void image_cache_drop_collect_cb(void * elem)
      * whose src pointer may have been freed by lv_draw_buf_destroy(). */
     if((item->src_type == LV_IMAGE_SRC_FILE && lv_image_src_get_type(src) == LV_IMAGE_SRC_FILE
         && lv_strcmp(item->src, src) == 0)
-       || (item->src_type == LV_IMAGE_SRC_VARIABLE && item->src == src)) {
+       || ((item->src_type == LV_IMAGE_SRC_VARIABLE || item->src_type == LV_IMAGE_SRC_DRAW_BUF) && item->src == src)) {
         image_item_t * drop_item = lv_ll_ins_tail(&item->u->image_drop_ll);
         LV_ASSERT_MALLOC(drop_item);
         *drop_item = *item;

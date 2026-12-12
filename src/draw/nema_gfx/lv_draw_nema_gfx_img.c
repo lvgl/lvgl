@@ -137,7 +137,7 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
         if(dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_A8 || dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_L8) {
             blending_mode |= NEMA_BLOP_STENCIL_TXTY;
             const lv_image_dsc_t * mask = dsc->bitmap_mask_src;
-            const uint8_t * mask_buf = (mask->header.flags & LV_IMAGE_FLAGS_ALLOCATED) ?
+            const uint8_t * mask_buf = (mask->header.magic == LV_DRAW_BUF_HEADER_MAGIC) ?
                                        lv_draw_buf_cpu_get((const lv_draw_buf_t *)mask)->data : mask->data;
 
             const lv_area_t * image_area;

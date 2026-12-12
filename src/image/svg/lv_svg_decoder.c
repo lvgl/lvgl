@@ -259,9 +259,9 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     draw_buf->header.w = 1;
     draw_buf->header.h = 1;
     draw_buf->header.cf = LV_COLOR_FORMAT_ARGB8888;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_CUSTOM_DRAW;
+    draw_buf->header.flags = LV_IMAGE_FLAGS_CUSTOM_DRAW;
     draw_buf->header.stride = 4;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
+    draw_buf->header.magic = LV_DRAW_BUF_HEADER_MAGIC;
     draw_buf->ifc = &svg_buf_ifc;
 
     dsc->decoded = draw_buf;

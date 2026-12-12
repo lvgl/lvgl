@@ -35,7 +35,7 @@ void test_image_src_get_type_valid_draw_buf(void)
     lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
-    TEST_ASSERT_EQUAL(LV_IMAGE_SRC_VARIABLE, lv_image_src_get_type(buf));
+    TEST_ASSERT_EQUAL(LV_IMAGE_SRC_DRAW_BUF, lv_image_src_get_type(buf));
     lv_draw_buf_destroy(buf);
 }
 
@@ -69,7 +69,7 @@ void test_image_src_get_type_destroyed_draw_buf(void)
     lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
-    TEST_ASSERT_EQUAL(LV_IMAGE_SRC_VARIABLE, lv_image_src_get_type(buf));
+    TEST_ASSERT_EQUAL(LV_IMAGE_SRC_DRAW_BUF, lv_image_src_get_type(buf));
 
     /*Simulate the poisoned state (the struct is private: copying it needs the private header)*/
     lv_draw_buf_t buf_copy = *buf;

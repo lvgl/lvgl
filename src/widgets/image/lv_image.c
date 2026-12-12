@@ -162,6 +162,9 @@ void lv_image_set_src(lv_obj_t * obj, const void * src)
         case LV_IMAGE_SRC_VARIABLE:
             LV_LOG_TRACE("`LV_IMAGE_SRC_VARIABLE` type found");
             break;
+        case LV_IMAGE_SRC_DRAW_BUF:
+            LV_LOG_TRACE("`LV_IMAGE_SRC_DRAW_BUF` type found");
+            break;
         case LV_IMAGE_SRC_SYMBOL:
             LV_LOG_TRACE("`LV_IMAGE_SRC_SYMBOL` type found");
             break;
@@ -191,10 +194,7 @@ void lv_image_set_src(lv_obj_t * obj, const void * src)
     }
 
     /*Save the source*/
-    if(src_type == LV_IMAGE_SRC_VARIABLE) {
-        if(header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
-        }
-
+    if(src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_DRAW_BUF) {
         /*If memory was allocated because of the previous `src_type` then free it*/
         if(img->src_type == LV_IMAGE_SRC_FILE || img->src_type == LV_IMAGE_SRC_SYMBOL) {
             lv_free((void *)img->src);
@@ -863,7 +863,8 @@ static void draw_image(lv_event_t * e)
 
         lv_layer_t * layer = lv_event_get_layer(e);
 
-        if(img->src_type == LV_IMAGE_SRC_FILE || img->src_type == LV_IMAGE_SRC_VARIABLE) {
+        if(img->src_type == LV_IMAGE_SRC_FILE || img->src_type == LV_IMAGE_SRC_VARIABLE ||
+           img->src_type == LV_IMAGE_SRC_DRAW_BUF) {
             lv_draw_image_dsc_t draw_dsc;
             lv_draw_image_dsc_init(&draw_dsc);
             draw_dsc.base.layer = layer;

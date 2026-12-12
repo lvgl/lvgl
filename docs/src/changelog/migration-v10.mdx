@@ -635,6 +635,13 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
    lv_draw_image_normal_helper(layer, clip_area, draw_dsc, coords, my_draw_image_cb, NULL, my_user_data);
    ```
 
+- A draw buffer is now its own image source type. <ApiLink name="lv_image_src_get_type"/> returns `LV_IMAGE_SRC_DRAW_BUF` for it, where it used to return `LV_IMAGE_SRC_VARIABLE`.
+  `LV_IMAGE_SRC_VARIABLE` now means only an `lv_image_dsc_t`.
+
+   - A `switch` over `lv_image_src_t` needs a `LV_IMAGE_SRC_DRAW_BUF` case.
+   - A custom image decoder that handles `LV_IMAGE_SRC_VARIABLE` no longer gets draw buffers. A draw buffer is already decoded, so the built-in decoder uses it as it is.
+   - Don't cast a draw buffer to `lv_image_dsc_t`. Read its pixels with <ApiLink name="lv_draw_buf_map"/>.
+
 ### Line
 
 - `lv_draw_line_iterate()` no longer takes a `lv_draw_task_t *`, instead it takes the target layer and the clip area.
@@ -1346,6 +1353,7 @@ so it can no longer live in a caller-provided struct or a static variable. Acces
 | `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_draw_buf_get_default_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
 | `lv_draw_buf_init()`, `LV_DRAW_BUF_DEFINE_STATIC()`, `LV_DRAW_BUF_INIT_STATIC()`, `lv_draw_buf_from_image()` | <ApiLink name="lv_draw_buf_import"/> on your memory, and <ApiLink name="lv_draw_buf_destroy"/> when done |
 | `lv_draw_buf_to_image()` | The draw buffer is already an image source |
+| `LV_IMAGE_FLAGS_ALLOCATED` | A draw buffer's header has the magic `LV_DRAW_BUF_HEADER_MAGIC`; free any draw buffer with <ApiLink name="lv_draw_buf_destroy"/> |
 | `lv_draw_buf_dup()`, `lv_draw_buf_dup_ex()` | `lv_draw_buf_create_image()` and <ApiLink name="lv_draw_buf_copy"/> |
 | `lv_draw_buf_align()`, `lv_draw_buf_align_ex()` | <ApiLink name="lv_draw_buf_import"/> aligns the start; <ApiLink name="lv_draw_buf_get_align"/> |
 | `lv_draw_buf_goto_xy()` | <ApiLink name="lv_draw_buf_mapping_goto_xy"/> on a mapping from <ApiLink name="lv_draw_buf_map"/> |

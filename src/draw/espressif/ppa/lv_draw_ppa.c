@@ -136,7 +136,8 @@ static bool ppa_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, con
            && dsc->scale_x == 256
            && dsc->scale_y == 256
            && dsc->rotation == 0
-           && lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE
+           && (lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE ||
+               lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF)
            && (dsc->header.cf == LV_COLOR_FORMAT_RGB888
                || dsc->header.cf == LV_COLOR_FORMAT_RGB565)
            && (layer->color_format == LV_COLOR_FORMAT_RGB888

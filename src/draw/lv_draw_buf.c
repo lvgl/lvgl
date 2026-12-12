@@ -148,16 +148,11 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
         return;
     }
     LV_PROFILER_DRAW_BEGIN;
-    if(lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED) || draw_buf->imported) {
-        LV_ASSERT_FORMAT_MSG(draw_buf->header.magic == LV_IMAGE_HEADER_MAGIC,
-                             "Invalid draw buf magic: 0x%02X", draw_buf->header.magic);
+    LV_ASSERT_FORMAT_MSG(draw_buf->header.magic == LV_DRAW_BUF_HEADER_MAGIC,
+                         "Invalid draw buf magic: 0x%02X", draw_buf->header.magic);
 
-        if(draw_buf->ifc->free_cb) {
-            draw_buf->ifc->free_cb(draw_buf->ifc, draw_buf);
-        }
-    }
-    else {
-        LV_LOG_ERROR("draw buffer is not allocated, ignored");
+    if(draw_buf->ifc->free_cb) {
+        draw_buf->ifc->free_cb(draw_buf->ifc, draw_buf);
     }
     LV_PROFILER_DRAW_END;
 }
@@ -268,8 +263,6 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
     }
     draw_buf->ifc = ifc;
     draw_buf->read_only = read_only;
-    /*Marks the image source as a draw buffer, like the created ones*/
-    lv_draw_buf_set_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED);
     return draw_buf;
 }
 

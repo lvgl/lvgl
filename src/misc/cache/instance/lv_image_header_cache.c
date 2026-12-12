@@ -126,7 +126,7 @@ inline static lv_cache_compare_res_t image_cache_common_compare(const void * lhs
                 return cmp_res > 0 ? 1 : -1;
             }
         }
-        else if(lhs_src_type == LV_IMAGE_SRC_VARIABLE) {
+        else if(lhs_src_type == LV_IMAGE_SRC_VARIABLE || lhs_src_type == LV_IMAGE_SRC_DRAW_BUF) {
             if(lhs_src != rhs_src) {
                 return lhs_src > rhs_src ? 1 : -1;
             }
@@ -171,6 +171,10 @@ static void iter_inspect_cb(void * elem)
             break;
         case LV_IMAGE_SRC_VARIABLE:
             LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "var \t%-12p\t%p", header->w, header->h, size, header->cf,
+                        lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
+            break;
+        case LV_IMAGE_SRC_DRAW_BUF:
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "buf \t%-12p\t%p", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
             break;
         default:

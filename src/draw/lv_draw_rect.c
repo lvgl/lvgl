@@ -279,7 +279,7 @@ void lv_draw_rect(lv_layer_t * layer, const lv_draw_rect_dsc_t * dsc, const lv_a
         lv_image_src_t src_type = lv_image_src_get_type(dsc->bg_image_src);
         lv_result_t res = LV_RESULT_OK;
         lv_image_header_t header;
-        if(src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_FILE) {
+        if(src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_DRAW_BUF || src_type == LV_IMAGE_SRC_FILE) {
             res  = lv_image_decoder_get_info(dsc->bg_image_src, &header);
         }
         else {
@@ -291,7 +291,7 @@ void lv_draw_rect(lv_layer_t * layer, const lv_draw_rect_dsc_t * dsc, const lv_a
         }
 
         if(res == LV_RESULT_OK) {
-            if(src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_FILE) {
+            if(src_type == LV_IMAGE_SRC_VARIABLE || src_type == LV_IMAGE_SRC_DRAW_BUF || src_type == LV_IMAGE_SRC_FILE) {
 
                 lv_area_t a = *coords;
                 if(!dsc->bg_image_tiled) {

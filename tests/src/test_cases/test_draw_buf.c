@@ -1592,7 +1592,7 @@ void test_draw_buf_import_marks_the_buffer_as_a_draw_buffer(void)
     g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, stride,
                                LV_DRAW_BUF_IMPORT_FLAG_NONE);
     TEST_ASSERT_NOT_NULL(g_buf);
-    TEST_ASSERT_TRUE(lv_draw_buf_has_flag(g_buf, LV_IMAGE_FLAGS_ALLOCATED));
+    TEST_ASSERT_EQUAL_UINT8(LV_DRAW_BUF_HEADER_MAGIC, g_buf->header.magic);
 }
 
 void test_draw_buf_cpu_get_returns_the_cpu_buffer(void)

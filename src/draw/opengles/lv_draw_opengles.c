@@ -179,7 +179,7 @@ lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, u
     if(buf == NULL) return NULL;
     buf->texture = texture;
     buf->texture_px_capacity = w * h;
-    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE;
     buf->base.ifc = &g_unit->buf_ifc;
     return &buf->base;
 }

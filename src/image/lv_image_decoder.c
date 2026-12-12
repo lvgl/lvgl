@@ -406,7 +406,7 @@ static lv_image_decoder_t * image_decoder_get_info(lv_image_decoder_dsc_t * dsc,
 
     if(src_type == LV_IMAGE_SRC_VARIABLE) {
         const lv_image_dsc_t * img_dsc = src;
-        if(!(img_dsc->header.flags & LV_IMAGE_FLAGS_ALLOCATED) && img_dsc->data == NULL) {
+        if(img_dsc->data == NULL) {
             LV_PROFILER_DECODER_END;
             return NULL;
         }
