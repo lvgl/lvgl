@@ -89,6 +89,9 @@ lock resources. You may use a custom HAL implementation for your platform or use
 provided implementations by setting <ApiLink name="LV_USE_NEMA_HAL" /> to a value other than
 <ApiLink name="LV_NEMA_HAL_CUSTOM" />.
 
+With the STM32 HAL implementation, the GPU2D completion interrupt comes from an IRQ provider
+(<ApiLink name="LV_IRQ_PROVIDES_NEMAGFX" />). See [IRQ Abstraction Layer](/integration/irqal).
+
 If your core has a data cache and it's enabled, which may be the case when using a Cortex-M7,
 you may set <ApiLink name="LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM" /> to a compiler-specific attribute
 that will place the memory shared between the CPU and the GPU in a region of memory that is
