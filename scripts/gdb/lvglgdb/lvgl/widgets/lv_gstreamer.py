@@ -18,6 +18,16 @@ class LVGstreamer(LVImage):
         self._wv = self._wv_lv_gstreamer_t
 
     @property
+    def frame(self):
+        """The mapped gstreamer frame, imported. NULL when `aligned_frame` is shown"""
+        return ptr_or_none(self._wv_lv_gstreamer_t.safe_field("frame"))
+
+    @property
+    def retired_frame(self):
+        """The previous `frame`, destroyed once the image has left it"""
+        return ptr_or_none(self._wv_lv_gstreamer_t.safe_field("retired_frame"))
+
+    @property
     def last_buffer(self):
         return ptr_or_none(self._wv_lv_gstreamer_t.safe_field("last_buffer"))
 
@@ -65,6 +75,8 @@ class LVGstreamer(LVImage):
         """Snapshot with widget-specific fields in widget_data."""
         s = super().snapshot(include_children=include_children, include_styles=include_styles)
         d = s.get('widget_data') or {}
+        d["frame"] = self.frame
+        d["retired_frame"] = self.retired_frame
         d["last_buffer"] = self.last_buffer
         d["last_sample"] = self.last_sample
         d["pipeline"] = self.pipeline

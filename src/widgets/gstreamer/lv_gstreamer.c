@@ -52,6 +52,7 @@ static void gstreamer_timer_cb(lv_timer_t * timer);
 static lv_result_t gstreamer_poll_bus(lv_gstreamer_t * streamer);
 static void gstreamer_update_frame(lv_gstreamer_t * streamer);
 static void gstreamer_release_frame(lv_gstreamer_t * streamer);
+static void gstreamer_destroy_retired_frame(lv_gstreamer_t * streamer);
 static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample, GstBuffer * buffer, GstMapInfo * map);
 static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const GstMapInfo * map, uint32_t w, uint32_t h,
                                             uint32_t src_stride);
@@ -417,7 +418,8 @@ static void lv_gstreamer_constructor(const lv_obj_class_t * class_p, lv_obj_t * 
     LV_UNUSED(class_p);
     LV_TRACE_OBJ_CREATE("begin");
     lv_gstreamer_t * streamer = (lv_gstreamer_t *)obj;
-    lv_memzero(&streamer->frame, sizeof(streamer->frame));
+    streamer->frame = NULL;
+    streamer->retired_frame = NULL;
     streamer->color_format = GSTREAMER_FALLBACK_COLOR_FORMAT;
 
     streamer->gstreamer_timer = lv_timer_create(gstreamer_timer_cb, LV_DEF_REFR_PERIOD / 5, streamer);
@@ -517,10 +519,12 @@ static void gstreamer_update_frame(lv_gstreamer_t * streamer)
     bool stored = gstreamer_store_frame(streamer, sample, buffer, &map);
     if(first_frame && !stored) {
         streamer->is_video_info_valid = false;
+        gstreamer_destroy_retired_frame(streamer);
         return;
     }
-    lv_image_set_src((lv_obj_t *)streamer, streamer->last_buffer ? (const void *)&streamer->frame :
+    lv_image_set_src((lv_obj_t *)streamer, streamer->frame ? (const void *)streamer->frame :
                      (const void *)streamer->aligned_frame);
+    gstreamer_destroy_retired_frame(streamer);
 
     /* We send the event AFTER setting the image source so that users can query the
      * resolution on this specific event callback */
@@ -546,6 +550,11 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
 
     gstreamer_release_frame(streamer);
 
+    /*The image still shows the previous frame: it can only be destroyed after the source is replaced*/
+    gstreamer_destroy_retired_frame(streamer);
+    streamer->retired_frame = streamer->frame;
+    streamer->frame = NULL;
+
     if(aligned) {
         streamer->last_buffer = buffer;
         streamer->last_map_info = *map;
@@ -564,19 +573,25 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
         return true;
     }
 
-    streamer->frame = (lv_image_dsc_t) {
-        .data = map->data,
-        .data_size = map->size,
-        .header = {
-            .magic = LV_IMAGE_HEADER_MAGIC,
-            .cf = streamer->color_format,
-            .flags = LV_IMAGE_FLAGS_MODIFIABLE,
-            .h = h,
-            .w = w,
-            .stride = src_stride,
-        }
-    };
+    streamer->frame = lv_draw_buf_import(lv_draw_buf_get_default_interface(), map->data, map->size, w, h,
+                                         streamer->color_format, src_stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    if(streamer->frame == NULL) {
+        LV_LOG_ERROR("Failed to import the %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
+        gstreamer_release_frame(streamer);
+        return false;
+    }
+    /*A new buffer for new pixels: counting on makes a cache keyed by the writes see the change even if the
+     *struct lands on the address of the previous one*/
+    if(streamer->retired_frame) {
+        streamer->frame->write_count = streamer->retired_frame->write_count + 1;
+    }
     return true;
+}
+
+static void gstreamer_destroy_retired_frame(lv_gstreamer_t * streamer)
+{
+    lv_draw_buf_destroy(streamer->retired_frame);
+    streamer->retired_frame = NULL;
 }
 
 static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const GstMapInfo * map, uint32_t w, uint32_t h,
@@ -649,6 +664,8 @@ static void lv_gstreamer_destructor(const lv_obj_class_t * class_p, lv_obj_t * o
         gst_object_unref(streamer->pipeline);
     }
     gstreamer_release_frame(streamer);
+    lv_draw_buf_destroy(streamer->frame);
+    lv_draw_buf_destroy(streamer->retired_frame);
     if(streamer->aligned_frame) {
         lv_draw_buf_destroy(streamer->aligned_frame);
     }

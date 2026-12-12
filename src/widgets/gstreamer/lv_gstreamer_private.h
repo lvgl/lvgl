@@ -40,7 +40,8 @@ extern "C" {
 
 struct _lv_gstreamer_t {
     lv_image_t image;
-    lv_image_dsc_t frame;
+    lv_draw_buf_t * frame;      /**< The mapped gstreamer frame, imported. NULL when `aligned_frame` is shown */
+    lv_draw_buf_t * retired_frame;  /**< The previous `frame`, destroyed once the image has left it */
     GstVideoInfo video_info;
     GstMapInfo last_map_info;
     GstBuffer * last_buffer;
