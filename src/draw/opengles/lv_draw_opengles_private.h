@@ -38,11 +38,11 @@ typedef struct {
     lv_draw_buf_t * render_draw_buf;
 } lv_draw_opengles_unit_t;
 
-/** A buffer of the OpenGL ES interface: layers and displays are a texture OpenGL ES draws into, the rest is CPU
- *  memory */
+/** A buffer of the OpenGL ES interface that is a texture OpenGL ES draws into: layers and displays. The rest are
+ *  CPU memory, plain `lv_draw_buf_cpu_t` */
 typedef struct {
     lv_draw_buf_t base;
-    unsigned int texture;           /*0: CPU memory in `base.data`*/
+    unsigned int texture;
     uint32_t texture_px_capacity;   /*Pixels of the texture when the buffer was created: it never grows*/
     bool owns_texture;              /*false: the texture was given by the application*/
 } lv_draw_opengles_buf_t;

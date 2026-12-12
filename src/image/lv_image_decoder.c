@@ -176,14 +176,13 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
         LV_ASSERT_MSG(dsc->decoded->ifc, "Invalid draw buffer");
 
         /* Flush the D-Cache if enabled and the image was successfully opened */
-        if(dsc->args.flush_cache && dsc->decoded->data) {
+        if(dsc->args.flush_cache && dsc->decoded->is_cpu_buf) {
             lv_draw_buf_dcache_clean(dsc->decoded, NULL);
-            LV_LOG_INFO("Flushed D-cache: src %p (%s) (W%d x H%d, data: %p cf: %d)",
+            LV_LOG_INFO("Flushed D-cache: src %p (%s) (W%d x H%d, cf: %d)",
                         src,
                         dsc->src_type == LV_IMAGE_SRC_FILE ? (const char *)src : "c-array",
                         dsc->decoded->header.w,
                         dsc->decoded->header.h,
-                        (void *)dsc->decoded->data,
                         dsc->decoded->header.cf);
         }
     }
@@ -407,7 +406,7 @@ static lv_image_decoder_t * image_decoder_get_info(lv_image_decoder_dsc_t * dsc,
 
     if(src_type == LV_IMAGE_SRC_VARIABLE) {
         const lv_image_dsc_t * img_dsc = src;
-        if(img_dsc->data == NULL && !(img_dsc->header.flags & LV_IMAGE_FLAGS_ALLOCATED)) {
+        if(!(img_dsc->header.flags & LV_IMAGE_FLAGS_ALLOCATED) && img_dsc->data == NULL) {
             LV_PROFILER_DECODER_END;
             return NULL;
         }

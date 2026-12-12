@@ -126,7 +126,8 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
             return NULL;
         }
     }
-    else if(lv_draw_buf_calculate_size(w, h, cf, stride) > draw_buf->data_size) {
+    else if(!draw_buf->is_cpu_buf ||
+            lv_draw_buf_calculate_size(w, h, cf, stride) > lv_draw_buf_cpu_get(draw_buf)->data_size) {
         LV_LOG_TRACE("Draw buf too small for new shape");
         LV_PROFILER_DRAW_END;
         return NULL;
@@ -267,6 +268,8 @@ lv_draw_buf_t * lv_draw_buf_import(const lv_draw_buf_interface_t * ifc, void * d
     }
     draw_buf->ifc = ifc;
     draw_buf->read_only = read_only;
+    /*Marks the image source as a draw buffer, like the created ones*/
+    lv_draw_buf_set_flag(draw_buf, LV_IMAGE_FLAGS_ALLOCATED);
     return draw_buf;
 }
 
@@ -334,7 +337,9 @@ bool lv_draw_buf_is_position_valid(const lv_draw_buf_t * buf, uint32_t x, uint32
 lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
 {
     LV_CHECK_ARG(src != NULL, return LV_RESULT_INVALID);
-    LV_CHECK_ARG(src->data != NULL, return LV_RESULT_INVALID);
+    lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(src);
+    LV_CHECK_ARG_MSG(cpu_buf != NULL && cpu_buf->data != NULL, return LV_RESULT_INVALID,
+                     "draw_buf is not in CPU memory");
     LV_PROFILER_DRAW_BEGIN;
 
     const lv_image_header_t * header = &src->header;
@@ -366,7 +371,7 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
 
     /*Check if buffer has enough space. */
     uint32_t new_size = lv_draw_buf_calculate_size(w, h, header->cf, stride);
-    if(new_size > src->data_size) {
+    if(new_size > cpu_buf->data_size) {
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
@@ -375,8 +380,8 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
 
     if(stride > header->stride) {
         /*Copy from the last line to the first*/
-        uint8_t * src_data = src->data + offset + header->stride * (h - 1);
-        uint8_t * dst_data = src->data + offset + stride * (h - 1);
+        uint8_t * src_data = cpu_buf->data + offset + header->stride * (h - 1);
+        uint8_t * dst_data = cpu_buf->data + offset + stride * (h - 1);
         for(uint32_t y = 0; y < h; y++) {
             lv_memmove(dst_data, src_data, min_stride);
             src_data -= header->stride;
@@ -385,8 +390,8 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
     }
     else {
         /*Copy from the first line to the last*/
-        uint8_t * src_data = src->data + offset;
-        uint8_t * dst_data = src->data + offset;
+        uint8_t * src_data = cpu_buf->data + offset;
+        uint8_t * dst_data = cpu_buf->data + offset;
         for(uint32_t y = 0; y < h; y++) {
             lv_memmove(dst_data, src_data, min_stride);
             src_data += header->stride;
@@ -433,11 +438,14 @@ lv_result_t lv_draw_buf_premultiply(lv_draw_buf_t * draw_buf)
 void lv_draw_buf_set_palette(lv_draw_buf_t * draw_buf, uint8_t index, lv_color32_t color)
 {
     LV_CHECK_ARG(draw_buf != NULL, return);
-    LV_CHECK_ARG(draw_buf->data != NULL, return);
     LV_CHECK_ARG_MSG(LV_COLOR_FORMAT_IS_INDEXED(draw_buf->header.cf), return, "Color format is not indexed");
 
-    lv_color32_t * palette = (lv_color32_t *)draw_buf->data;
-    palette[index] = color;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_RW, &mapping) != LV_RESULT_OK) {
+        return;
+    }
+    mapping.palette[index] = color;
+    lv_draw_buf_unmap(&mapping);
 }
 
 const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf)
@@ -624,15 +632,19 @@ static void dcache_invalidate_op(uint8_t * addr, size_t size)
  */
 static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * area, dcache_op_t op)
 {
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
+    if(!cpu_buf) {
+        return;
+    }
     const lv_image_header_t * header = &draw_buf->header;
     lv_area_t full;
     draw_buf_get_full_area(draw_buf, &full);
     lv_area_t clipped = full;
     if(area && !lv_area_intersect(&clipped, area, &full)) return;
-    if(draw_buf->data == NULL) return;
+    if(cpu_buf->data == NULL) return;
 
     lv_color_format_t cf = header->cf;
-    uint8_t * pixels = draw_buf->data;
+    uint8_t * pixels = cpu_buf->data;
     if(LV_COLOR_FORMAT_IS_INDEXED(cf)) {
         uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
         op(pixels, palette_size);
@@ -727,7 +739,8 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
     if(!draw_buf) {
         return NULL;
     }
-    draw_buf->unaligned_data = data;
+    lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
+    if(cpu_buf) cpu_buf->unaligned_data = data;
     draw_buf->imported = 1;
     return draw_buf;
 }

@@ -84,16 +84,17 @@ typedef struct _lv_draw_nanovg_unit_t {
     uint32_t frame_id;
 } lv_draw_nanovg_unit_t;
 
+/** A buffer drawn into on the GPU: an FBO. Buffers in CPU memory are plain `lv_draw_buf_cpu_t` */
 typedef struct  {
     lv_draw_buf_t base;
     lv_nanovg_fbo_t * fbo;
     uint32_t fbo_px_capacity; /** pixels of the shape the buffer was created with: reshaping never grows it */
-    uint8_t * cpu_memory; /** pointer to writeable imported memory */
-    uint32_t cpu_stride; /** stride of `cpu_memory` */
+    uint8_t * mirror; /** writeable imported memory the FBO is mirrored to, NULL if none */
+    uint32_t mirror_stride; /** stride of `mirror` */
     uint32_t frame_id; /** last frame this buffer was used */
     int image_handles[4]; /** Images on the FBO's texture by flags (see lv_draw_nanovg_buf_get_image): index 0 unused, 0 = not created */
     bool pending_premultiplication; /** true when the CPU writes straight pixels to this buffer. */
-    bool cpu_stale; /** true when cpu_memory is set and the draw buffer has been written to by the GPU */
+    bool mirror_stale; /** true when `mirror` is set and the draw buffer has been written to by the GPU */
 } lv_draw_nanovg_buf_t;
 
 /**********************

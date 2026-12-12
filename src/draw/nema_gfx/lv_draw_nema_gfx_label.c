@@ -33,6 +33,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_nema_gfx.h"
+#include "../lv_draw_buf_private.h"
 
 #if LV_USE_NEMA_GFX
 #include "../../misc/lv_utils.h"
@@ -356,7 +357,7 @@ static void _draw_nema_gfx_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer
             }
             /*Read the draw buffer*/
             else {
-                mask_buf = draw_buf->data;
+                mask_buf = lv_draw_buf_cpu_get(draw_buf)->data;
                 src_cf = lv_nemagfx_cf_to_nema(draw_buf->header.cf);
                 mask_area.x2 = mask_area.x1 + lv_draw_buf_width_to_stride(lv_area_get_width(&mask_area), LV_COLOR_FORMAT_A8) - 1;
                 mask_buf += draw_buf->header.stride * (blend_area.y1 - mask_area.y1) + (blend_area.x1 - mask_area.x1);

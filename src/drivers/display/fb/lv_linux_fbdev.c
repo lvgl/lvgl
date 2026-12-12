@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 #include "../../../lvgl_public.h"
+#include "../../../draw/lv_draw_buf_private.h"
 #if LV_USE_LINUX_FBDEV
 
 #include <stdlib.h>
@@ -482,7 +483,7 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * colo
             src_w = lv_display_get_horizontal_resolution(disp);
             src_h = lv_display_get_vertical_resolution(disp);
             src_stride = lv_draw_buf_width_to_stride(src_w, cf);
-            color_p = draw_buf->data;
+            color_p = lv_draw_buf_cpu_get(draw_buf)->data;
             rotated_area.x1 = rotated_area.y1 =  0;
             lv_area_set_width(&rotated_area, src_w);
             lv_area_set_height(&rotated_area, src_h);

@@ -224,7 +224,7 @@ static lv_draw_buf_t * record_import_unaligned_cb(const lv_draw_buf_interface_t 
         lv_draw_buf_t * copy = lv_draw_buf_cpu_interface.alloc_image_cb(&lv_draw_buf_cpu_interface, w, h, cf);
         TEST_ASSERT_NOT_NULL(copy);
         for(uint32_t y = 0; y < h; y++) {
-            lv_memcpy(copy->data + y * copy->header.stride, (uint8_t *)data + y * stride, stride);
+            lv_memcpy(lv_draw_buf_cpu_get(copy)->data + y * copy->header.stride, (uint8_t *)data + y * stride, stride);
         }
         return copy;
     }
@@ -232,7 +232,7 @@ static lv_draw_buf_t * record_import_unaligned_cb(const lv_draw_buf_interface_t 
     lv_draw_buf_t * buf = lv_draw_buf_cpu_interface.import_cb(&lv_draw_buf_cpu_interface, data, data_size, w, h, cf,
                                                               stride, flags);
     TEST_ASSERT_NOT_NULL(buf);
-    buf->unaligned_data = data;
+    lv_draw_buf_cpu_get(buf)->unaligned_data = data;
     buf->imported = 1;
     return buf;
 }
@@ -325,7 +325,7 @@ static lv_draw_buf_t * create_filled_buf(const lv_draw_buf_interface_t * ifc, ui
 {
     lv_draw_buf_t * buf = lv_draw_buf_create_layer(ifc, w, h, cf);
     TEST_ASSERT_NOT_NULL(buf);
-    lv_memset(buf->data, value, buf->data_size);
+    lv_memset(lv_draw_buf_cpu_get(buf)->data, value, lv_draw_buf_cpu_get(buf)->data_size);
     return buf;
 }
 
@@ -483,7 +483,7 @@ void test_draw_buf_premultiply(void)
         draw_buf = create_exact_stride(2, 2, LV_COLOR_FORMAT_ARGB8888, 2 * 4);
 
         /* Fill with test data: white with 50% alpha */
-        lv_color32_t * pixel = (lv_color32_t *)draw_buf->data;
+        lv_color32_t * pixel = (lv_color32_t *)lv_draw_buf_cpu_get(draw_buf)->data;
         for(i = 0; i < 4; i++) {
             pixel[i] = (lv_color32_t) {
                 .alpha = 128, .red = 255, .green = 255, .blue = 255
@@ -510,7 +510,7 @@ void test_draw_buf_premultiply(void)
         draw_buf = create_exact_stride(2, 2, LV_COLOR_FORMAT_XRGB8888, 2 * 4);
 
         /* Fill with test data: white with 50% alpha */
-        lv_color32_t * pixel = (lv_color32_t *)draw_buf->data;
+        lv_color32_t * pixel = (lv_color32_t *)lv_draw_buf_cpu_get(draw_buf)->data;
         for(i = 0; i < 4; i++) {
             pixel[i] = (lv_color32_t) {
                 .alpha = 255, .red = 255, .green = 255, .blue = 255
@@ -528,8 +528,8 @@ void test_draw_buf_premultiply(void)
         draw_buf = create_exact_stride(2, 2, LV_COLOR_FORMAT_RGB565A8, 2 * 2);
 
         /* Fill with test data */
-        uint16_t * pixel = (uint16_t *)draw_buf->data;
-        lv_opa_t * alpha = (lv_opa_t *)(draw_buf->data + 2 * 2 * 2); /* RGB565 data size */
+        uint16_t * pixel = (uint16_t *)lv_draw_buf_cpu_get(draw_buf)->data;
+        lv_opa_t * alpha = (lv_opa_t *)(lv_draw_buf_cpu_get(draw_buf)->data + 2 * 2 * 2); /* RGB565 data size */
         for(i = 0; i < 4; i++) {
             pixel[i] = lv_color_to_u16(lv_color_white()); /* White: 0xFFFF in RGB565 */
             alpha[i] = 128; /* 50% alpha */
@@ -553,7 +553,7 @@ void test_draw_buf_premultiply(void)
         draw_buf = create_exact_stride(2, 2, LV_COLOR_FORMAT_ARGB8565, 2 * 3);
 
         /* Fill with test data */
-        uint8_t * pixel = draw_buf->data;
+        uint8_t * pixel = lv_draw_buf_cpu_get(draw_buf)->data;
         for(i = 0; i < 4; i++) {
             uint16_t c = lv_color_to_u16(lv_color_white()); /* White: 0xFFFF */
             pixel[0] = c & 0xFF;         /* Low byte of RGB565 */
@@ -567,7 +567,7 @@ void test_draw_buf_premultiply(void)
         TEST_ASSERT(draw_buf->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED);
 
         /* Verify premultiplied result */
-        pixel = draw_buf->data;
+        pixel = lv_draw_buf_cpu_get(draw_buf)->data;
         for(i = 0; i < 4; i++) {
             uint16_t c = (pixel[1] << 8) | pixel[0]; /* Reconstruct RGB565 */
             /* White premultiplied by 0.5 should be approximately half intensity */
@@ -591,7 +591,7 @@ void test_draw_buf_premultiply(void)
         draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 2, 2, color_formats[fmt_i]);
 
         /* Fill palette with test data */
-        lv_color32_t * palette = (lv_color32_t *)draw_buf->data;
+        lv_color32_t * palette = (lv_color32_t *)lv_draw_buf_cpu_get(draw_buf)->data;
         int palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(color_formats[fmt_i]);
         for(i = 0; i < palette_size; i++) {
             palette[i] = (lv_color32_t) {
@@ -621,7 +621,7 @@ void test_draw_buf_map_whole_buffer(void)
     lv_draw_buf_mapping_t mapping;
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
-    TEST_ASSERT_EQUAL_PTR(buf->data, mapping.data);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_cpu_get(buf)->data, mapping.data);
     TEST_ASSERT_EQUAL_UINT32(buf->header.stride, mapping.stride);
     TEST_ASSERT_EQUAL_INT32(0, mapping.area.x1);
     TEST_ASSERT_EQUAL_INT32(0, mapping.area.y1);
@@ -660,8 +660,8 @@ void test_draw_buf_map_skips_the_palette(void)
     lv_draw_buf_mapping_t mapping;
 
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
-    TEST_ASSERT_EQUAL_PTR(buf->data + 256 * sizeof(lv_color32_t), mapping.data);
-    TEST_ASSERT_EQUAL_PTR(buf->data, mapping.palette);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_cpu_get(buf)->data + 256 * sizeof(lv_color32_t), mapping.data);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_cpu_get(buf)->data, mapping.palette);
 
     lv_draw_buf_unmap(&mapping);
 }
@@ -1015,7 +1015,7 @@ void test_draw_buf_import_keeps_the_callers_pointer(void)
     g_buf = lv_draw_buf_import(&g_import_ifc, mem + 1, 64 * 4 + IMPORT_ALIGN - 1, 10, 4, LV_COLOR_FORMAT_ARGB8888,
                                LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
     TEST_ASSERT_NOT_NULL(g_buf);
-    TEST_ASSERT_EQUAL_PTR(mem + 1, g_buf->unaligned_data);
+    TEST_ASSERT_EQUAL_PTR(mem + 1, lv_draw_buf_cpu_get(g_buf)->unaligned_data);
 }
 
 void test_draw_buf_import_of_an_aligned_start_keeps_the_same_pointer(void)
@@ -1026,8 +1026,8 @@ void test_draw_buf_import_of_an_aligned_start_keeps_the_same_pointer(void)
     g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
                                LV_DRAW_BUF_IMPORT_FLAG_NONE);
     TEST_ASSERT_NOT_NULL(g_buf);
-    TEST_ASSERT_EQUAL_PTR(mem, g_buf->unaligned_data);
-    TEST_ASSERT_EQUAL_PTR(mem, g_buf->data);
+    TEST_ASSERT_EQUAL_PTR(mem, lv_draw_buf_cpu_get(g_buf)->unaligned_data);
+    TEST_ASSERT_EQUAL_PTR(mem, lv_draw_buf_cpu_get(g_buf)->data);
 }
 
 void test_draw_buf_import_rejects_memory_too_small_after_aligning(void)
@@ -1352,7 +1352,7 @@ void test_draw_buf_clear_zeroes_the_area_when_the_interface_declines(void)
 void test_draw_buf_clear_without_clear_cb_clips_the_area(void)
 {
     g_buf = create_recording_buf(10, 8, LV_COLOR_FORMAT_ARGB8888);
-    lv_memset(g_buf->data, 0xff, g_buf->data_size);
+    lv_memset(lv_draw_buf_cpu_get(g_buf)->data, 0xff, lv_draw_buf_cpu_get(g_buf)->data_size);
 
     lv_area_t area = {-5, 2, 4, 3};
     lv_draw_buf_clear(g_buf, &area);
@@ -1463,7 +1463,8 @@ void test_draw_buf_copy_to_the_whole_dest_copies_the_palette(void)
 
     lv_draw_buf_copy(g_buf, NULL, src, NULL);
 
-    TEST_ASSERT_EQUAL_MEMORY(&((lv_color32_t *)src->data)[1], &((lv_color32_t *)g_buf->data)[1],
+    TEST_ASSERT_EQUAL_MEMORY(&((lv_color32_t *)lv_draw_buf_cpu_get(src)->data)[1],
+                             &((lv_color32_t *)lv_draw_buf_cpu_get(g_buf)->data)[1],
                              sizeof(lv_color32_t));
 }
 
@@ -1479,7 +1480,7 @@ void test_draw_buf_copy_to_part_of_the_dest_keeps_its_palette(void)
     lv_draw_buf_copy(g_buf, &dest_area, src, NULL);
 
     lv_color32_t zero = {0};
-    TEST_ASSERT_EQUAL_MEMORY(&zero, &((lv_color32_t *)g_buf->data)[1], sizeof(lv_color32_t));
+    TEST_ASSERT_EQUAL_MEMORY(&zero, &((lv_color32_t *)lv_draw_buf_cpu_get(g_buf)->data)[1], sizeof(lv_color32_t));
 }
 
 void test_draw_buf_import_copy_copies_memory_that_does_not_fit_into_a_buffer_of_its_own(void)
@@ -1500,7 +1501,7 @@ void test_draw_buf_import_copy_copies_memory_that_does_not_fit_into_a_buffer_of_
     TEST_ASSERT_NOT_NULL(g_buf);
 
     TEST_ASSERT_FALSE(g_buf->imported);
-    TEST_ASSERT_TRUE(g_buf->data < src || g_buf->data >= src + sizeof(src));
+    TEST_ASSERT_TRUE(lv_draw_buf_cpu_get(g_buf)->data < src || lv_draw_buf_cpu_get(g_buf)->data >= src + sizeof(src));
     for(uint32_t y = 0; y < 4; y++) {
         TEST_ASSERT_EQUAL_MEMORY(src + y * 20, buf_xy(g_buf, 0, y), 20);
     }
@@ -1510,7 +1511,7 @@ void test_draw_buf_import_copy_copies_memory_that_does_not_fit_into_a_buffer_of_
 static uint8_t rgb565a8_alpha(const lv_draw_buf_t * buf, int32_t x, int32_t y)
 {
     uint32_t stride = buf->header.stride;
-    return buf->data[stride * buf->header.h + y * (stride / 2) + x];
+    return lv_draw_buf_cpu_get(buf)->data[stride * buf->header.h + y * (stride / 2) + x];
 }
 
 void test_draw_buf_copy_copies_the_alpha_plane_of_rgb565a8(void)
@@ -1569,8 +1570,8 @@ void test_draw_buf_cpu_alloc_takes_the_stride_and_alignment_from_the_interface(v
 
     TEST_ASSERT_EQUAL_PTR(&g_cpu_mem_ifc, g_buf->ifc);
     TEST_ASSERT_EQUAL_UINT32(32, g_buf->header.stride);     /*10 RGB565 pixels padded to 16*/
-    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_buf->data % CPU_MEM_ALIGN);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(32 * 4, g_buf->data_size);
+    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)lv_draw_buf_cpu_get(g_buf)->data % CPU_MEM_ALIGN);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(32 * 4, lv_draw_buf_cpu_get(g_buf)->data_size);
 }
 
 void test_draw_buf_cpu_alloc_defaults_to_the_draw_buf_stride_and_alignment(void)
@@ -1579,7 +1580,36 @@ void test_draw_buf_cpu_alloc_defaults_to_the_draw_buf_stride_and_alignment(void)
     TEST_ASSERT_NOT_NULL(g_buf);
 
     TEST_ASSERT_EQUAL_UINT32(LV_DRAW_BUF_STRIDE(10, LV_COLOR_FORMAT_RGB565), g_buf->header.stride);
-    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_buf->data % LV_DRAW_BUF_ALIGN);
+    TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)lv_draw_buf_cpu_get(g_buf)->data % LV_DRAW_BUF_ALIGN);
+}
+
+/*An imported buffer is an image source like a created one*/
+void test_draw_buf_import_marks_the_buffer_as_a_draw_buffer(void)
+{
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
+    uint8_t * mem = aligned_import_mem(lv_draw_buf_get_align(ifc));
+    uint32_t stride = lv_draw_buf_get_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, stride,
+                               LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    TEST_ASSERT_TRUE(lv_draw_buf_has_flag(g_buf, LV_IMAGE_FLAGS_ALLOCATED));
+}
+
+void test_draw_buf_cpu_get_returns_the_cpu_buffer(void)
+{
+    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(g_buf);
+    lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(g_buf);
+    TEST_ASSERT_EQUAL_PTR(g_buf, &cpu_buf->base);
+    TEST_ASSERT_NOT_NULL(cpu_buf->data);
+}
+
+void test_draw_buf_cpu_get_is_null_for_a_buffer_that_is_not_a_cpu_buf(void)
+{
+    lv_draw_buf_t buf;
+    lv_memzero(&buf, sizeof(buf));
+    TEST_ASSERT_NULL(lv_draw_buf_cpu_get(&buf));
+    TEST_ASSERT_NULL(lv_draw_buf_cpu_get(NULL));
 }
 
 void test_draw_buf_cpu_free_frees_the_memory_of_an_allocated_buffer(void)

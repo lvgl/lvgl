@@ -97,7 +97,7 @@ void test_draw_buf_dcache_clean_of_the_whole_buffer_is_one_range(void)
     lv_draw_buf_dcache_clean(buf, NULL);
 
     TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data, stride * 8);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data, stride * 8);
 }
 
 void test_draw_buf_dcache_clean_of_full_width_rows_is_one_range(void)
@@ -109,7 +109,7 @@ void test_draw_buf_dcache_clean_of_full_width_rows_is_one_range(void)
     lv_draw_buf_dcache_clean(buf, &rows);
 
     TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data + 2 * stride, 4 * stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + 2 * stride, 4 * stride);
 }
 
 void test_draw_buf_dcache_clean_of_a_partial_area_is_one_range_per_row(void)
@@ -122,7 +122,7 @@ void test_draw_buf_dcache_clean_of_a_partial_area_is_one_range_per_row(void)
 
     TEST_ASSERT_EQUAL_UINT32(3, lv_test_dcache_get_call_count());
     for(uint32_t i = 0; i < 3; i++) {
-        assert_call(i, LV_TEST_DCACHE_OP_CLEAN, buf->data + (2 + i) * stride + 3 * 4, 4 * 4);
+        assert_call(i, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + (2 + i) * stride + 3 * 4, 4 * 4);
     }
 }
 
@@ -136,7 +136,7 @@ void test_draw_buf_dcache_ranges_hold_whole_bytes_of_sub_byte_formats(void)
     lv_draw_buf_dcache_clean(buf, &area);
 
     TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data + stride, 2);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + stride, 2);
 }
 
 void test_draw_buf_dcache_covers_the_palette_when_the_area_starts_at_row_0(void)
@@ -149,8 +149,8 @@ void test_draw_buf_dcache_covers_the_palette_when_the_area_starts_at_row_0(void)
     lv_draw_buf_dcache_clean(buf, &row_0);
 
     TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data, palette_size);
-    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, buf->data + palette_size, stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data, palette_size);
+    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + palette_size, stride);
 }
 
 void test_draw_buf_dcache_covers_the_palette_below_row_0(void)
@@ -163,22 +163,22 @@ void test_draw_buf_dcache_covers_the_palette_below_row_0(void)
     lv_draw_buf_dcache_clean(buf, &row_1);
 
     TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data, palette_size);
-    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, buf->data + palette_size + stride, stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data, palette_size);
+    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + palette_size + stride, stride);
 }
 
 void test_draw_buf_dcache_covers_the_alpha_of_rgb565a8(void)
 {
     lv_draw_buf_t * buf = create(10, 8, LV_COLOR_FORMAT_RGB565A8);
     uint32_t stride = buf->header.stride;
-    uint8_t * alpha = buf->data + stride * 8;
+    uint8_t * alpha = lv_draw_buf_cpu_get(buf)->data + stride * 8;
     lv_area_t area = {2, 3, 5, 4};
 
     lv_draw_buf_dcache_clean(buf, &area);
 
     TEST_ASSERT_EQUAL_UINT32(4, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data + 3 * stride + 2 * 2, 4 * 2);
-    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, buf->data + 4 * stride + 2 * 2, 4 * 2);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + 3 * stride + 2 * 2, 4 * 2);
+    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + 4 * stride + 2 * 2, 4 * 2);
     assert_call(2, LV_TEST_DCACHE_OP_CLEAN, alpha + 3 * (stride / 2) + 2, 4);
     assert_call(3, LV_TEST_DCACHE_OP_CLEAN, alpha + 4 * (stride / 2) + 2, 4);
 }
@@ -192,8 +192,8 @@ void test_draw_buf_dcache_invalidate_writes_back_the_partial_lines(void)
     lv_draw_buf_dcache_invalidate(buf, &area);
 
     /*Rows 2 and 3, columns 3 to 6: each row is a range of its own*/
-    assert_invalidated(buf->data + 2 * stride + 3 * 4, 4 * 4);
-    assert_invalidated(buf->data + 3 * stride + 3 * 4, 4 * 4);
+    assert_invalidated(lv_draw_buf_cpu_get(buf)->data + 2 * stride + 3 * 4, 4 * 4);
+    assert_invalidated(lv_draw_buf_cpu_get(buf)->data + 3 * stride + 3 * 4, 4 * 4);
 }
 
 void test_draw_buf_dcache_clips_the_area_to_the_buffer(void)
@@ -206,7 +206,7 @@ void test_draw_buf_dcache_clips_the_area_to_the_buffer(void)
 
     /*Rows 6 and 7, full width*/
     TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, buf->data + 6 * stride, 2 * stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(buf)->data + 6 * stride, 2 * stride);
 }
 
 void test_draw_buf_dcache_of_an_area_outside_the_buffer_does_nothing(void)
@@ -229,8 +229,8 @@ void test_draw_buf_shared_map_invalidates_the_area_and_unmap_after_read_does_not
 
     lv_draw_buf_mapping_t mapping;
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &rows, LV_DRAW_BUF_ACCESS_READ, &mapping));
-    TEST_ASSERT_EQUAL_PTR(g_buf->data + 2 * stride, mapping.data);
-    assert_invalidated(g_buf->data + 2 * stride, 4 * stride);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_cpu_get(g_buf)->data + 2 * stride, mapping.data);
+    assert_invalidated(lv_draw_buf_cpu_get(g_buf)->data + 2 * stride, 4 * stride);
 
     uint32_t calls_after_map = lv_test_dcache_get_call_count();
     lv_draw_buf_unmap(&mapping);
@@ -250,7 +250,7 @@ void test_draw_buf_shared_unmap_after_write_cleans_the_area(void)
     lv_draw_buf_unmap(&mapping);
 
     TEST_ASSERT_EQUAL_UINT32(1, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, g_buf->data + 2 * stride, 4 * stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(g_buf)->data + 2 * stride, 4 * stride);
 }
 
 
@@ -264,9 +264,9 @@ void test_draw_buf_shared_map_below_row_0_invalidates_the_palette(void)
 
     lv_draw_buf_mapping_t mapping;
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, &rows, LV_DRAW_BUF_ACCESS_READ, &mapping));
-    TEST_ASSERT_EQUAL_PTR(g_buf->data, mapping.palette);
-    assert_invalidated(g_buf->data, palette_size);
-    assert_invalidated(g_buf->data + palette_size + 10 * stride, 11 * stride);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_cpu_get(g_buf)->data, mapping.palette);
+    assert_invalidated(lv_draw_buf_cpu_get(g_buf)->data, palette_size);
+    assert_invalidated(lv_draw_buf_cpu_get(g_buf)->data + palette_size + 10 * stride, 11 * stride);
 
     lv_draw_buf_unmap(&mapping);
 }
@@ -285,8 +285,8 @@ void test_draw_buf_shared_unmap_after_write_below_row_0_cleans_the_palette(void)
     lv_draw_buf_unmap(&mapping);
 
     TEST_ASSERT_EQUAL_UINT32(2, lv_test_dcache_get_call_count());
-    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, g_buf->data, palette_size);
-    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, g_buf->data + palette_size + 10 * stride, 11 * stride);
+    assert_call(0, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(g_buf)->data, palette_size);
+    assert_call(1, LV_TEST_DCACHE_OP_CLEAN, lv_draw_buf_cpu_get(g_buf)->data + palette_size + 10 * stride, 11 * stride);
 }
 
 /*Addresses for the split helper: never dereferenced*/
@@ -383,8 +383,9 @@ void test_draw_buf_shared_alloc_starts_on_a_cache_line(void)
     for(uint32_t i = 0; i < ALLOC_COUNT; i++) {
         g_bufs[i] = lv_draw_buf_create_image(&g_shared_ifc, 3, 3, LV_COLOR_FORMAT_ARGB8888);
         TEST_ASSERT_NOT_NULL(g_bufs[i]);
-        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_bufs[i]->data % LV_TEST_DCACHE_LINE_SIZE);
-        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)g_bufs[i]->data % lv_draw_buf_get_align(&g_shared_ifc));
+        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)lv_draw_buf_cpu_get(g_bufs[i])->data % LV_TEST_DCACHE_LINE_SIZE);
+        TEST_ASSERT_EQUAL_UINT32(0, (lv_uintptr_t)lv_draw_buf_cpu_get(g_bufs[i])->data % lv_draw_buf_get_align(
+                                     &g_shared_ifc));
     }
 }
 
@@ -394,8 +395,9 @@ void test_draw_buf_shared_alloc_ends_on_a_cache_line(void)
     g_buf = lv_draw_buf_create_image(&g_shared_ifc, 3, 3, LV_COLOR_FORMAT_I1);
     TEST_ASSERT_NOT_NULL(g_buf);
 
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(2 * sizeof(lv_color32_t) + 3 * g_buf->header.stride, g_buf->data_size);
-    TEST_ASSERT_EQUAL_UINT32(0, g_buf->data_size % LV_TEST_DCACHE_LINE_SIZE);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(2 * sizeof(lv_color32_t) + 3 * g_buf->header.stride,
+                                        lv_draw_buf_cpu_get(g_buf)->data_size);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_draw_buf_cpu_get(g_buf)->data_size % LV_TEST_DCACHE_LINE_SIZE);
 }
 
 /*Memory a test imports: a few rows of the widest stride the test configs give a 4 px wide ARGB8888 buffer*/
@@ -410,7 +412,7 @@ static lv_draw_buf_t * import_into_shared(lv_draw_buf_import_flag_t flags)
     g_buf = lv_draw_buf_import(&g_shared_ifc, g_import_mem, sizeof(g_import_mem), 4, 4, LV_COLOR_FORMAT_ARGB8888,
                                stride, flags);
     TEST_ASSERT_NOT_NULL(g_buf);
-    TEST_ASSERT_EQUAL_PTR(g_import_mem, g_buf->data);
+    TEST_ASSERT_EQUAL_PTR(g_import_mem, lv_draw_buf_cpu_get(g_buf)->data);
     return g_buf;
 }
 

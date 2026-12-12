@@ -11,6 +11,7 @@
 #if LV_USE_DRAW_IPA
 
 #include "../../../misc/lv_area_private.h"
+#include "../../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES
@@ -74,7 +75,8 @@ void lv_draw_ipa_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     uint32_t width = lv_area_get_width(&clipped_area);
     void * destination = lv_draw_layer_go_to_xy(layer, clipped_area.x1 - layer->buf_area.x1,
                                                 clipped_area.y1 - layer->buf_area.y1);
-    const uint8_t * source = source_buf->data + (size_t)source_area.y1 * source_stride +
+    const uint8_t * source = lv_draw_buf_cpu_get(source_buf)->data + (size_t)source_area.y1 * source_stride
+                             +
                              (size_t)source_area.x1 * source_size;
     lv_draw_ipa_output_cf_t output_cf = lv_draw_cf_to_ipa_output_cf(target_cf);
     lv_draw_ipa_configuration_t conf = {

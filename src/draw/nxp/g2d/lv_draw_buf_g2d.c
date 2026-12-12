@@ -137,9 +137,9 @@ static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t 
         g2d_free(mem);
         return NULL;
     }
-    g2d_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
     g2d_buf->g2d = mem;
-    return &g2d_buf->base;
+    return &g2d_buf->cpu.base;
 }
 
 /*
@@ -165,9 +165,9 @@ static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t 
         lv_free(unaligned);
         return NULL;
     }
-    g2d_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    g2d_buf->base.unaligned_data = unaligned;
-    return &g2d_buf->base;
+    g2d_buf->cpu.base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
+    g2d_buf->cpu.unaligned_data = unaligned;
+    return &g2d_buf->cpu.base;
 }
 
 static void _free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
@@ -178,10 +178,10 @@ static void _free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
         g2d_free(g2d_buf->g2d);
     }
     else if(!buf->imported) {
-        lv_free(buf->unaligned_data);
+        lv_free(g2d_buf->cpu.unaligned_data);
     }
-    buf->unaligned_data = NULL;
-    buf->data = NULL;
+    g2d_buf->cpu.unaligned_data = NULL;
+    g2d_buf->cpu.data = NULL;
 
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
@@ -200,7 +200,7 @@ static lv_draw_buf_t * _import(const lv_draw_buf_interface_t * ifc, void * data,
     LV_UNUSED(flags);
     /*CPU memory: G2D can't reach it, so the CPU draws into and from it*/
     lv_draw_g2d_buf_t * g2d_buf = _buf_create(w, h, cf, stride, data, data_size);
-    return g2d_buf ? &g2d_buf->base : NULL;
+    return g2d_buf ? &g2d_buf->cpu.base : NULL;
 }
 
 /*
@@ -242,15 +242,7 @@ static lv_draw_g2d_buf_t * _buf_create(uint32_t w, uint32_t h, lv_color_format_t
     if(g2d_buf == NULL) {
         return NULL;
     }
-    lv_draw_buf_t * buf = &g2d_buf->base;
-    buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    buf->header.w = w;
-    buf->header.h = h;
-    buf->header.cf = cf;
-    buf->header.stride = stride;
-    buf->data = data;
-    buf->unaligned_data = data;
-    buf->data_size = data_size;
+    lv_draw_buf_cpu_init(&g2d_buf->cpu, w, h, cf, stride, data, data_size);
     return g2d_buf;
 }
 

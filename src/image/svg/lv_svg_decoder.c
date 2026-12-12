@@ -26,6 +26,12 @@
  *      TYPEDEFS
  **********************/
 
+/*A draw buffer holding an SVG's draw list instead of pixels*/
+typedef struct {
+    lv_draw_buf_t base;
+    lv_svg_render_obj_t * draw_list;
+} svg_buf_t;
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -240,8 +246,15 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     }
     lv_svg_node_delete(svg_doc);
 
-    /* create a fake draw_buf object */
-    lv_draw_buf_t * draw_buf = lv_zalloc(sizeof(lv_draw_buf_t));
+    svg_buf_t * svg_buf = lv_zalloc(sizeof(svg_buf_t));
+    LV_ASSERT_MALLOC(svg_buf);
+    if(svg_buf == NULL) {
+        lv_svg_render_delete(draw_list);
+        LV_PROFILER_DECODER_END_TAG("lv_svg_decoder_open");
+        return LV_RESULT_INVALID;
+    }
+    svg_buf->draw_list = draw_list;
+    lv_draw_buf_t * draw_buf = &svg_buf->base;
 
     draw_buf->header.w = 1;
     draw_buf->header.h = 1;
@@ -249,9 +262,6 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     draw_buf->header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_CUSTOM_DRAW;
     draw_buf->header.stride = 4;
     draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = NULL;
-    draw_buf->unaligned_data = (void *)draw_list;
-    draw_buf->data_size = lv_svg_render_get_size(draw_list);
     draw_buf->ifc = &svg_buf_ifc;
 
     dsc->decoded = draw_buf;
@@ -261,7 +271,7 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = dsc->decoded->data_size;
+        search_key.slot.size = lv_svg_render_get_size(draw_list);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, draw_buf, NULL);
 
@@ -342,7 +352,7 @@ failed:
 static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
     LV_UNUSED(ifc);
-    lv_svg_render_delete((lv_svg_render_obj_t *)buf->unaligned_data);
+    lv_svg_render_delete(((svg_buf_t *)buf)->draw_list);
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
     lv_free(buf);
 }
@@ -350,8 +360,7 @@ static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * bu
 static void svg_draw(lv_layer_t * layer, const lv_image_decoder_dsc_t * decoder_dsc, const lv_area_t * coords,
                      const lv_draw_image_dsc_t * image_dsc, const lv_area_t * clip_area)
 {
-    const lv_draw_buf_t * draw_buf = decoder_dsc->decoded;
-    const lv_svg_render_obj_t * list = draw_buf->unaligned_data;
+    const lv_svg_render_obj_t * list = ((const svg_buf_t *)decoder_dsc->decoded)->draw_list;
 
     LV_PROFILER_DRAW_BEGIN;
 

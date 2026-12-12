@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 #include "../../../lvgl_public.h"
+#include "../../../draw/lv_draw_buf_private.h"
 #if LV_USE_LINUX_DRM && !LV_LINUX_DRM_USE_EGL
 
 #include <errno.h>
@@ -173,7 +174,7 @@ static void drm_dmabuf_set_active_buf(lv_event_t * event)
     if(drm_dev->act_buf == NULL) {
 
         for(i = 0; i < BUFFER_CNT; i++) {
-            if(act_buf->unaligned_data == drm_dev->drm_bufs[i].map) {
+            if(lv_draw_buf_cpu_get(act_buf)->unaligned_data == drm_dev->drm_bufs[i].map) {
                 drm_dev->act_buf = &drm_dev->drm_bufs[i];
                 LV_LOG_TRACE("Set active buffer idx: %d", i);
                 break;

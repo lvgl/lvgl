@@ -161,19 +161,20 @@ static void iter_inspect_cb(void * elem)
     LV_UNUSED(header);
     LV_UNUSED(entry);
 
+    uint32_t size = lv_draw_buf_calculate_size(header->w, header->h, header->cf, header->stride);
     /*  size    data_size   cf  rc  type    decoded         src*/
 #define IMAGE_CACHE_DUMP_FORMAT "	%4dx%-4d	%9"LV_PRIu32"	%d	%" LV_PRId32 "	"
     switch(data->src_type) {
         case LV_IMAGE_SRC_FILE:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "file\t%-12p\t%s", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "file\t%-12p\t%s", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, (char *)data->src);
             break;
         case LV_IMAGE_SRC_VARIABLE:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "var \t%-12p\t%p", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "var \t%-12p\t%p", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
             break;
         default:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "unkn\t%-12p\t%p", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "unkn\t%-12p\t%p", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
             break;
     }

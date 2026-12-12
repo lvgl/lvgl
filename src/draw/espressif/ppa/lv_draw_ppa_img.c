@@ -4,6 +4,7 @@
  */
 
 #include "lv_draw_ppa_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "lv_draw_ppa.h"
 
 #if LV_USE_PPA
@@ -49,10 +50,10 @@ static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t *
     dest_area = *clipped_img_area;
     lv_area_move(&dest_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     lv_color_format_t src_cf = draw_dsc->header.cf;
     lv_color_format_t dest_cf = draw_buf->header.cf;
-    uint8_t * dest_buf = draw_buf->data;
+    uint8_t * dest_buf = lv_draw_buf_cpu_get(draw_buf)->data;
 
     const int32_t src_pic_w  = lv_ppa_pic_w(decoded->header.stride, draw_dsc->header.w, src_cf);
     const int32_t dest_pic_w = lv_ppa_pic_w(draw_buf->header.stride, draw_buf->header.w, dest_cf);
@@ -106,7 +107,7 @@ static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t *
         .fg_ck_en              = false,
         .out = {
             .buffer          = dest_buf,
-            .buffer_size     = draw_buf->data_size,
+            .buffer_size     = lv_draw_buf_cpu_get(draw_buf)->data_size,
             .pic_w           = dest_pic_w,
             .pic_h           = draw_buf->header.h,
             .block_offset_x  = dest_area.x1,

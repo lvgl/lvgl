@@ -11,6 +11,7 @@
 #if LV_USE_DRAW_IPA
 
 #include "../../lv_draw_image_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../image/lv_image_decoder_private.h"
 #include "../../../misc/lv_area_private.h"
 
@@ -79,7 +80,7 @@ static void lv_draw_ipa_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t
     lv_draw_ipa_output_cf_t output_cf_ipa = lv_draw_cf_to_ipa_output_cf(output_cf);
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     uint32_t image_stride = decoded->header.stride;
     lv_color_format_t image_cf = decoded->header.cf;
     lv_opa_t opa = draw_dsc->opa;

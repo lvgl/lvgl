@@ -181,6 +181,18 @@ struct _lv_draw_buf_interface_t {
     void * ctx;
 };
 
+/**
+ * A draw buffer in CPU memory. Interfaces with buffers that have no CPU memory (an FBO, a texture, a display
+ * list) don't use it. An interface that hands out both kinds tells them apart with `lv_draw_buf_t.is_cpu_buf`,
+ * which only `lv_draw_buf_cpu_init()` sets.
+ */
+typedef struct {
+    lv_draw_buf_t base;
+    uint32_t data_size;       /**< Total buf size in bytes */
+    uint8_t * data;
+    void * unaligned_data;    /**< Unaligned address of `data` */
+} lv_draw_buf_cpu_t;
+
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
@@ -189,6 +201,28 @@ struct _lv_draw_buf_interface_t {
  * Plain CPU memory that no other unit reads or writes: map is a view of the memory, with no cache operations.
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
+
+/**
+ * Get a draw buffer as a `lv_draw_buf_cpu_t`.
+ * @param draw_buf  a draw buffer of any interface
+ * @return          the buffer, or NULL if it isn't one in CPU memory
+ */
+lv_draw_buf_cpu_t * lv_draw_buf_cpu_get(const lv_draw_buf_t * draw_buf);
+
+/**
+ * Fill the CPU part of a zeroed buffer: the header, the memory and `is_cpu_buf`. For allocators and imports of
+ * interfaces whose buffers start with `lv_draw_buf_cpu_t`, so they don't set `is_cpu_buf` themselves.
+ * `unaligned_data` is set to `data`; an allocator that aligned the start sets it afterwards.
+ * @param cpu_buf   the buffer
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    bytes between the start of two rows
+ * @param data      the memory
+ * @param data_size size of `data` in bytes
+ */
+void lv_draw_buf_cpu_init(lv_draw_buf_cpu_t * cpu_buf, uint32_t w, uint32_t h, lv_color_format_t cf,
+                          uint32_t stride, uint8_t * data, uint32_t data_size);
 
 /**
  * `alloc_*_cb` for interfaces whose memory is CPU memory: allocates a buffer with the interface's stride and
@@ -204,8 +238,10 @@ lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint3
                                       lv_color_format_t cf);
 
 /**
- * `free_cb` for interfaces whose memory is CPU memory: frees the buffer and, unless it's `imported`, its memory.
- * For buffers from `lv_draw_buf_cpu_alloc()` and `lv_draw_buf_cpu_import()`.
+ * `free_cb` for buffers in CPU memory (`lv_draw_buf_cpu_t`): frees the buffer and, unless it's `imported`, its
+ * memory.
+ * For buffers from `lv_draw_buf_cpu_alloc()` and `lv_draw_buf_cpu_import()`. An interface with other kinds of
+ * buffers as well calls it only for those.
  */
 void lv_draw_buf_cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 

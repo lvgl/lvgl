@@ -130,10 +130,15 @@ lv_point_t lv_test_alpha_scene_sample_point(lv_test_alpha_widget_id_t widget)
     lv_obj_invalidate(screen);
     lv_refr_now(NULL);
 
-    const lv_draw_buf_t * buf = lv_display_get_buf_active(lv_display_get_default());
+    lv_draw_buf_t * buf = lv_display_get_buf_active(lv_display_get_default());
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        lv_obj_clean(screen);
+        return p;
+    }
     uint8_t max_a = 0;
     for(int32_t y = 0; y < (int32_t)buf->header.h; y++) {
-        const uint8_t * row = buf->data + y * buf->header.stride;
+        const uint8_t * row = mapping.data + y * mapping.stride;
         for(int32_t x = 0; x < (int32_t)buf->header.w; x++) {
             if(row[x * 4 + 3] > max_a) {
                 max_a = row[x * 4 + 3];
@@ -142,6 +147,7 @@ lv_point_t lv_test_alpha_scene_sample_point(lv_test_alpha_widget_id_t widget)
             }
         }
     }
+    lv_draw_buf_unmap(&mapping);
 
     lv_obj_clean(screen);
     return p;
@@ -175,9 +181,16 @@ lv_color32_t lv_test_alpha_expected(lv_test_alpha_widget_id_t widget, lv_test_al
 
 lv_test_alpha_pixel_t lv_test_alpha_scene_read(const lv_draw_buf_t * buf, lv_point_t point)
 {
-    const uint8_t * px = buf->data + point.y * buf->header.stride + point.x * 4;
-
     lv_test_alpha_pixel_t res;
+    lv_memzero(&res, sizeof(res));
+    lv_draw_buf_mapping_t mapping;
+    lv_area_t area = {point.x, point.y, point.x, point.y};
+    if(lv_draw_buf_map((lv_draw_buf_t *)buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        return res;
+    }
+    uint8_t px[4];
+    lv_memcpy(px, mapping.data, 4);
+    lv_draw_buf_unmap(&mapping);
     lv_memcpy(res.raw, px, 4);
 
     res.straight.blue = px[0];

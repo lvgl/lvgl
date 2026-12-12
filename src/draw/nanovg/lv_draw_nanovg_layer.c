@@ -57,9 +57,7 @@ void lv_draw_nanovg_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
         LV_PROFILER_DRAW_END;
         return;
     }
-    if(layer->draw_buf->ifc == &u->buf_ifc) {
-        ((lv_draw_nanovg_buf_t *)layer->draw_buf)->frame_id = u->frame_id;
-    }
+    lv_draw_nanovg_buf_begin_source(u, layer->draw_buf);
 
     lv_draw_image_dsc_t new_draw_dsc = *dsc;
     new_draw_dsc.src = NULL;

@@ -202,7 +202,7 @@ lv_nanovg_fbo_t * lv_draw_nanovg_buf_get_fbo(const lv_draw_buf_t * buf)
     if(buf == NULL || g_unit == NULL || buf->ifc != &g_unit->buf_ifc) {
         return NULL;
     }
-    return ((const lv_draw_nanovg_buf_t *)buf)->fbo;
+    return buf->is_cpu_buf ? NULL : ((const lv_draw_nanovg_buf_t *)buf)->fbo;
 }
 
 unsigned int lv_draw_nanovg_buf_get_texture(const lv_draw_buf_t * buf)
