@@ -36,22 +36,16 @@ typedef struct {
     lv_color32_t center_px;
 } wait_t;
 
+
 static call_t calls[LOG_MAX];
 static uint32_t call_cnt;
 static wait_t waits[LOG_MAX];
 static uint32_t wait_cnt;
 
 static lv_draw_unit_t * fake_unit;
+static lv_draw_buf_interface_t fake_ifc;
 static lv_obj_t * canvas;
 static lv_draw_buf_t * canvas_buf;
-
-static lv_color32_t center_px(void)
-{
-    if(canvas == NULL) return (lv_color32_t) {
-        0
-    };
-    return lv_canvas_get_px(canvas, CANVAS_SIZE / 2, CANVAS_SIZE / 2);
-}
 
 static call_t * log_call(call_kind_t kind, lv_layer_t * layer, const lv_area_t * clip_area, const lv_area_t * coords)
 {
@@ -106,15 +100,19 @@ static const lv_draw_unit_draw_cbs_t fake_draw_cbs = {
     .draw_layer_cb = fake_draw_layer,
 };
 
-static int32_t fake_wait_for_finish(lv_draw_unit_t * draw_unit)
+/* The unit's buffers finish their work when they are mapped: log the state of the canvas at that moment.
+ * The pixel is read from the CPU memory, a mapping here would finish again. */
+static void fake_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access)
 {
-    LV_UNUSED(draw_unit);
+    LV_UNUSED(ifc);
+    LV_UNUSED(access);
+    const lv_draw_buf_cpu_t * cpu = lv_draw_buf_cpu_get(buf);
+    const uint8_t * row = cpu->data + (CANVAS_SIZE / 2) * buf->header.stride;
     if(wait_cnt < LOG_MAX) {
         waits[wait_cnt].call_cnt = call_cnt;
-        waits[wait_cnt].center_px = center_px();
+        waits[wait_cnt].center_px = ((const lv_color32_t *)row)[CANVAS_SIZE / 2];
     }
     wait_cnt++;
-    return 0;
 }
 
 static void fake_unit_create(void)
@@ -122,7 +120,6 @@ static void fake_unit_create(void)
     fake_unit = lv_draw_create_unit(sizeof(lv_draw_unit_t));
     fake_unit->name = "FAKE";
     fake_unit->draw_cbs = &fake_draw_cbs;
-    fake_unit->wait_for_finish_cb = fake_wait_for_finish;
     fake_unit->fallback = lv_draw_sw_get_draw_unit();
 }
 
@@ -143,8 +140,10 @@ void setUp(void)
     call_cnt = 0;
     wait_cnt = 0;
 
-    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), CANVAS_SIZE, CANVAS_SIZE,
-                                          LV_COLOR_FORMAT_ARGB8888);
+    /*The canvas buffer belongs to the fake unit: the CPU interface with a finish callback*/
+    fake_ifc = *lv_draw_buf_get_cpu_interface();
+    fake_ifc.finish_cb = fake_finish;
+    canvas_buf = lv_draw_buf_create_image(&fake_ifc, CANVAS_SIZE, CANVAS_SIZE, LV_COLOR_FORMAT_ARGB8888);
     canvas = lv_canvas_create(lv_screen_active());
     lv_canvas_set_draw_buf(canvas, canvas_buf);
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
@@ -313,8 +312,8 @@ void test_draw_sync_dispatch_waits_for_main_unit_before_fallback(void)
     fill(&layer, DRAWN_COLOR, &corner);
     fill(&layer, REFUSED_COLOR, &full_area);
 
-    /* When lv_draw_fill() returns, the main unit has been waited for after its fill and before the fallback
-     * touched the buffer */
+    /* When lv_draw_fill() returns, the fallback has mapped the layer after the main unit's fill and before it
+     * drew: mapping finishes the buffer's work */
     TEST_ASSERT_EQUAL_UINT32(1, call_cnt);
     bool waited = false;
     uint32_t i;
