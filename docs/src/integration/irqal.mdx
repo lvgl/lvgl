@@ -1,0 +1,92 @@
+---
+title: IRQ Abstraction Layer
+description: "LVGL needs to be notified when an interrupt happens. The IRQAL helps keep platform-dependent code out of the core code. Use a bundled provider or write your own."
+---
+
+Some GPU draw units start a job on the peripheral and wait for its completion interrupt. LVGL
+doesn't install interrupt handlers itself, it asks an **IRQ provider** to set it up and notify it when the interrupt fires.
+The provider can be either bundled with LVGL or defined by your own code.
+
+## Interrupt sources
+
+Each source has a pair of functions, declared in `lvgl/irqal/lv_irq.h` while its
+`LV_IRQ_PROVIDES_<SOURCE>` option is enabled.
+
+| Source | Used by | Option | Functions |
+|---|---|---|---|
+| DMA2D transfer complete | [DMA2D](/hardware/gpu/dma2d) | <ApiLink name="LV_IRQ_PROVIDES_DMA2D" /> | `lv_irq_attach_dma2d()`, `lv_irq_detach_dma2d()` |
+| PXP job complete | [PXP](/hardware/gpu/pxp) | <ApiLink name="LV_IRQ_PROVIDES_PXP" /> | `lv_irq_attach_pxp()`, `lv_irq_detach_pxp()` |
+| GPU2D command list complete | [NemaGFX](/hardware/gpu/nema_gfx) | <ApiLink name="LV_IRQ_PROVIDES_NEMAGFX" /> | `lv_irq_attach_nemagfx()`, `lv_irq_detach_nemagfx()` |
+
+## Choosing a provider
+
+Pick the provider with <ApiLink name="LV_IRQ_PROVIDER" />. Each build has one provider, but you can extend and define extra supported interrupt sources in your own code.
+
+| Value | Serves | How |
+|---|---|---|
+| `LV_IRQ_PROVIDER_NONE` | nothing | You select the sources, and your application code provides the implementation. |
+| `LV_IRQ_PROVIDER_CMSIS` | DMA2D, PXP | Defines the `DMA2D_IRQHandler` and `PXP_IRQHandler` vectors and enables the lines in the NVIC. |
+| `LV_IRQ_PROVIDER_ZEPHYR` | DMA2D, PXP | Connects the interrupts of the `dma2d` and `pxp` device-tree nodes. |
+| `LV_IRQ_PROVIDER_STM32` | DMA2D, NemaGFX | Hooks the completion callbacks of the STM32 HAL handles that a CubeMX project generates. |
+| `LV_IRQ_PROVIDER_CUSTOM` | what you enable | Your own provider, whose header <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names. |
+
+With Kconfig, picking a bundled provider also enables the `LV_IRQ_PROVIDES_*` options of the sources it
+supports. When picking CUSTOM, the named header file is responsible for autodetection and for
+defining the matching `LV_IRQ_PROVIDES_*` options.
+
+A bundled provider tries to autodetect and provide a source only if the device has that peripheral.
+
+### CMSIS
+
+- The provider needs the device header file that declares the `*_IRQn` values and the `NVIC_*`
+  functions. If the build doesn't make it visible already, set
+  <ApiLink name="LV_IRQ_CMSIS_USE_INCLUDE" /> to `1` and <ApiLink name="LV_IRQ_CMSIS_INCLUDE" /> to
+  the header, e.g. `"stm32h7xx.h"` or `"fsl_device_registers.h"`.
+- The application must not redefine the vectors the provider defines.
+- Under FreeRTOS, the interrupt's priority must be at or below the kernel's syscall priority
+  ceiling (value >= `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY`), because the callbacks may use FreeRTOS's `...FromISR` functions. Set
+  <ApiLink name="LV_IRQ_CMSIS_SET_NVIC_PRIORITY" /> to `1` (the Kconfig default under FreeRTOS) and <ApiLink name="LV_IRQ_CMSIS_NVIC_PRIORITY" /> to the priority to use.
+
+### Zephyr
+
+The interrupt priority comes from the device tree.
+Any device node that exists (whether it's enabled or disabled) will be provided as an interrupt source. Since LVGL talks to the peripherals directly, Zephyr drivers should not be initialized for the GPUs that LVGL uses.
+
+### STM32 HAL
+
+- Set <ApiLink name="LV_IRQ_STM32_HAL_INCLUDE" /> to your family's HAL header, e.g.
+  `"stm32h7xx_hal.h"`.
+- In the CubeMX project, enable the peripheral's HAL module and its global interrupt. The
+  generated `<PERIPH>_IRQHandler` calls `HAL_<PERIPH>_IRQHandler()` on the `hdma2d` or `hgpu2d`
+  handle, and the provider hooks that handle's completion callback.
+- The handle must be initialized before the draw unit starts, or attaching will fail.
+
+## Writing your own provider
+
+A provider defines the attach/detach pair of each source it serves:
+
+- `attach` stores the callback and `user_data`, enables the source's interrupt and returns
+  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if it can't. The callback is never `NULL`. If the interrupt is already pending, the callback runs right after attaching.
+- From then on, every completion interrupt calls the callback **from interrupt context**, with the
+  `user_data` provided when attaching. The NemaGFX callback (`lv_irq_nemagfx_cb_t`) also gets the ID of the command list
+  that completed.
+- `detach` disables the interrupt and returns `LV_RESULT_OK`.
+
+The draw units attach as the last step of their initialization and detach when they shut down.
+
+To use your own provider, either leave <ApiLink name="LV_IRQ_PROVIDER" /> at `LV_IRQ_PROVIDER_NONE` and
+enable the `LV_IRQ_PROVIDES_*` options of the sources your code serves, or pick
+`LV_IRQ_PROVIDER_CUSTOM` and let your header, which <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names,
+define them, e.g. from the device header.
+
+LVGL includes that header after it has given the options their defaults, so redefine them:
+
+```c
+/* my_irq.h */
+#include "stm32h7xx.h"
+
+#ifdef DMA2D_BASE
+    #undef LV_IRQ_PROVIDES_DMA2D
+    #define LV_IRQ_PROVIDES_DMA2D 1
+#endif
+```

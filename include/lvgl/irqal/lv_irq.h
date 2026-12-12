@@ -27,11 +27,9 @@ extern "C" {
  * Callback invoked by the provider when a completion source fires (in interrupt
  * context).
  *
- * @param arg  for DMA2D and PXP, the `user_data` given to attach. For the
- *             NemaGFX GPU2D, an `lv_irq_nemagfx_event_t *` whose `user_data`
- *             is the one given to attach.
+ * @param user_data  the `user_data` given to attach
  */
-typedef void (*lv_irq_cb_t)(void * arg);
+typedef void (*lv_irq_cb_t)(void * user_data);
 
 /**********************
  * GLOBAL PROTOTYPES
@@ -63,13 +61,16 @@ lv_result_t lv_irq_detach_pxp(void);
 #endif
 
 #if LV_IRQ_PROVIDES_NEMAGFX
-/** What the NemaGFX GPU2D completion passes to the callback. */
-typedef struct {
-    void * user_data;       /**< The `user_data` given to lv_irq_attach_nemagfx() */
-    uint32_t cmd_list_id;   /**< The command list that completed */
-} lv_irq_nemagfx_event_t;
+/**
+ * Callback invoked by the provider when a NemaGFX GPU2D command list completes
+ * (in interrupt context).
+ *
+ * @param user_data    the `user_data` given to lv_irq_attach_nemagfx()
+ * @param cmd_list_id  the ID of the command list that completed
+ */
+typedef void (*lv_irq_nemagfx_cb_t)(void * user_data, uint32_t cmd_list_id);
 
-lv_result_t lv_irq_attach_nemagfx(lv_irq_cb_t cb, void * user_data);
+lv_result_t lv_irq_attach_nemagfx(lv_irq_nemagfx_cb_t cb, void * user_data);
 lv_result_t lv_irq_detach_nemagfx(void);
 #endif
 

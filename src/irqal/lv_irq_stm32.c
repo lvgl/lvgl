@@ -25,6 +25,12 @@
     #define STM32_NEMAGFX 0
 #endif
 
+/* The DMA2D draw unit itself doesn't need the HAL, so without this the build
+ * would only fail at link time. */
+#if LV_USE_DRAW_DMA2D && LV_USE_DRAW_DMA2D_INTERRUPT && defined(DMA2D_BASE) && !defined(HAL_DMA2D_MODULE_ENABLED)
+    #error "The STM32 IRQ provider serves DMA2D through the HAL: enable the DMA2D HAL module and its global interrupt, or use LV_IRQ_PROVIDER_CMSIS"
+#endif
+
 #if STM32_DMA2D || STM32_NEMAGFX
 
 /**********************
@@ -56,8 +62,8 @@
 
 #if STM32_NEMAGFX
     extern GPU2D_HandleTypeDef hgpu2d;
-    static volatile lv_irq_cb_t nemagfx_cb;
-    static lv_irq_nemagfx_event_t nemagfx_event;
+    static volatile lv_irq_nemagfx_cb_t nemagfx_cb;
+    static void * volatile nemagfx_user_data;
 #endif
 
 /**********************
@@ -91,12 +97,12 @@ lv_result_t lv_irq_detach_dma2d(void)
 
 #if STM32_NEMAGFX
 
-lv_result_t lv_irq_attach_nemagfx(lv_irq_cb_t cb, void * user_data)
+lv_result_t lv_irq_attach_nemagfx(lv_irq_nemagfx_cb_t cb, void * user_data)
 {
     LV_CHECK_ARG(cb != NULL, return LV_RESULT_INVALID);
     if(hgpu2d.Instance == 0U) return LV_RESULT_INVALID;
     NVIC_DisableIRQ(GPU2D_IRQn);
-    nemagfx_event.user_data = user_data;
+    nemagfx_user_data = user_data;
     nemagfx_cb = cb;
 #if (USE_HAL_GPU2D_REGISTER_CALLBACKS == 1)
     if(HAL_GPU2D_RegisterCommandListCpltCallback(&hgpu2d, nemagfx_hal_trampoline) != HAL_OK) {
@@ -146,13 +152,11 @@ static void dma2d_hal_trampoline(DMA2D_HandleTypeDef * handle)
     void HAL_GPU2D_CommandListCpltCallback(GPU2D_HandleTypeDef * hgpu2d, uint32_t CmdListID)
 #endif
 {
-    lv_irq_cb_t cb = nemagfx_cb;
+    lv_irq_nemagfx_cb_t cb = nemagfx_cb;
+    void * user_data = nemagfx_user_data;
     LV_UNUSED(hgpu2d);
 
-    if(cb) {
-        nemagfx_event.cmd_list_id = CmdListID;
-        cb(&nemagfx_event);
-    }
+    if(cb) cb(user_data, CmdListID);
 }
 
 #endif /*STM32_NEMAGFX*/
