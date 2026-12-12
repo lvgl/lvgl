@@ -32,6 +32,10 @@
     #define CMSIS_PXP 0
 #endif
 
+#if (CMSIS_DMA2D || CMSIS_PXP) && LV_USE_OS == LV_OS_FREERTOS && LV_IRQ_CMSIS_SET_NVIC_PRIORITY && LV_IRQ_CMSIS_NVIC_PRIORITY == 0
+    #warning "LV_IRQ_CMSIS_NVIC_PRIORITY is 0, which FreeRTOS can't mask: a handler calling a FreeRTOS API needs at least configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY"
+#endif
+
 #if CMSIS_DMA2D || CMSIS_PXP
 
 /**********************

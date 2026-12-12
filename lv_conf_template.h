@@ -147,19 +147,17 @@
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
 
 /** Declares lv_irq_attach_dma2d() and lv_irq_detach_dma2d(). LVGL's providers
- *  serve it only when the device has it (DMA2D_BASE in the device header, a
- *  dma2d device-tree node on Zephyr).
+ *  serve it only when the device has it.
  */
 #define LV_IRQ_PROVIDES_DMA2D 0
 
 /** Declares lv_irq_attach_pxp() and lv_irq_detach_pxp(). LVGL's providers
- *  serve it only when the device has it (PXP_BASE in the device header, a
- *  pxp device-tree node on Zephyr).
+ *  serve it only when the device has it.
  */
 #define LV_IRQ_PROVIDES_PXP 0
 
-/** Declares lv_irq_attach_nemagfx() and lv_irq_detach_nemagfx(). LVGL's STM32
- *  provider serves it only when the device has a GPU2D (GPU2D_BASE).
+/** Declares lv_irq_attach_nemagfx() and lv_irq_detach_nemagfx(). LVGL's providers
+ *  serve it only when the device has it.
  */
 #define LV_IRQ_PROVIDES_NEMAGFX 0
 
@@ -187,8 +185,7 @@
 /** The value passed to NVIC_SetPriority. 255 maps to the lowest preemption
  *  priority whatever __NVIC_PRIO_BITS is: always safe for ...FromISR calls,
  *  at the cost of latency. Under FreeRTOS the best latency is
- *  configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY (a hand-written lv_conf.h may
- *  write it symbolically; Kconfig takes a literal number).
+ *  configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY.
  */
 #define LV_IRQ_CMSIS_NVIC_PRIORITY 255
 
@@ -196,9 +193,7 @@
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS*/
 
 #if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32
-/** The family's HAL header, e.g. "stm32h7xx_hal.h". The default is a
- *  placeholder that names this setting in the compile error.
- */
+/** The family's HAL header, e.g. "stm32h7xx_hal.h". */
 #define LV_IRQ_STM32_HAL_INCLUDE "set_LV_IRQ_STM32_HAL_INCLUDE_to_your_stm32xxxx_hal.h"
 
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32*/

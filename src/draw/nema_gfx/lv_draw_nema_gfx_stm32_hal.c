@@ -53,7 +53,7 @@ extern GPU2D_HandleTypeDef hgpu2d;
  *  STATIC PROTOTYPES
  **********************/
 
-static void nemagfx_completion_cb(void * arg);
+static void nemagfx_completion_cb(void * user_data, uint32_t cmd_list_id);
 
 /**********************
  *  STATIC VARIABLES
@@ -78,10 +78,10 @@ static lv_thread_sync_t sync;
  *   GLOBAL FUNCTIONS
  **********************/
 
-static void nemagfx_completion_cb(void * arg)
+static void nemagfx_completion_cb(void * user_data, uint32_t cmd_list_id)
 {
-    const lv_irq_nemagfx_event_t * event = arg;
-    last_cl_id = event->cmd_list_id;
+    LV_UNUSED(user_data);
+    last_cl_id = cmd_list_id;
     lv_thread_sync_signal_isr(&sync);
 }
 

@@ -399,7 +399,8 @@ and are not meant to be included directly.
 ### GPU interrupts
 
 The DMA2D, PXP and NemaGFX draw units no longer install their interrupt handlers themselves.
-They attach their completion callback through an IRQ provider, chosen with <ApiLink name="LV_IRQ_PROVIDER" />:
+They attach their completion callback through an IRQ provider, chosen with <ApiLink name="LV_IRQ_PROVIDER" />
+(see [IRQ Abstraction Layer](/integration/irqal)):
 
 - `LV_IRQ_PROVIDER_CMSIS`: LVGL defines `DMA2D_IRQHandler` and `PXP_IRQHandler`.
   Under FreeRTOS, also set <ApiLink name="LV_IRQ_CMSIS_SET_NVIC_PRIORITY" /> to `1`.
