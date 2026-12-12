@@ -89,7 +89,7 @@ lv_result_t lv_draw_ppa_rotate(const void * src, void * dst, int32_t src_width, 
     /*The driver writes back the input and invalidates the output, but it invalidates
      *whole cache lines. Write those back first so pixels the CPU drew next to the
      *block are not lost.*/
-    esp_cache_msync(out_base, out_size, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_TYPE_DATA);
+    lv_dcache_clean(out_base, out_size);
 
     ppa_srm_oper_config_t oper = {
         .in = {
