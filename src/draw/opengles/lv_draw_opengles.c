@@ -41,6 +41,7 @@ typedef struct {
     int32_t w;
     int32_t h;
     unsigned int texture;
+    uint32_t write_count;   /*Of the draw buffer an image comes from, when the texture was made: not part of the key*/
 } cache_data_t;
 
 typedef struct {
@@ -432,8 +433,9 @@ static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, lv_layer_t 
  * `key` is a copy of the dsc with its geometry relative to `coords`. `real_area` is the absolute area the
  * texture covers.
  */
-static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
-                        lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area, bool cacheable)
+static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
+                                    lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area,
+                                    bool cacheable, uint32_t write_count)
 {
     LV_PROFILER_DRAW_BEGIN;
 
@@ -459,6 +461,7 @@ static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const l
     data_to_find.draw_dsc = key;
     data_to_find.w = lv_area_get_width(real_area);
     data_to_find.h = lv_area_get_height(real_area);
+    data_to_find.write_count = write_count;
     data_to_find.texture = 0;
 
     lv_cache_entry_t * entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, &tex_data);
@@ -467,12 +470,28 @@ static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const l
         return;
     }
 
+    if(data_cached->write_count != write_count) {
+        /*The buffer was written after the texture was made: replace the entry instead of keeping both*/
+        lv_cache_release(u->texture_cache, entry_cached, u);
+        lv_cache_drop(u->texture_cache, &data_to_find, u);
+        entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, &tex_data);
+        if(!entry_cached) {
+            LV_PROFILER_DRAW_END;
+            return;
+        }
+        data_cached = lv_cache_entry_get_data(entry_cached);
+    }
     cache_data_t * data_cached = lv_cache_entry_get_data(entry_cached);
     draw_texture_to_framebuffer(u, layer, clip_area, data_cached->texture, real_area);
 
     lv_cache_release(u->texture_cache, entry_cached, u);
 
     LV_PROFILER_DRAW_END;
+}
+static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
+                        lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area, bool cacheable)
+{
+    draw_cached_with_writes(u, layer, clip_area, key, coords, real_area, cacheable, 0);
 }
 
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -562,10 +581,13 @@ static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     lv_area_t real_area;
     lv_draw_image_get_transformed_area(&real_area, dsc, coords);
 
-    /*Do not cache modifiable images as they might change in the next frame
-     *resulting in stale textures in the cache. */
+    /*A draw buffer counts its writes, so its texture goes stale with the next one. An image source that is not
+     *a draw buffer and changes between frames carries the flag, and isn't cached.*/
+    uint32_t write_count = 0;
+    if(lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF) {
+        write_count = ((const lv_draw_buf_t *)dsc->src)->write_count;
+    }
     bool cacheable = !(dsc->header.flags & LV_IMAGE_FLAGS_MODIFIABLE);
-    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, &real_area, cacheable);
 }
 
 static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
