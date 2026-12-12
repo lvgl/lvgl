@@ -25,6 +25,7 @@
 #include LV_STDARG_INCLUDE
 #include <errno.h>
 #include "../../libs/lodepng/lodepng.h"
+#include "../../draw/lv_draw_buf_private.h"
 
 #ifdef _WIN32
     #include <direct.h>

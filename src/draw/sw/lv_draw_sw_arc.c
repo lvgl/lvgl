@@ -16,6 +16,7 @@
 #include "blend/lv_draw_sw_blend_private.h"
 #include "../../image/lv_image_decoder_private.h"
 #include "lv_draw_sw.h"
+#include "../lv_draw_buf_private.h"
 
 
 static void add_circle(const lv_opa_t * circle_mask, const lv_area_t * blend_area, const lv_area_t * circle_area,

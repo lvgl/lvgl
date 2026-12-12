@@ -14,6 +14,7 @@
 
 #include "../../misc/cache/lv_cache.h"
 #include "../../libs/qrcode/qrcodegen.h"
+#include "../../draw/lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

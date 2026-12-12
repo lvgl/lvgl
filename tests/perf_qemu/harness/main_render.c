@@ -46,14 +46,15 @@ static void dump_buf(const lv_draw_buf_t * draw_buf, const char * scene, uint32_
         return;
     }
 
+    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
     uint32_t stride = map.stride;
-    g_hdr[3] = draw_buf->header.cf;
+    g_hdr[3] = header->cf;
     g_hdr[4] = stride;
     sh_write(h, g_hdr, sizeof(g_hdr));
 
     /*The mapping starts at the pixels, after the palette of an indexed buffer, so the file is h rows of
      *stride bytes for every format, and the host needs no special case.*/
-    sh_write(h, map.data, (size_t)stride * draw_buf->header.h);
+    sh_write(h, map.data, (size_t)stride * header->h);
     lv_draw_buf_unmap(&map);
     sh_close(h);
 }

@@ -156,7 +156,7 @@ void my_flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_ma
     if(lv_display_get_render_mode(display) == LV_DISPLAY_RENDER_MODE_DIRECT) {
         lv_draw_buf_t * draw_buf = lv_display_get_buf_active(display);
         uint16_t * fb = (uint16_t *)px_map;
-        uint32_t stride_px = draw_buf->header.stride / 2; /* RGB565: 2 bytes/px */
+        uint32_t stride_px = lv_draw_buf_get_header(draw_buf)->stride / 2; /* RGB565: 2 bytes/px */
         int32_t w = lv_area_get_width(area);
         int32_t h = lv_area_get_height(area);
         for(int32_t y = 0; y < h; y++) {

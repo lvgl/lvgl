@@ -16,6 +16,7 @@
 #include "../../core/lv_refr_private.h"
 #include "../../display/lv_display_private.h"
 #include "../../core/lv_obj_private.h"
+#include "../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES

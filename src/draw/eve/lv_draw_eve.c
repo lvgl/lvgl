@@ -20,6 +20,7 @@
 #include "lv_draw_eve_ram_g.h"
 #include "lv_draw_eve.h"
 #include "lv_eve.h"
+#include "../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES
