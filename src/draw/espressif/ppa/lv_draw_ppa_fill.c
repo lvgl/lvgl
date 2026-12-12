@@ -4,6 +4,7 @@
  */
 
 #include "lv_draw_ppa_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "lv_draw_ppa.h"
 
 #if LV_USE_PPA
@@ -33,8 +34,8 @@ void lv_draw_ppa_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
     fill_cfg.out.fill_cm        = lv_color_format_to_ppa_fill(draw_buf->header.cf);
     fill_cfg.fill_block_w       = lv_area_get_width(&blend_area);
     fill_cfg.fill_block_h       = lv_area_get_height(&blend_area);
-    fill_cfg.out.buffer         = draw_buf->data;
-    fill_cfg.out.buffer_size    = draw_buf->data_size;
+    fill_cfg.out.buffer         = lv_draw_buf_cpu_get(draw_buf)->data;
+    fill_cfg.out.buffer_size    = lv_draw_buf_cpu_get(draw_buf)->data_size;
     fill_cfg.out.pic_w          = draw_buf->header.w;
     fill_cfg.out.pic_h          = draw_buf->header.h;;
     fill_cfg.mode            = PPA_TRANS_MODE_BLOCKING;

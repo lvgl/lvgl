@@ -750,7 +750,9 @@ void lv_vg_lite_buffer_from_draw_buf(vg_lite_buffer_t * buffer, const lv_draw_bu
     LV_ASSERT_NULL(buffer);
     LV_ASSERT_NULL(draw_buf);
 
-    const uint8_t * ptr = draw_buf->data;
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
+    LV_ASSERT_MSG(cpu_buf != NULL, "VG-Lite draws only from CPU memory");
+    const uint8_t * ptr = cpu_buf->data;
     int32_t width = draw_buf->header.w;
     int32_t height = draw_buf->header.h;
     uint32_t stride = draw_buf->header.stride;
@@ -860,7 +862,8 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
     }
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    if(decoded == NULL || decoded->data == NULL) {
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(decoded);
+    if(cpu_buf == NULL || cpu_buf->data == NULL) {
         lv_image_decoder_close(decoder_dsc);
         LV_LOG_ERROR("image data is NULL");
         return false;

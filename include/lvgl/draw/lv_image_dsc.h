@@ -61,7 +61,8 @@ typedef enum _lvimage_flags_t {
     /*Below flags are applicable only for draw buffer header.*/
 
     /**
-     * The image is allocated from heap, thus should be freed after use.
+     * The image is a draw buffer, from `lv_draw_buf_create_*()` or `lv_draw_buf_import()`, not an
+     * `lv_image_dsc_t`. Free it with `lv_draw_buf_destroy()`.
      */
     LV_IMAGE_FLAGS_ALLOCATED        = 0x0010,
 

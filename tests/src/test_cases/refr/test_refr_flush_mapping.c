@@ -13,7 +13,7 @@
 /*A display buffer whose map is a copy of its memory, so px_map shows whether flush_cb got the mapping.
  *Its memory stays in `data`: the SW unit draws into `data` directly*/
 typedef struct {
-    lv_draw_buf_t base;
+    lv_draw_buf_cpu_t cpu;
     uint8_t * store;
     uint8_t * read_block;   /*The block of the live READ mapping, NULL if there's none*/
     uint32_t write_while_read_mapped;
@@ -43,17 +43,12 @@ static lv_draw_buf_t * copy_alloc_cb(const lv_draw_buf_interface_t * ifc, uint32
     LV_UNUSED(ifc);
     copy_buf_t * buf = lv_malloc_zeroed(sizeof(copy_buf_t));
     TEST_ASSERT_NOT_NULL(buf);
-    buf->base.header.magic = LV_IMAGE_HEADER_MAGIC;
-    buf->base.header.w = w;
-    buf->base.header.h = h;
-    buf->base.header.cf = cf;
-    buf->base.header.stride = w * lv_color_format_get_size(cf);
-    buf->base.header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE;
-    buf->store = lv_malloc_zeroed(buf->base.header.stride * h);
+    const uint32_t stride = w * lv_color_format_get_size(cf);
+    buf->store = lv_malloc_zeroed(stride * h);
     TEST_ASSERT_NOT_NULL(buf->store);
-    buf->base.data = buf->store;
-    buf->base.data_size = buf->base.header.stride * h;
-    return &buf->base;
+    lv_draw_buf_cpu_init(&buf->cpu, w, h, cf, stride, buf->store, stride * h);
+    buf->cpu.base.header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_MODIFIABLE;
+    return &buf->cpu.base;
 }
 
 static void copy_free_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * draw_buf)
@@ -95,7 +90,7 @@ static void copy_unmap_cb(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mappi
     const uint32_t px_size = lv_color_format_get_size(mapping->cf);
     if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
         for(int32_t y = 0; y < lv_area_get_height(area); y++) {
-            lv_memcpy(buf->store + (area->y1 + y) * buf->base.header.stride + area->x1 * px_size,
+            lv_memcpy(buf->store + (area->y1 + y) * buf->cpu.base.header.stride + area->x1 * px_size,
                       mapping->data + y * mapping->stride, mapping->stride);
         }
     }
@@ -262,7 +257,7 @@ void test_refr_flush_px_map_is_the_mapping_not_the_memory(void)
     TEST_ASSERT_EQUAL_UINT32(1, g_flush_cnt);
     TEST_ASSERT_NOT_NULL(g_flush_px_map);
     TEST_ASSERT_EQUAL_PTR(g_bufs[0], g_flush_buf);
-    TEST_ASSERT_TRUE(g_flush_px_map != g_bufs[0]->data);
+    TEST_ASSERT_TRUE(g_flush_px_map != lv_draw_buf_cpu_get(g_bufs[0])->data);
     ASSERT_PX_EQ(0xff0000, g_flush_px[0]);
     ASSERT_PX_EQ(0xff0000, g_flush_px[1]);
 }

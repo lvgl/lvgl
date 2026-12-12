@@ -9,6 +9,7 @@
 #include "../../image/lv_image_decoder_private.h"
 #include "../lv_draw_vector_private.h"
 #include "../lv_draw_private.h"
+#include "../lv_draw_buf_private.h"
 #include "lv_draw_sw.h"
 
 #if LV_USE_DRAW_SW && LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
@@ -414,7 +415,7 @@ static void _blend_draw_buf(const lv_image_header_t * dest_header, uint8_t * des
     fill_dsc.blend_mode = LV_BLEND_MODE_NORMAL;
     fill_dsc.src_stride = new_buf->header.stride;
     fill_dsc.src_color_format = new_buf->header.cf;
-    fill_dsc.src_buf = new_buf->data;
+    fill_dsc.src_buf = lv_draw_buf_cpu_get(new_buf)->data;
 
     fill_dsc.mask_buf = NULL;
     fill_dsc.mask_stride = 0;
@@ -463,7 +464,7 @@ static void _premultiply_into(lv_draw_buf_t * dest, const uint8_t * src, uint32_
 {
     for(int32_t y = 0; y < height; y++) {
         const lv_color32_t * src_row = (const lv_color32_t *)(src + y * src_stride);
-        lv_color32_t * dest_row = (lv_color32_t *)(dest->data + y * dest->header.stride);
+        lv_color32_t * dest_row = (lv_color32_t *)(lv_draw_buf_cpu_get(dest)->data + y * dest->header.stride);
         for(int32_t x = 0; x < width; x++) {
             dest_row[x] = src_row[x];
             lv_color_premultiply(&dest_row[x]);
@@ -477,7 +478,8 @@ static void _unpremultiply_changed_into(uint8_t * dest, uint32_t dest_stride, co
                                         int32_t width, int32_t height)
 {
     for(int32_t y = 0; y < height; y++) {
-        const lv_color32_t * src_row = (const lv_color32_t *)(src->data + y * src->header.stride);
+        const lv_color32_t * src_row = (const lv_color32_t *)(lv_draw_buf_cpu_get(src)->data +
+                                                              y * src->header.stride);
         lv_color32_t * dest_row = (lv_color32_t *)(dest + y * dest_stride);
         for(int32_t x = 0; x < width; x++) {
             lv_color32_t old = dest_row[x];
@@ -582,7 +584,7 @@ void lv_draw_sw_vector(lv_layer_t * layer, const lv_area_t * clip_area, const lv
         copy_back = cf == LV_COLOR_FORMAT_ARGB8888 && _reads_destination(dsc->task_list);
         if(copy_back) _premultiply_into(new_buf, layer_buf, draw_buf->header.stride, width, height);
         else lv_draw_buf_clear(new_buf, NULL);
-        buf = new_buf->data;
+        buf = lv_draw_buf_cpu_get(new_buf)->data;
         stride = new_buf->header.stride;
     }
     Tvg_Canvas * canvas = tvg_swcanvas_create();

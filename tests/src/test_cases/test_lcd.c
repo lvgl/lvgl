@@ -292,8 +292,8 @@ void test_lcd_ft81x(void)
 
     lv_display_t * disp = lv_ft81x_create(
                               &params,
-                              partial_buf->data,
-                              partial_buf->data_size,
+                              lv_draw_buf_cpu_get(partial_buf)->data,
+                              lv_draw_buf_cpu_get(partial_buf)->data_size,
                               lcd_ft81x_spi_cb,
                               &user_data);
     TEST_ASSERT_NOT_NULL(disp);

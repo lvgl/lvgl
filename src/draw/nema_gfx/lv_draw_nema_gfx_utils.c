@@ -33,6 +33,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_nema_gfx.h"
+#include "../lv_draw_buf_private.h"
 
 #if LV_USE_NEMA_GFX
 
@@ -138,7 +139,7 @@ void lv_nemagfx_bind_dst(lv_layer_t * layer)
     int32_t stride = (cf >= LV_COLOR_FORMAT_NEMA_TSC_START && cf <= LV_COLOR_FORMAT_NEMA_TSC_END) ?
                      -1 : (int32_t)draw_buf->header.stride;
 
-    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(draw_buf->data), lv_area_get_width(&layer->buf_area),
+    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(lv_draw_buf_cpu_get(draw_buf)->data), lv_area_get_width(&layer->buf_area),
                       lv_area_get_height(&layer->buf_area), lv_nemagfx_cf_to_nema(cf), stride);
 }
 

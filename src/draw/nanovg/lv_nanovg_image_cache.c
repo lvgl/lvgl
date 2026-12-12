@@ -31,8 +31,12 @@ typedef struct {
     lv_draw_nanovg_unit_t * u;
 
     /* key */
-    lv_draw_buf_t src_buf;
+    lv_image_header_t header;
+    const uint8_t * data;
     int image_flags;
+
+    /* the decoded image, only while the texture is created */
+    const lv_draw_buf_t * src_buf;
 
     /* for drop search */
     const void * src;
@@ -180,7 +184,8 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
         decoded = full;
     }
 
-    if(decoded == NULL || decoded->data == NULL) {
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(decoded);
+    if(cpu_buf == NULL || cpu_buf->data == NULL) {
         lv_image_decoder_close(&decoder_dsc);
         lv_draw_buf_destroy(full);
         LV_LOG_ERROR("image data is NULL");
@@ -194,7 +199,9 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
 
     image_item_t item = { 0 };
     item.u = u;
-    item.src_buf = *decoded;
+    item.header = decoded->header;
+    item.data = cpu_buf->data;
+    item.src_buf = decoded;
     item.image_flags = *image_flags;
     item.src = src;
     item.src_type = lv_image_src_get_type(src);
@@ -324,10 +331,10 @@ static inline bool image_create_cb(image_item_t * item, void * user_data)
 
 static bool create_image_item(image_item_t * item)
 {
-    const uint32_t w = item->src_buf.header.w;
-    const uint32_t h = item->src_buf.header.h;
-    const lv_color_format_t cf = item->src_buf.header.cf;
-    const uint32_t stride = item->src_buf.header.stride;
+    const uint32_t w = item->header.w;
+    const uint32_t h = item->header.h;
+    const lv_color_format_t cf = item->header.cf;
+    const uint32_t stride = item->header.stride;
     enum NVGtexture nvg_tex_type = NVG_TEXTURE_BGRA;
     item->image_handle = -1;
 
@@ -386,7 +393,7 @@ static bool create_image_item(image_item_t * item)
 
     int flags = item->image_flags;
     if(cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED
-       || lv_draw_buf_has_flag(&item->src_buf, LV_IMAGE_FLAGS_PREMULTIPLIED)) {
+       || lv_draw_buf_has_flag(item->src_buf, LV_IMAGE_FLAGS_PREMULTIPLIED)) {
         flags |= NVG_IMAGE_PREMULTIPLIED;
     }
 
@@ -439,9 +446,13 @@ static lv_cache_compare_res_t image_compare_cb(const image_item_t * lhs, const i
         return lhs->image_flags > rhs->image_flags ? 1 : -1;
     }
 
-    int cmp_res = lv_memcmp(&lhs->src_buf, &rhs->src_buf, sizeof(lv_draw_buf_t));
+    int cmp_res = lv_memcmp(&lhs->header, &rhs->header, sizeof(lv_image_header_t));
     if(cmp_res != 0) {
         return cmp_res > 0 ? 1 : -1;
+    }
+
+    if(lhs->data != rhs->data) {
+        return lhs->data > rhs->data ? 1 : -1;
     }
 
     return 0;

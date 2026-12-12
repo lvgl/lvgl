@@ -77,6 +77,7 @@ static lv_fs_res_t fs_read_rows_at(lv_fs_file_t * f, uint32_t pos, uint8_t * des
 #endif
 
 static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image_compressed_t * compressed);
+static const uint8_t * variable_data(const void * src, uint32_t * size);
 
 /**********************
  *  STATIC VARIABLES
@@ -271,7 +272,7 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
         /*The variables should have valid data*/
         lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        if(image->data == NULL && !(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED)) {
+        if(!(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) && image->data == NULL) {
             return LV_RESULT_INVALID;
         }
 
@@ -492,8 +493,9 @@ lv_result_t lv_bin_decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
             }
         }
         else {
-            const lv_image_dsc_t * image = dsc->src;
-            buf = (void *)(image->data + offset);
+            const uint8_t * data = variable_data(dsc->src, NULL);
+            if(data == NULL) goto unmap;
+            buf = (void *)(data + offset);
         }
 
         decode_indexed_line(cf, dsc->palette, x_fraction, w_px, buf, (lv_color32_t *)img_data);
@@ -679,9 +681,12 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
 #endif
     }
     else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
-        lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        palette = (lv_color32_t *)image->data;
-        indexed_data = image->data + palette_len;
+        const uint8_t * data = variable_data(dsc->src, NULL);
+        if(data == NULL) {
+            return LV_RESULT_INVALID;
+        }
+        palette = (lv_color32_t *)data;
+        indexed_data = data + palette_len;
     }
     else {
         return LV_RESULT_INVALID;
@@ -950,7 +955,7 @@ static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_deco
         src = file_data;
     }
     else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
-        src = ((lv_image_dsc_t *)dsc->src)->data;
+        src = variable_data(dsc->src, NULL);
     }
 
     lv_draw_buf_mapping_t mapping;
@@ -1054,14 +1059,16 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
         compressed->data = file_buf;
     }
     else if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
-        lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        compressed_len = image->data_size;
+        const uint8_t * data = variable_data(dsc->src, &compressed_len);
+        if(data == NULL) {
+            return LV_RESULT_INVALID;
+        }
 
         /*Read compress header*/
         len = 12;
         compressed_len -= len;
-        lv_memcpy(compressed, image->data, len);
-        compressed->data = image->data + len;
+        lv_memcpy(compressed, data, len);
+        compressed->data = data + len;
         if(compressed->compressed_size != compressed_len) {
             LV_LOG_WARN("Compressed size mismatch: %" LV_PRIu32" != %" LV_PRIu32, compressed->compressed_size, compressed_len);
             return LV_RESULT_INVALID;
@@ -1081,8 +1088,7 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
     }
 
     /*Depends on the cf, need to further decode image like an C-array image*/
-    lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-    if(dsc->src_type == LV_IMAGE_SRC_VARIABLE && image->data == NULL) {
+    if(dsc->src_type == LV_IMAGE_SRC_VARIABLE && variable_data(dsc->src, NULL) == NULL) {
         return LV_RESULT_INVALID;
     }
 
@@ -1349,8 +1355,9 @@ static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image
         return LV_RESULT_INVALID;
     }
 
-    if(out_len > decompressed->data_size) {
-        LV_LOG_ERROR("Decompressed size mismatch: %" LV_PRIu32 " > %" LV_PRIu32, out_len, decompressed->data_size);
+    uint32_t decompressed_size = lv_draw_buf_cpu_get(decompressed)->data_size;
+    if(out_len > decompressed_size) {
+        LV_LOG_ERROR("Decompressed size mismatch: %" LV_PRIu32 " > %" LV_PRIu32, out_len, decompressed_size);
         lv_draw_buf_destroy(decompressed);
         return LV_RESULT_INVALID;
     }
@@ -1407,4 +1414,25 @@ static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image
     LV_LOG_WARN("At least one compression method must be enabled");
     return LV_RESULT_INVALID;
 #endif /* (LV_USE_LZ4 || LV_USE_RLE) */
+}
+
+
+/**
+ * Get the bytes of a variable source: an `lv_image_dsc_t`, or a draw buffer in CPU memory
+ * (`LV_IMAGE_FLAGS_ALLOCATED`)
+ * @param src       the source
+ * @param size      set to the size in bytes, or NULL
+ * @return          the bytes, or NULL if there are none in CPU memory
+ */
+static const uint8_t * variable_data(const void * src, uint32_t * size)
+{
+    const lv_image_dsc_t * image = src;
+    if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+        const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(src);
+        if(cpu_buf == NULL) return NULL;
+        if(size) *size = cpu_buf->data_size;
+        return cpu_buf->data;
+    }
+    if(size) *size = image->data_size;
+    return image->data;
 }

@@ -54,6 +54,14 @@ const lv_draw_buf_interface_t lv_draw_buf_cpu_interface = {
  *   GLOBAL FUNCTIONS
  **********************/
 
+lv_draw_buf_cpu_t * lv_draw_buf_cpu_get(const lv_draw_buf_t * draw_buf)
+{
+    if(!draw_buf || !draw_buf->is_cpu_buf) {
+        return NULL;
+    }
+    return (lv_draw_buf_cpu_t *)draw_buf; /*Const only in the signature: the caller can write through the buffer it passed*/
+}
+
 lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf)
 {
     return cpu_alloc(ifc, w, h, cf, lv_draw_buf_get_stride(ifc, w, cf));
@@ -62,11 +70,13 @@ lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint3
 void lv_draw_buf_cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
     LV_UNUSED(ifc);
+    lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(buf);
+    LV_ASSERT_NULL(cpu_buf);
     if(!buf->imported) {
-        lv_free(buf->unaligned_data);
+        lv_free(cpu_buf->unaligned_data);
     }
-    buf->unaligned_data = NULL;
-    buf->data = NULL;
+    cpu_buf->unaligned_data = NULL;
+    cpu_buf->data = NULL;
 
     /*Poison the magic before freeing so UAF access can be detected*/
     buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
@@ -78,14 +88,18 @@ lv_result_t lv_draw_buf_cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf
 {
     LV_UNUSED(ifc);
     LV_UNUSED(access);
+    lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(buf);
+    if(!cpu_buf) {
+        return LV_RESULT_INVALID;
+    }
     if(LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
-        mapping->palette = (lv_color32_t *) buf->data;
+        mapping->palette = (lv_color32_t *)cpu_buf->data;
     }
     if(buf->header.cf == LV_COLOR_FORMAT_RGB565A8) {
-        uint8_t * alpha_base = buf->data + buf->header.stride * buf->header.h;
+        uint8_t * alpha_base = cpu_buf->data + buf->header.stride * buf->header.h;
         mapping->alpha = alpha_base + area->y1 * (buf->header.stride / 2) + area->x1;
     }
-    mapping->data = lv_draw_buf_data_goto_xy(buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
+    mapping->data = lv_draw_buf_data_goto_xy(cpu_buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
     mapping->stride = buf->header.stride;
     return LV_RESULT_OK;
 }
@@ -117,18 +131,26 @@ lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void
 {
     LV_UNUSED(ifc);
     LV_UNUSED(flags);
-    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(*draw_buf));
+    lv_draw_buf_cpu_t * draw_buf = lv_malloc_zeroed(sizeof(*draw_buf));
     if(!draw_buf) {
         return NULL;
     }
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->header.stride = stride;
-    draw_buf->header.cf = cf;
-    draw_buf->header.h = h;
-    draw_buf->header.w = w;
-    draw_buf->data = data;
-    draw_buf->data_size = data_size;
-    return draw_buf;
+    lv_draw_buf_cpu_init(draw_buf, w, h, cf, stride, data, data_size);
+    return &draw_buf->base;
+}
+
+void lv_draw_buf_cpu_init(lv_draw_buf_cpu_t * cpu_buf, uint32_t w, uint32_t h, lv_color_format_t cf,
+                          uint32_t stride, uint8_t * data, uint32_t data_size)
+{
+    cpu_buf->base.header.magic = LV_IMAGE_HEADER_MAGIC;
+    cpu_buf->base.header.w = w;
+    cpu_buf->base.header.h = h;
+    cpu_buf->base.header.cf = cf;
+    cpu_buf->base.header.stride = stride;
+    cpu_buf->base.is_cpu_buf = 1;
+    cpu_buf->data = data;
+    cpu_buf->unaligned_data = data;
+    cpu_buf->data_size = data_size;
 }
 
 lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
@@ -173,7 +195,7 @@ static lv_draw_buf_t * cpu_import_unaligned(const lv_draw_buf_interface_t * ifc,
         return NULL;
     }
     draw_buf->imported = 1;
-    draw_buf->unaligned_data = data;
+    lv_draw_buf_cpu_get(draw_buf)->unaligned_data = data;
     return draw_buf;
 }
 
@@ -192,7 +214,7 @@ static uint32_t lcm(uint32_t a, uint32_t b)
 static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h, lv_color_format_t cf,
                                  uint32_t stride)
 {
-    lv_draw_buf_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_t));
+    lv_draw_buf_cpu_t * draw_buf = lv_malloc_zeroed(sizeof(lv_draw_buf_cpu_t));
     if(draw_buf == NULL) {
         return NULL;
     }
@@ -210,14 +232,8 @@ static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w
         return NULL;
     }
 
-    draw_buf->header.w = w;
-    draw_buf->header.h = h;
-    draw_buf->header.cf = cf;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    draw_buf->header.stride = stride;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
+    lv_draw_buf_cpu_init(draw_buf, w, h, cf, stride, (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align), size);
+    draw_buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
     draw_buf->unaligned_data = unaligned;
-    draw_buf->data_size = size;
-    return draw_buf;
+    return &draw_buf->base;
 }

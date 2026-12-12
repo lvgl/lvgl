@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_dave2d.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../misc/lv_area_private.h"
 
 #if LV_USE_DRAW_DAVE2D
@@ -116,7 +117,7 @@ void d2_framebuffer_from_layer(d2_device * handle, lv_layer_t * layer)
     lv_area_t buffer_area = layer->buf_area;
     lv_area_move(&buffer_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    d2_framebuffer(handle, draw_buf->data,
+    d2_framebuffer(handle, lv_draw_buf_cpu_get(draw_buf)->data,
                    (d2_s32) draw_buf->header.stride / lv_color_format_get_size(layer->color_format),
                    (d2_u32)lv_area_get_width(&buffer_area),
                    (d2_u32)lv_area_get_height(&buffer_area),

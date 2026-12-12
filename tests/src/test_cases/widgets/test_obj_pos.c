@@ -307,7 +307,7 @@ static void reorder_assert_no_stale_pixels(void)
     uint32_t size = buf->header.stride * buf->header.h;
     uint8_t * partial = lv_malloc(size);
     TEST_ASSERT_NOT_NULL(partial);
-    lv_memcpy(partial, buf->data, size);
+    lv_memcpy(partial, lv_draw_buf_cpu_get(buf)->data, size);
 
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(disp);  /*Reference: everything redrawn*/
@@ -318,7 +318,7 @@ static void reorder_assert_no_stale_pixels(void)
     for(int32_t y = 0; y < (int32_t)buf->header.h; y++) {
         for(int32_t x = 0; x < (int32_t)buf->header.w; x++) {
             uint32_t ofs = y * buf->header.stride + x * px_size;
-            if(lv_memcmp(&partial[ofs], &buf->data[ofs], px_size) != 0) {
+            if(lv_memcmp(&partial[ofs], &lv_draw_buf_cpu_get(buf)->data[ofs], px_size) != 0) {
                 stale++;
                 bbox.x1 = LV_MIN(bbox.x1, x);
                 bbox.y1 = LV_MIN(bbox.y1, y);

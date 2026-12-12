@@ -710,14 +710,23 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
     switch(dsc->src_type) {
         case LV_IMAGE_SRC_VARIABLE: {
-                /*The CPU reads the image to convert it, so wrap it as CPU memory where it is*/
+                /*The CPU reads the image to convert it: a draw buffer is mapped, an image descriptor is wrapped
+                 *as CPU memory where it is*/
                 const lv_image_dsc_t * image = dsc->src;
-                lv_draw_buf_t * src_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), (void *)image->data,
-                                                             image->data_size, image->header.w, image->header.h,
-                                                             image->header.cf, get_image_stride(&image->header),
-                                                             LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
-                if(!src_buf) {
-                    return LV_RESULT_INVALID;
+                lv_draw_buf_t * src_buf;
+                lv_draw_buf_t * imported_buf = NULL;
+                if(image->header.flags & LV_IMAGE_FLAGS_ALLOCATED) {
+                    src_buf = (lv_draw_buf_t *)dsc->src;
+                }
+                else {
+                    imported_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), (void *)image->data,
+                                                      image->data_size, image->header.w, image->header.h,
+                                                      image->header.cf, get_image_stride(&image->header),
+                                                      LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+                    if(!imported_buf) {
+                        return LV_RESULT_INVALID;
+                    }
+                    src_buf = imported_buf;
                 }
 
                 const bool src_premultiplied = image->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED;
@@ -725,7 +734,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
                 lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf->header.cf);
                 if(!dest_buf) {
-                    lv_draw_buf_destroy(src_buf);
+                    lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
                 }
 
@@ -733,13 +742,13 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                 lv_draw_buf_mapping_t dest_map;
                 if(lv_draw_buf_map(src_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &src_map) != LV_RESULT_OK) {
                     lv_draw_buf_destroy(dest_buf);
-                    lv_draw_buf_destroy(src_buf);
+                    lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
                 }
                 if(lv_draw_buf_map(dest_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &dest_map) != LV_RESULT_OK) {
                     lv_draw_buf_unmap(&src_map);
                     lv_draw_buf_destroy(dest_buf);
-                    lv_draw_buf_destroy(src_buf);
+                    lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
                 }
 
@@ -772,7 +781,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
                 lv_draw_buf_unmap(&dest_map);
                 lv_draw_buf_unmap(&src_map);
-                lv_draw_buf_destroy(src_buf);
+                lv_draw_buf_destroy(imported_buf);
 
                 if(res == LV_RESULT_OK) {
                     set_premultiplied_flag_if_needed(dest_buf, src_premultiplied || dsc->args.premultiply);
@@ -885,7 +894,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = dsc->decoded->data_size;
+        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+                                                          dsc->decoded->header.cf, dsc->decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, dsc->decoded, NULL);
 

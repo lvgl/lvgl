@@ -19,6 +19,7 @@
 #include "../../core/lv_obj_class_private.h"
 #include "../../lvgl_public.h"
 #include "../../draw/lv_draw_private.h"
+#include "../../draw/lv_draw_buf_private.h"
 #include "../../misc/cache/lv_cache.h"
 #include "../../core/lv_obj_style_internal.h"
 
@@ -259,10 +260,8 @@ const void * lv_canvas_get_buf(lv_obj_t * obj)
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
-    if(canvas->draw_buf)
-        return canvas->draw_buf->unaligned_data;
-
-    return NULL;
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(canvas->draw_buf);
+    return cpu_buf ? cpu_buf->unaligned_data : NULL;
 }
 
 /*=====================

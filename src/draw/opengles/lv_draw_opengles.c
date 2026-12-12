@@ -92,11 +92,6 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
 
-static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
-                                           void * data, uint32_t data_size);
-static lv_draw_buf_t * buf_alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
-                                     lv_color_format_t cf);
-
 #if LV_USE_3DTEXTURE
 static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                     const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords);
@@ -173,14 +168,14 @@ void lv_draw_opengles_deinit(void)
 }
 
 lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, uint32_t w, uint32_t h,
-                                                        lv_color_format_t cf)
+                                                         lv_color_format_t cf)
 {
     LV_CHECK_ARG(g_unit != NULL, return NULL);
     LV_CHECK_ARG(texture != 0, return NULL);
     LV_CHECK_ARG(lv_draw_buf_opengles_cf_is_texture_readable(cf), return NULL);
 
-    lv_draw_opengles_buf_t * buf = buf_create(w, h, cf, lv_draw_buf_get_stride(&g_unit->buf_ifc, w, cf),
-                                              NULL, 0);
+    const uint32_t stride = lv_draw_buf_get_stride(&g_unit->buf_ifc, w, cf);
+    lv_draw_opengles_buf_t * buf = lv_draw_buf_opengles_create_texture(w, h, cf, stride);
     if(buf == NULL) return NULL;
     buf->texture = texture;
     buf->texture_px_capacity = w * h;
@@ -191,7 +186,7 @@ lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, u
 
 unsigned int lv_draw_opengles_buf_get_texture(const lv_draw_buf_t * draw_buf)
 {
-    if(g_unit == NULL || draw_buf == NULL || draw_buf->ifc != &g_unit->buf_ifc) return 0;
+    if(g_unit == NULL || draw_buf == NULL || draw_buf->ifc != &g_unit->buf_ifc || draw_buf->is_cpu_buf) return 0;
     return ((const lv_draw_opengles_buf_t *)draw_buf)->texture;
 }
 
@@ -347,7 +342,7 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
     dest_layer.buf_area = *real_area;
     dest_layer._clip_area = *real_area;
     dest_layer.phy_clip_area = *real_area;
-    lv_memzero(u->render_draw_buf->data, lv_area_get_size(real_area) * 4);
+    lv_memzero(lv_draw_buf_cpu_get(u->render_draw_buf)->data, lv_area_get_size(real_area) * 4);
 
     if(cache_data != NULL) {
         cache_data->draw_dsc = lv_malloc(dsc->dsc_size);
@@ -393,7 +388,8 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
             return 0;
     }
 
-    unsigned int texture = lv_draw_opengles_create_texture(texture_w, texture_h, u->render_draw_buf->data);
+    unsigned int texture = lv_draw_opengles_create_texture(texture_w, texture_h,
+                                                           lv_draw_buf_cpu_get(u->render_draw_buf)->data);
 
     if(cache_data != NULL) {
         cache_data->w = texture_w;
@@ -765,48 +761,6 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
     LV_PROFILER_DRAW_END;
 }
 #endif /*LV_USE_3DTEXTURE*/
-
-static lv_draw_opengles_buf_t * buf_create(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
-                                           void * data, uint32_t data_size)
-{
-    lv_draw_opengles_buf_t * buf = lv_malloc_zeroed(sizeof(*buf));
-    if(buf == NULL) return NULL;
-
-    lv_draw_buf_t * base = &buf->base;
-    base->header.magic = LV_IMAGE_HEADER_MAGIC;
-    base->header.w = w;
-    base->header.h = h;
-    base->header.cf = cf;
-    base->header.stride = stride;
-    base->data = data;
-    base->unaligned_data = data;
-    base->data_size = data_size;
-    return buf;
-}
-
-static lv_draw_buf_t * buf_alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
-                                     lv_color_format_t cf)
-{
-    const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
-    const uint32_t align = lv_draw_buf_get_align(ifc);
-    const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
-
-    uint8_t * unaligned = lv_malloc(size + align - 1);
-    if(unaligned == NULL) {
-        LV_LOG_WARN("No memory: %"LV_PRIu32"x%"LV_PRIu32", cf: %d, %"LV_PRIu32" bytes", w, h, cf, size);
-        return NULL;
-    }
-
-    uint8_t * data = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)unaligned, align);
-    lv_draw_opengles_buf_t * buf = buf_create(w, h, cf, stride, data, size);
-    if(buf == NULL) {
-        lv_free(unaligned);
-        return NULL;
-    }
-    buf->base.header.flags = LV_IMAGE_FLAGS_MODIFIABLE | LV_IMAGE_FLAGS_ALLOCATED;
-    buf->base.unaligned_data = unaligned;
-    return &buf->base;
-}
 
 /*The texture holds the bytes of an ARGB8888 pixel in LVGL's memory order (B, G, R, A) in its R, G, B, A
  *channels, and GL's origin is the bottom left, so LVGL row `y` is texture row `h - 1 - y`*/

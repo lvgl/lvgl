@@ -8,6 +8,7 @@
  *********************/
 
 #include "lv_draw_dma2d_private.h"
+#include "../lv_draw_buf_private.h"
 #if LV_USE_DRAW_DMA2D
 
 #include "../lv_draw_image_private.h"
@@ -82,7 +83,7 @@ static void lv_draw_dma2d_image_core(lv_layer_t * layer, const lv_draw_image_dsc
     lv_draw_dma2d_output_cf_t output_cf_dma2d = lv_draw_dma2d_cf_to_dma2d_output_cf(output_cf);
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     uint32_t image_stride = decoded->header.stride;
     lv_color_format_t image_cf = decoded->header.cf;
     lv_opa_t opa = draw_dsc->opa;

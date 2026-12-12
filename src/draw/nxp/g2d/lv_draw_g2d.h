@@ -44,7 +44,7 @@ typedef struct lv_draw_g2d_unit {
 
 /** A buffer of the G2D draw buffer interface */
 typedef struct {
-    lv_draw_buf_t base;
+    lv_draw_buf_cpu_t cpu;
     struct g2d_buf * g2d;   /**< G2D memory, NULL for CPU memory (images, glyphs and imported memory) */
     bool cpu_dirty;         /**< The CPU wrote since the data cache was last cleaned */
     bool gpu_wrote;         /**< A device wrote since the data cache was last invalidated */

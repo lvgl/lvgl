@@ -327,10 +327,12 @@ void test_bin_decoder_stride_align_copy_keeps_premultiplied_flag(void)
     TEST_ASSERT_NOT_EQUAL(image_dsc.header.stride, decoded->header.stride);
     /*Already premultiplied: copied as it is, not premultiplied again*/
     TEST_ASSERT_TRUE(lv_draw_buf_has_flag(decoded, LV_IMAGE_FLAGS_PREMULTIPLIED));
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map((lv_draw_buf_t *)decoded, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
     for(uint32_t y = 0; y < image_dsc.header.h; y++) {
-        TEST_ASSERT_EQUAL_MEMORY(image_map + y * image_dsc.header.stride, decoded->data + y * decoded->header.stride,
-                                 16 * 4);
+        TEST_ASSERT_EQUAL_MEMORY(image_map + y * image_dsc.header.stride, mapping.data + y * mapping.stride, 16 * 4);
     }
+    lv_draw_buf_unmap(&mapping);
     lv_image_decoder_close(&decoder_dsc);
 }
 

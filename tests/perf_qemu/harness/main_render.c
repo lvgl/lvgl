@@ -40,18 +40,21 @@ static void dump_buf(const lv_draw_buf_t * draw_buf, const char * scene, uint32_
         return;
     }
 
-    uint32_t stride = draw_buf->header.stride;
+    lv_draw_buf_mapping_t map;
+    if(lv_draw_buf_map((lv_draw_buf_t *)draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &map) != LV_RESULT_OK) {
+        sh_close(h);
+        return;
+    }
+
+    uint32_t stride = map.stride;
     g_hdr[3] = draw_buf->header.cf;
     g_hdr[4] = stride;
     sh_write(h, g_hdr, sizeof(g_hdr));
 
-    /*An I1 buffer starts with an 8 byte palette that the pixels follow, which is what
-     *lv_test_screenshot_compare.c skips before it reads the rows. Skipping it here too
-     *means the file is h rows of stride bytes for every format, and the host needs no
-     *special case.*/
-    const uint8_t * px = draw_buf->data;
-    if(draw_buf->header.cf == LV_COLOR_FORMAT_I1) px += 8;
-    sh_write(h, px, (size_t)stride * draw_buf->header.h);
+    /*The mapping starts at the pixels, after the palette of an indexed buffer, so the file is h rows of
+     *stride bytes for every format, and the host needs no special case.*/
+    sh_write(h, map.data, (size_t)stride * draw_buf->header.h);
+    lv_draw_buf_unmap(&map);
     sh_close(h);
 }
 

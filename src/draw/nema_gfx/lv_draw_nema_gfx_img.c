@@ -33,6 +33,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_nema_gfx.h"
+#include "../lv_draw_buf_private.h"
 
 #if LV_USE_NEMA_GFX
 
@@ -78,7 +79,7 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
                   lv_area_get_height(&rel_clip_area));
 
 
-    const void * src_buf = decoded->data;
+    const void * src_buf = lv_draw_buf_cpu_get(decoded)->data;
 
     uint32_t blending_mode = lv_nemagfx_blending_mode(dsc->blend_mode);
 
@@ -136,7 +137,8 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
         if(dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_A8 || dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_L8) {
             blending_mode |= NEMA_BLOP_STENCIL_TXTY;
             const lv_image_dsc_t * mask = dsc->bitmap_mask_src;
-            const uint8_t * mask_buf = mask->data;
+            const uint8_t * mask_buf = (mask->header.flags & LV_IMAGE_FLAGS_ALLOCATED) ?
+                                       lv_draw_buf_cpu_get((const lv_draw_buf_t *)mask)->data : mask->data;
 
             const lv_area_t * image_area;
             lv_area_t mask_area;

@@ -18,6 +18,7 @@
 #if LV_USE_SIFLI_EPIC
 #include "lv_sifli_epic_utils.h"
 #include "../../../draw/lv_draw_image_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../image/lv_image_decoder_private.h"
 #include "../../../misc/lv_area_private.h"
 
@@ -78,7 +79,8 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     const bool is_jpeg = false;
 #endif
 
-    if(decoded == NULL || decoded->data == NULL) {
+    const lv_draw_buf_cpu_t * decoded_cpu = decoded ? lv_draw_buf_cpu_get(decoded) : NULL;
+    if(decoded_cpu == NULL || decoded_cpu->data == NULL) {
         return;
     }
 
@@ -86,7 +88,7 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
         return;
     }
 
-    src_buf = decoded->data;
+    src_buf = decoded_cpu->data;
     cf = decoded->header.cf;
 
     if(is_ezip || is_jpeg) {
@@ -127,7 +129,7 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     }
 
     input_layers[1].data = (uint8_t *)src_buf;
-    input_layers[1].data_size = decoded->data_size;
+    input_layers[1].data_size = decoded_cpu->data_size;
     input_layers[1].width = lv_area_get_width(img_coords);
     input_layers[1].height = lv_area_get_height(img_coords);
     input_layers[1].total_width = img_total_width;
@@ -210,7 +212,7 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
                 input_layers[input_layer_cnt].x_offset = mask_area.x1;
                 input_layers[input_layer_cnt].y_offset = mask_area.y1;
                 input_layers[input_layer_cnt].color_mode = EPIC_INPUT_A8;
-                input_layers[input_layer_cnt].data = (uint8_t *)mask_img->data;
+                input_layers[input_layer_cnt].data = (uint8_t *)lv_draw_buf_cpu_get(mask_img)->data;
                 input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_OVERWRITE;
                 input_layers[input_layer_cnt].width = lv_area_get_width(&mask_area);
                 input_layers[input_layer_cnt].height = lv_area_get_height(&mask_area);
