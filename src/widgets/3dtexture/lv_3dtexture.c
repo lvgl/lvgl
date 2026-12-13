@@ -12,6 +12,7 @@
 #if LV_USE_3DTEXTURE
 
 #include "../../core/lv_obj_class_private.h"
+#include "../../display/lv_display_private.h"
 #include "../../core/lv_obj_style_internal.h"
 
 /*********************
@@ -70,9 +71,10 @@ void lv_3dtexture_set_src(lv_obj_t * obj, lv_3dtexture_id_t id)
 
     lv_3dtexture_t * tex = (lv_3dtexture_t *)obj;
     tex->id = id;
-    /*The contents can change while the backend keeps the same handle.
-     *Invalidate the widget so overlapping backdrop filters refresh too. */
-    lv_obj_invalidate(obj);
+    /*The glTF viewer supplies the texture during its own draw event.
+     *Outside a draw pass, even a reused handle can contain a new frame.*/
+    lv_display_t * disp = lv_obj_get_display(obj);
+    if(disp && !disp->rendering_in_progress) lv_obj_invalidate(obj);
 }
 
 void lv_3dtexture_set_flip(lv_obj_t * obj, bool h_flip, bool v_flip)

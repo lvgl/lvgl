@@ -102,6 +102,13 @@ static void fake_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 #if LV_USE_3DTEXTURE
 static lv_obj_t * texture_owner;
 static uint32_t texture_draws;
+static lv_3dtexture_id_t drawn_id;
+
+static void supply_texture(lv_event_t * e)
+{
+    lv_3dtexture_set_src(lv_event_get_current_target(e), 2);
+}
+
 
 static void fake_draw_3d(lv_draw_unit_t * unit, lv_layer_t * layer, const lv_area_t * clip,
                          const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords)
@@ -111,6 +118,7 @@ static void fake_draw_3d(lv_draw_unit_t * unit, lv_layer_t * layer, const lv_are
     LV_UNUSED(clip);
     LV_UNUSED(coords);
     texture_owner = dsc->base.obj;
+    drawn_id = dsc->tex_id;
     texture_draws++;
 }
 #endif
@@ -511,6 +519,13 @@ void test_draw_sync_dispatch_refreshes_reused_texture(void)
     lv_refr_now(NULL);
     TEST_ASSERT_GREATER_THAN_UINT32(0, texture_draws);
     TEST_ASSERT_EQUAL_PTR(view, texture_owner);
+    TEST_ASSERT_EQUAL_UINT32(1, drawn_id);
+
+    /*A viewer can render its texture just before the texture widget draws.*/
+    lv_obj_add_event_cb(view, supply_texture, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+    lv_obj_invalidate(view);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL_UINT32(2, drawn_id);
 #endif
 }
 

@@ -44,8 +44,9 @@ With OpenGL, the type is `unsigned int`.
 ## Events
 
 Call <ApiLink name="lv_3dtexture_set_src" /> after rendering a new frame,
-even when the backend reuses the same texture handle. LVGL invalidates the
-widget and refreshes any overlapping backdrop blur.
+even when the backend reuses the same texture handle. Outside a draw pass, this invalidates
+the widget and refreshes any overlapping backdrop blur. A renderer supplying
+the texture during the widget's draw event uses the current pass.
 
 Enable <ApiLink name="lv_obj_set_send_draw_dsc_events" /> to receive
 `LV_EVENT_DRAW_DSC_BEGIN` and `LV_EVENT_DRAW_DSC_END` on the texture widget.
