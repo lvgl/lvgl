@@ -383,6 +383,18 @@ Enable `LV_USE_DRAW_SW_MESH`, `LV_USE_FLOAT`, `LV_USE_DRAW_SW` and
 software draw unit can render a mesh directly to a layer. A widget can
 also own a mesh and play it with ordinary LVGL animations.
 
+Direct mesh drawing and widget attachments require the software renderer or a
+draw unit with a software fallback, such as VG-Lite. NanoVG draws into a GPU
+framebuffer and has no such fallback. To prepare an image for that backend,
+allocate a separate CPU draw buffer once and call
+`lv_draw_mesh_to_buf(pixels, &dsc, NULL)`. This draws immediately in buffer
+coordinates without submitting a display operation. It preserves existing
+pixels outside the mesh. Clear the buffer before a new frame if needed.
+Pass an inclusive clip rectangle instead of `NULL` to update a tile.
+Use an enabled RGB565, RGB888, XRGB8888 or straight ARGB8888 destination.
+After a successful draw, present the pixels as an image. Refresh any cached
+texture before reusing it with changed pixels.
+
 ### Bend one end of a strip
 
 The strip below has two cells and six vertices. One joint turns its right

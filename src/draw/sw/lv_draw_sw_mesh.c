@@ -62,26 +62,65 @@ static void draw_span(rasterizer_t * r, const lv_mesh_face_t * face, const lv_ar
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_mesh_dsc_t * dsc)
+lv_result_t lv_draw_mesh_to_buf(lv_draw_buf_t * dest, const lv_draw_mesh_dsc_t * dsc, const lv_area_t * clip)
+{
+    LV_CHECK_ARG(dest != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(dsc != NULL, return LV_RESULT_INVALID);
+    const lv_image_header_t * header = &dest->header;
+    if(!dest->data || !dest->handlers || !header->w || !header->h) return LV_RESULT_INVALID;
+    if(header->flags & (LV_IMAGE_FLAGS_COMPRESSED | LV_IMAGE_FLAGS_PREMULTIPLIED)) return LV_RESULT_INVALID;
+    switch(header->cf) {
+#if LV_DRAW_SW_SUPPORT_RGB565
+        case LV_COLOR_FORMAT_RGB565:
+#endif
+#if LV_DRAW_SW_SUPPORT_RGB888
+        case LV_COLOR_FORMAT_RGB888:
+#endif
+#if LV_DRAW_SW_SUPPORT_XRGB8888
+        case LV_COLOR_FORMAT_XRGB8888:
+#endif
+        case LV_COLOR_FORMAT_ARGB8888:
+            break;
+        default:
+            return LV_RESULT_INVALID;
+    }
+    uint32_t row_bytes = header->w * lv_color_format_get_size(header->cf);
+    if(header->stride < row_bytes || (uint64_t)header->stride * header->h > dest->data_size) return LV_RESULT_INVALID;
+
+    /*Keep display-backed layers and their GPU resources out of this CPU-only path. */
+    lv_layer_t layer;
+    lv_layer_init(&layer);
+    layer.draw_buf = dest;
+    layer.color_format = header->cf;
+    lv_area_set(&layer.buf_area, 0, 0, header->w - 1, header->h - 1);
+    layer._clip_area = layer.buf_area;
+    if(clip && !lv_area_intersect(&layer._clip_area, &layer.buf_area, clip)) return LV_RESULT_OK;
+    layer.phy_clip_area = layer._clip_area;
+    lv_result_t res = lv_draw_sw_mesh(&layer, &layer._clip_area, dsc);
+    if(res == LV_RESULT_OK) lv_draw_buf_flush_cache(dest, &layer._clip_area);
+    return res;
+}
+
+lv_result_t lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_mesh_dsc_t * dsc)
 {
     rasterizer_t r;
     r.layer = layer;
     r.dsc = dsc;
-    if(dsc->opa <= LV_OPA_MIN) return;
-    if(!lv_area_intersect(&r.clip, clip_area, &layer->buf_area)) return;
+    if(dsc->opa <= LV_OPA_MIN) return LV_RESULT_OK;
+    if(!lv_area_intersect(&r.clip, clip_area, &layer->buf_area)) return LV_RESULT_OK;
 
     /*A draw event can replace the buffers after submission. Check the
      *effective descriptor before converting coordinates to fixed point. */
     lv_area_t bounds;
-    if(!lv_draw_mesh_get_bounds(dsc, &bounds)) return;
-    if(!lv_area_intersect(&r.clip, &bounds, &r.clip)) return;
+    if(!lv_draw_mesh_get_bounds(dsc, &bounds)) return LV_RESULT_INVALID;
+    if(!lv_area_intersect(&r.clip, &bounds, &r.clip)) return LV_RESULT_OK;
     if(dsc->depth) {
-        if(!lv_draw_mesh_depth_valid(dsc->depth)) return;
-        if(!lv_area_intersect(&r.clip, &r.clip, &dsc->depth->area)) return;
+        if(!lv_draw_mesh_depth_valid(dsc->depth)) return LV_RESULT_INVALID;
+        if(!lv_area_intersect(&r.clip, &r.clip, &dsc->depth->area)) return LV_RESULT_OK;
     }
     if(dsc->texture) {
-        if(dsc->texture->data == layer->draw_buf->data) return;
-        if(!init_sampler(&r.sampler, dsc)) return;
+        if(dsc->texture->data == layer->draw_buf->data) return LV_RESULT_INVALID;
+        if(!init_sampler(&r.sampler, dsc)) return LV_RESULT_INVALID;
     }
 
     LV_PROFILER_DRAW_BEGIN;
@@ -98,6 +137,7 @@ void lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
         draw_face(&r, &face);
     }
     LV_PROFILER_DRAW_END;
+    return LV_RESULT_OK;
 }
 
 /**********************

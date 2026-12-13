@@ -105,12 +105,23 @@ void lv_draw_mesh_dsc_init(lv_draw_mesh_dsc_t * dsc);
 lv_draw_mesh_dsc_t * lv_draw_dsc_get_mesh_dsc(lv_draw_dsc_t * dsc);
 
 /**
- * Submit an indexed mesh to the active draw unit.
+ * Submit an indexed mesh to a draw unit with mesh support or a software fallback.
  * @param layer     destination layer
  * @param dsc       initialized mesh descriptor
  * @note The source texture and the destination must use separate memory.
  */
 void lv_draw_mesh(lv_layer_t * layer, const lv_draw_mesh_dsc_t * dsc);
+
+/**
+ * Rasterize a mesh synchronously into a writable CPU buffer. This bypasses
+ * display dispatch and draw events. Use it to prepare an image for a GPU
+ * without a software fallback. Keep the destination separate from the texture.
+ * @param dest      RGB565, RGB888, XRGB8888 or straight ARGB8888 draw buffer
+ * @param dsc       mesh in buffer coordinates
+ * @param clip      inclusive update area, NULL for the whole buffer @nullable
+ * @return          LV_RESULT_INVALID for invalid geometry, storage or unsupported format
+ */
+lv_result_t lv_draw_mesh_to_buf(lv_draw_buf_t * dest, const lv_draw_mesh_dsc_t * dsc, const lv_area_t * clip);
 
 /**
  * Find the bounds of a mesh including its offset, before clipping.

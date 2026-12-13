@@ -15,10 +15,15 @@ static const lv_area_t grid = {0, 0, WIDTH - 1, HEIGHT - 1};
 
 static void draw(void)
 {
+#if LV_USE_DRAW_NANOVG
+    /*NanoVG has no software fallback. Prepare the pixels before uploading them. */
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_mesh_to_buf(pixels, &mesh, NULL));
+#else
     lv_layer_t layer;
     lv_canvas_init_layer(canvas, &layer);
     lv_draw_mesh(&layer, &mesh);
     lv_canvas_finish_layer(canvas, &layer);
+#endif
 }
 
 static void set_color(lv_color32_t color, lv_value_precise_t depth)
@@ -48,6 +53,25 @@ void tearDown(void)
 #if LV_USE_DRAW_SW_MESH
     lv_obj_delete(canvas);
     lv_draw_buf_destroy(pixels);
+#endif
+}
+
+void test_mesh_offscreen_clip_and_storage(void)
+{
+#if LV_USE_DRAW_SW_MESH
+    lv_area_t clip = {-1, 1, 2, 3};
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_mesh_to_buf(pixels, &mesh, &clip));
+    TEST_ASSERT_EQUAL(255, lv_canvas_get_px(canvas, 0, 1).red);
+    TEST_ASSERT_EQUAL(255, lv_canvas_get_px(canvas, 2, 3).red);
+    TEST_ASSERT_EQUAL(0, lv_canvas_get_px(canvas, 0, 0).red);
+    TEST_ASSERT_EQUAL(0, lv_canvas_get_px(canvas, 3, 3).red);
+
+    lv_draw_buf_t short_buf = *pixels;
+    short_buf.data_size = short_buf.header.stride * HEIGHT - 1;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_mesh_to_buf(&short_buf, &mesh, NULL));
+    mesh.texture = pixels;
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_mesh_to_buf(pixels, &mesh, NULL));
+    TEST_ASSERT_EQUAL(0, lv_canvas_get_px(canvas, 0, 0).red);
 #endif
 }
 

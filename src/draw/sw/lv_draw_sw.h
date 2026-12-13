@@ -121,7 +121,7 @@ void lv_draw_sw_layer(lv_layer_t * layer, const lv_area_t * clip_area, const lv_
 
 #if LV_USE_DRAW_SW_MESH
 /** Rasterize an indexed mesh into a CPU-accessible layer. */
-void lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_mesh_dsc_t * dsc);
+lv_result_t lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_mesh_dsc_t * dsc);
 #endif
 
 /**
