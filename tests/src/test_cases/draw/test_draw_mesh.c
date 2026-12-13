@@ -90,6 +90,27 @@ void test_mesh_shared_edge_has_one_owner(void)
 #endif
 }
 
+void test_mesh_flat_and_interpolated_colors_on_adjacent_faces(void)
+{
+#if LV_USE_DRAW_SW_MESH
+    /*Only the second triangle includes the tinted lower left vertex.
+     *Its multiplier must be interpolated even after a flat white face. */
+    vertices[2].color = lv_color32_make(0, 255, 255, 255);
+    draw();
+    TEST_ASSERT_EQUAL(255, lv_canvas_get_px(canvas, WIDTH - 1, 0).red);
+    TEST_ASSERT_UINT8_WITHIN(1, 18, lv_canvas_get_px(canvas, 0, HEIGHT - 1).red);
+
+    uint8_t data[] = {144, 0, 0, 0};
+    lv_draw_buf_t texture;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_init(&texture, 1, 1, LV_COLOR_FORMAT_L8, 4, data, sizeof(data)));
+    mesh.texture = &texture;
+    draw();
+    TEST_ASSERT_EQUAL(144, lv_canvas_get_px(canvas, WIDTH - 1, 0).red);
+    TEST_ASSERT_UINT8_WITHIN(1, 10, lv_canvas_get_px(canvas, 0, HEIGHT - 1).red);
+    TEST_ASSERT_EQUAL(144, lv_canvas_get_px(canvas, 0, HEIGHT - 1).green);
+#endif
+}
+
 void test_mesh_translation_culling_and_pick(void)
 {
 #if LV_USE_DRAW_SW_MESH

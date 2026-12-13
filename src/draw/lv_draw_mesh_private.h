@@ -75,7 +75,7 @@ static inline void lv_mesh_interpolate(const lv_mesh_face_t * face, int64_t a, i
     lv_value_precise_t wa = (lv_value_precise_t)a * face->inv_area;
     lv_value_precise_t wb = (lv_value_precise_t)b * face->inv_area;
     lv_value_precise_t wc = (lv_value_precise_t)c * face->inv_area;
-    *z = wa * face->v[0]->z + wb * face->v[1]->z + wc * face->v[2]->z;
+    if(z) *z = wa * face->v[0]->z + wb * face->v[1]->z + wc * face->v[2]->z;
 
     /*Projected depth is already linear in screen space. The texture and
      *vertex colors require perspective correction. */
