@@ -20,6 +20,8 @@ extern "C" {
 #include "../draw/lv_draw_line.h"
 #include "../draw/lv_draw_arc.h"
 #include "../draw/lv_draw_triangle.h"
+#include "../draw/lv_draw_mesh.h"
+#include "lv_anim_mesh.h"
 #include "../draw/lv_draw_blur.h"
 #include "lv_obj_style.h"
 
@@ -85,6 +87,73 @@ void lv_obj_init_draw_label_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_label_ds
  *                  Should be initialized with `lv_draw_image_dsc_init(draw_dsc)`.
  */
 void lv_obj_init_draw_image_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_image_dsc_t * draw_dsc);
+
+#if LV_USE_DRAW_SW_MESH
+/**
+ * Apply image opacity, recolor, blend mode and drawing events to a texture mesh.
+ * @param obj       widget that owns the surface
+ * @param part      widget part to query
+ * @param draw_dsc  mesh descriptor initialized with lv_draw_mesh_dsc_init()
+ */
+void lv_obj_init_draw_mesh_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_mesh_dsc_t * draw_dsc);
+
+/**
+ * Attach a surface drawn inside the widget's content box, after its background.
+ * The descriptor and optional clip are copied. Keep their arrays, texture and
+ * depth buffer alive until the surface is detached and drawing has finished.
+ * Coordinates and offset are relative to the top left of the content box.
+ * Writable depth storage is in layer coordinates and cleared for each redraw.
+ * Replacing or removing a surface stops its object animation.
+ * @param obj       widget that owns the surface
+ * @param dsc       mesh descriptor, NULL to remove the surface @nullable
+ * @param clip      animation with matching vertex count, NULL for a static surface @nullable
+ * @return          LV_RESULT_OK on success
+ */
+lv_result_t lv_obj_set_mesh(lv_obj_t * obj, const lv_draw_mesh_dsc_t * dsc, const lv_anim_mesh_t * clip);
+
+/**
+ * Seek the widget's mesh clip and invalidate the old and new surface bounds.
+ * If a projection fails, the surface is hidden until the next successful seek.
+ * @param obj       widget with a mesh clip
+ * @param time      playback time in milliseconds, clamped to the final key
+ * @return          LV_RESULT_OK if the surface was updated
+ */
+lv_result_t lv_obj_set_mesh_time(lv_obj_t * obj, uint32_t time);
+
+/**
+ * Get the current time in the widget's mesh clip.
+ * @param obj       widget to query
+ * @return          elapsed milliseconds, or zero without a clip
+ */
+uint32_t lv_obj_get_mesh_time(const lv_obj_t * obj);
+
+/**
+ * Prepare an animation targeting the widget so deletion stops playback.
+ * Use lv_anim_start() to play it or add it to an animation timeline.
+ * @param obj       widget with a mesh clip
+ * @param a         animation to initialize
+ * @return          LV_RESULT_OK for an attached clip with positive duration
+ */
+lv_result_t lv_obj_init_mesh_anim(lv_obj_t * obj, lv_anim_t * a);
+
+/**
+ * Get the surface bounds after applying the widget position, padding and clipping.
+ * @param obj       widget to query
+ * @param bounds    destination rectangle in layer coordinates
+ * @return          true when the surface intersects the content box
+ */
+bool lv_obj_get_mesh_bounds(const lv_obj_t * obj, lv_area_t * bounds);
+
+/**
+ * Pick a mesh triangle at a pixel inside the widget's content box.
+ * As with lv_draw_mesh_hit_test(), this uses geometry independently of opacity.
+ * @param obj       widget to query
+ * @param point     position in the widget's layer, before any widget transform
+ * @param hit       destination for triangle number, UV and depth
+ * @return          true if the point hits a triangle
+ */
+bool lv_obj_mesh_hit_test(const lv_obj_t * obj, const lv_point_t * point, lv_mesh_hit_t * hit);
+#endif
 
 /**
  * Initialize a line draw descriptor from an object's styles in its current state

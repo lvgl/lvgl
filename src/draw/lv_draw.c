@@ -543,6 +543,9 @@ static lv_area_t * get_dsc_coords(lv_draw_dsc_t * dsc)
         case LV_DRAW_DSC_TYPE_LINE:
         case LV_DRAW_DSC_TYPE_ARC:
         case LV_DRAW_DSC_TYPE_TRIANGLE:
+#if LV_USE_DRAW_SW_MESH
+        case LV_DRAW_DSC_TYPE_MESH:
+#endif
         case LV_DRAW_DSC_TYPE_MASK_RECTANGLE:
 #if LV_USE_VECTOR_GRAPHIC
         case LV_DRAW_DSC_TYPE_VECTOR:
@@ -601,6 +604,11 @@ static bool unit_can_draw_type(lv_draw_unit_t * draw_unit, lv_layer_t * layer, l
         case LV_DRAW_DSC_TYPE_TRIANGLE:
             if(cbs->can_draw_triangle_cb) return cbs->can_draw_triangle_cb(draw_unit, layer, (lv_draw_triangle_dsc_t *)dsc);
             return cbs->draw_triangle_cb != NULL;
+#if LV_USE_DRAW_SW_MESH
+        case LV_DRAW_DSC_TYPE_MESH:
+            if(cbs->can_draw_mesh_cb) return cbs->can_draw_mesh_cb(draw_unit, layer, (lv_draw_mesh_dsc_t *)dsc);
+            return cbs->draw_mesh_cb != NULL;
+#endif
         case LV_DRAW_DSC_TYPE_MASK_RECTANGLE:
             if(cbs->can_draw_mask_rect_cb) return cbs->can_draw_mask_rect_cb(draw_unit, layer, (lv_draw_mask_rect_dsc_t *)dsc);
             return cbs->draw_mask_rect_cb != NULL;
@@ -680,6 +688,12 @@ static void unit_draw(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
             LV_ASSERT(cbs->draw_triangle_cb != NULL);
             cbs->draw_triangle_cb(draw_unit, layer, clip_area, (lv_draw_triangle_dsc_t *)dsc);
             break;
+#if LV_USE_DRAW_SW_MESH
+        case LV_DRAW_DSC_TYPE_MESH:
+            LV_ASSERT(cbs->draw_mesh_cb != NULL);
+            cbs->draw_mesh_cb(draw_unit, layer, clip_area, (lv_draw_mesh_dsc_t *)dsc);
+            break;
+#endif
         case LV_DRAW_DSC_TYPE_MASK_RECTANGLE:
             LV_ASSERT(cbs->draw_mask_rect_cb != NULL);
             cbs->draw_mask_rect_cb(draw_unit, layer, clip_area, (lv_draw_mask_rect_dsc_t *)dsc);

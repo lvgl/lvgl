@@ -43,6 +43,7 @@
 #include "draw/lv_draw_buf_private.h"
 #include "draw/lv_draw_image_private.h"
 #include "draw/lv_draw_label_private.h"
+#include "draw/lv_draw_mesh_private.h"
 #include "draw/lv_draw_private.h"
 #include "draw/lv_draw_vector_private.h"
 #include "draw/nanovg/lv_draw_nanovg.h"

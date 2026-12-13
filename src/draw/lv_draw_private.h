@@ -85,6 +85,11 @@ typedef struct {
                        const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords);
     bool (*can_draw_3d_cb)(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_3d_dsc_t * dsc);
 #endif
+#if LV_USE_DRAW_SW_MESH
+    void (*draw_mesh_cb)(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         const lv_draw_mesh_dsc_t * dsc);
+    bool (*can_draw_mesh_cb)(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_mesh_dsc_t * dsc);
+#endif
 } lv_draw_unit_draw_cbs_t;
 
 struct _lv_draw_unit_t {

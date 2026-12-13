@@ -60,6 +60,9 @@ typedef enum {
 #if LV_USE_3DTEXTURE
     LV_DRAW_DSC_TYPE_3D,
 #endif
+#if LV_USE_DRAW_SW_MESH
+    LV_DRAW_DSC_TYPE_MESH,
+#endif
     LV_DRAW_DSC_TYPE_COUNT
 } lv_draw_dsc_type_t;
 

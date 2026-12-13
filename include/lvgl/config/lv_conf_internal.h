@@ -627,6 +627,14 @@
     #endif
 #endif
 
+#ifndef LV_USE_DRAW_SW_MESH
+    #ifdef CONFIG_LV_USE_DRAW_SW_MESH
+        #define LV_USE_DRAW_SW_MESH CONFIG_LV_USE_DRAW_SW_MESH
+    #else
+        #define LV_USE_DRAW_SW_MESH 0
+    #endif
+#endif
+
 #ifndef LV_GRADIENT_MAX_STOPS
     #ifdef CONFIG_LV_GRADIENT_MAX_STOPS
         #define LV_GRADIENT_MAX_STOPS CONFIG_LV_GRADIENT_MAX_STOPS
@@ -5030,6 +5038,10 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_USE_NATIVE_HELIUM_ASM && !(LV_USE_DRAW_SW)
     #error "LV_USE_NATIVE_HELIUM_ASM requires LV_USE_DRAW_SW (Kconfig depends on)"
+#endif
+
+#if LV_USE_DRAW_SW_MESH && !(LV_USE_FLOAT && LV_DRAW_SW_SUPPORT_ARGB8888 && LV_USE_DRAW_SW)
+    #error "LV_USE_DRAW_SW_MESH requires LV_USE_FLOAT && LV_DRAW_SW_SUPPORT_ARGB8888 && LV_USE_DRAW_SW (Kconfig depends on)"
 #endif
 
 #if LV_USE_DRAW_SW_COMPLEX_GRADIENTS && !(LV_USE_DRAW_SW)

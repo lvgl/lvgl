@@ -119,6 +119,11 @@ void lv_draw_sw_line(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 void lv_draw_sw_layer(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_image_dsc_t * draw_dsc,
                       const lv_area_t * coords);
 
+#if LV_USE_DRAW_SW_MESH
+/** Rasterize an indexed mesh into a CPU-accessible layer. */
+void lv_draw_sw_mesh(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_mesh_dsc_t * dsc);
+#endif
+
 /**
  * Draw a triangle with SW render.
  * @param layer         the target layer

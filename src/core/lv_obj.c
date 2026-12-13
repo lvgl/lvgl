@@ -1329,6 +1329,9 @@ static void lv_obj_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
         }
 
         lv_event_remove_all(&obj->spec_attr->event_list);
+#if LV_USE_DRAW_SW_MESH
+        lv_free(obj->spec_attr->mesh);
+#endif
 #if LV_USE_OBJ_NAME
         if(obj->spec_attr->name && !obj->spec_attr->name_static) {
             lv_free((void *)obj->spec_attr->name);
@@ -1436,6 +1439,9 @@ static void lv_obj_draw(lv_event_t * e)
 
 
         lv_draw_rect(layer, &draw_dsc, &coords);
+#if LV_USE_DRAW_SW_MESH
+        if(obj->spec_attr && obj->spec_attr->mesh) lv_obj_draw_mesh(obj, layer);
+#endif
     }
     else if(code == LV_EVENT_DRAW_MAIN_END) {
         /*Draw the non backdrop blur when the main content is rendered the the children are not yet */
