@@ -1423,7 +1423,14 @@ static void lv_obj_draw(lv_event_t * e)
             lv_draw_blur_dsc_t blur_dsc;
             lv_draw_blur_dsc_init(&blur_dsc);
             lv_obj_init_draw_blur_dsc(obj, LV_PART_MAIN, &blur_dsc);
-            blur_dsc.corner_radius = draw_dsc.radius;
+#if LV_USE_DRAW_SW_GLASS
+            /*A glass rim follows the style radius loaded by lv_obj_init_draw_blur_dsc().
+             *Keep the rectangular backdrop of ordinary blur. */
+            if(blur_dsc.glass == NULL)
+#endif
+            {
+                blur_dsc.corner_radius = draw_dsc.radius;
+            }
             blur_dsc.base.layer = layer;
             lv_draw_blur(layer, &blur_dsc, &coords);
         }

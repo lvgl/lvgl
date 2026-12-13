@@ -555,6 +555,7 @@ Blur is defined by <ApiLink name="lv_draw_blur_dsc_t" />, which includes:
 | `blur_radius` | The radius of the blur. |
 | `corner_radius` | The radius of the corners. |
 | `quality` | Tells whether to prefer speed or quality. |
+| `glass` | Optional glass descriptor when `LV_USE_DRAW_SW_GLASS` is enabled. |
 
 Functions for blur drawing:
 
@@ -564,6 +565,68 @@ Functions for blur drawing:
   generic draw descriptor, e.g. in `LV_EVENT_DRAW_DSC_BEGIN`.
 
 <LvglExample name="lv_example_canvas_blur" path="widgets/canvas/lv_example_canvas_blur" />
+
+### Glass panels
+
+Enable `LV_USE_DRAW_SW_GLASS` in your configuration. With a positive blur radius,
+a glass descriptor can adjust the color of the backdrop, bend it at the edges
+and add a directional highlight. The widget and its children draw on top, so
+their text stays sharp. Leave `glass` at `NULL` for ordinary blur.
+
+This example puts a navigation panel over an existing background.
+
+```c
+static lv_glass_dsc_t glass;
+static uint32_t scratch[3680];
+
+uint32_t bytes = lv_glass_buf_size(320, 120, 24, LV_BLUR_QUALITY_AUTO);
+if(bytes == 0 || bytes > sizeof(scratch)) return;
+
+lv_glass_dsc_init(&glass, scratch, sizeof(scratch));
+glass.tint_color = lv_color_hex(0x081530);
+glass.tint_opa = LV_OPA_50;
+glass.saturation = 35;
+glass.edge_width = 12;
+glass.refraction = 14;
+glass.light_angle = 230;
+glass.highlight_opa = LV_OPA_80;
+
+lv_obj_t * panel = lv_obj_create(lv_screen_active());
+lv_obj_remove_style_all(panel);
+lv_obj_set_size(panel, 320, 120);
+lv_obj_center(panel);
+lv_obj_set_style_radius(panel, 24, 0);
+lv_obj_set_style_blur_radius(panel, 24, 0);
+lv_obj_set_style_blur_quality(panel, LV_BLUR_QUALITY_AUTO, 0);
+lv_obj_set_style_blur_backdrop(panel, true, 0);
+lv_obj_set_style_blur_glass(panel, &glass, 0);
+
+lv_obj_t * label = lv_label_create(panel);
+lv_label_set_text(label, "Turn left in 400 m");
+lv_obj_set_style_text_color(label, lv_color_white(), 0);
+lv_obj_center(label);
+```
+
+- `saturation`, `contrast` and `brightness` are changes from -100 to 100.
+  Zero keeps the original value. The tint is applied after these adjustments.
+- `edge_width` enables the rim. Set `edge_clarity` to restore detail there
+  and `dispersion` to separate the red and blue samples by a few pixels.
+  To move the highlight, change `light_angle` and call `lv_obj_invalidate(panel)`.
+- For a canvas, set `dsc.glass = &glass` on the blur descriptor before calling
+  <ApiLink name="lv_draw_blur" />.
+
+Keep the descriptor and scratch array alive while the style is in use.
+Use a separate array for each concurrent draw. The example needs 14,720 bytes.
+Call <ApiLink name="lv_glass_buf_size" /> again when the panel size, radius
+or quality changes. Smaller radii can need **more** space. The precision
+setting uses one sample per pixel. An undersized buffer skips the effect.
+
+The software renderer supports RGB565 (native and swapped), RGB888, XRGB8888
+and ARGB8888 (straight and premultiplied). Other formats skip the effect.
+VG-Lite passes glass to the software renderer, which needs CPU access to the
+draw buffer. Samples are limited to the current clip and buffer. For consistent
+results, redraw the entire panel together. Splitting it across strips can
+produce visible seams.
 
 ## Drop Shadow Draw Descriptor
 

@@ -42,7 +42,8 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_obj_class_t lv_3dtexture_class;
 lv_obj_t * lv_3dtexture_create(lv_obj_t * parent);
 
 /**
- * Set the source texture of the widget.
+ * Set the source texture and invalidate the widget. Reuse the same handle
+ * to refresh a texture whose contents changed in place.
  * The object size should be manually set to match.
  * @param obj    the 3dtexture widget
  * @param id     the texture handle from the 3D graphics backend.

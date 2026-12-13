@@ -1265,6 +1265,9 @@ static void trans_anim_cb(void * _tr, int32_t v)
                 break;
             case LV_STYLE_TRANSITION:
             case LV_STYLE_TEXT_FONT:
+#if LV_USE_DRAW_SW_GLASS
+            case LV_STYLE_BLUR_GLASS:
+#endif
             case LV_STYLE_BG_IMAGE_SRC:
                 if(v < 255) value_final.ptr = tr->start_value.ptr;
                 else value_final.ptr = tr->end_value.ptr;

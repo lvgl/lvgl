@@ -94,6 +94,13 @@ config LV_USE_DRAW_SW_COMPLEX_GRADIENTS
 	help
 		Adds linear gradients at an angle, plus radial and conical gradients.
 
+config LV_USE_DRAW_SW_GLASS
+	bool "Glass blur"
+	default n
+	help
+		Enable color adjustment, refraction and edge lighting on blurred panels.
+		The application supplies a reusable buffer for the reduced image.
+
 config LV_DRAW_SW_SHADOW_CACHE_SIZE
 	int "Shadow cache size"
 	depends on LV_DRAW_SW_COMPLEX

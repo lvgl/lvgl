@@ -1062,6 +1062,22 @@ quality. `LV_BLUR_QUALITY_PRECISION` will force using higher quality but slower
 blur. With `LV_BLUR_QUALITY_AUTO` the quality will be selected automatically.
 </StyleProperty>
 
+## Glass
+
+Enable `LV_USE_DRAW_SW_GLASS` to adjust color and light on a blurred part.
+
+<StyleProperty
+  name="blur_glass"
+  default="`NULL`"
+  inherited={false}
+  layout={false}
+  extDraw={false}
+>
+Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+filter the background before drawing the part. Keep the descriptor and its buffer
+alive while the style is in use. Pass `NULL` to restore ordinary blur.
+</StyleProperty>
+
 ## Drop Shadow
 
 Take an A8 snapshot of the given part and blur it.

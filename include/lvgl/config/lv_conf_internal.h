@@ -643,6 +643,14 @@
     #endif
 #endif
 
+#ifndef LV_USE_DRAW_SW_GLASS
+    #ifdef CONFIG_LV_USE_DRAW_SW_GLASS
+        #define LV_USE_DRAW_SW_GLASS CONFIG_LV_USE_DRAW_SW_GLASS
+    #else
+        #define LV_USE_DRAW_SW_GLASS 0
+    #endif
+#endif
+
 #ifndef LV_DRAW_SW_SHADOW_CACHE_SIZE
     #ifdef CONFIG_LV_DRAW_SW_SHADOW_CACHE_SIZE
         #define LV_DRAW_SW_SHADOW_CACHE_SIZE CONFIG_LV_DRAW_SW_SHADOW_CACHE_SIZE
@@ -5034,6 +5042,10 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_USE_DRAW_SW_COMPLEX_GRADIENTS && !(LV_USE_DRAW_SW)
     #error "LV_USE_DRAW_SW_COMPLEX_GRADIENTS requires LV_USE_DRAW_SW (Kconfig depends on)"
+#endif
+
+#if LV_USE_DRAW_SW_GLASS && !(LV_USE_DRAW_SW)
+    #error "LV_USE_DRAW_SW_GLASS requires LV_USE_DRAW_SW (Kconfig depends on)"
 #endif
 
 #if LV_VG_LITE_USE_GPU_INIT && !(LV_USE_DRAW_VG_LITE)

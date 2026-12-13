@@ -272,6 +272,11 @@
 /** Adds linear gradients at an angle, plus radial and conical gradients. */
 #define LV_USE_DRAW_SW_COMPLEX_GRADIENTS 0
 
+/** Enable color adjustment, refraction and edge lighting on blurred panels.
+ *  The application supplies a reusable buffer for the reduced image.
+ */
+#define LV_USE_DRAW_SW_GLASS 0
+
 #if LV_DRAW_SW_COMPLEX
 /** Maximum shadow size to buffer, where shadow size is `shadow_width + radius`.
  *  Costs this value squared in RAM; 0 disables caching.

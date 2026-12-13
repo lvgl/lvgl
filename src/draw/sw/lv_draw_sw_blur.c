@@ -14,6 +14,7 @@
 #if LV_USE_DRAW_SW
 
 #include "../../core/lv_refr_private.h"
+#include "lv_draw_sw_glass_private.h"
 
 /*********************
  *      DEFINES
@@ -57,6 +58,14 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                      const lv_area_t * coords)
 {
     if(dsc->blur_radius == 0) return;
+#if LV_USE_DRAW_SW_GLASS
+    if(dsc->glass != NULL) {
+        LV_PROFILER_DRAW_BEGIN;
+        lv_draw_sw_glass(layer, clip_area, dsc, coords);
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+#endif
     LV_PROFILER_DRAW_BEGIN;
 
     int32_t layer_x_ofs = layer->buf_area.x1;

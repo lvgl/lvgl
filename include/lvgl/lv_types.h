@@ -149,6 +149,7 @@ typedef struct _lv_draw_image_dsc_t lv_draw_image_dsc_t;
 typedef struct _lv_profiler_builtin_config_t lv_profiler_builtin_config_t;
 
 typedef struct _lv_color_filter_dsc_t lv_color_filter_dsc_t;
+typedef struct _lv_glass_dsc_t lv_glass_dsc_t;
 
 typedef struct _lv_event_dsc_t lv_event_dsc_t;
 

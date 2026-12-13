@@ -407,6 +407,11 @@ props = [
  'style_type': 'num',   'var_type': 'lv_blur_quality_t',  'default':'`LV_BLUR_QUALITY_AUTO`', 'inherited': 0, 'layout': 0, 'ext_draw': 0,
  'dsc': "Setting to `LV_BLUR_QUALITY_SPEED` the blurring algorithm will prefer speed over quality. `LV_BLUR_QUALITY_PRECISION` will force using higher quality but slower blur. With `LV_BLUR_QUALITY_AUTO` the quality will be selected automatically."},
 
+{'section': 'Glass', 'dsc':'Enable `LV_USE_DRAW_SW_GLASS` to adjust color and light on a blurred part.', 'guard':'LV_USE_DRAW_SW_GLASS'},
+{'name': 'BLUR_GLASS',
+ 'style_type': 'ptr', 'var_type': 'const lv_glass_dsc_t *', 'default':'`NULL`', 'inherited': 0, 'layout': 0, 'ext_draw': 0,
+ 'dsc': "Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to filter the background before drawing the part. Keep the descriptor and its buffer alive while the style is in use. Pass `NULL` to restore ordinary blur."},
+
 {'section': 'Drop Shadow', 'dsc':'Take an A8 snapshot of the given part and blur it.',
  'example': 'lv_example_style_drop_shadow', 'example_path': 'styles/lv_example_style_drop_shadow' },
 
@@ -756,6 +761,8 @@ def print_value_param(p, indent='', is_for_const=False):
 
         if name == 'BG_GRAD':
             spelled_out_type = 'gradient descriptor'
+        elif name == 'BLUR_GLASS':
+            spelled_out_type = 'glass descriptor'
         elif 'IMAGE_SRC' in name:
             spelled_out_type = 'image source'
         elif name == 'IMAGE_COLORKEY':

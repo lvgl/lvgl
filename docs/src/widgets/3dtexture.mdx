@@ -43,7 +43,15 @@ With OpenGL, the type is `unsigned int`.
 
 ## Events
 
-3D Texture has no special event handling.
+Call <ApiLink name="lv_3dtexture_set_src" /> after rendering a new frame,
+even when the backend reuses the same texture handle. LVGL invalidates the
+widget and refreshes any overlapping backdrop blur.
+
+Enable <ApiLink name="lv_obj_set_send_draw_dsc_events" /> to receive
+`LV_EVENT_DRAW_DSC_BEGIN` and `LV_EVENT_DRAW_DSC_END` on the texture widget.
+For a descriptor of type `LV_DRAW_DSC_TYPE_3D`, the owner is the widget and
+the part is `LV_PART_MAIN`. A custom draw unit can use the owner to distinguish
+two widgets that use the same texture handle.
 
 ## Example
 
