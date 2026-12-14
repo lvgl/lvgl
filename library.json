@@ -10,6 +10,15 @@
 	"build": {
 		"includeDir": "."
 	},
+	"export": {
+	    "exclude": [
+	        "tests",
+	        "env_support/cmsis-pack",
+	        "demos/**/screenshot*",
+	        "docs/src",
+	        "scripts/generators/built_in_font"
+	    ]
+	},
 	"license": "MIT",
 	"homepage": "https://lvgl.io",
 	"frameworks": "*",
