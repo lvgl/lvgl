@@ -933,7 +933,7 @@ void test_canvas_set_buffer_imports_the_memory(void)
     TEST_ASSERT_NOT_NULL(draw_buf);
     TEST_ASSERT_EQUAL_PTR(ifc, draw_buf->ifc);
     TEST_ASSERT_EQUAL_PTR(buf, mapped_data(canvas));
-    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
+    const lv_draw_buf_header_t * header = lv_draw_buf_get_header(draw_buf);
     TEST_ASSERT_EQUAL_UINT32(20, header->w);
     TEST_ASSERT_EQUAL_UINT32(10, header->h);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);

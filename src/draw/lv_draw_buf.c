@@ -340,7 +340,7 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
                      "draw_buf is not in CPU memory");
     LV_PROFILER_DRAW_BEGIN;
 
-    const lv_image_header_t * header = &src->header;
+    const lv_draw_buf_header_t * header = &src->header;
     uint32_t w = header->w;
     uint32_t h = header->h;
 
@@ -446,7 +446,7 @@ void lv_draw_buf_set_palette(lv_draw_buf_t * draw_buf, uint8_t index, lv_color32
     lv_draw_buf_unmap(&mapping);
 }
 
-const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf)
+const lv_draw_buf_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf)
 {
     LV_CHECK_ARG(draw_buf != NULL, return NULL);
     return &draw_buf->header;
@@ -647,7 +647,7 @@ static void dcache_buf_ranges(const lv_draw_buf_t * draw_buf, const lv_area_t * 
         LV_PROFILER_DRAW_END;
         return;
     }
-    const lv_image_header_t * header = &draw_buf->header;
+    const lv_draw_buf_header_t * header = &draw_buf->header;
     lv_area_t full;
     draw_buf_get_full_area(draw_buf, &full);
     lv_area_t clipped = full;
@@ -702,7 +702,7 @@ static void dcache_rows(uint8_t * base, uint32_t stride, uint32_t bpp, int32_t w
 
 static void draw_buf_get_full_area(const lv_draw_buf_t * draw_buf, lv_area_t * full_area)
 {
-    const lv_image_header_t * header = &draw_buf->header;
+    const lv_draw_buf_header_t * header = &draw_buf->header;
     lv_area_set(full_area, 0, 0, header->w - 1, header->h - 1);
 }
 

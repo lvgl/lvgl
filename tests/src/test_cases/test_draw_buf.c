@@ -420,7 +420,7 @@ void test_draw_buf_stride_adjust(void)
         TEST_ASSERT_NOT_NULL(decoded);
         lv_draw_buf_copy(decoded, NULL, src, NULL);
 
-        const lv_image_header_t header = decoded->header;
+        const lv_draw_buf_header_t header = decoded->header;
         uint32_t image_width = header.w;
         uint32_t image_height = header.h;
         uint32_t image_stride = header.stride;

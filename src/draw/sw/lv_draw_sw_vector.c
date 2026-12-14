@@ -301,7 +301,7 @@ static void _set_paint_fill_pattern(Tvg_Paint * obj, Tvg_Canvas * canvas, const 
         return;
     }
 
-    const lv_image_header_t * header = &decoder_dsc.decoded->header;
+    const lv_draw_buf_header_t * header = &decoder_dsc.decoded->header;
     lv_color_format_t cf = header->cf;
 
     if(cf != LV_COLOR_FORMAT_ARGB8888) {
@@ -401,7 +401,7 @@ static void _set_paint_blend_mode(Tvg_Paint * obj, lv_vector_blend_t blend)
     tvg_paint_set_blend_method(obj, lv_blend_to_tvg(blend));
 }
 
-static void _blend_draw_buf(const lv_image_header_t * dest_header, uint8_t * dest_buf, const lv_area_t * dst_area,
+static void _blend_draw_buf(const lv_draw_buf_header_t * dest_header, uint8_t * dest_buf, const lv_area_t * dst_area,
                             const lv_draw_buf_t * new_buf,
                             const lv_area_t * src_area)
 {

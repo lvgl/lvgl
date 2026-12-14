@@ -29,7 +29,7 @@ extern "C" {
  * (`lv_draw_buf_create_*()`, `lv_draw_buf_import()`) and embeds it in its own struct.
  */
 struct _lv_draw_buf_t {
-    lv_image_header_t header;
+    lv_draw_buf_header_t header;
     const lv_draw_buf_interface_t * ifc;    /**< Who owns the memory and how to map it */
     uint32_t write_count;     /**< Changes after each write mapping and each draw into the buffer */
     uint16_t map_count;       /**< Live mappings */

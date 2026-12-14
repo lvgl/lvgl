@@ -370,7 +370,7 @@ void test_freetype_colr_glyph_rendered_once(void)
     /*Mapping counts live mappings in the buffer, so it takes a non-const one*/
     lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(&g_dsc, NULL);
     TEST_ASSERT_NOT_NULL(draw_buf);
-    const lv_image_header_t * header = lv_draw_buf_get_header(draw_buf);
+    const lv_draw_buf_header_t * header = lv_draw_buf_get_header(draw_buf);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);
 
     FT_Library library;
