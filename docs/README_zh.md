@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">概述</a> •
   <a href="#features" title="What LVGL can do">功能特性</a> •
-  <a href="#lvgl-pro" title="The professional toolchain">LVGL Pro</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
   <a href="#examples" title="C and XML examples">示例</a> •
   <a href="#integration" title="How to add LVGL to your project">集成</a> •
   <a href="#contributing" title="How to get involved">参与贡献</a> •
@@ -49,9 +49,9 @@
 
 **广泛采用**：芯片厂商（如 NXP、Espressif、Renesas 等）、RTOS 项目（Zephyr、NuttX 等）以及开发板制造商（Riverdi、Seeed Studio、VIEWE、Elecrow 等）都已经集成了 LVGL。如果一块开发板带有显示屏，那么厂商很可能也提供了 LVGL 支持。
 
-**专业工具**：与其编写 C 代码，你还可以使用 [LVGL Pro](#lvgl-pro) 来大幅加速并简化 UI 开发。它是一套完整的工具包，包含 Editor、Figma 集成、Online Viewer 和 CLI。它能从 XML 导出纯粹的 LVGL C 代码，没有额外的运行时，也没有隐藏的黑魔法。它对非商业用途和评估用途免费。
+**构建 UI**：你可以直接用 C 构建 UI，但对于新的 UI，我们推荐使用 [LVGL XML](#build-uis-with-xml)。XML UI 更短、更易于审查，并且可以由你或 AI 智能体自动进行验证、截图和测试。
 
-**开始上手**，可以浏览[示例](#examples)、启动一个[模拟器项目](https://lvgl.io/docs/open/platforms/pc)、探索 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/)、在 [LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) 中一键编译并在窗口中运行 UI，或者深入阅读我们面向 AI 就绪的[文档](https://lvgl.io/docs/open)。只需点击 [**Ask AI**](https://lvgl.io/docs/open)，即可尽情提问！
+**开始上手**，可以浏览[示例](#examples)、启动一个[模拟器项目](https://lvgl.io/docs/open/platforms/pc)、探索 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/)，或者深入阅读我们面向 AI 就绪的[文档](https://lvgl.io/docs/open)。只需点击 [**Ask AI**](https://lvgl.io/docs/open)，即可尽情提问！
 
 <a id="features"></a>
 ## 功能特性
@@ -79,27 +79,27 @@
   - 文本采用 UTF-8 编码渲染，支持 CJK、泰文、印地文、阿拉伯文和波斯文书写系统。
   - 内置对 VG-Lite、Dave2D、NeoChrome、OpenGL 等 GPU 的支持。
 
-<a id="lvgl-pro"></a>
-## LVGL Pro
+<a id="build-uis-with-xml"></a>
+## 用 XML 构建 UI
 
-用 C 构建 UI 效果不错，但随着项目变大，迭代会变慢，也更难保持一致性。[LVGL Pro](https://lvgl.io/pro) 让你能够可视化地构建可复用的组件和屏幕、即时预览变更，并在一处统一管理数据绑定、翻译、动画和测试。
+LVGL 是基础，但随着项目变大，用 C 编写的 UI 会变得冗长、难以审查，也难以保持一致。XML UI 始终简短易读，并且可以由工具检查。因此我们推荐使用 [LVGL Pro](https://lvgl.io/pro)，以 XML 开始构建新的 UI。
 
-Pro 导出的是纯粹的 LVGL C 代码：就是你已经在用的那个 LVGL，没有额外的运行时或依赖。它能直接放入现有项目，无需改变你构建或发布的方式。
+你将获得：
+  - **带实时预览的 Editor**：用 XML 构建可复用的组件和屏幕，边输入边查看结果。
+  - **绑定、翻译、动画、测试**：全部描述在同一组 XML 文件中。
+  - **Figma 导入**：从你的设计中导入屏幕、样式和图片。
+  - **AI 就绪**：AI 智能体可以通过 [CLI](https://lvgl.io/docs/pro/cli) 验证、截图和测试 UI，并通过 [MCP 服务器](https://lvgl.io/docs/pro/ai)从最新文档中获取答案。
+  - **纯 C 或运行时加载**：导出纯粹的 LVGL C 代码，或者使用 LVGL Runtime 在运行时加载 XML 文件，无需更新固件即可更新 UI，只需额外 60-70 kB Flash 和几 kB RAM。
 
 <p align="center">
   <img height="500" alt="在 LVGL Pro 编辑器中构建 UI 并实时预览" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
 
-你可以在浏览器中通过 [viewer.lvgl.io](https://viewer.lvgl.io) 直接试用，无需安装任何东西；也可以[下载 Editor](https://lvgl.io/pro#download) 并在免费的 Community 许可证下使用。
-
-LVGL Pro 由四个紧密关联的工具组成：
-
-1. **Editor**：LVGL Pro 的核心。一款桌面应用，用于以 XML 构建组件和屏幕，管理数据绑定、翻译、动画、测试等。进一步了解 [XML 格式](https://lvgl.io/docs/pro/syntax) 和[控件](https://lvgl.io/docs/pro/built_in_widgets)。
-2. **Online Viewer**：在浏览器中运行 Editor，打开 GitHub 项目，无需搭建开发环境即可轻松分享。访问 [https://viewer.lvgl.io](https://viewer.lvgl.io)。
-3. **Figma 插件**：一键将 Figma 设计迁移到 LVGL Pro。在[这里](https://lvgl.io/docs/pro/figma)查看其工作原理。
-4. **CLI 工具**：在 CI/CD 中生成 C 代码并运行测试。详情见[这里](https://lvgl.io/docs/pro/cli)。
-
-Community 和 Evaluation 层级可免费使用；商业用途请参见[许可证](#license)。
+**快速开始**
+  - 在浏览器中通过 [viewer.lvgl.io](https://viewer.lvgl.io) 试用，无需安装任何东西。
+  - [下载 Editor](https://lvgl.io/pro#download) 并安装 [CLI](https://lvgl.io/docs/pro/cli)。两者在 Community 许可证下均可免费用于非商业用途。
+  - 使用[转换器](https://lvgl.io/docs/pro/migration/from-c-code)将现有的 C UI 迁移到 XML。
+  - 在 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) 中查看每个内置控件的 XML schema、示例和教程。
 
 <a id="examples"></a>
 ## 示例
@@ -154,7 +154,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-上面的 XML 正是 [LVGL Pro](#lvgl-pro) 所使用的：你可视化地构建屏幕，它就会为你生成 C 代码。
+上面的 XML 正是你在 [LVGL Pro](#build-uis-with-xml) 中编写的内容。Editor 会显示实时预览，并为你导出 C 代码。
 
 <a id="integration"></a>
 ## 集成
@@ -280,6 +280,6 @@ LVGL 库基于 **MIT 许可证**发布，因此你可以在开源和商业产品
 
 与 LVGL 捆绑的所有第三方库也都在与 MIT 兼容的许可证下发布，因此你可以放心地使用 LVGL 及其依赖。
 
-**[LVGL Pro](https://lvgl.io/pro)** 采用单独的许可授权：
-- **Community** 和 **Evaluation** 层级对**非商业用途免费**，非常适合学习、业余项目以及评估这些工具。
+**[LVGL Pro 和 CLI](https://lvgl.io/pro)** 采用单独的许可授权：
+- **Community** 层级对**非商业用途免费**，非常适合学习、业余项目以及评估这些工具。
 - LVGL Pro 的商业用途需要付费许可证。参见[价格与详情](https://lvgl.io/pro#pricing)。

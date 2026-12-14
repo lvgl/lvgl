@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">概要</a> •
   <a href="#features" title="What LVGL can do">機能</a> •
-  <a href="#lvgl-pro" title="The professional toolchain">LVGL Pro</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
   <a href="#examples" title="C and XML examples">サンプル</a> •
   <a href="#integration" title="How to add LVGL to your project">統合</a> •
   <a href="#contributing" title="How to get involved">コントリビュート</a> •
@@ -49,9 +49,9 @@
 
 **幅広い採用**: チップベンダー（NXP、Espressif、Renesasなど）、RTOSプロジェクト（Zephyr、NuttXなど）、ボードメーカー（Riverdi、Seeed Studio、VIEWE、Elecrowなど）はすべて、すでにLVGLを統合しています。開発ボードにディスプレイが搭載されているなら、そのベンダーがLVGLサポートも提供している可能性が非常に高いです。
 
-**プロフェッショナルツール**: C言語のコードを書く代わりに、[LVGL Pro](#lvgl-pro) を使うことでUI開発を大幅に高速化・簡素化できます。これはEditor、Figma統合、Online Viewer、CLIを備えた完全なツールキットです。追加のランタイムや隠れた仕掛けなしに、XMLから純粋なLVGLのCコードをエクスポートします。非商用利用および評価目的では無料です。
+**UIの構築**: UIはC言語で直接構築できますが、新しいUIには [LVGL XML](#build-uis-with-xml) をおすすめします。XMLのUIは短く、レビューしやすく、あなた自身やAIエージェントが自動で検証、スクリーンショット取得、テストを行えます。
 
-**始めるには**、[サンプル](#examples) を見たり、[Simulatorプロジェクト](https://lvgl.io/docs/open/platforms/pc) を立ち上げたり、LVGL Proの [Online Viewer](https://viewer.lvgl.io/) を試したり、[LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) でワンクリックでUIをウィンドウ内でコンパイル・実行したり、AI対応の [ドキュメント](https://lvgl.io/docs/open) に飛び込んだりしてみてください。[**Ask AI**](https://lvgl.io/docs/open) をクリックして、何でも質問してみましょう！
+**始めるには**、[サンプル](#examples) を見たり、[Simulatorプロジェクト](https://lvgl.io/docs/open/platforms/pc) を立ち上げたり、LVGL Proの [Online Viewer](https://viewer.lvgl.io/) を試したり、AI対応の [ドキュメント](https://lvgl.io/docs/open) に飛び込んだりしてみてください。[**Ask AI**](https://lvgl.io/docs/open) をクリックして、何でも質問してみましょう！
 
 <a id="features"></a>
 ## 機能
@@ -79,27 +79,27 @@
   - テキストはUTF-8エンコーディングでレンダリングされ、CJK、タイ語、ヒンディー語、アラビア語、ペルシャ語の書記体系に対応します。
   - VG-Lite、Dave2D、NeoChrome、OpenGLなどのGPUを組み込みでサポート。
 
-<a id="lvgl-pro"></a>
-## LVGL Pro
+<a id="build-uis-with-xml"></a>
+## XMLでUIを構築する
 
-C言語でのUI構築はうまく機能しますが、プロジェクトが成長するにつれて反復作業が遅くなり、一貫性を保つのが難しくなります。[LVGL Pro](https://lvgl.io/pro) を使えば、再利用可能なコンポーネントや画面をビジュアルに構築し、変更を即座にプレビューし、データバインディング、翻訳、アニメーション、テストを一箇所で管理できます。
+LVGLは基盤ですが、C言語で書いたUIはプロジェクトが成長するにつれて長くなり、レビューしにくくなり、一貫性を保つのも難しくなります。XMLのUIは短く読みやすいままで、ツールでチェックできます。そのため、新しいUIは [LVGL Pro](https://lvgl.io/pro) を使ってXMLで始めることをおすすめします。
 
-Proは、追加のランタイムや依存関係のない、あなたがすでに使っているのと同じLVGLの、プレーンなLVGLのCコードをエクスポートします。ビルドや出荷の方法を変えることなく、既存のプロジェクトに組み込めます。
+得られるもの:
+  - **ライブプレビュー付きのEditor**: 再利用可能なコンポーネントや画面をXMLで構築し、入力しながら結果を確認できます。
+  - **バインディング、翻訳、アニメーション、テスト**: すべて同じXMLファイルに記述します。
+  - **Figmaインポート**: デザインから画面、スタイル、画像を取り込めます。
+  - **AI対応**: AIエージェントは [CLI](https://lvgl.io/docs/pro/cli) でUIを検証、スクリーンショット取得、テストでき、[MCPサーバー](https://lvgl.io/docs/pro/ai) から最新のドキュメントに基づく回答を得られます。
+  - **プレーンなCまたはランタイム読み込み**: プレーンなLVGLのCコードをエクスポートするか、LVGL RuntimeでXMLファイルを実行時に読み込み、ファームウェアを更新せずにUIを更新できます。必要なのは追加のフラッシュ60-70 kBと数kBのRAMです。
 
 <p align="center">
   <img height="500" alt="ライブプレビュー付きのLVGL Pro editorでUIを構築する様子" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
 
-何もインストールせずに [viewer.lvgl.io](https://viewer.lvgl.io) でブラウザ上で試すことも、[Editorをダウンロード](https://lvgl.io/pro#download) して無料のCommunityライセンスの下で使うこともできます。
-
-LVGL Proは、密接に関連する4つのツールで構成されています。
-
-1. **Editor**: LVGL Proの中核。XMLでコンポーネントや画面を構築し、データバインディング、翻訳、アニメーション、テストなどを管理するデスクトップアプリです。[XMLフォーマット](https://lvgl.io/docs/pro/syntax) と [ウィジェット](https://lvgl.io/docs/pro/built_in_widgets) について詳しく学べます。
-2. **Online Viewer**: Editorをブラウザ上で実行し、GitHubプロジェクトを開き、開発環境をセットアップすることなく簡単に共有できます。[https://viewer.lvgl.io](https://viewer.lvgl.io) にアクセスしてください。
-3. **Figma Plugin**: FigmaのデザインをワンクリックでLVGL Proに移行します。仕組みは [こちら](https://lvgl.io/docs/pro/figma) をご覧ください。
-4. **CLI Tool**: Cコードを生成し、CI/CDでテストを実行します。詳細は [こちら](https://lvgl.io/docs/pro/cli) をご覧ください。
-
-CommunityとEvaluationのティアは無料で使えます。商用利用については [ライセンス](#license) を参照してください。
+**始め方**
+  - 何もインストールせずに、ブラウザで [viewer.lvgl.io](https://viewer.lvgl.io) を試せます。
+  - [Editorをダウンロード](https://lvgl.io/pro#download) し、[CLI](https://lvgl.io/docs/pro/cli) をインストールします。どちらもCommunityライセンスの下で非商用利用は無料です。
+  - 既存のC言語のUIは [コンバーター](https://lvgl.io/docs/pro/migration/from-c-code) でXMLに移行できます。
+  - すべての組み込みウィジェットのXMLスキーマ、サンプル、チュートリアルは [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) を参照してください。
 
 <a id="examples"></a>
 ## サンプル
@@ -154,7 +154,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-上記のXMLは、[LVGL Pro](#lvgl-pro) が扱うものです。画面をビジュアルに構築すると、Proがそれに対応するCコードを生成してくれます。
+上記のXMLは、[LVGL Pro](#build-uis-with-xml) で書くものです。Editorはライブプレビューを表示し、Cコードをエクスポートしてくれます。
 
 <a id="integration"></a>
 ## 統合
@@ -280,6 +280,6 @@ LVGLライブラリは **MITライセンス** の下で配布されているた�
 
 LVGLにバンドルされているすべてのサードパーティライブラリもMIT互換ライセンスの下でリリースされているため、LVGLとその依存関係を安心して使用できます。
 
-**[LVGL Pro](https://lvgl.io/pro)** には別途ライセンスがあります。
-- **Community** と **Evaluation** のティアは **非商用利用では無料** であり、学習、趣味のプロジェクト、ツールの評価に最適です。
+**[LVGL ProとCLI](https://lvgl.io/pro)** には別途ライセンスがあります。
+- **Community** のティアは **非商用利用では無料** であり、学習、趣味のプロジェクト、ツールの評価に最適です。
 - LVGL Proの商用利用には有料ライセンスが必要です。[料金と詳細](https://lvgl.io/pro#pricing) を参照してください。
