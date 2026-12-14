@@ -14,7 +14,7 @@
  * Generated code from properties.py
  */
 /* *INDENT-OFF* */
-const lv_property_name_t lv_style_property_names[131] = {
+const lv_property_name_t lv_style_property_names[132] = {
     {"align",                  LV_PROPERTY_STYLE_ALIGN,},
     {"anim",                   LV_PROPERTY_STYLE_ANIM,},
     {"anim_duration",          LV_PROPERTY_STYLE_ANIM_DURATION,},
@@ -41,6 +41,7 @@ const lv_property_name_t lv_style_property_names[131] = {
     {"bitmap_mask_src",        LV_PROPERTY_STYLE_BITMAP_MASK_SRC,},
     {"blend_mode",             LV_PROPERTY_STYLE_BLEND_MODE,},
     {"blur_backdrop",          LV_PROPERTY_STYLE_BLUR_BACKDROP,},
+    {"blur_glass",             LV_PROPERTY_STYLE_BLUR_GLASS,},
     {"blur_quality",           LV_PROPERTY_STYLE_BLUR_QUALITY,},
     {"blur_radius",            LV_PROPERTY_STYLE_BLUR_RADIUS,},
     {"border_color",           LV_PROPERTY_STYLE_BORDER_COLOR,},

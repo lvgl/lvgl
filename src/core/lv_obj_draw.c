@@ -358,6 +358,11 @@ void lv_obj_init_draw_blur_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_blur_dsc_
 
     draw_dsc->blur_radius = lv_obj_get_style_blur_radius_internal(obj, part);
     draw_dsc->quality = lv_obj_get_style_blur_quality_internal(obj, part);
+#if LV_USE_DRAW_SW_GLASS
+    if(draw_dsc->blur_radius > 0) {
+        draw_dsc->glass = lv_obj_get_style_blur_glass_internal(obj, part);
+    }
+#endif
 
     /*Radius might be set earlier as it's already known*/
     if(draw_dsc->corner_radius == 0) {

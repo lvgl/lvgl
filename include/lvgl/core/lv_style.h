@@ -298,6 +298,7 @@ enum _lv_style_id_t {
     LV_STYLE_BLUR_RADIUS = 136,
     LV_STYLE_BLUR_BACKDROP,
     LV_STYLE_BLUR_QUALITY,
+    LV_STYLE_BLUR_GLASS,
 
     /*Drop shadow*/
     LV_STYLE_DROP_SHADOW_RADIUS = 144,

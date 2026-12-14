@@ -1418,6 +1418,24 @@ static inline lv_blur_quality_t lv_obj_get_style_blur_quality_internal(const lv_
     return (lv_blur_quality_t)v.num;
 }
 
+#if LV_USE_DRAW_SW_GLASS
+/**
+ * Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+ * filter the background before drawing the part. Keep the descriptor and its buffer
+ * alive while the style is in use. Pass `NULL` to restore ordinary blur.
+ * Default: `NULL`, inherited: No, layout: No, ext. draw: No.
+ * @param  obj    Pointer to Widget
+ * @param  part   One of the `LV_PART_...` enum values
+ */
+static inline const lv_glass_dsc_t * lv_obj_get_style_blur_glass_internal(const lv_obj_t * obj, lv_part_t part)
+{
+    LV_ASSERT(obj != NULL);
+    lv_style_value_t v = lv_obj_get_style_prop_internal(obj, part, LV_STYLE_BLUR_GLASS);
+    return (const lv_glass_dsc_t *)v.ptr;
+}
+
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 /**
  * Gets the intensity of blurring. Applied on each lv_part separately before the
  * children are rendered.

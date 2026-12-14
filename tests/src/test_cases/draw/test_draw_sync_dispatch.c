@@ -99,11 +99,38 @@ static void fake_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     if(c) c->src = dsc->src;
 }
 
+#if LV_USE_3DTEXTURE
+static lv_obj_t * texture_owner;
+static uint32_t texture_draws;
+static lv_3dtexture_id_t drawn_id;
+
+static void supply_texture(lv_event_t * e)
+{
+    lv_3dtexture_set_src(lv_event_get_current_target(e), 2);
+}
+
+
+static void fake_draw_3d(lv_draw_unit_t * unit, lv_layer_t * layer, const lv_area_t * clip,
+                         const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_UNUSED(unit);
+    LV_UNUSED(layer);
+    LV_UNUSED(clip);
+    LV_UNUSED(coords);
+    texture_owner = dsc->base.obj;
+    drawn_id = dsc->tex_id;
+    texture_draws++;
+}
+#endif
+
 static const lv_draw_unit_draw_cbs_t fake_draw_cbs = {
     .draw_fill_cb = fake_draw_fill,
     .can_draw_fill_cb = fake_can_draw_fill,
     .draw_image_cb = fake_draw_image,
     .draw_layer_cb = fake_draw_layer,
+#if LV_USE_3DTEXTURE
+    .draw_3d_cb = fake_draw_3d,
+#endif
 };
 
 static int32_t fake_wait_for_finish(lv_draw_unit_t * draw_unit)
@@ -476,6 +503,30 @@ void test_draw_sync_dispatch_begin_coords_reach_unit_rotated_image(void)
     TEST_ASSERT_EQUAL(CALL_IMAGE, calls[0].kind);
     TEST_ASSERT_EQUAL_PTR(&test_image_cogwheel_rgb565a8, calls[0].src);
     assert_area(&expected, &calls[0].coords);
+}
+
+void test_draw_sync_dispatch_refreshes_reused_texture(void)
+{
+#if LV_USE_3DTEXTURE
+    lv_obj_t * view = lv_3dtexture_create(lv_screen_active());
+    lv_obj_set_size(view, 32, 32);
+    lv_3dtexture_set_src(view, 1);
+    lv_refr_now(NULL);
+
+    texture_owner = NULL;
+    texture_draws = 0;
+    lv_3dtexture_set_src(view, 1);
+    lv_refr_now(NULL);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, texture_draws);
+    TEST_ASSERT_EQUAL_PTR(view, texture_owner);
+    TEST_ASSERT_EQUAL_UINT32(1, drawn_id);
+
+    /*A viewer can render its texture just before the texture widget draws.*/
+    lv_obj_add_event_cb(view, supply_texture, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+    lv_obj_invalidate(view);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL_UINT32(2, drawn_id);
+#endif
 }
 
 #endif

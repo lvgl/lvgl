@@ -12,6 +12,7 @@
 #if LV_USE_3DTEXTURE
 
 #include "../../core/lv_obj_class_private.h"
+#include "../../display/lv_display_private.h"
 #include "../../core/lv_obj_style_internal.h"
 
 /*********************
@@ -70,6 +71,10 @@ void lv_3dtexture_set_src(lv_obj_t * obj, lv_3dtexture_id_t id)
 
     lv_3dtexture_t * tex = (lv_3dtexture_t *)obj;
     tex->id = id;
+    /*The glTF viewer supplies the texture during its own draw event.
+     *Outside a draw pass, even a reused handle can contain a new frame.*/
+    lv_display_t * disp = lv_obj_get_display(obj);
+    if(disp && !disp->rendering_in_progress) lv_obj_invalidate(obj);
 }
 
 void lv_3dtexture_set_flip(lv_obj_t * obj, bool h_flip, bool v_flip)
@@ -151,6 +156,8 @@ static void draw_3dtexture(lv_event_t * e)
 
     lv_draw_3d_dsc_t dsc;
     lv_draw_3d_dsc_init(&dsc);
+    dsc.base.obj = obj;
+    dsc.base.part = LV_PART_MAIN;
     dsc.tex_id = tex->id;
     dsc.opa = lv_obj_get_style_opa_internal(obj, LV_PART_MAIN);
     dsc.h_flip = tex->h_flip;

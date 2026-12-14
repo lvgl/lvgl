@@ -830,6 +830,18 @@ void lv_style_set_blur_quality(lv_style_t * style, lv_blur_quality_t value)
     };
     lv_style_set_prop(style, LV_STYLE_BLUR_QUALITY, v);
 }
+#if LV_USE_DRAW_SW_GLASS
+
+void lv_style_set_blur_glass(lv_style_t * style, const lv_glass_dsc_t * value)
+{
+    LV_CHECK_ARG(style != NULL && LV_STYLE_SENTINEL_OK(style), return);
+    lv_style_value_t v = {
+        .ptr = value
+    };
+    lv_style_set_prop(style, LV_STYLE_BLUR_GLASS, v);
+}
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 
 void lv_style_set_drop_shadow_radius(lv_style_t * style, int32_t value)
 {

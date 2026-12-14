@@ -623,6 +623,15 @@ lv_blur_quality_t lv_obj_get_style_blur_quality(const lv_obj_t * obj, lv_part_t 
     return lv_obj_get_style_blur_quality_internal(obj, part);
 }
 
+#if LV_USE_DRAW_SW_GLASS
+const lv_glass_dsc_t * lv_obj_get_style_blur_glass(const lv_obj_t * obj, lv_part_t part)
+{
+    LV_CHECK_OBJ(obj, &lv_obj_class, return NULL);
+    return lv_obj_get_style_blur_glass_internal(obj, part);
+}
+
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 int32_t lv_obj_get_style_drop_shadow_radius(const lv_obj_t * obj, lv_part_t part)
 {
     LV_CHECK_OBJ(obj, &lv_obj_class, return 0);
@@ -1683,6 +1692,18 @@ void lv_obj_set_style_blur_quality(lv_obj_t * obj, lv_blur_quality_t value, lv_s
     };
     lv_obj_set_local_style_prop(obj, LV_STYLE_BLUR_QUALITY, v, selector);
 }
+#if LV_USE_DRAW_SW_GLASS
+
+void lv_obj_set_style_blur_glass(lv_obj_t * obj, const lv_glass_dsc_t * value, lv_style_selector_t selector)
+{
+    LV_CHECK_OBJ(obj, &lv_obj_class, return);
+    lv_style_value_t v = {
+        .ptr = value
+    };
+    lv_obj_set_local_style_prop(obj, LV_STYLE_BLUR_GLASS, v, selector);
+}
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 
 void lv_obj_set_style_drop_shadow_radius(lv_obj_t * obj, int32_t value, lv_style_selector_t selector)
 {

@@ -434,6 +434,10 @@ static bool can_draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, c
 static bool can_draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_blur_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
+#if LV_USE_DRAW_SW_GLASS
+    /*The fallback waits for queued paths before sampling the backdrop. */
+    if(dsc->glass != NULL) return false;
+#endif
     LV_UNUSED(dsc);
     return is_dest_supported(layer);
 }

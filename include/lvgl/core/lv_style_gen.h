@@ -817,6 +817,19 @@ void lv_style_set_blur_backdrop(lv_style_t * style, bool value);
  */
 void lv_style_set_blur_quality(lv_style_t * style, lv_blur_quality_t value);
 
+#if LV_USE_DRAW_SW_GLASS
+/**
+ * Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+ * filter the background before drawing the part. Keep the descriptor and its buffer
+ * alive while the style is in use. Pass `NULL` to restore ordinary blur.
+ * Default: `NULL`, inherited: No, layout: No, ext. draw: No.
+ * @param  style   Pointer to style
+ * @param  value   Pointer to glass descriptor @nullable
+ */
+void lv_style_set_blur_glass(lv_style_t * style, const lv_glass_dsc_t * value);
+
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 /**
  * Sets the intensity of blurring. Applied on each lv_part separately before the
  * children are rendered.
@@ -2132,6 +2145,21 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
     { \
         .prop = LV_STYLE_BLUR_QUALITY, .value = { .num = (int32_t)val } \
     }
+
+#if LV_USE_DRAW_SW_GLASS
+/**
+ * Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+ * filter the background before drawing the part. Keep the descriptor and its buffer
+ * alive while the style is in use. Pass `NULL` to restore ordinary blur.
+ * Default: `NULL`, inherited: No, layout: No, ext. draw: No.
+ * @param  val   Pointer to glass descriptor @nullable
+ */
+#define LV_STYLE_CONST_BLUR_GLASS(val) \
+    { \
+        .prop = LV_STYLE_BLUR_GLASS, .value = { .ptr = val } \
+    }
+
+#endif /* LV_USE_DRAW_SW_GLASS */
 
 /**
  * Sets the intensity of blurring. Applied on each lv_part separately before the

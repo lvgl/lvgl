@@ -33,6 +33,19 @@
  *   GLOBAL FUNCTIONS
  **********************/
 
+#if LV_USE_DRAW_SW_GLASS
+void lv_glass_dsc_init(lv_glass_dsc_t * glass, uint32_t * buf, uint32_t buf_size)
+{
+    LV_CHECK_ARG(glass != NULL, return);
+    LV_CHECK_ARG(buf != NULL, return);
+    LV_CHECK_ARG(buf_size >= sizeof(uint32_t), return);
+
+    lv_memzero(glass, sizeof(*glass));
+    glass->buf = buf;
+    glass->buf_size = buf_size;
+}
+#endif
+
 void LV_ATTRIBUTE_FAST_MEM lv_draw_blur_dsc_init(lv_draw_blur_dsc_t * dsc)
 {
     LV_CHECK_ARG(dsc != NULL, return);

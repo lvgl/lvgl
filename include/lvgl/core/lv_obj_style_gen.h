@@ -910,6 +910,19 @@ bool lv_obj_get_style_blur_backdrop(const lv_obj_t * obj, lv_part_t part);
  */
 lv_blur_quality_t lv_obj_get_style_blur_quality(const lv_obj_t * obj, lv_part_t part);
 
+#if LV_USE_DRAW_SW_GLASS
+/**
+ * Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+ * filter the background before drawing the part. Keep the descriptor and its buffer
+ * alive while the style is in use. Pass `NULL` to restore ordinary blur.
+ * Default: `NULL`, inherited: No, layout: No, ext. draw: No.
+ * @param  obj    Pointer to Widget
+ * @param  part   One of the `LV_PART_...` enum values
+ */
+const lv_glass_dsc_t * lv_obj_get_style_blur_glass(const lv_obj_t * obj, lv_part_t part);
+
+#endif /* LV_USE_DRAW_SW_GLASS */
+
 /**
  * Gets the intensity of blurring. Applied on each lv_part separately before the
  * children are rendered.
@@ -2506,6 +2519,24 @@ void lv_obj_set_style_blur_backdrop(lv_obj_t * obj, bool value, lv_style_selecto
  *                        - `LV_PART_KNOB | LV_STATE_PRESSED | LV_STATE_CHECKED`
  */
 void lv_obj_set_style_blur_quality(lv_obj_t * obj, lv_blur_quality_t value, lv_style_selector_t selector);
+
+#if LV_USE_DRAW_SW_GLASS
+/**
+ * Apply glass to a part with a positive `blur_radius`. Enable `blur_backdrop` to
+ * filter the background before drawing the part. Keep the descriptor and its buffer
+ * alive while the style is in use. Pass `NULL` to restore ordinary blur.
+ * Default: `NULL`, inherited: No, layout: No, ext. draw: No.
+ * @param  obj        Pointer to Widget
+ * @param  value      Pointer to glass descriptor @nullable
+ * @param  selector   A joint type for `lv_part_t` and `lv_state_t`. Example values:
+ *                        - `0`: means `LV_PART_MAIN | LV_STATE_DEFAULT`
+ *                        - `LV_STATE_PRESSED`
+ *                        - `LV_PART_KNOB`
+ *                        - `LV_PART_KNOB | LV_STATE_PRESSED | LV_STATE_CHECKED`
+ */
+void lv_obj_set_style_blur_glass(lv_obj_t * obj, const lv_glass_dsc_t * value, lv_style_selector_t selector);
+
+#endif /* LV_USE_DRAW_SW_GLASS */
 
 /**
  * Sets the intensity of blurring. Applied on each lv_part separately before the
