@@ -6,7 +6,7 @@ This is **LVGL Open**, the free, MIT-licensed C graphics library. It is highly o
 and its core has no external dependencies. It runs on thousands of products, from small MCUs to
 Linux boards, so a change here reaches many configurations you will not see in your own build.
 
-### The LVGL ecosystem
+### The LVGL platform
 
 - **LVGL Open** (this repository): the free, open-source C library, and the foundation of LVGL
   Pro and LVGL Runtime.
