@@ -755,8 +755,8 @@ static int lv_vsnprintf_inner(out_fct_type out, char * buffer, const size_t maxl
                                              width, flags);
                         }
                         else {
-                            const int value = (flags & FLAGS_CHAR) ? (char)va_arg(va, int) : (flags & FLAGS_SHORT) ? (short int)va_arg(va,
-                                                                                                                                       int) : va_arg(va, int);
+                            const int value = (flags & FLAGS_CHAR) ? (signed char)va_arg(va, int) : (flags & FLAGS_SHORT) ? (short int)va_arg(va,
+                                                                                                                                              int) : va_arg(va, int);
                             idx = _ntoa_long(out, buffer, idx, maxlen, (unsigned int)(value > 0 ? value : 0 - value), value < 0, base, precision,
                                              width, flags);
                         }
