@@ -640,8 +640,9 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
 
     if(has_next <= 0) {
         gifobj->cur_frame_index = 0;
-        /*It was the last repeat*/
-        lv_result_t res = lv_obj_send_event(obj, LV_EVENT_READY, NULL);
+        /*Update the loop state before LV_EVENT_READY: the event handler may
+         *delete the widget (and its timer) or restart it, so nothing may
+         *touch them after the event*/
         if(gifobj->loop_count > 0) {
             if(gifobj->loop_count == 1) {
                 lv_timer_pause(t);
@@ -653,6 +654,7 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
         else if(gifobj->loop_count < 0) {
             lv_timer_pause(t);
         }
+        lv_result_t res = lv_obj_send_event(obj, LV_EVENT_READY, NULL);
         if(res != LV_RESULT_OK) {
             LV_PROFILER_DECODER_END;
             return;
