@@ -61,7 +61,7 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = user_data;
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const lv_image_header_t * header = &decoded->header;
+    const lv_draw_buf_header_t * header = &decoded->header;
 
     bool masked = dsc->bitmap_mask_src != NULL;
 

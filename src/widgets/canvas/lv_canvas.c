@@ -198,7 +198,7 @@ lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y)
     LV_CHECK_ARG(canvas->draw_buf != NULL, return ret);
     LV_CHECK_ARG(lv_draw_buf_is_position_valid(canvas->draw_buf, x, y), return ret);
 
-    lv_image_header_t * header = &canvas->draw_buf->header;
+    lv_draw_buf_header_t * header = &canvas->draw_buf->header;
     lv_area_t area = {x, y, x, y};
     lv_draw_buf_mapping_t mapping;
     if(lv_draw_buf_map(canvas->draw_buf, &area, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) return ret;
@@ -280,7 +280,7 @@ void lv_canvas_fill_bg(lv_obj_t * obj, lv_color_t color, lv_opa_t opa)
     lv_draw_buf_t * draw_buf = canvas->draw_buf;
     LV_CHECK_ARG(draw_buf != NULL, return);
 
-    lv_image_header_t * header = &draw_buf->header;
+    lv_draw_buf_header_t * header = &draw_buf->header;
     uint32_t x;
     uint32_t y;
 
@@ -361,7 +361,7 @@ void lv_canvas_init_layer(lv_obj_t * obj, lv_layer_t * layer)
     LV_CHECK_ARG(canvas->draw_buf != NULL, return);
 
     lv_layer_init(layer);
-    lv_image_header_t * header = &canvas->draw_buf->header;
+    lv_draw_buf_header_t * header = &canvas->draw_buf->header;
     lv_area_t canvas_area = {0, 0, header->w - 1,  header->h - 1};
 
     layer->draw_buf = canvas->draw_buf;

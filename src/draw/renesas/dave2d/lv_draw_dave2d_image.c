@@ -69,7 +69,7 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
     const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
-    const lv_image_header_t * header = &decoded->header;
+    const lv_draw_buf_header_t * header = &decoded->header;
     uint32_t img_stride = decoded->header.stride;
     lv_color_format_t cf = decoded->header.cf;
     lv_area_t buffer_area;

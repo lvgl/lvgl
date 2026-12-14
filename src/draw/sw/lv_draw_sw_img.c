@@ -168,7 +168,7 @@ void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_
         return;
     }
     const uint8_t * src_buf = mapping.data;
-    const lv_image_header_t * header = &decoded->header;
+    const lv_draw_buf_header_t * header = &decoded->header;
     uint32_t img_stride = decoded->header.stride;
     lv_color_format_t cf = decoded->header.cf;
 

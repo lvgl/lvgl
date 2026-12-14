@@ -388,7 +388,7 @@ void * lv_draw_layer_go_to_xy(lv_layer_t * layer, int32_t x, int32_t y)
     /* The owner unit draws on the buffer without a mapping: it's in CPU memory */
     const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(layer->draw_buf);
     LV_CHECK_ARG_MSG(cpu_buf != NULL && cpu_buf->data != NULL, return NULL, "layer buffer is not in CPU memory");
-    const lv_image_header_t * header = lv_draw_buf_get_header(layer->draw_buf);
+    const lv_draw_buf_header_t * header = lv_draw_buf_get_header(layer->draw_buf);
     LV_CHECK_ARG_FORMAT_MSG(lv_draw_buf_is_position_valid(layer->draw_buf, x, y),
                             return NULL,
                             "coordinates out of range, x: %" LV_PRId32 ", y: %" LV_PRId32 ", w: %" LV_PRIu32

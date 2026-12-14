@@ -875,7 +875,7 @@ void test_display_set_buffers_imports_the_memory(void)
         TEST_ASSERT_NOT_NULL(bufs[i]);
         TEST_ASSERT_EQUAL_PTR(ifc, bufs[i]->ifc);
         TEST_ASSERT_EQUAL_PTR(mems[i], mapped_data(bufs[i]));
-        const lv_image_header_t * header = lv_draw_buf_get_header(bufs[i]);
+        const lv_draw_buf_header_t * header = lv_draw_buf_get_header(bufs[i]);
         TEST_ASSERT_EQUAL_UINT32(80, header->w);
         TEST_ASSERT_EQUAL_UINT32(10, header->h);
         TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, header->cf);

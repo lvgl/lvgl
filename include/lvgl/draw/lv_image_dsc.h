@@ -92,6 +92,8 @@ typedef enum {
     LV_IMAGE_COMPRESS_LZ4,
 } lv_image_compress_t;
 
+/* Keep `magic` in the first byte. `lv_image_src_get_type()` reads it to find the source type.
+ * `lv_draw_buf_header_t` must also keep `magic` in its first byte. */
 #if LV_BIG_ENDIAN_SYSTEM
 typedef struct {
     uint32_t reserved_2: 16;    /**< Reserved to be used later*/

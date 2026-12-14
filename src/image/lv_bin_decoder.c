@@ -125,8 +125,11 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
     const void * src = dsc->src;
     lv_image_src_t src_type = dsc->src_type;
 
-    if(is_memory_src(src_type)) {
-        lv_image_dsc_t * image = (lv_image_dsc_t *)src;
+    if(src_type == LV_IMAGE_SRC_DRAW_BUF) {
+        *header = *lv_draw_buf_get_header(src);
+    }
+    else if(src_type == LV_IMAGE_SRC_VARIABLE) {
+        const lv_image_dsc_t * image = src;
         lv_memcpy(header, &image->header, sizeof(lv_image_header_t));
     }
     else if(src_type == LV_IMAGE_SRC_FILE) {
@@ -268,13 +271,16 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     }
 
     else if(is_memory_src(dsc->src_type)) {
-        /*The variables should have valid data*/
-        lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
-        if(dsc->src_type == LV_IMAGE_SRC_VARIABLE && image->data == NULL) {
-            return LV_RESULT_INVALID;
+        lv_color_format_t cf;
+        if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
+            cf = lv_draw_buf_get_header(dsc->src)->cf;
         }
-
-        lv_color_format_t cf = image->header.cf;
+        else {
+            const lv_image_dsc_t * image = dsc->src;
+            /*The variables should have valid data*/
+            if(image->data == NULL) return LV_RESULT_INVALID;
+            cf = image->header.cf;
+        }
         if(dsc->header.flags & LV_IMAGE_FLAGS_COMPRESSED) {
             res = decode_compressed(decoder, dsc);
         }
@@ -309,12 +315,12 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
             decoder_data_t * decoder_data = get_decoder_data(dsc);
             lv_draw_buf_t * decoded;
-            if(image->header.magic == LV_DRAW_BUF_HEADER_MAGIC) {
-                decoded = (lv_draw_buf_t *)image;
+            if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
+                decoded = (lv_draw_buf_t *)dsc->src;
                 res = LV_RESULT_OK;
             }
             else {
-                decoded = import_c_array(image);
+                decoded = import_c_array((const lv_image_dsc_t *)dsc->src);
                 decoder_data->c_array = decoded;
                 res = decoded ? LV_RESULT_OK : LV_RESULT_INVALID;
             }
@@ -775,13 +781,12 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
     }
 
     if(is_memory_src(dsc->src_type)) {
-        lv_image_dsc_t * image = (lv_image_dsc_t *)dsc->src;
         lv_draw_buf_t * decoded;
         if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
-            decoded = (lv_draw_buf_t *)image;
+            decoded = (lv_draw_buf_t *)dsc->src;
         }
         else {
-            decoded = import_c_array(image);
+            decoded = import_c_array((const lv_image_dsc_t *)dsc->src);
             if(decoded == NULL) {
                 return LV_RESULT_INVALID;
             }

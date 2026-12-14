@@ -1,5 +1,4 @@
-/**
- * @file lv_draw_buf.h
+/** @file lv_draw_buf.h
  *
  */
 
@@ -74,6 +73,11 @@ typedef struct {
     lv_draw_buf_access_t access;
     void * priv;
 } lv_draw_buf_mapping_t;
+
+/** The header of a draw buffer. Now it is the same type as `lv_image_header_t`.
+ *  This can change. Do not use the two types as one type.
+ *  Keep `magic` in the first byte. `lv_image_src_get_type()` reads it to find the source type. */
+typedef lv_image_header_t lv_draw_buf_header_t;
 
 /**********************
  * GLOBAL PROTOTYPES
@@ -306,7 +310,7 @@ lv_result_t lv_draw_buf_premultiply(lv_draw_buf_t * draw_buf);
  * @param draw_buf  pointer to a draw buffer
  * @return          the header, NULL if `draw_buf` is NULL
  */
-const lv_image_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf);
+const lv_draw_buf_header_t * lv_draw_buf_get_header(const lv_draw_buf_t * draw_buf);
 
 /**
  * Check if a draw buffer has a given flag.

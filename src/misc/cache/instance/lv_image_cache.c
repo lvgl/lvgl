@@ -165,7 +165,7 @@ static void iter_inspect_cb(void * elem)
 {
     lv_image_cache_data_t * data = (lv_image_cache_data_t *)elem;
     lv_draw_buf_t * decoded = (lv_draw_buf_t *)data->decoded;
-    lv_image_header_t * header = &decoded->header;
+    lv_draw_buf_header_t * header = &decoded->header;
     lv_cache_entry_t * entry = lv_cache_entry_get_entry(data, img_cache_p->node_size);
 
     LV_UNUSED(decoded);
