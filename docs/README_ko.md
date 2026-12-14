@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="LVGL이란">개요</a> •
   <a href="#features" title="LVGL로 할 수 있는 것">기능</a> •
-  <a href="#lvgl-pro" title="전문 툴체인">LVGL Pro</a> •
+  <a href="#build-uis-with-xml" title="UI를 만드는 권장 방법">XML</a> •
   <a href="#examples" title="C 및 XML 예제">예제</a> •
   <a href="#integration" title="LVGL을 프로젝트에 추가하는 방법">통합</a> •
   <a href="#contributing" title="참여하는 방법">기여</a> •
@@ -54,10 +54,13 @@
 그리고 보드 제조사(Riverdi, Seeed Studio, VIEWE, Elecrow 등)가 모두 이미 LVGL을 통합했습니다. 개발 보드에 디스플레이가 있다면
 그 벤더가 LVGL 지원도 제공할 가능성이 매우 높습니다.
 
-**전문 도구**: C 코드를 작성하는 대신, Editor, Figma 통합, Online Viewer, CLI를 갖춘 완전한 툴킷인 [LVGL Pro](#lvgl-pro)를 사용하면 UI 개발을 크게 가속하고 단순화할 수 있습니다. 추가 런타임이나 숨겨진 마법 없이 XML에서 순수 LVGL C 코드를 내보냅니다. 비상업적 용도와 평가용으로는 무료입니다.
+**UI 만들기**: UI를 C로 직접 만들 수도 있지만, 새 UI에는 [LVGL XML](#build-uis-with-xml)을 권장합니다.
+XML UI는 더 짧고 리뷰하기 쉬우며, 여러분이나 AI 에이전트가 자동으로 검증하고, 스크린샷을 찍고,
+테스트할 수 있습니다.
 
-**시작하려면** [예제](#examples)를 둘러보고, [시뮬레이터 프로젝트](https://lvgl.io/docs/open/integration/pc)를 실행해 보고, LVGL Pro의 [Online Viewer](https://viewer.lvgl.io/)를 탐색하고, [LVGL Pro](https://lvgl.io/docs/pro/integration/simulator)에서 클릭 한 번으로 UI를 창에서 컴파일하고 실행해 보거나, AI 지원 [문서](https://lvgl.io/docs/open)를 살펴보세요. [**Ask AI**](https://lvgl.io/docs/open)를 클릭해서
-무엇이든 물어보세요!
+**시작하려면** [예제](#examples)를 둘러보고, [시뮬레이터 프로젝트](https://lvgl.io/docs/open/platforms/pc)를 실행해 보고,
+LVGL Pro의 [Online Viewer](https://viewer.lvgl.io/)를 탐색하거나, AI 지원 [문서](https://lvgl.io/docs/open)를 살펴보세요.
+[**Ask AI**](https://lvgl.io/docs/open)를 클릭해서 무엇이든 물어보세요!
 
 <a id="features"></a>
 ## 기능
@@ -85,31 +88,33 @@
   - 텍스트는 UTF-8 인코딩으로 렌더링되며, CJK, 태국어, 힌디어, 아랍어, 페르시아어 문자 체계를 지원합니다.
   - VG-Lite, Dave2D, NeoChrome, OpenGL 등 GPU에 대한 내장 지원.
 
-<a id="lvgl-pro"></a>
-## LVGL Pro
+<a id="build-uis-with-xml"></a>
+## XML로 UI 만들기
 
-C로 UI를 만드는 것도 잘 작동하지만, 프로젝트가 커질수록 반복 작업이 느려지고 일관성을 유지하기가 어려워집니다.
-[LVGL Pro](https://lvgl.io/pro)를 사용하면 재사용 가능한 컴포넌트와 화면을 시각적으로 만들고, 변경 사항을
-즉시 미리 보고, 데이터 바인딩, 번역, 애니메이션, 테스트를 한곳에서 관리할 수 있습니다.
+LVGL은 기반이지만, C로 작성한 UI는 프로젝트가 커질수록 길어지고, 리뷰하기 어려워지며, 일관성을 유지하기도
+어려워집니다. XML UI는 짧고 읽기 쉬운 상태를 유지하며, 도구로 검사할 수 있습니다. 그래서 새 UI는
+[LVGL Pro](https://lvgl.io/pro)와 함께 XML로 시작하기를 권장합니다.
 
-Pro는 평범한 LVGL C 코드를 내보냅니다. 이미 사용 중인 바로 그 LVGL이며, 추가 런타임이나 의존성이 없습니다. 빌드하거나
-배포하는 방식을 바꾸지 않고도 기존 프로젝트에 그대로 들어갑니다.
+제공되는 것:
+  - **실시간 미리 보기가 있는 Editor**: 재사용 가능한 컴포넌트와 화면을 XML로 만들고, 입력하는 동안 결과를 확인하세요.
+  - **바인딩, 번역, 애니메이션, 테스트**: 모두 같은 XML 파일에 기술합니다.
+  - **Figma 가져오기**: 디자인에서 화면, 스타일, 이미지를 가져오세요.
+  - **AI 지원**: AI 에이전트는 [CLI](https://lvgl.io/docs/pro/cli)로 UI를 검증하고, 스크린샷을 찍고, 테스트할 수 있으며,
+    [MCP 서버](https://lvgl.io/docs/pro/ai)를 통해 최신 문서에서 답을 얻을 수 있습니다.
+  - **일반 C 또는 런타임 로딩**: 일반 LVGL C 코드를 내보내거나, LVGL Runtime으로 XML 파일을 런타임에 로드하여
+    펌웨어 업데이트 없이 UI를 업데이트하세요. 추가로 60-70 kB의 플래시와 몇 kB의 RAM이 필요합니다.
 
 <p align="center">
   <img height="500" alt="실시간 미리 보기와 함께 LVGL Pro 에디터에서 UI 구축하기" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
 
-아무것도 설치하지 않고 브라우저에서 [viewer.lvgl.io](https://viewer.lvgl.io)로 사용해 보거나,
-[Editor를 다운로드](https://lvgl.io/pro#download)하여 무료 Community 라이선스로 사용할 수 있습니다.
-
-LVGL Pro는 긴밀하게 연관된 네 가지 도구로 구성됩니다:
-
-1. **Editor**: LVGL Pro의 핵심. XML로 컴포넌트와 화면을 만들고 데이터 바인딩, 번역, 애니메이션, 테스트 등을 관리하는 데스크톱 앱입니다. [XML 형식](https://lvgl.io/docs/pro/syntax)과 [위젯](https://lvgl.io/docs/pro/built_in_widgets)에 대해 자세히 알아보세요.
-2. **Online Viewer**: 브라우저에서 Editor를 실행하고, GitHub 프로젝트를 열고, 개발 환경을 설정하지 않고도 손쉽게 공유하세요. [https://viewer.lvgl.io](https://viewer.lvgl.io)를 방문하세요.
-3. **Figma 플러그인**: 클릭 한 번으로 Figma 디자인을 LVGL Pro로 옮기세요. 작동 방식은 [여기](https://lvgl.io/docs/pro/figma)에서 확인하세요.
-4. **CLI 도구**: C 코드를 생성하고 CI/CD에서 테스트를 실행하세요. 자세한 내용은 [여기](https://lvgl.io/docs/pro/cli)를 참조하세요.
-
-Community 및 Evaluation 등급은 무료로 사용할 수 있으며, 상업적 사용에 대해서는 [라이선스](#license)를 참조하세요.
+**시작하기**
+  - 아무것도 설치하지 않고 브라우저에서 [viewer.lvgl.io](https://viewer.lvgl.io)로 사용해 보세요.
+  - [Editor를 다운로드](https://lvgl.io/pro#download)하고 [CLI](https://lvgl.io/docs/pro/cli)를 설치하세요. 둘 다
+    Community 라이선스로 비상업적 용도에 무료입니다.
+  - [변환기](https://lvgl.io/docs/pro/migration/from-c-code)로 기존 C UI를 XML로 옮기세요.
+  - 모든 내장 위젯의 XML 스키마, 예제, 튜토리얼은 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)를
+    참조하세요.
 
 <a id="examples"></a>
 ## 예제
@@ -164,7 +169,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-위의 XML은 [LVGL Pro](#lvgl-pro)가 다루는 것입니다: 화면을 시각적으로 만들면 Pro가 C 코드를 생성해 줍니다.
+위의 XML은 [LVGL Pro](#build-uis-with-xml)에서 작성하는 것입니다. Editor가 실시간 미리 보기를 보여 주고 C 코드를 내보내 줍니다.
 
 <a id="integration"></a>
 ## 통합
@@ -180,15 +185,15 @@ LVGL은 외부 의존성이 없어서 어떤 장치에서든 손쉽게 컴파일
 
 - **프레임워크**: [Arduino](https://lvgl.io/docs/open/integration/framework/arduino), [PlatformIO](https://registry.platformio.org/libraries/lvgl/lvgl), [CMSIS-Pack](https://lvgl.io/docs/open/integration/framework/cmsis-pack)
 
-- **보드 제조사**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/integration/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/integration/boards/manufacturers/viewe), 그리고 [그 외 다수](https://lvgl.io/boards)
+- **보드 제조사**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/hardware/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/hardware/boards/manufacturers/viewe), 그리고 [그 외 다수](https://lvgl.io/boards)
 
 ### 내장 드라이버
 LVGL은 바로 사용할 수 있는 드라이버와 함께 제공되므로, 일반적인 플랫폼에서는 디스플레이와 입력 처리를 직접 작성할 필요가 없습니다:
 
-- **시뮬레이터 / 데스크톱**: PC에서 UI를 개발하고 미리 볼 수 있는 [SDL](https://lvgl.io/docs/open/integration/pc/sdl), X11, [Wayland](https://lvgl.io/docs/open/integration/embedded_linux/drivers/wayland) 창.
-- **디스플레이 컨트롤러**: 범용 MIPI-DBI/SPI LCD([ILI9341](https://lvgl.io/docs/open/integration/external_display_controllers/ili9341), ST7789 및 유사 제품)와 ST의 [LTDC](https://lvgl.io/docs/open/integration/chip_vendors/stm32/ltdc), NXP의 [eLCDIF](https://lvgl.io/docs/open/integration/chip_vendors/nxp/elcdif) 같은 벤더 컨트롤러.
-- **임베디드 리눅스**: 프레임버퍼(fbdev), DRM/KMS, Wayland, 그리고 터치 및 포인터 입력을 위한 `libinput`/`evdev`. 자세한 내용은 [여기](https://lvgl.io/docs/open/integration/embedded_linux)에서 확인하세요.
-- **GPU / 가속기**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D, 그리고 [OpenGL ES](https://lvgl.io/docs/open/integration/embedded_linux/drivers/opengl_driver)
+- **시뮬레이터 / 데스크톱**: PC에서 UI를 개발하고 미리 볼 수 있는 [SDL](https://lvgl.io/docs/open/platforms/pc/sdl), X11, [Wayland](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/wayland) 창.
+- **디스플레이 컨트롤러**: 범용 MIPI-DBI/SPI LCD([ILI9341](https://lvgl.io/docs/open/hardware/external_display_controllers/ili9341), ST7789 및 유사 제품)와 ST의 [LTDC](https://lvgl.io/docs/open/hardware/chip_vendors/stm32/st_ltdc), NXP의 [eLCDIF](https://lvgl.io/docs/open/hardware/chip_vendors/nxp/nxp_elcdif) 같은 벤더 컨트롤러.
+- **임베디드 리눅스**: 프레임버퍼(fbdev), DRM/KMS, Wayland, 그리고 터치 및 포인터 입력을 위한 `libinput`/`evdev`. 자세한 내용은 [여기](https://lvgl.io/docs/open/platforms/embedded_linux)에서 확인하세요.
+- **GPU / 가속기**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D, 그리고 [OpenGL ES](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/opengl_driver)
 
 전체 목록과 설정 가이드는 [통합 문서](https://lvgl.io/docs/open/integration)에서 확인하세요.
 
@@ -296,7 +301,7 @@ LVGL 라이브러리는 **MIT 라이선스**로 배포되므로, 로열티 없�
 LVGL과 함께 번들로 제공되는 모든 서드파티 라이브러리도 MIT 호환 라이선스로 배포되므로,
 LVGL과 그 의존성을 안심하고 사용할 수 있습니다.
 
-**[LVGL Pro](https://lvgl.io/pro)**는 별도의 라이선스를 적용합니다:
-- **Community** 및 **Evaluation** 등급은 **비상업적 용도로 무료**이며, 학습, 취미 프로젝트,
+**[LVGL Pro 및 CLI](https://lvgl.io/pro)**는 별도의 라이선스를 적용합니다:
+- **Community** 등급은 **비상업적 용도로 무료**이며, 학습, 취미 프로젝트,
   도구 평가에 완벽합니다.
 - LVGL Pro의 상업적 사용에는 유료 라이선스가 필요합니다. [가격 및 상세 정보](https://lvgl.io/pro#pricing)를 참조하세요.

@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">סקירה כללית</a> •
   <a href="#features" title="What LVGL can do">תכונות</a> •
-  <a href="#lvgl-pro" title="The professional toolchain">LVGL Pro</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
   <a href="#examples" title="C and XML examples">דוגמאות</a> •
   <a href="#integration" title="How to add LVGL to your project">שילוב</a> •
   <a href="#contributing" title="How to get involved">תרומה</a> •
@@ -56,10 +56,13 @@
 ויצרני לוחות (Riverdi, Seeed Studio, VIEWE, Elecrow וכו') כבר שילבו את LVGL. אם ללוח פיתוח יש תצוגה, סביר מאוד
 שהיצרן מציע גם תמיכה ב-LVGL.
 
-**כלים מקצועיים**: במקום לכתוב קוד C, תוכלו להאיץ ולפשט מאוד את פיתוח ממשק המשתמש באמצעות [LVGL Pro](#lvgl-pro), ערכת כלים מלאה עם עורך, שילוב עם Figma, מציג מקוון ו-CLI. היא מייצאת קוד C טהור של LVGL מ-XML, ללא סביבת ריצה נוספת או קסם נסתר. היא חופשית לשימוש לא מסחרי ולהערכה.
+**בניית ממשקי משתמש**: תוכלו לבנות ממשקי משתמש ישירות ב-C, אך עבור ממשקים חדשים אנו ממליצים על [LVGL XML](#build-uis-with-xml).
+ממשקי XML קצרים יותר, קלים יותר לסקירה, וניתן לאמת אותם, לצלם אותם ולבדוק אותם באופן אוטומטי, על ידיכם או
+על ידי סוכני AI.
 
-**כדי להתחיל**, עיינו ב[דוגמאות](#examples), הפעילו [פרויקט סימולטור](https://lvgl.io/docs/open/integration/pc), חקרו את [המציג המקוון](https://viewer.lvgl.io/) של LVGL Pro, הדרו והריצו ממשק משתמש בחלון ב-[LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) בלחיצה אחת, או צללו אל [התיעוד](https://lvgl.io/docs/open) שלנו המוכן ל-AI. פשוט לחצו על [**Ask AI**](https://lvgl.io/docs/open)
-ושאלו כל דבר!
+**כדי להתחיל**, עיינו ב[דוגמאות](#examples), הפעילו [פרויקט סימולטור](https://lvgl.io/docs/open/platforms/pc),
+חקרו את [המציג המקוון](https://viewer.lvgl.io/) של LVGL Pro, או צללו אל [התיעוד](https://lvgl.io/docs/open) שלנו המוכן ל-AI.
+פשוט לחצו על [**Ask AI**](https://lvgl.io/docs/open) ושאלו כל דבר!
 
 <a id="features"></a>
 ## תכונות
@@ -87,31 +90,33 @@
   - הטקסט מרונדר בקידוד UTF-8, עם תמיכה במערכות הכתיבה CJK, תאית, הינדי, ערבית ופרסית.
   - תמיכה מובנית ב-GPU כמו VG-Lite, Dave2D, NeoChrome, OpenGL וכו'.
 
-<a id="lvgl-pro"></a>
-## LVGL Pro
+<a id="build-uis-with-xml"></a>
+## בניית ממשקי משתמש עם XML
 
-בניית ממשקי משתמש ב-C עובדת היטב, אך היא הופכת לאיטית לאיטרציה וקשה יותר לשמירה על עקביות ככל שהפרויקט גדל.
-[LVGL Pro](https://lvgl.io/pro) מאפשרת לכם לבנות רכיבים ומסכים לשימוש חוזר באופן חזותי, לצפות בשינויים
-באופן מיידי, ולנהל קישורי נתונים, תרגומים, אנימציות ובדיקות במקום אחד.
+LVGL היא הבסיס, אך ממשק משתמש שנכתב ב-C הופך לארוך, קשה לסקירה וקשה לשמירה על עקביות ככל
+שהפרויקט גדל. ממשקי XML נשארים קצרים וקריאים, וכלים יכולים לבדוק אותם. לכן אנו ממליצים להתחיל
+ממשקי משתמש חדשים ב-XML, עם [LVGL Pro](https://lvgl.io/pro).
 
-Pro מייצאת קוד C רגיל של LVGL: אותה LVGL שאתם כבר משתמשים בה, ללא סביבת ריצה או תלות נוספת. היא משתלבת
-בפרויקט קיים מבלי לשנות את אופן ההידור או ההפצה שלכם.
+מה תקבלו:
+  - **עורך עם תצוגה מקדימה חיה**: בנו רכיבים ומסכים לשימוש חוזר ב-XML וראו את התוצאה תוך כדי הקלדה.
+  - **קישורי נתונים, תרגומים, אנימציות, בדיקות**: כולם מתוארים באותם קובצי XML.
+  - **ייבוא מ-Figma**: הביאו מסכים, סגנונות ותמונות מהעיצובים שלכם.
+  - **מוכן ל-AI**: סוכני AI יכולים לאמת, לצלם ולבדוק את ממשק המשתמש באמצעות ה-[CLI](https://lvgl.io/docs/pro/cli),
+    ולקבל תשובות מהתיעוד העדכני דרך [שרת ה-MCP](https://lvgl.io/docs/pro/ai).
+  - **C רגיל או טעינה בזמן ריצה**: ייצאו קוד C רגיל של LVGL, או טענו את קובצי ה-XML בזמן ריצה עם LVGL Runtime
+    ועדכנו את ממשק המשתמש ללא עדכון קושחה, תמורת 60-70 kB של flash נוסף וכמה kB של RAM.
 
 <p align="center">
   <img height="500" alt="בניית ממשק משתמש בעורך LVGL Pro עם תצוגה מקדימה חיה" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
 
-תוכלו לנסות אותה בדפדפן בכתובת [viewer.lvgl.io](https://viewer.lvgl.io) ללא צורך בהתקנה, או
-[להוריד את העורך](https://lvgl.io/pro#download) ולהשתמש בו תחת רישיון Community החופשי.
-
-LVGL Pro מורכבת מארבעה כלים הקשורים זה לזה באופן הדוק:
-
-1. **העורך**: לב ליבה של LVGL Pro. יישום שולחני לבניית רכיבים ומסכים ב-XML, לניהול קישורי נתונים, תרגומים, אנימציות, בדיקות ועוד. למדו עוד על [פורמט ה-XML](https://lvgl.io/docs/pro/syntax) ועל [רכיבי הממשק](https://lvgl.io/docs/pro/built_in_widgets).
-2. **המציג המקוון**: הפעילו את העורך בדפדפן שלכם, פתחו פרויקטים מ-GitHub ושתפו בקלות ללא הקמת סביבת פיתוח. בקרו בכתובת [https://viewer.lvgl.io](https://viewer.lvgl.io).
-3. **תוסף Figma**: העבירו עיצוב מ-Figma ל-LVGL Pro בלחיצה אחת. ראו כיצד זה עובד [כאן](https://lvgl.io/docs/pro/figma).
-4. **כלי CLI**: צרו קוד C והריצו בדיקות ב-CI/CD. ראו את הפרטים [כאן](https://lvgl.io/docs/pro/cli).
-
-שכבות ה-Community וה-Evaluation חופשיות לשימוש; ראו [רישוי](#license) לשימוש מסחרי.
+**איך להתחיל**
+  - נסו אותו בדפדפן בכתובת [viewer.lvgl.io](https://viewer.lvgl.io), ללא צורך בהתקנה.
+  - [הורידו את העורך](https://lvgl.io/pro#download) והתקינו את ה-[CLI](https://lvgl.io/docs/pro/cli). שניהם
+    חופשיים לשימוש לא מסחרי תחת רישיון Community.
+  - העבירו ממשק משתמש קיים מ-C ל-XML באמצעות [הממיר](https://lvgl.io/docs/pro/migration/from-c-code).
+  - ראו את [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) לסכמת ה-XML של כל רכיב ממשק מובנה, לדוגמאות
+    ולמדריכים.
 
 <a id="examples"></a>
 ## דוגמאות
@@ -170,7 +175,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 
 <div dir="rtl">
 
-ה-XML שלמעלה הוא מה ש-[LVGL Pro](#lvgl-pro) עובדת איתו: אתם בונים את המסך באופן חזותי והיא מייצרת עבורכם את קוד ה-C.
+ה-XML שלמעלה הוא מה שאתם כותבים ב-[LVGL Pro](#build-uis-with-xml). העורך מציג תצוגה מקדימה חיה ומייצא עבורכם את קוד ה-C.
 
 <a id="integration"></a>
 ## שילוב
@@ -186,15 +191,15 @@ lv_label_set_text(label, "Hello from LVGL!");
 
 - **מסגרות עבודה**: [Arduino](https://lvgl.io/docs/open/integration/framework/arduino), [PlatformIO](https://registry.platformio.org/libraries/lvgl/lvgl), [CMSIS-Pack](https://lvgl.io/docs/open/integration/framework/cmsis-pack)
 
-- **יצרני לוחות**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/integration/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/integration/boards/manufacturers/viewe), ו[עוד רבים](https://lvgl.io/boards)
+- **יצרני לוחות**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/hardware/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/hardware/boards/manufacturers/viewe), ו[עוד רבים](https://lvgl.io/boards)
 
 ### מנהלי התקנים מובנים
 LVGL מגיעה עם מנהלי התקנים מוכנים לשימוש, כך שבפלטפורמות נפוצות אינכם צריכים לכתוב בעצמכם את הטיפול בתצוגה ובקלט:
 
-- **סימולטור / שולחני**: חלונות [SDL](https://lvgl.io/docs/open/integration/pc/sdl), X11 ו-[Wayland](https://lvgl.io/docs/open/integration/embedded_linux/drivers/wayland) לפיתוח ולתצוגה מקדימה של ממשק המשתמש שלכם ב-PC.
-- **בקרי תצוגה**: מסכי LCD גנריים מסוג MIPI-DBI/SPI ([ILI9341](https://lvgl.io/docs/open/integration/external_display_controllers/ili9341), ST7789 ודומים), בתוספת בקרים של יצרנים כמו [LTDC](https://lvgl.io/docs/open/integration/chip_vendors/stm32/ltdc) של ST ו-[eLCDIF](https://lvgl.io/docs/open/integration/chip_vendors/nxp/elcdif) של NXP.
-- **Linux מוטמע**: framebuffer (fbdev), DRM/KMS, Wayland, ו-`libinput`/`evdev` עבור קלט מגע ומצביע. למדו עוד [כאן](https://lvgl.io/docs/open/integration/embedded_linux).
-- **GPU / מאיצים**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D ו-[OpenGL ES](https://lvgl.io/docs/open/integration/embedded_linux/drivers/opengl_driver)
+- **סימולטור / שולחני**: חלונות [SDL](https://lvgl.io/docs/open/platforms/pc/sdl), X11 ו-[Wayland](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/wayland) לפיתוח ולתצוגה מקדימה של ממשק המשתמש שלכם ב-PC.
+- **בקרי תצוגה**: מסכי LCD גנריים מסוג MIPI-DBI/SPI ([ILI9341](https://lvgl.io/docs/open/hardware/external_display_controllers/ili9341), ST7789 ודומים), בתוספת בקרים של יצרנים כמו [LTDC](https://lvgl.io/docs/open/hardware/chip_vendors/stm32/st_ltdc) של ST ו-[eLCDIF](https://lvgl.io/docs/open/hardware/chip_vendors/nxp/nxp_elcdif) של NXP.
+- **Linux מוטמע**: framebuffer (fbdev), DRM/KMS, Wayland, ו-`libinput`/`evdev` עבור קלט מגע ומצביע. למדו עוד [כאן](https://lvgl.io/docs/open/platforms/embedded_linux).
+- **GPU / מאיצים**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D ו-[OpenGL ES](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/opengl_driver)
 
 ראו את הרשימה המלאה ואת מדריכי ההגדרה ב[תיעוד השילוב](https://lvgl.io/docs/open/integration).
 
@@ -306,8 +311,8 @@ LVGL הוא פרויקט פתוח, ותרומות מתקבלות בברכה רב
 כל ספריות הצד השלישי המצורפות ל-LVGL משוחררות אף הן תחת רישיונות תואמי MIT,
 כך שתוכלו להשתמש ב-LVGL ובתלויות שלה בביטחון מלא.
 
-**[LVGL Pro](https://lvgl.io/pro)** מגיעה עם רישוי נפרד:
-- שכבות ה-**Community** וה-**Evaluation** הן **חופשיות לשימוש לא מסחרי**, מושלמות עבור
+**[LVGL Pro ו-CLI](https://lvgl.io/pro)** מגיעים עם רישוי נפרד:
+- שכבות ה-**Community** הן **חופשיות לשימוש לא מסחרי**, מושלמות עבור
   למידה, פרויקטי תחביב והערכת הכלים.
 - שימוש מסחרי ב-LVGL Pro מחייב רישיון בתשלום. ראו את [התמחור והפרטים](https://lvgl.io/pro#pricing).
 
