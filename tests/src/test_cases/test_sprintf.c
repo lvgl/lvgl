@@ -124,6 +124,28 @@ void test_sprintf_octal_alternate_form_with_precision(void)
     TEST_ASSERT_EQUAL_STRING("00000", buf);
 }
 
+/* The 'hh' length modifier converts the argument to signed char for %d and %i. Plain
+ * char is unsigned on ARM and RISC-V, so it must not be used for the conversion. */
+void test_sprintf_hh_negative(void)
+{
+    char buf[32];
+
+    lv_snprintf(buf, sizeof(buf), "%hhd", (int8_t) -5);
+    TEST_ASSERT_EQUAL_STRING("-5", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%hhi", (int8_t) -128);
+    TEST_ASSERT_EQUAL_STRING("-128", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%hhd", 0x1ff);
+    TEST_ASSERT_EQUAL_STRING("-1", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%hhd", 127);
+    TEST_ASSERT_EQUAL_STRING("127", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%hhu", (int8_t) -5);
+    TEST_ASSERT_EQUAL_STRING("251", buf);
+}
+
 /* The sign and the alternate-form prefix are written after the precision padding, so
  * room for them must be kept. Otherwise a large precision fills the conversion buffer
  * and the sign disappears, turning a negative number into a positive looking one. */
