@@ -445,4 +445,34 @@ void test_gif_restart_in_ready_event(void)
     }
 }
 
+static void more_loops_on_first_ready(lv_event_t * e)
+{
+    if(ready_count++ == 0) {
+        lv_gif_set_loop_count(lv_event_get_target_obj(e), 2);
+    }
+}
+
+void test_gif_set_loop_count_in_ready_event(void)
+{
+    /* lv_gif_set_loop_count() called from LV_EVENT_READY at the end of the
+     * last loop must keep the GIF playing */
+    ready_count = 0;
+
+    lv_obj_t * gif = create_gif_image("A:src/test_assets/totoro_transparent.gif");
+    lv_gif_set_loop_count(gif, 1);
+    lv_obj_add_event_cb(gif, more_loops_on_first_ready, LV_EVENT_READY, NULL);
+
+    uint32_t i = 0;
+    while(ready_count == 0) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 1000, "Timeout waiting for LV_EVENT_READY");
+    }
+
+    i = 0;
+    while(lv_gif_get_current_frame_index(gif) < 3) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 100, "The GIF did not play again after lv_gif_set_loop_count()");
+    }
+}
+
 #endif
