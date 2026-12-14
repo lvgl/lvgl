@@ -12,6 +12,22 @@ description: LVGL is an open-source graphics library for creating beautiful UIs 
 
 LVGL (Light and Versatile Graphics Library) is a free, open-source embedded graphics library to create beautiful UIs for any MCU, MPU, and display type. It comes with a rich set of widgets, advanced graphics, and a vibrant community to help you get started quickly.
 
+## The LVGL Ecosystem
+
+- **LVGL Open** (these docs): the free, MIT-licensed C library. It is the foundation of
+  LVGL Pro and LVGL Runtime.
+- **[LVGL Pro](https://lvgl.io/pro)**: the tools for [LVGL XML](/xml), the recommended
+  way to build UIs. The [Editor](https://lvgl.io/docs/pro/editor) has live preview and C
+  code export. The [CLI](https://lvgl.io/docs/pro/cli) validates XML, takes screenshots,
+  and converts XML to C. [Online Share](https://lvgl.io/docs/pro/online-viewer) shows a UI
+  from a GitHub repository in the browser.
+- **LVGL Runtime**: loads XML UIs at runtime, so the UI can be updated without a firmware
+  update. It needs about 60-70 kB of extra flash and a few kB of RAM. To use it,
+  [contact us](https://lvgl.io/pro#contact). See
+  [Loading XML at Runtime](https://lvgl.io/docs/pro/integration/loading-xml-files).
+- **[LVGL Safe](https://lvgl.io/docs/safe)**: a separate UI library for products that
+  need functional safety certification.
+
 ## Getting Started
 
 <Cards>
