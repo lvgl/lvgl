@@ -313,7 +313,7 @@ static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     lv_area_t buf_area;
     if(!draw_begin(layer, clip_area, &area, &buf_area)) return;
     lv_draw_nema_gfx_img(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(draw_unit, layer, &buf_area);
+    lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
 }
 
 static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -324,7 +324,7 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     lv_area_t buf_area;
     if(!draw_begin(layer, clip_area, &area, &buf_area)) return;
     lv_draw_nema_gfx_layer(draw_unit, layer, clip_area, dsc, coords);
-    draw_end(draw_unit, layer, &buf_area);
+    lv_draw_buf_invalidate_cache(layer->draw_buf, &buf_area);
 }
 
 #if LV_USE_NEMA_VG
