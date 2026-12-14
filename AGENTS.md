@@ -229,7 +229,7 @@ Change the source, run the script, commit both. Do not edit the output by hand u
 
 | When you change | Run | It updates |
 | --- | --- | --- |
-| A `Kconfig` option | `python3 scripts/generators/config_files.py`, then `python3 -m pytest scripts/generators/config_headers/test/` | `Kconfig`, `lv_conf_template.h`, `lv_conf_internal.h`, `lv_conf_kconfig.h` |
+| A `Kconfig` option | `python3 scripts/generators/config_files.py`, then `python3 -m pytest scripts/generators/config_headers/test/` | `Kconfig`, `lv_conf_template.h`, `include/lvgl/config/lv_conf_internal.h`, `include/lvgl/config/lv_conf_kconfig.h` |
 | `Kconfig`, in a way that touches the empty preset | `python3 scripts/generators/defconfigs.py` | `configs/defconfigs/empty.defconfig` |
 | A style property (`props` in `scripts/generators/style_api.py`) | `python3 scripts/generators/style_api.py` | `lv_obj_style_gen.*`, `lv_style_gen.*`, `style-properties.mdx` |
 | A widget property (`LV_PROPERTY_ID`) | `python3 scripts/properties.py` | `lv_obj_property_names.h`, `src/widgets/property/`, `lv_style_properties.h` |

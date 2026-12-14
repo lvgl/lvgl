@@ -99,7 +99,7 @@ What you get:
   - **AI ready**: AI agents can validate, screenshot, and test the UI with the [CLI](https://lvgl.io/docs/pro/cli),
     and get answers from the current docs through the [MCP server](https://lvgl.io/docs/pro/ai).
   - **Plain C or runtime loading**: export plain LVGL C code, or load the XML files at runtime with LVGL Runtime
-    and update the UI without a firmware update, for 60-70 kB of extra flash.
+    and update the UI without a firmware update, for 60-70 kB of extra flash and a few kB of RAM.
 
 <p align="center">
   <img height="500" alt="Building a UI in the LVGL Pro editor with live preview" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
