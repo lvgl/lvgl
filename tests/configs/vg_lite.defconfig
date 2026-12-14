@@ -6,6 +6,7 @@ CONFIG_LV_USE_THORVG_INTERNAL=y
 CONFIG_LV_DRAW_TRANSFORM_USE_MATRIX=y
 
 # CONFIG_LV_USE_DRAW_SW is not set
+# CONFIG_LV_USE_DRAW_SW_MESH is not set
 
 # Enable the VG-Lite custom external 'gpu_init()' function
 CONFIG_LV_VG_LITE_USE_GPU_INIT=y
