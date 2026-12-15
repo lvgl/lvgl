@@ -101,6 +101,7 @@ void lv_draw_sw_fill(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
     /*Get gradient if appropriate*/
     lv_draw_sw_grad_calc_t * grad = lv_draw_sw_grad_get(&dsc->grad, coords_bg_w, coords_bg_h);
+    if(grad == NULL) grad_dir = LV_GRAD_DIR_NONE; /*Draw a plain color if there is no memory for the gradient*/
     lv_opa_t * grad_opa_map = NULL;
     bool transp = false;
     if(grad && grad_dir >= LV_GRAD_DIR_HOR) {
@@ -126,7 +127,6 @@ void lv_draw_sw_fill(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
     /*Prepare complex gradient*/
     if(grad_dir >= LV_GRAD_DIR_LINEAR) {
-        LV_ASSERT_NULL(grad);
         switch(grad_dir) {
             case LV_GRAD_DIR_LINEAR:
                 lv_draw_sw_grad_linear_setup(&grad_dsc, coords);
@@ -169,7 +169,6 @@ void lv_draw_sw_fill(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
             switch(grad_dir) {
                 case LV_GRAD_DIR_VER:
-                    LV_ASSERT_NULL(grad);
                     blend_dsc.color = grad->color_map[top_y - bg_coords.y1];
                     blend_dsc.opa = grad->opa_map[top_y - bg_coords.y1];
                     break;
@@ -211,7 +210,6 @@ void lv_draw_sw_fill(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
             switch(grad_dir) {
                 case LV_GRAD_DIR_VER:
-                    LV_ASSERT_NULL(grad);
                     blend_dsc.color = grad->color_map[bottom_y - bg_coords.y1];
                     blend_dsc.opa = grad->opa_map[bottom_y - bg_coords.y1];
                     break;
@@ -295,7 +293,6 @@ void lv_draw_sw_fill(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
             switch(grad_dir) {
                 case LV_GRAD_DIR_VER:
-                    LV_ASSERT_NULL(grad);
                     blend_dsc.color = grad->color_map[h - bg_coords.y1];
                     if(opa >= LV_OPA_MAX) blend_dsc.opa = grad->opa_map[h - bg_coords.y1];
                     else blend_dsc.opa = LV_OPA_MIX2(grad->opa_map[h - bg_coords.y1], opa);
