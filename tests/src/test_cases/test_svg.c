@@ -1374,4 +1374,29 @@ void test_rotated_svg_keeps_its_position(void)
     TEST_ASSERT_EQUAL_SCREENSHOT("svg_rotation_origin.png");
 }
 
+void test_tspan_without_text_is_empty(void)
+{
+    static const char * const inputs[] = {
+        "<svg><text><tspan></tspan></text></svg>",
+        "<svg><text><tspan /></text></svg>",
+        "<svg><text>a<tspan></tspan>b</text></svg>",
+        "<svg><text><tspan><rect width=\"9\" height=\"9\"/></tspan></text></svg>",
+        "<svg><g><tspan></tspan></g></svg>",
+    };
+
+    uint32_t i;
+    for(i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        size_t allocs_before = lv_test_get_allocation_count();
+
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+        TEST_ASSERT_NOT_NULL(draw_list);
+        lv_svg_render_delete(draw_list);
+        lv_svg_node_delete(svg);
+
+        TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+    }
+}
+
 #endif
