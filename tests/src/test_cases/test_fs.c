@@ -993,4 +993,26 @@ void test_fs_path_get_size_uses_stat_cb(void)
     TEST_ASSERT_EQUAL_UINT32(0, open_calls);
 }
 
+void test_fs_close_after_failed_open(void)
+{
+    stat_drv_register();
+
+    /*Poison the file to notice if lv_fs_close() uses anything that lv_fs_open() didn't set*/
+    lv_fs_file_t file;
+    lv_memset(&file, 0xaa, sizeof(file));
+    TEST_ASSERT_EQUAL(LV_FS_RES_UNKNOWN, lv_fs_open(&file, "K:missing.txt", LV_FS_MODE_RD));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&file));
+
+    /*Unknown driver letter*/
+    lv_memset(&file, 0xaa, sizeof(file));
+    TEST_ASSERT_EQUAL(LV_FS_RES_NOT_EX, lv_fs_open(&file, "Q:missing.txt", LV_FS_MODE_RD));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&file));
+
+    /*Driver not ready*/
+    lv_memset(&file, 0xaa, sizeof(file));
+    lv_test_fs_set_ready(false);
+    TEST_ASSERT_EQUAL(LV_FS_RES_HW_ERR, lv_fs_open(&file, "T:src/test_files/readtest.txt", LV_FS_MODE_RD));
+    TEST_ASSERT_EQUAL(LV_FS_RES_INV_PARAM, lv_fs_close(&file));
+}
+
 #endif

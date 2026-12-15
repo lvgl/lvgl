@@ -899,6 +899,8 @@ static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_
     resolved_path_t resolved_path = lv_fs_resolve_path(path);
     lv_fs_drv_t * drv = lv_fs_get_drv(resolved_path.driver_letter);
 
+    lv_memzero(file_p, sizeof(*file_p));
+
     if(drv == NULL) {
         return LV_FS_RES_NOT_EX;
     }
@@ -915,13 +917,13 @@ static lv_fs_res_t fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_
 
     LV_PROFILER_FS_BEGIN;
 
-    file_p->drv = drv;
-
     void * file_d = drv->open_cb(drv, resolved_path.real_path, mode);
     if(file_d == NULL || file_d == (void *)(-1)) {
         LV_PROFILER_FS_END;
         return LV_FS_RES_UNKNOWN;
     }
+
+    file_p->drv = drv;
 
     /* For memory-mapped files we set the file handle to our file descriptor so that we can access the cache from the file operations */
     if(drv->cache_size == LV_FS_CACHE_FROM_BUFFER) {
