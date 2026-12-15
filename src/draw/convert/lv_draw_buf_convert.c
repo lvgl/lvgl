@@ -112,8 +112,14 @@ lv_result_t lv_draw_buf_convert_premultiply(lv_draw_buf_t * draw_buf)
             for(uint32_t y = 0; y < h; y++) {
                 uint8_t * pixel = line;
                 for(uint32_t x = 0; x < w; x++) {
-                    uint8_t alpha = pixel[2];
-                    lv_color16_premultiply((lv_color16_t *)pixel, alpha);
+                    /*Pixels are 3 bytes, so copy the color to an aligned variable*/
+                    lv_color16_t c;
+                    uint8_t * c_bytes = (uint8_t *)&c;
+                    c_bytes[0] = pixel[0];
+                    c_bytes[1] = pixel[1];
+                    lv_color16_premultiply(&c, pixel[2]);
+                    pixel[0] = c_bytes[0];
+                    pixel[1] = c_bytes[1];
                     pixel += 3;
                 }
                 line += stride;
