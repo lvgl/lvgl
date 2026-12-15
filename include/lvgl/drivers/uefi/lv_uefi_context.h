@@ -3,8 +3,8 @@
  *
  */
 
-#ifndef __LV_UEFI_CONTEXT_H__
-#define __LV_UEFI_CONTEXT_H__
+#ifndef LV_UEFI_CONTEXT_H
+#define LV_UEFI_CONTEXT_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -68,5 +68,5 @@ void lv_uefi_platform_deinit(void);
 }
 #endif
 
-#endif //__LV_UEFI_CONTEXT_H__
+#endif /*LV_UEFI_CONTEXT_H*/
 
