@@ -640,9 +640,6 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
 
     if(has_next <= 0) {
         gifobj->cur_frame_index = 0;
-        /*Update the loop state before LV_EVENT_READY: the event handler may
-         *delete the widget (and its timer) or restart it, so the timer must
-         *not be paused after the event*/
         int32_t loop_count = gifobj->loop_count;
         bool last = loop_count == 1 || loop_count < 0;
         if(last) {
