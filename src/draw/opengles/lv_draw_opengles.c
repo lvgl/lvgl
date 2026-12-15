@@ -522,14 +522,16 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
         if(dsc->opa >= LV_OPA_MAX) {
             int32_t tex_w = lv_area_get_width(&fill_area);
             int32_t tex_h = lv_area_get_height(&fill_area);
-            GL_CALL(glEnable(GL_SCISSOR_TEST));
-            GL_CALL(glScissor(fill_area.x1, targ_tex_h - fill_area.y1 - tex_h, tex_w, tex_h));
-            /* swap red and blue channels here as they will be swapped back during flushing*/
-            GL_CALL(glClearColor((float)dsc->color.blue / 255.0f, (float)dsc->color.green / 255.0f,
-                                 (float)dsc->color.red / 255.0f, 1.0f));
-            GL_CALL(glClearDepthf(1.0f));
-            GL_CALL(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-            GL_CALL(glDisable(GL_SCISSOR_TEST));
+            if(tex_w > 0 && tex_h > 0) {
+                GL_CALL(glEnable(GL_SCISSOR_TEST));
+                GL_CALL(glScissor(fill_area.x1, targ_tex_h - fill_area.y1 - tex_h, tex_w, tex_h));
+                /* swap red and blue channels here as they will be swapped back during flushing*/
+                GL_CALL(glClearColor((float)dsc->color.blue / 255.0f, (float)dsc->color.green / 255.0f,
+                                     (float)dsc->color.red / 255.0f, 1.0f));
+                GL_CALL(glClearDepthf(1.0f));
+                GL_CALL(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
+                GL_CALL(glDisable(GL_SCISSOR_TEST));
+            }
         }
         else {
             lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
