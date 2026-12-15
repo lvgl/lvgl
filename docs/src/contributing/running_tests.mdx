@@ -23,6 +23,17 @@ asserts. Read that file if you need anything beyond the basics below.
 
 ## Running Locally
 
+Where the system Python is externally managed (PEP 668), as on Debian 12 and
+Ubuntu 24.04, pip only installs the script's Python packages inside a virtual
+environment. There, create and activate one first, and activate it in every
+shell you run the tests from:
+
+```sh
+sudo apt install python3-venv
+python3 -m venv ~/.venvs/lvgl
+. ~/.venvs/lvgl/bin/activate
+```
+
 Install the prerequisites once:
 
 ```sh
