@@ -65,6 +65,8 @@ void lv_draw_buf_dma2d_init_interface(lv_draw_dma2d_unit_t * u)
         .unmap_cb = lv_draw_buf_shared_unmap,
         .import_cb = lv_draw_buf_cpu_import,
         .import_unaligned_cb = lv_draw_buf_import_copy,
+        /*DMA2D needs 16/32 bpp sources aligned to their pixel size; 32 also matches the M7 cache line*/
+        .align = 32,
         .ctx = u,
     };
 }
