@@ -176,7 +176,11 @@ static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p)
 {
     LV_ASSERT(file_p != NULL);
     LV_UNUSED(drv);
-    fclose(file_p);
+    if(fclose(file_p) != 0) {
+        LV_LOG_WARN("Could not close file");
+        return LV_FS_RES_UNKNOWN;
+    }
+
     return LV_FS_RES_OK;
 }
 
@@ -246,7 +250,11 @@ static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs
             return LV_FS_RES_INV_PARAM;
     }
 
-    fseek(file_p, pos, w);
+    if(fseek(file_p, pos, w) != 0) {
+        LV_LOG_WARN("Could not seek file");
+        return LV_FS_RES_UNKNOWN;
+    }
+
     return LV_FS_RES_OK;
 }
 
