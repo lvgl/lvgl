@@ -740,7 +740,7 @@ def print_value_param(p, indent='', is_for_const=False):
     # Compute correct wording for description of `value` argument.
     style_type = p['style_type']
     if is_for_const:
-        arg_name = 'val'
+        arg_name = '...' if style_type == 'color' else 'val'
     else:
         arg_name = 'value'
 
@@ -855,8 +855,11 @@ def style_const_set(p):
 
     style_const_set_doxygen_comment(p)
     cast = style_set_cast(p['style_type'])
-    val = "val" if p['style_type'] == "color" else "(val)"
-    print("#define LV_STYLE_CONST_" + p['name'] + "(val) \\")
+    # A color can be a brace initializer like `LV_COLOR_MAKE()`, which can't be in parentheses
+    is_color = p['style_type'] == "color"
+    param = "..." if is_color else "val"
+    val = "__VA_ARGS__" if is_color else "(val)"
+    print("#define LV_STYLE_CONST_" + p['name'] + "(" + param + ") \\")
     print("    { \\")
     print("        .prop = LV_STYLE_" + p['name'] + ", .value = { ." + p['style_type'] + " = " + cast + val + " } \\")
     print("    }")
