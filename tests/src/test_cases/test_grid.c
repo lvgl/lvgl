@@ -399,4 +399,35 @@ void test_grid_stretch_min_max(void)
     TEST_ASSERT_EQUAL_SCREENSHOT("grid_stretch_min_max.png");
 }
 
+void test_grid_without_tracks_leaves_the_items_alone(void)
+{
+    static const int32_t no_tracks[] = {LV_GRID_TEMPLATE_LAST};
+    static const int32_t one_track[] = {100, LV_GRID_TEMPLATE_LAST};
+    static const lv_grid_align_t aligns[] = {
+        LV_GRID_ALIGN_START, LV_GRID_ALIGN_CENTER, LV_GRID_ALIGN_END,
+        LV_GRID_ALIGN_SPACE_EVENLY, LV_GRID_ALIGN_SPACE_AROUND, LV_GRID_ALIGN_SPACE_BETWEEN,
+    };
+
+    lv_obj_t * cont = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(cont, 300, 300);
+    lv_obj_t * item = lv_obj_create(cont);
+    lv_obj_set_size(item, 40, 30);
+    lv_obj_set_grid_cell(item, LV_GRID_ALIGN_START, 0, 1, LV_GRID_ALIGN_START, 0, 1);
+
+    uint32_t i;
+    for(i = 0; i < sizeof(aligns) / sizeof(aligns[0]); i++) {
+        lv_obj_set_grid_align(cont, aligns[i], aligns[i]);
+
+        lv_obj_set_grid_dsc_array(cont, no_tracks, one_track);
+        lv_obj_update_layout(cont);
+        TEST_ASSERT_EQUAL_INT32(40, lv_obj_get_width(item));
+        TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_height(item));
+
+        lv_obj_set_grid_dsc_array(cont, one_track, no_tracks);
+        lv_obj_update_layout(cont);
+        TEST_ASSERT_EQUAL_INT32(40, lv_obj_get_width(item));
+        TEST_ASSERT_EQUAL_INT32(30, lv_obj_get_height(item));
+    }
+}
+
 #endif
