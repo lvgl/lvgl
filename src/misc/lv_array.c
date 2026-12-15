@@ -21,6 +21,7 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static bool is_too_large(uint32_t capacity, uint32_t element_size);
 
 /**********************
  *  STATIC VARIABLES
@@ -37,6 +38,8 @@ lv_result_t lv_array_init(lv_array_t * array, uint32_t capacity, uint32_t elemen
 {
     LV_ASSERT(array != NULL);
     lv_memset(array, 0,  sizeof(*array));
+
+    if(is_too_large(capacity, element_size)) return LV_RESULT_INVALID;
 
     void * data = lv_malloc(capacity * element_size);
     LV_ASSERT_MALLOC(data);
@@ -83,7 +86,7 @@ void lv_array_copy(lv_array_t * target, const lv_array_t * source)
 
     /* Guard against multiplication overflow during allocation */
     if(source->capacity > 0 && source->element_size > 0) {
-        if(source->capacity > UINT32_MAX / source->element_size) {
+        if(is_too_large(source->capacity, source->element_size)) {
             lv_memzero(target, sizeof(lv_array_t));
             return;
         }
@@ -216,6 +219,8 @@ bool lv_array_resize(lv_array_t * array, uint32_t new_capacity)
         return false;
     }
 
+    if(is_too_large(new_capacity, array->element_size)) return false;
+
     uint8_t * data = lv_realloc(array->data, new_capacity * array->element_size);
     if(data == NULL) return false;
 
@@ -304,3 +309,11 @@ lv_result_t lv_array_assign(lv_array_t * array, uint32_t index, const void * val
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+/**
+ * Tell whether the size of the elements in bytes doesn't fit in 32 bits
+ */
+static bool is_too_large(uint32_t capacity, uint32_t element_size)
+{
+    return element_size > 0 && capacity > UINT32_MAX / element_size;
+}

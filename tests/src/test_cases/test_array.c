@@ -451,4 +451,18 @@ void test_array_copy_self(void)
     TEST_ASSERT_MEM_LEAK_LESS_THAN(mem_before, 0);
 }
 
+void test_array_too_large_size_is_refused(void)
+{
+    /*The size in bytes doesn't fit in 32 bits*/
+    const uint32_t capacity = UINT32_MAX / sizeof(int32_t) + 2;
+
+    lv_array_t target;
+    lv_result_t res = lv_array_init(&target, capacity, sizeof(int32_t));
+    lv_array_deinit(&target);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
+
+    TEST_ASSERT_FALSE(lv_array_resize(&array, capacity));
+    TEST_ASSERT_EQUAL_UINT32(LV_ARRAY_DEFAULT_CAPACITY, lv_array_capacity(&array));
+}
+
 #endif
