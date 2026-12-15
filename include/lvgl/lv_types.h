@@ -388,13 +388,11 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
 
 #define LV_UNUSED(x) ((void)x)
 
-#define _LV_CONCAT(x, y) x ## y
-#define LV_CONCAT(x, y) _LV_CONCAT(x, y)
-#undef _LV_CONCAT
+#define LV_CONCAT_HELPER(x, y) x ## y
+#define LV_CONCAT(x, y) LV_CONCAT_HELPER(x, y)
 
-#define _LV_CONCAT3(x, y, z) x ## y ## z
-#define LV_CONCAT3(x, y, z) _LV_CONCAT3(x, y, z)
-#undef _LV_CONCAT3
+#define LV_CONCAT3_HELPER(x, y, z) x ## y ## z
+#define LV_CONCAT3(x, y, z) LV_CONCAT3_HELPER(x, y, z)
 
 #if defined(PYCPARSER) || defined(__CC_ARM)
 #define LV_FORMAT_ATTRIBUTE(fmtstr, vararg)

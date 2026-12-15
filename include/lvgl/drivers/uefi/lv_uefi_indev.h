@@ -3,8 +3,8 @@
  *
  */
 
-#ifndef __LV_UEFI_INDEV_H__
-#define __LV_UEFI_INDEV_H__
+#ifndef LV_UEFI_INDEV_H
+#define LV_UEFI_INDEV_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -106,5 +106,5 @@ void lv_uefi_simple_text_input_indev_add_all(lv_indev_t * indev);
 }
 #endif
 
-#endif //__LV_UEFI_INDEV_H__
+#endif /*LV_UEFI_INDEV_H*/
 

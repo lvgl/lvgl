@@ -3,8 +3,8 @@
  *
  */
 
-#ifndef __LV_UEFI_DISPLAY_H__
-#define __LV_UEFI_DISPLAY_H__
+#ifndef LV_UEFI_DISPLAY_H
+#define LV_UEFI_DISPLAY_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -62,5 +62,5 @@ void * lv_uefi_display_get_any(void);
 }
 #endif
 
-#endif //__LV_UEFI_DISPLAY_H__
+#endif /*LV_UEFI_DISPLAY_H*/
 
