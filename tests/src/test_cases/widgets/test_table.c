@@ -422,4 +422,76 @@ void test_table_items_font_change_updates_the_height(void)
     TEST_ASSERT_EQUAL_INT32(lv_obj_get_height(ref), lv_obj_get_height(table));
 }
 
+void test_table_should_refuse_a_too_large_size(void)
+{
+    /*The number of cells doesn't fit in 32 bits*/
+    const uint32_t cnt = 1U << 16;
+
+    lv_table_set_column_count(table, cnt);
+    lv_table_set_row_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+
+    lv_table_set_column_count(table, 1);
+    lv_table_set_row_count(table, cnt);
+    lv_table_set_column_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_column_count(table));
+}
+
+void test_table_auto_expand_should_refuse_a_too_large_size(void)
+{
+    /*With this many columns the last row index would need 2^32 cells*/
+    const uint32_t cnt = 1U << 16;
+    const uint32_t last = cnt - 1;
+    int32_t dummy;
+
+    lv_table_set_column_count(table, cnt);
+
+    lv_table_set_cell_value(table, last, 0, "x");
+    lv_table_set_cell_value_fmt(table, last, 0, "%d", 1);
+    lv_table_set_cell_ctrl(table, last, 0, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
+    lv_table_clear_cell_ctrl(table, last, 0, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
+    lv_table_set_cell_user_data(table, last, 0, &dummy);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(cnt, lv_table_get_column_count(table));
+
+    lv_table_set_column_count(table, 1);
+    lv_table_set_row_count(table, cnt);
+    lv_table_set_column_width(table, last, 10);
+    lv_table_set_cell_value(table, 0, last, "x");
+    TEST_ASSERT_EQUAL_UINT32(cnt, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_column_count(table));
+}
+
+void test_table_should_refuse_a_too_large_size_without_cells(void)
+{
+    /*The row heights and column widths alone don't fit in 32 bits*/
+    const uint32_t cnt = 1U << 30;
+
+    lv_table_set_column_count(table, 0);
+    lv_table_set_row_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+
+    lv_table_set_row_count(table, 0);
+    lv_table_set_column_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_table_get_column_count(table));
+}
+
+void test_table_should_not_change_if_it_can_not_expand(void)
+{
+    lv_table_set_row_count(table, 2);
+    lv_table_set_column_count(table, 2);
+    lv_table_set_cell_value(table, 1, 1, "x");
+
+    /*The columns alone would fit*/
+    lv_table_set_cell_value(table, (1U << 30) - 1, 9, "y");
+    /*The count for the largest index doesn't fit in 32 bits*/
+    lv_table_set_cell_value(table, UINT32_MAX, 0, "y");
+    lv_table_set_cell_value(table, 0, UINT32_MAX, "y");
+    lv_table_set_column_width(table, UINT32_MAX, 10);
+
+    TEST_ASSERT_EQUAL_UINT32(2, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(2, lv_table_get_column_count(table));
+    TEST_ASSERT_EQUAL_STRING("x", lv_table_get_cell_value(table, 1, 1));
+}
+
 #endif
