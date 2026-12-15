@@ -1167,6 +1167,7 @@ static void _init_tspan(lv_svg_render_obj_t * obj, const lv_svg_node_t * node)
     span->path = lv_vector_path_create(LV_VECTOR_PATH_QUALITY_MEDIUM);
 
     if(LV_TREE_NODE(node)->child_cnt == 0) {
+        span->base.render_content = NULL;
         return;
     }
 
