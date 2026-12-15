@@ -746,7 +746,7 @@ void lv_obj_readjust_scroll(lv_obj_t * obj, lv_anim_enable_t anim_en)
         else {
             /*Be sure the right side is not remains scrolled in*/
             if(sl < 0 && sr > 0) {
-                sr = LV_MIN(sr, -sl);
+                sl = LV_MAX(sl, -sr);
                 lv_obj_scroll_by(obj, sl, 0, anim_en);
             }
         }
