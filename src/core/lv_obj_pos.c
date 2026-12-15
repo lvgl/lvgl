@@ -1290,7 +1290,7 @@ static int32_t calc_content_width(lv_obj_t * obj, const lv_point_t * self_size)
 
     {
         uint32_t i;
-        uint32_t child_cnt = lv_obj_get_child_count(obj);
+        uint32_t child_cnt = obj->spec_attr ? obj->spec_attr->child_cnt : 0;
         /*With RTL find the left most coordinate*/
         if(lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL) {
             for(i = 0; i < child_cnt; i++) {
@@ -1414,7 +1414,7 @@ static int32_t calc_content_height(lv_obj_t * obj, const lv_point_t * self_size)
 
     {
         uint32_t i;
-        uint32_t child_cnt = lv_obj_get_child_count(obj);
+        uint32_t child_cnt = obj->spec_attr ? obj->spec_attr->child_cnt : 0;
         for(i = 0; i < child_cnt; i++) {
             int32_t child_res_tmp = LV_COORD_MIN;
             lv_obj_t * child = obj->spec_attr->children[i];

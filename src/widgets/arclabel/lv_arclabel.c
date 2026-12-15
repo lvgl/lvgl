@@ -515,9 +515,11 @@ static void arclabel_draw_main(lv_event_t * e)
             const lv_value_precise_t y = (lv_value_precise_t)(lv_trigo_sin(curr_angle) * arc_r / 32767);
 #endif
 
+            const int32_t center_x = lv_area_get_width(&coords) / 2 + coords.x1 + arclabel->center_offset.x;
+            const int32_t center_y = lv_area_get_height(&coords) / 2 + coords.y1 + arclabel->center_offset.y;
             lv_point_t point = {
-                (int32_t)(x + (lv_value_precise_t)(lv_area_get_width(&coords) / 2 + coords.x1  + arclabel->center_offset.x)),
-                (int32_t)(y + (lv_value_precise_t)(lv_area_get_height(&coords) / 2 + coords.y1 + arclabel->center_offset.y)),
+                (int32_t)(x + (lv_value_precise_t)center_x),
+                (int32_t)(y + (lv_value_precise_t)center_y),
             };
 
             lv_draw_letter_dsc_t dsc;
@@ -720,7 +722,10 @@ static const char * recolor_cmd_get_next(const char * text_in, uint32_t len_in,
                                        color_buf[4] << 4 | color_buf[5]);
 
         proc_len = text - text_in;
-        while(proc_len < len_in && *text && *text++ != ' ') {
+        while(proc_len < len_in && *text) {
+            char ch = *text;
+            text++;
+            if(ch == ' ') break;
             proc_len++;
         }
     }
