@@ -196,8 +196,9 @@ static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_
     LV_ASSERT(buf != NULL || btr == 0);
     LV_ASSERT(br != NULL);
     LV_UNUSED(drv);
+    clearerr(file_p);
     *br = btr ? fread(buf, 1, btr, file_p) : 0;
-    return (int32_t)(*br) < 0 ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
+    return *br < btr && ferror(file_p) ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
 }
 
 /**
@@ -216,7 +217,7 @@ static lv_fs_res_t fs_write(lv_fs_drv_t * drv, void * file_p, const void * buf, 
     LV_ASSERT(bw != NULL);
     LV_UNUSED(drv);
     *bw = btw ? fwrite(buf, 1, btw, file_p) : 0;
-    return (int32_t)(*bw) < 0 ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
+    return *bw < btw ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
 }
 
 /**
