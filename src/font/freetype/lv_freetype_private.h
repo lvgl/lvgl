@@ -41,17 +41,17 @@ extern "C" {
 
 #ifdef FT_CONFIG_OPTION_ERROR_STRINGS
 #define FT_ERROR_MSG(msg, error_code) \
-    LV_LOG_ERROR(msg " error(0x%x): %s", (int)error_code, FT_Error_String(error_code))
+    LV_LOG_ERROR(msg " error(0x%x): %s", (int)(error_code), FT_Error_String(error_code))
 #else
 #define FT_ERROR_MSG(msg, error_code) \
-    LV_LOG_ERROR(msg " error(0x%x)", (int)error_code)
+    LV_LOG_ERROR(msg " error(0x%x)", (int)(error_code))
 #endif
 
 #define LV_FREETYPE_FONT_DSC_MAGIC_NUM 0x5F5F4654 /* '__FT' */
 #define LV_FREETYPE_FONT_DSC_HAS_MAGIC_NUM(dsc) ((dsc)->magic_num == LV_FREETYPE_FONT_DSC_MAGIC_NUM)
 #define LV_ASSERT_FREETYPE_FONT_DSC(dsc)                                                   \
     do {                                                                                   \
-        LV_ASSERT(dsc != NULL);                                                            \
+        LV_ASSERT((dsc) != NULL);                                                          \
         LV_ASSERT_FORMAT_MSG(LV_FREETYPE_FONT_DSC_HAS_MAGIC_NUM(dsc),                      \
                              "Invalid font descriptor: 0x%" LV_PRIx32, (dsc)->magic_num);  \
     } while (0)

@@ -23,7 +23,7 @@
     #define M_PI 3.1415926f
 #endif
 
-#define MAP_LEN(m) sizeof((m)) / sizeof((m[0]))
+#define MAP_LEN(m) (sizeof(m) / sizeof((m)[0]))
 
 #define CHECK_AND_RESIZE_ATTRS(a) \
     do { \
@@ -1964,22 +1964,22 @@ struct _transform_values_list {
 
 #define GET_NEXT_VALUE_PTR(ptr, ctx, type) \
     do { \
-        lv_svg_attr_values_list_t * list = ctx->list; \
+        lv_svg_attr_values_list_t * list = (ctx)->list; \
         if(!list) { \
-            ctx->mem_size = sizeof(type) * 4 + sizeof(uint32_t);\
-            ctx->list = lv_malloc_zeroed(ctx->mem_size); \
-            LV_ASSERT_MALLOC(ctx->list); \
-            ptr = (type *)(&(ctx->list->data)); \
-            ctx->list_count = 1; \
+            (ctx)->mem_size = sizeof(type) * 4 + sizeof(uint32_t);\
+            (ctx)->list = lv_malloc_zeroed((ctx)->mem_size); \
+            LV_ASSERT_MALLOC((ctx)->list); \
+            (ptr) = (type *)(&((ctx)->list->data)); \
+            (ctx)->list_count = 1; \
         } else { \
-            uint32_t mem = sizeof(type) * (ctx->list_count + 1) + sizeof(uint32_t); \
-            if(ctx->mem_size < mem) { \
-                ctx->mem_size = (ctx->list_count << 1) * sizeof(type) + sizeof(uint32_t); \
-                ctx->list = (lv_svg_attr_values_list_t *)lv_realloc(ctx->list, ctx->mem_size); \
-                LV_ASSERT_MALLOC(ctx->list); \
+            uint32_t mem = sizeof(type) * ((ctx)->list_count + 1) + sizeof(uint32_t); \
+            if((ctx)->mem_size < mem) { \
+                (ctx)->mem_size = ((ctx)->list_count << 1) * sizeof(type) + sizeof(uint32_t); \
+                (ctx)->list = (lv_svg_attr_values_list_t *)lv_realloc((ctx)->list, (ctx)->mem_size); \
+                LV_ASSERT_MALLOC((ctx)->list); \
             } \
-            ptr = (type *)(&(ctx->list->data)) + ctx->list_count; \
-            ctx->list_count++; \
+            (ptr) = (type *)(&((ctx)->list->data)) + (ctx)->list_count; \
+            (ctx)->list_count++; \
         } \
     } while(0)
 

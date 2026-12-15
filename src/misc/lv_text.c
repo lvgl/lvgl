@@ -75,11 +75,11 @@
  *      MACROS
  **********************/
 
-#define LV_IS_ASCII(value)              ((value & 0x80U) == 0x00U)
-#define LV_IS_2BYTES_UTF8_CODE(value)   ((value & 0xE0U) == 0xC0U)
-#define LV_IS_3BYTES_UTF8_CODE(value)   ((value & 0xF0U) == 0xE0U)
-#define LV_IS_4BYTES_UTF8_CODE(value)   ((value & 0xF8U) == 0xF0U)
-#define LV_IS_INVALID_UTF8_CODE(value)  ((value & 0xC0U) != 0x80U)
+#define LV_IS_ASCII(value)              (((value) & 0x80U) == 0x00U)
+#define LV_IS_2BYTES_UTF8_CODE(value)   (((value) & 0xE0U) == 0xC0U)
+#define LV_IS_3BYTES_UTF8_CODE(value)   (((value) & 0xF0U) == 0xE0U)
+#define LV_IS_4BYTES_UTF8_CODE(value)   (((value) & 0xF8U) == 0xF0U)
+#define LV_IS_INVALID_UTF8_CODE(value)  (((value) & 0xC0U) != 0x80U)
 
 /**********************
  *   GLOBAL FUNCTIONS

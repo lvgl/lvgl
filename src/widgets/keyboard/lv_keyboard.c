@@ -26,7 +26,7 @@
  *      DEFINES
  *********************/
 #define MY_CLASS (&lv_keyboard_class)
-#define LV_KB_BTN(width) LV_BUTTONMATRIX_CTRL_POPOVER | width
+#define LV_KB_BTN(width) (LV_BUTTONMATRIX_CTRL_POPOVER | (width))
 
 #ifndef LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_LOWER
     #define LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_LOWER     "abc"

@@ -23,9 +23,9 @@
 /**
  * Some helper defines
  */
-#define IS_FR(x)       (x >= LV_COORD_MAX - 100)
-#define IS_CONTENT(x)  (x == LV_COORD_MAX - 101)
-#define GET_FR(x)      (x - (LV_COORD_MAX - 100))
+#define IS_FR(x)       ((x) >= LV_COORD_MAX - 100)
+#define IS_CONTENT(x)  ((x) == LV_COORD_MAX - 101)
+#define GET_FR(x)      ((x) - (LV_COORD_MAX - 100))
 
 /**********************
  *      TYPEDEFS

@@ -37,7 +37,7 @@
 #define LV_BAR_ANIM_STATE_END   256
 
 /** Mark no animation is in progress*/
-#define LV_BAR_ANIM_STATE_INV   -1
+#define LV_BAR_ANIM_STATE_INV   (-1)
 
 /** log2(LV_BAR_ANIM_STATE_END) used to normalize data*/
 #define LV_BAR_ANIM_STATE_NORM  8

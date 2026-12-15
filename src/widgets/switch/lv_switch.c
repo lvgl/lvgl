@@ -29,7 +29,7 @@
 #define LV_SWITCH_ANIM_STATE_END   256
 
 /** Mark no animation is in progress*/
-#define LV_SWITCH_ANIM_STATE_INV   -1
+#define LV_SWITCH_ANIM_STATE_INV   (-1)
 
 /**********************
  *      TYPEDEFS

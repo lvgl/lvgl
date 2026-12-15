@@ -168,7 +168,7 @@
 
 #define SVT_PRINT_BUFFER(ma_BUFF_PTR, ma_SIZE, ma_TYPE_T, ma_FMT_STR, ma_STRIDE) \
     do {                                                                         \
-        ma_TYPE_T *pBuffer = (ma_TYPE_T *)ma_BUFF_PTR;                           \
+        ma_TYPE_T *pBuffer = (ma_TYPE_T *)(ma_BUFF_PTR);                         \
         size_t nElementCount = (ma_SIZE) / sizeof(ma_TYPE_T);                    \
                                                                                  \
         size_t nStrideSize = (ma_STRIDE);                                        \
