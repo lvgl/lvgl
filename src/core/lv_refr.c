@@ -338,7 +338,7 @@ lv_result_t lv_inv_area(lv_display_t * disp, const lv_area_t * area_p)
     if(res != LV_RESULT_OK) return LV_RESULT_INVALID;
 
     /*Save only if this area is not in one of the saved areas*/
-    uint16_t i;
+    uint32_t i;
     for(i = 0; i < disp->inv_p; i++) {
         if(lv_area_is_in(&com_area, &disp->inv_areas[i], 0) != false) return LV_RESULT_OK;
     }
@@ -748,7 +748,7 @@ static void refr_sync_areas(void)
     lv_display_wait_flush(disp_refr);
 
     /*Iterate through invalidated areas to see if sync area should be copied*/
-    uint16_t i;
+    uint32_t i;
     int8_t j;
     lv_area_t res[4] = {0};
     int8_t res_c;

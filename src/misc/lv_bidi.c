@@ -162,14 +162,14 @@ uint16_t lv_bidi_get_visual_pos(const char * str_in, char ** bidi_txt, uint16_t 
 
     lv_bidi_process_paragraph(str_in, bidi_txt ? *bidi_txt : NULL, len, base_dir, pos_conv_buf, pos_conv_len);
 
-    for(uint16_t i = 0; i < pos_conv_len; i++) {
+    for(uint32_t i = 0; i < pos_conv_len; i++) {
         if(GET_POS(pos_conv_buf[i]) == logical_pos) {
 
             if(is_rtl) *is_rtl = IS_RTL_POS(pos_conv_buf[i]);
             lv_free(pos_conv_buf);
 
             if(bidi_txt == NULL) lv_free(buf);
-            return i;
+            return (uint16_t)i;
         }
     }
     lv_free(pos_conv_buf);
