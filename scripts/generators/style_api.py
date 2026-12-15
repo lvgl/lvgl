@@ -855,9 +855,10 @@ def style_const_set(p):
 
     style_const_set_doxygen_comment(p)
     cast = style_set_cast(p['style_type'])
+    val = "val" if p['style_type'] == "color" else "(val)"
     print("#define LV_STYLE_CONST_" + p['name'] + "(val) \\")
     print("    { \\")
-    print("        .prop = LV_STYLE_" + p['name'] + ", .value = { ." + p['style_type'] + " = " + cast + "val } \\")
+    print("        .prop = LV_STYLE_" + p['name'] + ", .value = { ." + p['style_type'] + " = " + cast + val + " } \\")
     print("    }")
     print()
 
@@ -1207,4 +1208,3 @@ for prop in props:
 # -------------------------------------------------------------------------
 sys.stdout = orig_stdout
 print(f'Total functions commented:  {_total_func_count}.')
-
