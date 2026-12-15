@@ -24,6 +24,7 @@ _PCT_POS_MAX = _PCT_STORED_MAX // 2
 
 # lv_image_src_get_type(): the first byte of an image source says what it is.
 _IMAGE_HEADER_MAGIC = 0x19
+_DRAW_BUF_HEADER_MAGIC = 0x1A
 _IMAGE_HEADER_LEGACY = 0x00
 
 _symbol_cache: dict[int, "str | None"] = {}
@@ -124,8 +125,8 @@ def _read_image_src(addr: int) -> "str | None":
         # bytes(): GDB returns a memoryview whose element type differs
         # between versions - b'\xf3' on some, 243 on others.
         first = bytes(gdb.selected_inferior().read_memory(addr, 1))[0]
-        if first == _IMAGE_HEADER_MAGIC or first == _IMAGE_HEADER_LEGACY:
-            return None  # an lv_image_dsc_t, so the symbol name is the useful part
+        if first in (_IMAGE_HEADER_MAGIC, _DRAW_BUF_HEADER_MAGIC, _IMAGE_HEADER_LEGACY):
+            return None  # an lv_image_dsc_t or a draw buffer, so the symbol name is the useful part
         return gdb.Value(addr).cast(gdb.lookup_type("char").pointer()).string()
     except (gdb.error, gdb.MemoryError, UnicodeDecodeError):
         return None

@@ -1,149 +1,76 @@
 ---
-title: LVGL Pro and XML
-description: "LVGL's XML-based declarative UI, the LVGL Pro Editor, CLI, Online Share, and Figma plugin are now documented at lvgl.io/docs/pro."
+title: Building UIs with XML
+description: "LVGL is the open C foundation. LVGL XML is the recommended way to build UIs on top of it: shorter, easy for people and AI to read, and it converts to plain LVGL C."
 ---
 
-## XML documentation has moved to the LVGL Pro Docs
+LVGL is a C library, and it stays the foundation. The recommended way to build a new UI
+on top of it is **LVGL XML**. You describe screens and components in XML. The LVGL Pro
+tools convert them to plain LVGL C code, so your firmware stays C. With LVGL Runtime, the
+XML can also be loaded at runtime, without a firmware update.
 
-The full documentation for LVGL's **XML-based declarative UI**, the **LVGL Pro
-Editor**, the **CLI**, **Online Share**, and the **Figma plugin** now lives in the
-LVGL Pro Docs:
+The full XML documentation is in the [LVGL Pro Docs](https://lvgl.io/docs/pro/syntax).
 
-**[LVGL Pro Documentation is now at lvgl.io/docs/pro](https://lvgl.io/docs/pro)**
+## Why XML
 
-The Open Docs (this site) still cover the LVGL C library, widgets, styles, and
-integrations. Anything related to authoring UIs in XML, the LVGL Editor, and the
-surrounding tooling has been promoted to its own dedicated documentation under
-**LVGL Pro**.
+- **Shorter and easier to read.** A UI in XML is much shorter than the same UI in C, so
+  it is easier to read and review.
+- **Live preview.** See the UI while you edit it, without compiling or flashing.
+- **Figma import.** Bring styles and images from your designs with the
+  [Figma plugin](https://lvgl.io/docs/pro/figma).
+- **Plain text.** XML files work well with Git, code review, and CI.
+- **Reusable components.** Build a component once and use it on many screens.
+- **Runtime loading.** Load the UI from XML at runtime and update it without a firmware
+  update. See [Loading XML at Runtime](https://lvgl.io/docs/pro/integration/loading-xml-files).
+- **Plain C output.** The XML can also be converted to normal LVGL C code that you can
+  read and edit.
 
----
+Many examples in these docs show the same UI in C and in XML.
 
-## What you can find in the Pro Docs
+Already have a UI in C? [Convert it to XML](https://lvgl.io/docs/pro/migration/from-c-code)
+with `lvgl_app2pro`. It needs an LVGL application that runs on your PC.
 
-Use the links below to jump straight to the topic you were searching for. Every
-page that used to live under `/xml/...` on the Open Docs has a direct counterpart
-in the Pro Docs.
+You can use LVGL XML files freely in your own projects and products. See the
+[XML License](https://lvgl.io/docs/pro/syntax/xml-license) for details.
 
-### Introduction & getting started
+## AI Ready
 
-- [Introduction to LVGL Pro](https://lvgl.io/docs/pro) — overview of the XML
-  Editor, Online Share, CLI, and Figma plugin.
-- [Learn by Examples](https://lvgl.io/docs/pro/learn-by-examples) — Hello
-  World, components, assets, screens, layouts, data binding, translations, and
-  animations tutorials, runnable in
-  [viewer.lvgl.io](https://viewer.lvgl.io/).
+XML is easier for AI assistants to write and review than LVGL C.
 
-### XML language
+- The [CLI](https://lvgl.io/docs/pro/cli) lets the assistant validate the XML, take
+ screenshots to check the result, and generate the C code. It is free for non-commercial use and evaluation with the Community
+  license.
+- The [LVGL MCP server](https://lvgl.io/docs/pro/ai) gives the assistant answers from the
+  current LVGL docs.
 
-- [XML overview](https://lvgl.io/docs/pro/syntax/introduction) — declarative
-  UI, version-control-friendly plain text, reusable patterns, AI-friendly,
-  runtime-loadable, cross-platform.
-- [XML syntax](https://lvgl.io/docs/pro/syntax/overview) — elements,
-  attributes, references, and the `<widget>`, `<component>`, `<screen>` root
-  tags.
+## Learn More
 
-### UI elements (XML tags)
+Getting started:
 
-- [Widgets](https://lvgl.io/docs/pro/syntax/widgets) (`<widget>`) — core
-  building blocks compiled into the application as C code; can have a rich
-  `set`/`get`/`add` API.
-- [Components](https://lvgl.io/docs/pro/syntax/components) (`<component>`) —
-  reusable elements built from widgets and other components, loadable from XML
-  at runtime.
-- [Screens](https://lvgl.io/docs/pro/syntax/screens) (`<screen>`) — top-level
-  views referenced by screen load events.
-- [View](https://lvgl.io/docs/pro/syntax/view) — the visible tree inside a
-  component or screen.
-- [API](https://lvgl.io/docs/pro/syntax/api) — exposing properties on
-  components.
-- [Constants](https://lvgl.io/docs/pro/syntax/constants) (`consts`) — named
-  values reusable across XML files.
-- [Styles](https://lvgl.io/docs/pro/syntax/styles) — defining and applying
-  LVGL styles in XML.
-- [Animations](https://lvgl.io/docs/pro/syntax/animations) — timeline-based
-  animations triggered from events.
-- [Events](https://lvgl.io/docs/pro/syntax/events) — wiring UI events to
-  actions and callbacks.
-- [Preview](https://lvgl.io/docs/pro/syntax/preview) — pixel-perfect preview
-  of components and screens.
+- [Introduction to LVGL Pro](https://lvgl.io/docs/pro)
+- [Learn by Examples](https://lvgl.io/docs/pro/learn-by-examples): tutorials you can run
+  in [viewer.lvgl.io](https://viewer.lvgl.io/)
+- [Editor installation](https://lvgl.io/docs/pro/editor/installation)
+- [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) on GitHub: the XML schema of every
+  built-in widget, examples, tutorials, and project templates
 
-### Assets
+XML syntax:
 
-- [Images](https://lvgl.io/docs/pro/syntax/images) — declaring and referencing
-  image assets.
-- [Fonts](https://lvgl.io/docs/pro/syntax/fonts) — declaring and using fonts
-  in XML.
+- [Introduction](https://lvgl.io/docs/pro/syntax/introduction) and
+  [Overview](https://lvgl.io/docs/pro/syntax/overview)
+- [Components](https://lvgl.io/docs/pro/syntax/components),
+  [Widgets](https://lvgl.io/docs/pro/syntax/widgets), and
+  [Screens](https://lvgl.io/docs/pro/syntax/screens)
+- [Styles](https://lvgl.io/docs/pro/syntax/styles),
+  [Images](https://lvgl.io/docs/pro/syntax/images), and
+  [Fonts](https://lvgl.io/docs/pro/syntax/fonts)
+- [Events](https://lvgl.io/docs/pro/syntax/events),
+  [Expressions and Data Binding](https://lvgl.io/docs/pro/syntax/expressions), and
+  [Animations](https://lvgl.io/docs/pro/syntax/animations)
+- [Translations](https://lvgl.io/docs/pro/syntax/translations) and
+  [Tests](https://lvgl.io/docs/pro/syntax/testing)
 
-### Features
+Integration:
 
-- [Subjects](https://lvgl.io/docs/pro/syntax/data-binding) — data bindings
-  between UI elements and shared state.
-- [Translations](https://lvgl.io/docs/pro/syntax/translations) — multi-language
-  text with preview support.
-- [Tests](https://lvgl.io/docs/pro/syntax/testing) — describing UI tests in
-  XML and running them in CI/CD.
-- **`globals.xml`** — globally available styles, constants, images, fonts, and
-  subjects for data bindings.
-
-### Integration
-
-See [Integration in the Pro Docs](https://lvgl.io/docs/pro/integration) for full
-coverage of the topics below.
-
-- **C code export** — generating C source from XML using the Editor or CLI.
-- **Runtime XML loading** — parsing XML at runtime without recompiling.
-- **Zephyr** integration.
-- **Arduino** integration.
-- **Renesas dev tools** integration.
-
-### Tools
-
-- [LVGL Editor](https://lvgl.io/docs/pro/editor) — desktop XML editor with
-  autocomplete, syntax highlighting, live preview, inspector mode, C code
-  generation, and Figma integration.
-- [CLI](https://lvgl.io/docs/pro/cli) — command-line tool to validate XML
-  files, generate C code, and run UI tests in CI/CD pipelines.
-- [Online Share](https://lvgl.io/docs/pro/online-viewer)
-  ([viewer.lvgl.io](https://viewer.lvgl.io/)) — browser-based viewer that
-  loads XML files directly from a GitHub repository, no setup required.
-- [Figma plugin](https://lvgl.io/docs/pro/figma) — extract style properties
-  from Figma elements and sync them into the Editor or via the CLI.
-
-### Editor
-
-- [Installation](https://lvgl.io/docs/pro/editor/installation),
-  [user interface](https://lvgl.io/docs/pro/editor/overview), and
-  [hotkeys](https://lvgl.io/docs/pro/editor/hotkeys) for the LVGL Pro Editor.
-
----
-
-## Quick reference: what is the LVGL XML format?
-
-LVGL's XML Module implements LVGL's **declarative UI** by letting you describe
-user interfaces in XML. Advantages over a pure drag-and-drop workflow:
-
-- **Familiar syntax** — works like HTML, easy to learn and read.
-- **Version-control friendly** — plain text with human-readable diffs, no
-  binary files.
-- **Easy to share** — copy, paste, and send as text.
-- **Reusable patterns** — copy snippets across projects.
-- **Automation-ready** — scripts and CI/CD can process XML effortlessly.
-- **AI-compatible** — LLMs can read, generate, and refactor XML.
-- **Modular by design** — reusable components for structured UIs.
-- **Fast to edit** — quicker to type than to drag and drop.
-- **Runtime loading** — parse XML at runtime without recompiling.
-- **Cross-platform** — the same XML works across all LVGL targets.
-
-The three root tags are:
-
-- `<widget>` — compiled-in custom widgets with C logic and a rich API.
-- `<component>` — XML-only reusable elements, loadable at runtime.
-- `<screen>` — top-level screens, loadable at runtime.
-
-XML files can either be **loaded at runtime** by LVGL or **converted to C
-code** using the LVGL Editor or CLI.
-
----
-
-For everything else — full reference, tutorials, screenshots, and downloads —
-head to **[lvgl.io/docs/pro](https://lvgl.io/docs/pro)**.
+- [Integration overview](https://lvgl.io/docs/pro/integration)
+- [Using the exported C code](https://lvgl.io/docs/pro/integration/using-exported-c-code)
+- [Loading XML at Runtime](https://lvgl.io/docs/pro/integration/loading-xml-files)

@@ -4,6 +4,7 @@
  */
 
 #include "lv_draw_ppa_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "lv_draw_ppa.h"
 
 #if LV_USE_PPA
@@ -49,18 +50,22 @@ static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t *
     dest_area = *clipped_img_area;
     lv_area_move(&dest_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     lv_color_format_t src_cf = draw_dsc->header.cf;
     lv_color_format_t dest_cf = draw_buf->header.cf;
-    uint8_t * dest_buf = draw_buf->data;
+    uint8_t * dest_buf = lv_draw_buf_cpu_get(draw_buf)->data;
 
     const int32_t src_pic_w  = lv_ppa_pic_w(decoded->header.stride, draw_dsc->header.w, src_cf);
     const int32_t dest_pic_w = lv_ppa_pic_w(draw_buf->header.stride, draw_buf->header.w, dest_cf);
     if(src_pic_w == 0 || dest_pic_w == 0) {
-        u->img_sw_fallback = true;
-
         LV_LOG_INFO("PPA draw_img: stride is not a whole number of pixels, using software");
+        /*Map the area so the software renderer's writes are cleaned when it's unmapped*/
+        if(lv_draw_buf_map(draw_buf, &dest_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping) != LV_RESULT_OK) {
+            LV_LOG_WARN("PPA draw_img: can't map the layer for the software fallback");
+            return;
+        }
         lv_draw_sw_image_core(layer, draw_dsc, decoder_dsc, sup, img_coords, clipped_img_area, NULL);
+        lv_draw_buf_unmap(&layer->draw_buf_mapping);
         return;
     }
 
@@ -102,7 +107,7 @@ static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t *
         .fg_ck_en              = false,
         .out = {
             .buffer          = dest_buf,
-            .buffer_size     = draw_buf->data_size,
+            .buffer_size     = lv_draw_buf_cpu_get(draw_buf)->data_size,
             .pic_w           = dest_pic_w,
             .pic_h           = draw_buf->header.h,
             .block_offset_x  = dest_area.x1,

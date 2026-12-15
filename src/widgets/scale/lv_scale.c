@@ -12,6 +12,7 @@
 
 #include "lv_scale_private.h"
 #include "../../misc/lv_text_private.h"
+#include "../../misc/lv_text_ap.h"
 #include "../../core/lv_observer_private.h"
 #include "../../core/lv_obj_class_private.h"
 #include "../../core/lv_obj_style_internal.h"
@@ -22,7 +23,12 @@
  *********************/
 #define MY_CLASS (&lv_scale_class)
 
-#define LV_SCALE_LABEL_TXT_LEN          (20U)
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    /* Also holds the shaped custom labels */
+    #define LV_SCALE_LABEL_TXT_LEN          (256U)
+#else
+    #define LV_SCALE_LABEL_TXT_LEN          (20U)
+#endif
 #define LV_SCALE_DEFAULT_ANGLE_RANGE    ((uint32_t) 270U)
 #define LV_SCALE_DEFAULT_ROTATION       ((int32_t) 135U)
 #define LV_SCALE_TICK_IDX_DEFAULT_ID    ((uint32_t) 255U)
@@ -48,7 +54,7 @@ static void lv_scale_event(const lv_obj_class_t * class_p, lv_event_t * event);
 
 static void scale_draw_main(lv_obj_t * obj, lv_event_t * event);
 static void scale_draw_indicator(lv_obj_t * obj, lv_event_t * event);
-static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, lv_draw_label_dsc_t * label_dsc,
+static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, const lv_draw_label_dsc_t * base_label_dsc,
                              const uint32_t major_tick_idx, const int32_t tick_value, lv_point_t * tick_point_b, const uint32_t tick_idx);
 static void scale_calculate_main_compensation(lv_obj_t * obj);
 
@@ -71,7 +77,7 @@ static void scale_store_section_line_tick_width_compensation(lv_obj_t * obj, con
                                                              lv_draw_line_dsc_t * major_tick_dsc, lv_draw_line_dsc_t * minor_tick_dsc,
                                                              const int32_t tick_value, const uint8_t tick_idx, lv_point_t * tick_point_a);
 static void scale_build_custom_label_text(lv_obj_t * obj, lv_draw_label_dsc_t * label_dsc,
-                                          const uint16_t major_tick_idx);
+                                          const uint16_t major_tick_idx, char * text_buffer);
 
 static void scale_free_line_needle_points_cb(lv_event_t * e);
 
@@ -942,7 +948,7 @@ static void scale_draw_indicator(lv_obj_t * obj, lv_event_t * event)
     }
 }
 
-static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, lv_draw_label_dsc_t * label_dsc,
+static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, const lv_draw_label_dsc_t * base_label_dsc,
                              const uint32_t major_tick_idx, const int32_t tick_value, lv_point_t * tick_point_b,
                              const uint32_t tick_idx)
 {
@@ -953,8 +959,12 @@ static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, lv_draw_label_d
     lv_scale_t * scale = (lv_scale_t *)obj;
     lv_layer_t * layer = lv_event_get_layer(event);
     LV_ASSERT(layer != NULL);
-    LV_ASSERT(label_dsc != NULL);
+    LV_ASSERT(base_label_dsc != NULL);
     LV_ASSERT(tick_point_b != NULL);
+
+    /*Draw from a copy, as its text can point to the buffer below*/
+    lv_draw_label_dsc_t label_dsc_copy = *base_label_dsc;
+    lv_draw_label_dsc_t * label_dsc = &label_dsc_copy;
 
     /* Label text setup */
     char text_buffer[LV_SCALE_LABEL_TXT_LEN] = {0};
@@ -962,15 +972,11 @@ static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, lv_draw_label_d
 
     /* Check if the custom text array has element for this major tick index */
     if(scale->txt_src) {
-        scale_build_custom_label_text(obj, label_dsc, major_tick_idx);
+        scale_build_custom_label_text(obj, label_dsc, major_tick_idx, text_buffer);
     }
     else { /* Add label with mapped values */
         lv_snprintf(text_buffer, sizeof(text_buffer), "%" LV_PRId32, tick_value);
-        /* LVGL guarantees it will copy the label text if the text is local*/
-        /* TODO: get rid of text_local and this suppression*/
-        /*cppcheck-suppress autoVariables*/
         label_dsc->text = text_buffer;
-        label_dsc->text_local = 1;
     }
 
     int32_t translate_x = lv_obj_get_style_translate_x_internal(obj, LV_PART_INDICATOR);
@@ -1043,39 +1049,33 @@ static void scale_draw_label(lv_obj_t * obj, lv_event_t * event, lv_draw_label_d
     }
     /* Invalid mode */
     else {
-        if(label_dsc->text_local) {
-            /* clear the reference to the text buffer on the stack */
-            label_dsc->text = NULL;
-            label_dsc->text_local = false;
-        }
         return;
     }
 
     if(label_rotation > 0) {
         /*Draw the label to a new layer and draw the layer rotated*/
-        lv_layer_t * layer_label = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &label_coords);
-        lv_draw_label(layer_label, label_dsc, &label_coords);
+        lv_layer_t * layer_label = lv_draw_layer_create(layer, lv_draw_layer_get_alpha_cf(layer), &label_coords);
+        if(layer_label == NULL) {
+            LV_LOG_WARN("Couldn't create a layer, the rotated label is not drawn");
+        }
+        else {
+            lv_draw_label(layer_label, label_dsc, &label_coords);
 
-        lv_point_t pivot_point;
-        /* Set pivot point to the center of the label so it matches the scale curve */
-        pivot_point.x = lv_area_get_width(&label_coords) / 2;
-        pivot_point.y = lv_area_get_height(&label_coords) / 2;
+            lv_point_t pivot_point;
+            /* Set pivot point to the center of the label so it matches the scale curve */
+            pivot_point.x = lv_area_get_width(&label_coords) / 2;
+            pivot_point.y = lv_area_get_height(&label_coords) / 2;
 
-        lv_draw_image_dsc_t layer_draw_dsc;
-        lv_draw_image_dsc_init(&layer_draw_dsc);
-        layer_draw_dsc.src = layer_label;
-        layer_draw_dsc.rotation = label_rotation;
-        layer_draw_dsc.pivot = pivot_point;
-        lv_draw_layer(layer, &layer_draw_dsc, &label_coords);
+            lv_draw_image_dsc_t layer_draw_dsc;
+            lv_draw_image_dsc_init(&layer_draw_dsc);
+            layer_draw_dsc.src = layer_label;
+            layer_draw_dsc.rotation = label_rotation;
+            layer_draw_dsc.pivot = pivot_point;
+            lv_draw_layer(layer, &layer_draw_dsc, &label_coords);
+        }
     }
     else {
         lv_draw_label(layer, label_dsc, &label_coords);
-    }
-
-    if(label_dsc->text_local) {
-        /* clear the reference to the text buffer on the stack */
-        label_dsc->text = NULL;
-        label_dsc->text_local = false;
     }
 }
 
@@ -1815,7 +1815,7 @@ static void scale_get_labels_max_size(lv_obj_t * obj, int32_t * max_w, int32_t *
 
         major_tick_idx++;
         if(scale->txt_src) {
-            scale_build_custom_label_text(obj, &label_dsc, (uint16_t)major_tick_idx);
+            scale_build_custom_label_text(obj, &label_dsc, (uint16_t)major_tick_idx, text_buffer);
         }
         else {
             int32_t tick_value = scale->range_min;
@@ -1826,7 +1826,6 @@ static void scale_get_labels_max_size(lv_obj_t * obj, int32_t * max_w, int32_t *
 
             lv_snprintf(text_buffer, sizeof(text_buffer), "%" LV_PRId32, tick_value);
             label_dsc.text = text_buffer;
-            label_dsc.text_local = 1;
         }
 
         if(label_dsc.text == NULL) {
@@ -1943,9 +1942,10 @@ static void scale_store_main_line_tick_width_compensation(lv_obj_t * obj, const 
  * @param obj       pointer to a scale object
  * @param label_dsc pointer to the label descriptor
  * @param major_tick_idx  index of the current major tick
+ * @param text_buffer     LV_SCALE_LABEL_TXT_LEN bytes for the shaped label text
  */
 static void scale_build_custom_label_text(lv_obj_t * obj, lv_draw_label_dsc_t * label_dsc,
-                                          const uint16_t major_tick_idx)
+                                          const uint16_t major_tick_idx, char * text_buffer)
 {
     LV_ASSERT(obj != NULL);
     LV_ASSERT(label_dsc != NULL);
@@ -1954,9 +1954,17 @@ static void scale_build_custom_label_text(lv_obj_t * obj, lv_draw_label_dsc_t * 
     /* Check if the scale has valid custom labels available,
      * this avoids reading past txt_src array when the scale requires more tick labels than available */
     if(major_tick_idx <= scale->custom_label_cnt) {
-        if(scale->txt_src[major_tick_idx - 1U]) {
-            label_dsc->text = scale->txt_src[major_tick_idx - 1U];
-            label_dsc->text_local = 0;
+        const char * txt = scale->txt_src[major_tick_idx - 1U];
+        if(txt) {
+            label_dsc->text = txt;
+#if LV_USE_ARABIC_PERSIAN_CHARS
+            if(lv_text_ap_strlen(txt) < LV_SCALE_LABEL_TXT_LEN) {
+                lv_text_ap_proc(txt, text_buffer);
+                label_dsc->text = text_buffer;
+            }
+#else
+            LV_UNUSED(text_buffer);
+#endif
         }
         else {
             label_dsc->text = NULL;

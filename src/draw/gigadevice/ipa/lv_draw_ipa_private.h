@@ -18,6 +18,7 @@ extern "C" {
 #if LV_USE_DRAW_IPA
 
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../sw/lv_draw_sw.h"
 #include LV_DRAW_IPA_HAL_INCLUDE
 
@@ -29,12 +30,6 @@ extern "C" {
 #define LV_DRAW_IPA_ASYNC 1
 #else
 #define LV_DRAW_IPA_ASYNC 0
-#endif
-
-#if defined(__CORTEX_M) && ((__CORTEX_M == 7) || (__CORTEX_M == 55))
-#define LV_DRAW_IPA_CACHE 1
-#else
-#define LV_DRAW_IPA_CACHE 0
 #endif
 
 /**********************
@@ -110,14 +105,14 @@ typedef struct {
 
 typedef struct {
     lv_draw_unit_t base_unit;
-    lv_draw_task_t * volatile task_act;
 
-    /** Last draw task clipped area, stored here so that we can invalidate
-    the cache after the drawing operation is done. This can either happen
-    immediately after the draw operation is done or on the IPA IRQ callback */
-    lv_area_t last_clipped_area;
+    /** The unit's buffer interface; `base_unit.buf_ifc` points here */
+    lv_draw_buf_interface_t buf_ifc;
 
-    /** Set when a transfer is started, so a task that started none can finish without waiting for the IPA */
+    /** Target buffer of the transfer in flight (async only), NULL if none */
+    lv_draw_buf_t * pending_buf;
+
+    /** Set when a transfer is started, so a draw that started none doesn't wait for the IPA */
     bool transfer_started;
 #if LV_DRAW_IPA_ASYNC
     lv_thread_sync_t interrupt_signal;
@@ -146,6 +141,12 @@ void lv_draw_ipa_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 lv_draw_ipa_output_cf_t lv_draw_cf_to_ipa_output_cf(lv_color_format_t cf);
 uint32_t lv_draw_ipa_color_to_ipa_color(lv_draw_ipa_output_cf_t cf, lv_color_t color);
 void lv_draw_ipa_configure_and_start_transfer(lv_draw_ipa_unit_t * u, const lv_draw_ipa_configuration_t * conf);
+
+/**
+ * Set up the draw buffer interface of the IPA draw unit.
+ * @param u     the IPA draw unit
+ */
+void lv_draw_buf_ipa_init_interface(lv_draw_ipa_unit_t * u);
 
 /**********************
  *      MACROS

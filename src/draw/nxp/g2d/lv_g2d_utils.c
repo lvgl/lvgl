@@ -16,7 +16,6 @@
 #include "lv_g2d_utils.h"
 
 #if LV_USE_DRAW_G2D
-#include "lv_g2d_buf_map.h"
 #include "lv_draw_g2d.h"
 
 /*********************
@@ -85,8 +84,8 @@ uint32_t g2d_rgba_to_u32(lv_color_t color)
 
 int32_t g2d_get_buf_fd(const lv_draw_buf_t * draw_buf)
 {
-    struct g2d_buf * buf = g2d_search_buf_map(draw_buf->data);
-    G2D_ASSERT_MSG(buf, "Failed to find buffer in map.");
+    struct g2d_buf * buf = lv_draw_g2d_buf_get_mem(draw_buf);
+    G2D_ASSERT_MSG(buf, "The buffer isn't in G2D memory.");
     return g2d_buf_export_fd(buf);
 }
 
@@ -103,8 +102,11 @@ void g2d_rotate(lv_draw_buf_t * buf1, lv_draw_buf_t * buf2, int32_t width, int32
                 lv_color_format_t cf)
 {
     struct g2d_surface src_surf, dst_surf;
-    struct g2d_buf * src_buf = g2d_search_buf_map(buf1->data);
-    struct g2d_buf * dst_buf = g2d_search_buf_map(buf2->data);
+    struct g2d_buf * src_buf = lv_draw_g2d_buf_access(buf1, LV_DRAW_BUF_ACCESS_READ);
+    struct g2d_buf * dst_buf = lv_draw_g2d_buf_access(buf2, LV_DRAW_BUF_ACCESS_WRITE);
+    G2D_ASSERT_MSG(src_buf && dst_buf, "The buffers aren't in G2D memory.");
+    if(src_buf == NULL || dst_buf == NULL) return;
+
     bool has_rotation = (rotation != 0);
 
     int32_t src_width = width;

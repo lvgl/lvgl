@@ -120,7 +120,6 @@ typedef struct _lv_display_t lv_display_t;
 
 typedef struct _lv_layer_t lv_layer_t;
 typedef struct _lv_draw_unit_t lv_draw_unit_t;
-typedef struct _lv_draw_task_t lv_draw_task_t;
 
 typedef struct _lv_indev_t lv_indev_t;
 
@@ -328,7 +327,8 @@ typedef struct _lv_draw_sw_blend_fill_dsc_t lv_draw_sw_blend_fill_dsc_t;
 
 typedef struct _lv_draw_sw_blend_image_dsc_t lv_draw_sw_blend_image_dsc_t;
 
-typedef struct _lv_draw_buf_handlers_t lv_draw_buf_handlers_t;
+
+typedef struct _lv_draw_buf_interface_t lv_draw_buf_interface_t;
 
 
 typedef struct _lv_ffmpeg_player_t lv_ffmpeg_player_t;
@@ -386,15 +386,13 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
  *      MACROS
  **********************/
 
-#define LV_UNUSED(x) ((void)x)
+#define LV_UNUSED(x) ((void)(x))
 
-#define _LV_CONCAT(x, y) x ## y
-#define LV_CONCAT(x, y) _LV_CONCAT(x, y)
-#undef _LV_CONCAT
+#define LV_CONCAT_HELPER(x, y) x ## y
+#define LV_CONCAT(x, y) LV_CONCAT_HELPER(x, y)
 
-#define _LV_CONCAT3(x, y, z) x ## y ## z
-#define LV_CONCAT3(x, y, z) _LV_CONCAT3(x, y, z)
-#undef _LV_CONCAT3
+#define LV_CONCAT3_HELPER(x, y, z) x ## y ## z
+#define LV_CONCAT3(x, y, z) LV_CONCAT3_HELPER(x, y, z)
 
 #if defined(PYCPARSER) || defined(__CC_ARM)
 #define LV_FORMAT_ATTRIBUTE(fmtstr, vararg)

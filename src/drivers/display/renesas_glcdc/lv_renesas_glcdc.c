@@ -294,7 +294,8 @@ static void flush_partial(lv_display_t * display, const lv_area_t * area, uint8_
         int32_t w = lv_area_get_width(area);
         int32_t h = lv_area_get_height(area);
         uint32_t w_stride = lv_draw_buf_width_to_stride(w, cf);
-        uint32_t h_stride = lv_draw_buf_width_to_stride(h, cf);
+        uint32_t dest_w_stride = w * lv_color_format_get_size(cf);
+        uint32_t dest_h_stride = h * lv_color_format_get_size(cf);
 
         // only allocate if rotation is actually being used
         if(!rotation_buffer) {
@@ -303,9 +304,9 @@ static void flush_partial(lv_display_t * display, const lv_area_t * area, uint8_
         }
 
         if(rotation == LV_ROTATION_180)
-            lv_draw_rotate(img, rotation_buffer, w, h, w_stride, w_stride, rotation, cf);
+            lv_draw_rotate(img, rotation_buffer, w, h, w_stride, dest_w_stride, rotation, cf);
         else /* 90 or 270 */
-            lv_draw_rotate(img, rotation_buffer, w, h, w_stride, h_stride, rotation, cf);
+            lv_draw_rotate(img, rotation_buffer, w, h, w_stride, dest_h_stride, rotation, cf);
 
         img = rotation_buffer;
 

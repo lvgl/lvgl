@@ -52,6 +52,7 @@
 
 static void image_dsc_free_cb(void * dsc, void * user_data);
 
+static bool straight_target_supported(bool sw_can_draw);
 static void lv_vg_lite_get_format_bytes(
     vg_lite_buffer_format_t format,
     uint32_t * mul,
@@ -63,6 +64,8 @@ static void lv_vg_lite_get_format_bytes(
  **********************/
 
 static bool g_is_dump_param_enabled = false;
+static vg_lite_uint32_t g_chip_id = 0;
+static bool g_hw_premultiply = false;
 
 /**********************
  *      MACROS
@@ -324,21 +327,23 @@ static void path_data_print_cb(void * user_data, uint8_t op_code, const float * 
             LV_LOG("%s,\n", op_str);
             break;
         case 2:
-            LV_LOG("%s, %f, %f,\n", op_str, data[0], data[1]);
+            LV_LOG("%s, %f, %f,\n", op_str, (double)data[0], (double)data[1]);
             break;
         case 4:
-            LV_LOG("%s, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3]);
+            LV_LOG("%s, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3]);
             break;
         case 5:
-            LV_LOG("%s, %f, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3], data[4]);
+            LV_LOG("%s, %f, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3],
+                   (double)data[4]);
             break;
         case 6:
-            LV_LOG("%s, %f, %f, %f, %f, %f, %f,\n", op_str, data[0], data[1], data[2], data[3], data[4], data[5]);
+            LV_LOG("%s, %f, %f, %f, %f, %f, %f,\n", op_str, (double)data[0], (double)data[1], (double)data[2], (double)data[3],
+                   (double)data[4], (double)data[5]);
             break;
         default: {
                 LV_LOG("%s, ", op_str);
                 for(uint32_t i = 0; i < len; i++) {
-                    LV_LOG("%f, ", data[i]);
+                    LV_LOG("%f, ", (double)data[i]);
                 }
                 LV_LOG("\n");
             }
@@ -358,8 +363,8 @@ void lv_vg_lite_path_dump_info(const vg_lite_path_t * path)
     LV_LOG_USER("address: %p", (void *)path->path);
     LV_LOG_USER("length: %d", (int)len);
     LV_LOG_USER("bounding box: (%0.2f, %0.2f) - (%0.2f, %0.2f)",
-                path->bounding_box[0], path->bounding_box[1],
-                path->bounding_box[2], path->bounding_box[3]);
+                (double)path->bounding_box[0], (double)path->bounding_box[1],
+                (double)path->bounding_box[2], (double)path->bounding_box[3]);
     LV_LOG_USER("format: %d", (int)path->format);
     LV_LOG_USER("quality: %d", (int)path->quality);
     LV_LOG_USER("path_changed: %d", (int)path->path_changed);
@@ -390,27 +395,27 @@ void lv_vg_lite_stroke_dump_info(const vg_lite_stroke_t * stroke)
     /* Stroke parameters */
     LV_LOG_USER("cap_style: 0x%X", (int)stroke->cap_style);
     LV_LOG_USER("join_style: 0x%X", (int)stroke->join_style);
-    LV_LOG_USER("line_width: %f", stroke->line_width);
-    LV_LOG_USER("miter_limit: %f", stroke->miter_limit);
+    LV_LOG_USER("line_width: %f", (double)stroke->line_width);
+    LV_LOG_USER("miter_limit: %f", (double)stroke->miter_limit);
 
     LV_LOG_USER("dash_pattern: %p", (void *)stroke->dash_pattern);
     LV_LOG_USER("pattern_count: %d", (int)stroke->pattern_count);
     if(stroke->dash_pattern) {
         for(int i = 0; i < (int)stroke->pattern_count; i++) {
-            LV_LOG_USER("dash_pattern[%d]: %f", i, stroke->dash_pattern[i]);
+            LV_LOG_USER("dash_pattern[%d]: %f", i, (double)stroke->dash_pattern[i]);
         }
     }
 
-    LV_LOG_USER("dash_phase: %f", stroke->dash_phase);
-    LV_LOG_USER("dash_length: %f", stroke->dash_length);
+    LV_LOG_USER("dash_phase: %f", (double)stroke->dash_phase);
+    LV_LOG_USER("dash_length: %f", (double)stroke->dash_length);
     LV_LOG_USER("dash_index: %d", (int)stroke->dash_index);
-    LV_LOG_USER("half_width: %f", stroke->half_width);
+    LV_LOG_USER("half_width: %f", (double)stroke->half_width);
 
     /* Total length of stroke dash patterns. */
-    LV_LOG_USER("pattern_length: %f", stroke->pattern_length);
+    LV_LOG_USER("pattern_length: %f", (double)stroke->pattern_length);
 
     /* For fast checking. */
-    LV_LOG_USER("miter_square: %f", stroke->miter_square);
+    LV_LOG_USER("miter_square: %f", (double)stroke->miter_square);
 
     /* Temp storage of stroke subPath. */
     LV_LOG_USER("path_points: %p", (void *)stroke->path_points);
@@ -441,17 +446,17 @@ void lv_vg_lite_stroke_dump_info(const vg_lite_stroke_t * stroke)
 
     /* Swing area handling. */
     LV_LOG_USER("swing_handling: %d", (int)stroke->swing_handling);
-    LV_LOG_USER("swing_deltax: %f", stroke->swing_deltax);
-    LV_LOG_USER("swing_deltay: %f", stroke->swing_deltay);
+    LV_LOG_USER("swing_deltax: %f", (double)stroke->swing_deltax);
+    LV_LOG_USER("swing_deltay: %f", (double)stroke->swing_deltay);
     LV_LOG_USER("swing_start: %p", (void *)stroke->swing_start);
     LV_LOG_USER("swing_stroke: %p", (void *)stroke->swing_stroke);
-    LV_LOG_USER("swing_length: %f", stroke->swing_length);
-    LV_LOG_USER("swing_centlen: %f", stroke->swing_centlen);
+    LV_LOG_USER("swing_length: %f", (double)stroke->swing_length);
+    LV_LOG_USER("swing_centlen: %f", (double)stroke->swing_centlen);
     LV_LOG_USER("swing_count: %d", (int)stroke->swing_count);
     LV_LOG_USER("need_swing: %d", (int)stroke->need_swing);
     LV_LOG_USER("swing_ccw: %d", (int)stroke->swing_ccw);
 
-    LV_LOG_USER("stroke_length: %f", stroke->stroke_length);
+    LV_LOG_USER("stroke_length: %f", (double)stroke->stroke_length);
     LV_LOG_USER("stroke_size: %d", (int)stroke->stroke_size);
 
     LV_LOG_USER("fattened: %d", (int)stroke->fattened);
@@ -474,7 +479,7 @@ void lv_vg_lite_matrix_dump_info(const vg_lite_matrix_t * matrix)
 {
     for(int i = 0; i < 3; i++) {
         LV_LOG_USER("| %f, %f, %f |",
-                    (matrix)->m[i][0], (matrix)->m[i][1], (matrix)->m[i][2]);
+                    (double)(matrix)->m[i][0], (double)(matrix)->m[i][1], (double)(matrix)->m[i][2]);
     }
 }
 
@@ -494,15 +499,22 @@ bool lv_vg_lite_is_dest_cf_supported(lv_color_format_t cf)
         case LV_COLOR_FORMAT_A8:
         case LV_COLOR_FORMAT_L8:
         case LV_COLOR_FORMAT_RGB565:
-        case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
         case LV_COLOR_FORMAT_XRGB8888:
+            return true;
+
+        case LV_COLOR_FORMAT_ARGB8888:
+            return straight_target_supported(LV_USE_DRAW_SW && LV_DRAW_SW_SUPPORT_ARGB8888);
+
         case LV_COLOR_FORMAT_ARGB1555:
         case LV_COLOR_FORMAT_ARGB4444:
         case LV_COLOR_FORMAT_ARGB2222:
-            return true;
+            /* The software renderer can't draw into these */
+            return straight_target_supported(false);
 
         case LV_COLOR_FORMAT_ARGB8565:
+            return vg_lite_query_feature(gcFEATURE_BIT_VG_24BIT) && straight_target_supported(false);
+
         case LV_COLOR_FORMAT_RGB888:
             return vg_lite_query_feature(gcFEATURE_BIT_VG_24BIT) ? true : false;
 
@@ -553,47 +565,60 @@ bool lv_vg_lite_is_src_cf_supported(lv_color_format_t cf)
     return false;
 }
 
-vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+bool lv_vg_lite_try_vg_fmt(lv_color_format_t cf, vg_lite_buffer_format_t * fmt)
 {
     switch(cf) {
         case LV_COLOR_FORMAT_A4:
-            return VG_LITE_A4;
+            *fmt = VG_LITE_A4;
+            return true;
 
         case LV_COLOR_FORMAT_A8:
-            return VG_LITE_A8;
+            *fmt = VG_LITE_A8;
+            return true;
 
         case LV_COLOR_FORMAT_L8:
-            return VG_LITE_L8;
+            *fmt = VG_LITE_L8;
+            return true;
 
         case LV_COLOR_FORMAT_I1:
-            return VG_LITE_INDEX_1;
+            *fmt = VG_LITE_INDEX_1;
+            return true;
 
         case LV_COLOR_FORMAT_I2:
-            return VG_LITE_INDEX_2;
+            *fmt = VG_LITE_INDEX_2;
+            return true;
 
         case LV_COLOR_FORMAT_I4:
-            return VG_LITE_INDEX_4;
+            *fmt = VG_LITE_INDEX_4;
+            return true;
 
         case LV_COLOR_FORMAT_I8:
-            return VG_LITE_INDEX_8;
+            *fmt = VG_LITE_INDEX_8;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB1555:
-            return VG_LITE_BGRA5551;
+            *fmt = VG_LITE_BGRA5551;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB4444:
-            return VG_LITE_BGRA4444;
+            *fmt = VG_LITE_BGRA4444;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB2222:
-            return  VG_LITE_BGRA2222;
+            *fmt = VG_LITE_BGRA2222;
+            return true;
 
         case LV_COLOR_FORMAT_RGB565:
-            return VG_LITE_BGR565;
+            *fmt = VG_LITE_BGR565;
+            return true;
 
         case LV_COLOR_FORMAT_ARGB8565:
-            return VG_LITE_BGRA5658;
+            *fmt = VG_LITE_BGRA5658;
+            return true;
 
         case LV_COLOR_FORMAT_RGB888:
-            return VG_LITE_BGR888;
+            *fmt = VG_LITE_BGR888;
+            return true;
 
         /**
          * The lv_vg_lite_blend_mode function will automatically select the appropriate blend mode,
@@ -601,24 +626,38 @@ vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
          */
         case LV_COLOR_FORMAT_ARGB8888:
         case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
-            return VG_LITE_BGRA8888;
+            *fmt = VG_LITE_BGRA8888;
+            return true;
 
         case LV_COLOR_FORMAT_XRGB8888:
-            return VG_LITE_BGRX8888;
+            *fmt = VG_LITE_BGRX8888;
+            return true;
 
         case LV_COLOR_FORMAT_NV12:
-            return VG_LITE_NV12;
+            *fmt = VG_LITE_NV12;
+            return true;
 
         case LV_COLOR_FORMAT_YUY2:
-            return VG_LITE_YUY2;
+            *fmt = VG_LITE_YUY2;
+            return true;
 
         default:
-            LV_LOG_ERROR("unsupported color format: %d", cf);
             break;
     }
 
-    LV_ASSERT(false);
-    return 0;
+    return false;
+}
+
+vg_lite_buffer_format_t lv_vg_lite_vg_fmt(lv_color_format_t cf)
+{
+    vg_lite_buffer_format_t fmt;
+    if(!lv_vg_lite_try_vg_fmt(cf, &fmt)) {
+        LV_LOG_ERROR("unsupported color format: %d", cf);
+        LV_ASSERT(false);
+        return 0;
+    }
+
+    return fmt;
 }
 
 uint32_t lv_vg_lite_width_to_stride(uint32_t w, vg_lite_buffer_format_t color_format)
@@ -711,7 +750,9 @@ void lv_vg_lite_buffer_from_draw_buf(vg_lite_buffer_t * buffer, const lv_draw_bu
     LV_ASSERT_NULL(buffer);
     LV_ASSERT_NULL(draw_buf);
 
-    const uint8_t * ptr = draw_buf->data;
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(draw_buf);
+    LV_ASSERT_MSG(cpu_buf != NULL, "VG-Lite draws only from CPU memory");
+    const uint8_t * ptr = cpu_buf->data;
     int32_t width = draw_buf->header.w;
     int32_t height = draw_buf->header.h;
     uint32_t stride = draw_buf->header.stride;
@@ -727,6 +768,13 @@ void lv_vg_lite_buffer_from_draw_buf(vg_lite_buffer_t * buffer, const lv_draw_bu
     lv_vg_lite_buffer_init(buffer, ptr,
                            width, height, stride, format,
                            lv_draw_buf_has_flag(draw_buf, LV_VG_LITE_IMAGE_FLAGS_TILED));
+
+    /* Only with hardware premultiplication does the driver take the flag into account as it is meant: without it,
+     * all buffers are left unflagged and hold premultiplied pixels (see lv_vg_lite_hw_premultiply()) */
+    if(g_hw_premultiply) {
+        buffer->premultiplied = draw_buf->header.cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED
+                                || lv_draw_buf_has_flag(draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+    }
 }
 
 void lv_vg_lite_image_matrix(vg_lite_matrix_t * matrix, int32_t x, int32_t y, const lv_draw_image_dsc_t * dsc)
@@ -759,30 +807,31 @@ void lv_vg_lite_image_matrix(vg_lite_matrix_t * matrix, int32_t x, int32_t y, co
     }
 }
 
-vg_lite_color_t lv_vg_lite_image_recolor(vg_lite_buffer_t * buffer, const lv_draw_image_dsc_t * dsc)
+vg_lite_color_t lv_vg_lite_image_recolor(vg_lite_buffer_t * buffer, const lv_draw_image_dsc_t * dsc,
+                                         vg_lite_blend_t blend, bool pattern)
 {
     LV_ASSERT_NULL(buffer);
     LV_ASSERT_NULL(dsc);
+
+    const bool pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(buffer->format, blend, pattern);
 
     /* alpha image and image recolor */
     if(buffer->format == VG_LITE_A4 || buffer->format == VG_LITE_A8) {
         /*Alpha only image ignore recolor opa*/
         buffer->image_mode = VG_LITE_MULTIPLY_IMAGE_MODE;
-        return lv_vg_lite_color(dsc->recolor, dsc->opa, true);
+        return lv_vg_lite_color(dsc->recolor, dsc->opa, pre_mul);
     }
     else if(dsc->recolor_opa > LV_OPA_TRANSP) {
         buffer->image_mode = VG_LITE_MULTIPLY_IMAGE_MODE;
         /** The 0xff value in a color channel (R/G/B) maintains that channel's maximum intensity,
          *  effectively preserving its original color contribution when used in blending operations.*/
         lv_color_t recolor = lv_color_mix(dsc->recolor, lv_color_make(0xff, 0xff, 0xff), dsc->recolor_opa);
-        return lv_vg_lite_color(recolor, dsc->opa, true);
+        return lv_vg_lite_color(recolor, dsc->opa, pre_mul);
     }
     else if(dsc->opa < LV_OPA_COVER) {
         /* normal image opa */
         buffer->image_mode = VG_LITE_MULTIPLY_IMAGE_MODE;
-        vg_lite_color_t color;
-        lv_memset(&color, dsc->opa, sizeof(color));
-        return color;
+        return lv_vg_lite_color(lv_color_white(), dsc->opa, pre_mul);
     }
 
     return 0;
@@ -813,7 +862,8 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
     }
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    if(decoded == NULL || decoded->data == NULL) {
+    const lv_draw_buf_cpu_t * cpu_buf = lv_draw_buf_cpu_get(decoded);
+    if(cpu_buf == NULL || cpu_buf->data == NULL) {
         lv_image_decoder_close(decoder_dsc);
         LV_LOG_ERROR("image data is NULL");
         return false;
@@ -826,16 +876,29 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
     }
 
     if(LV_COLOR_FORMAT_IS_INDEXED(decoded->header.cf)) {
+        /*Perf: Map only the first pixel as we only care about the palette which keeps the cache work small*/
+        lv_area_t first_px;
+        lv_area_set(&first_px, 0, 0, 0, 0);
+        lv_draw_buf_mapping_t mapping;
+        if(lv_draw_buf_map((lv_draw_buf_t *)decoded, &first_px, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+            lv_image_decoder_close(decoder_dsc);
+            LV_LOG_ERROR("Failed to map the palette");
+            return false;
+        }
+
         uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(decoded->header.cf);
+        vg_lite_uint32_t * palette = (vg_lite_uint32_t *)mapping.palette;
         LV_PROFILER_DRAW_BEGIN_TAG("vg_lite_set_CLUT");
         LV_VG_LITE_CHECK_ERROR(
-        vg_lite_set_CLUT(palette_size, (vg_lite_uint32_t *)decoded->data), {
+        vg_lite_set_CLUT(palette_size, palette), {
             for(uint32_t i = 0; i < palette_size; i++)
             {
-                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, ((vg_lite_uint32_t *)decoded->data)[i]);
+                LV_LOG_USER("CLUT[%" LV_PRIu32 "] = 0x%08X", i, palette[i]);
             }
         });
         LV_PROFILER_DRAW_END_TAG("vg_lite_set_CLUT");
+
+        lv_draw_buf_unmap(&mapping);
     }
 
     lv_vg_lite_buffer_from_draw_buf(buffer, decoded);
@@ -894,9 +957,128 @@ vg_lite_color_t lv_vg_lite_color(lv_color_t color, lv_opa_t opa, bool pre_mul)
     return (uint32_t)opa << 24 | (uint32_t)color.blue << 16 | (uint32_t)color.green << 8 | color.red;
 }
 
+void lv_vg_lite_utils_init(void)
+{
+    char name[64];
+    vg_lite_uint32_t chip_rev = 0;
+    vg_lite_get_product_info(name, &g_chip_id, &chip_rev);
+    g_hw_premultiply = vg_lite_query_feature(gcFEATURE_BIT_VG_HW_PREMULTIPLY) ? true : false;
+}
+
+bool lv_vg_lite_hw_premultiply(void)
+{
+    return g_hw_premultiply;
+}
+
+/* Without hardware premultiplication the GPU writes premultiplied pixels into a straight-alpha target too. Leave it
+ * to the software renderer if that can draw into it, otherwise draw it anyway: opaque pixels still come out right. */
+static bool straight_target_supported(bool sw_can_draw)
+{
+    if(g_hw_premultiply) return true;
+
+    if(sw_can_draw) {
+        LV_LOG_WARN_ONCE("This GPU can't write straight alpha: drawing into ARGB8888 buffers falls back to the "
+                         "software renderer. Use LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, or a format without alpha, "
+                         "e.g. LV_COLOR_FORMAT_XRGB8888 or LV_COLOR_FORMAT_RGB565.");
+        return false;
+    }
+
+    LV_LOG_WARN_ONCE("This GPU can't write straight alpha: in the straight-alpha buffers the software renderer can't "
+                     "draw into (ARGB1555, ARGB4444, ARGB2222, ARGB8565, and ARGB8888 without it) translucent pixels "
+                     "are written premultiplied, too dark. Use LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED, or a format "
+                     "without alpha, e.g. LV_COLOR_FORMAT_XRGB8888 or LV_COLOR_FORMAT_RGB565.");
+    return true;
+}
+
+vg_lite_blend_t lv_vg_lite_hw_blend(vg_lite_blend_t blend)
+{
+    if(!g_hw_premultiply) return blend;
+
+    switch(blend) {
+        case VG_LITE_BLEND_NONE:
+            return OPENVG_BLEND_SRC;
+        case VG_LITE_BLEND_SRC_OVER:
+            return OPENVG_BLEND_SRC_OVER;
+        case VG_LITE_BLEND_DST_OVER:
+            return OPENVG_BLEND_DST_OVER;
+        case VG_LITE_BLEND_SRC_IN:
+            return OPENVG_BLEND_SRC_IN;
+        case VG_LITE_BLEND_DST_IN:
+            return OPENVG_BLEND_DST_IN;
+        case VG_LITE_BLEND_MULTIPLY:
+            return OPENVG_BLEND_MULTIPLY;
+        case VG_LITE_BLEND_SCREEN:
+            return OPENVG_BLEND_SCREEN;
+        case VG_LITE_BLEND_DARKEN:
+            return OPENVG_BLEND_DARKEN;
+        case VG_LITE_BLEND_LIGHTEN:
+            return OPENVG_BLEND_LIGHTEN;
+        case VG_LITE_BLEND_ADDITIVE:
+            return OPENVG_BLEND_ADDITIVE;
+        default:
+            /* VG_LITE_BLEND_SUBTRACT and the *_LVGL modes have no OpenVG equivalent */
+            return blend;
+    }
+}
+
+vg_lite_color_t lv_vg_lite_paint_color(lv_color_t color, lv_opa_t opa)
+{
+    return lv_vg_lite_color(color, opa, !g_hw_premultiply);
+}
+
+vg_lite_color_t lv_vg_lite_color_premultiply(vg_lite_color_t color)
+{
+    lv_color_t c = lv_color_make(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
+    return lv_vg_lite_color(c, color >> 24, true);
+}
+
+bool lv_vg_lite_gpu_premultiplies_image_color(vg_lite_buffer_format_t format, vg_lite_blend_t blend, bool pattern)
+{
+    blend = lv_vg_lite_hw_blend(blend);
+    switch(blend) {
+        case VG_LITE_BLEND_NORMAL_LVGL:
+        case VG_LITE_BLEND_ADDITIVE_LVGL:
+        case VG_LITE_BLEND_SUBTRACT_LVGL:
+        case VG_LITE_BLEND_MULTIPLY_LVGL:
+        case OPENVG_BLEND_SRC:
+        case OPENVG_BLEND_SRC_OVER:
+        case OPENVG_BLEND_DST_OVER:
+        case OPENVG_BLEND_SRC_IN:
+        case OPENVG_BLEND_DST_IN:
+        case OPENVG_BLEND_MULTIPLY:
+        case OPENVG_BLEND_SCREEN:
+        case OPENVG_BLEND_DARKEN:
+        case OPENVG_BLEND_LIGHTEN:
+        case OPENVG_BLEND_ADDITIVE:
+            return true;
+
+        case VG_LITE_BLEND_SRC_OVER:
+        case VG_LITE_BLEND_DST_OVER:
+        case VG_LITE_BLEND_SRC_IN:
+        case VG_LITE_BLEND_DST_IN:
+        case VG_LITE_BLEND_MULTIPLY:
+        case VG_LITE_BLEND_SCREEN:
+        case VG_LITE_BLEND_DARKEN:
+        case VG_LITE_BLEND_LIGHTEN:
+        case VG_LITE_BLEND_ADDITIVE:
+        case VG_LITE_BLEND_SUBTRACT:
+            /* On GC255 vg_lite_blit() premultiplies the image itself instead (`#if (CHIPID==0x255)`), but its
+             * vg_lite_draw_pattern() has no such exception */
+            return (format == VG_LITE_A4 || format == VG_LITE_A8) && (pattern || g_chip_id != 0x255);
+
+        default:
+            return false;
+    }
+}
+
 vg_lite_blend_t lv_vg_lite_blend_mode(lv_blend_mode_t blend_mode, bool has_pre_mul)
 {
-    if(!has_pre_mul && lv_vg_lite_support_blend_normal()) {
+    if(g_hw_premultiply && blend_mode == LV_BLEND_MODE_SUBTRACTIVE && lv_vg_lite_support_blend_normal()) {
+        return VG_LITE_BLEND_SUBTRACT_LVGL;
+    }
+
+    /* With hardware premultiplication the GPU is told by the buffer flags which images are premultiplied */
+    if(!has_pre_mul && !g_hw_premultiply && lv_vg_lite_support_blend_normal()) {
         switch(blend_mode) {
             case LV_BLEND_MODE_NORMAL: /**< Simply mix according to the opacity value*/
                 return VG_LITE_BLEND_NORMAL_LVGL;
@@ -1294,7 +1476,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     LV_PROFILER_DRAW_BEGIN;
 
     /* Avoid setting the same scissor frequently */
-    if(lv_area_is_equal(area, &u->current_scissor_area)) {
+    if(u->scissor_valid && lv_area_is_equal(area, &u->current_scissor_area)) {
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -1323,6 +1505,7 @@ void lv_vg_lite_set_scissor_area(struct _lv_draw_vg_lite_unit_t * u, const lv_ar
     });
 
     u->current_scissor_area = *area;
+    u->scissor_valid = true;
     LV_PROFILER_DRAW_END;
 }
 
@@ -1401,8 +1584,7 @@ void lv_vg_lite_finish(struct _lv_draw_vg_lite_unit_t * u)
     lv_vg_lite_pending_remove_all(u->bitmap_font_pending);
     lv_vg_lite_pending_remove_all(u->letter_pending);
 
-    /* Reset scissor area */
-    lv_memzero(&u->current_scissor_area, sizeof(u->current_scissor_area));
+    u->scissor_valid = false;
 
     u->flush_count = 0;
     u->letter_count = 0;

@@ -19,7 +19,6 @@
 #include <stdlib.h>
 #include <g2d.h>
 #include "../../../misc/lv_area_private.h"
-#include "lv_g2d_buf_map.h"
 #include "lv_g2d_utils.h"
 
 /*********************
@@ -82,7 +81,11 @@ void lv_draw_g2d_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
     int32_t stride = draw_buf->header.stride / (lv_color_format_get_bpp(draw_buf->header.cf) / 8);
 
     /* Destination buffer */
-    struct g2d_buf * dst_buf = g2d_search_buf_map(draw_buf->data);
+    struct g2d_buf * dst_buf = lv_draw_g2d_buf_access(draw_buf, LV_DRAW_BUF_ACCESS_RW);
+    G2D_ASSERT_MSG(dst_buf, "The layer isn't in G2D memory.");
+    if(dst_buf == NULL) {
+        return;
+    }
 
     bool has_opa = (dsc->opa < (lv_opa_t)LV_OPA_MAX);
     struct g2d_surface dst_surf;

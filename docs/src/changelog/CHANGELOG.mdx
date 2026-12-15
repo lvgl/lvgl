@@ -34,7 +34,7 @@ release to upgrade to and clean up on. See the [migration guide](https://lvgl.io
   source. [Learn more](/integration/building/cmake).
 - **Install and link like a system library**: An installed LVGL now ships `lvgl.pc` and `lvglConfig.cmake` naming every library it was compiled
   against, and `configs/defconfigs/` provides ready-made presets for `sdl2`, `wayland` and `drm`. Ubuntu packages are published through a
-  Launchpad PPA. Learn more about LVGL's [cmake](/integration/building/cmake) and [ubuntu](/integration/embedded_linux/distros/ubuntu) integration.
+  Launchpad PPA. Learn more about LVGL's [cmake](/integration/building/cmake) and [ubuntu](/platforms/embedded_linux/distros/ubuntu) integration.
 
 ### Rendering & Performance
 
@@ -58,7 +58,7 @@ release to upgrade to and clean up on. See the [migration guide](https://lvgl.io
 
 - **Wayland DMA-BUF Backend**: LVGL now copies the rendered buffer into a DMA-BUF-backed buffer attached through `linux-dmabuf`, with no
   texture upload and no GPU involvement. On a Renesas RZ/G2L at 1280×720 this takes the all-scenes average from **32 to 44 FPS** and flush time from **19 ms to 12 ms**,
-  with render time unchanged. The driver also falls back between backends automatically when one is unavailable. [Learn more](/integration/embedded_linux/drivers/wayland).
+  with render time unchanged. The driver also falls back between backends automatically when one is unavailable. [Learn more](/platforms/embedded_linux/drivers/wayland).
 - **Wayland**: Buffered keyboard input so key presses are not dropped, better pointer and touch responsiveness, physical outputs identified
   by connector name and an API to read fullscreen and maximized state.
 - **DRM**: A libdrm fallback for device probing.

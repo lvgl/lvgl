@@ -170,7 +170,6 @@ static void * lv_fs_uefi_open_cb(lv_fs_drv_t * drv, const char * path, lv_fs_mod
                  uefi_mode,
                  0);
     if(status != EFI_SUCCESS) {
-        LV_LOG_WARN("[lv_uefi] Unable to open file '%s'.", path);
         goto error;
     }
 
@@ -386,7 +385,6 @@ static void * lv_fs_uefi_dir_open_cb(lv_fs_drv_t * drv, const char * path)
                  mode,
                  attributes);
     if(status != EFI_SUCCESS) {
-        LV_LOG_WARN("[lv_uefi] Unable to open directory '%s'.", path);
         goto error;
     }
 

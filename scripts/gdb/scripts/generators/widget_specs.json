@@ -137,16 +137,9 @@
         "dark_color": "color",
         "light_color": "color",
         "data": "string",
-        "pattern": "pointer",
-        "bar_count": "int",
-        "scale": "int",
         "direction": "int",
         "encoding": "int",
-        "tiled": "bool",
-        "update_mode": "bool",
-        "needs_update": "bool",
-        "render_valid": "bool",
-        "fitting": "bool"
+        "scale": "int"
       }
     }
   },
@@ -195,7 +188,8 @@
   "lv_canvas": {
     "_auto": {
       "fields": {
-        "draw_buf": "pointer"
+        "draw_buf": "pointer",
+        "draw_buf_owned": "bool"
       }
     },
     "summary_tpl": "",
@@ -293,6 +287,7 @@
     "_auto": {
       "fields": {
         "timer": "pointer",
+        "draw_buf": "pointer",
         "auto_restart": "bool",
         "decoder_name": "string"
       }
@@ -301,6 +296,8 @@
   "lv_gstreamer": {
     "_auto": {
       "fields": {
+        "frame": "pointer",
+        "retired_frame": "pointer",
         "last_buffer": "pointer",
         "last_sample": "pointer",
         "pipeline": "pointer",
@@ -327,7 +324,7 @@
         "scale_x": "int",
         "scale_y": "int",
         "pivot": "point",
-        "src_type": "enum:2",
+        "src_type": "enum:3",
         "cf": "enum:5",
         "antialias": "bool",
         "align": "enum:4",
@@ -430,14 +427,14 @@
         "max_lines": "int",
         "sel_start": "int",
         "sel_end": "int",
-        "size_cache": "point",
+        "text_size_width": "int",
         "offset": "point",
         "long_mode": "enum:4",
         "static_txt": "bool",
         "recolor": "bool",
         "expand": "bool",
-        "invalid_size_cache": "bool",
-        "need_refr_text": "bool",
+        "text_flow_invalid": "bool",
+        "self_size_invalid": "bool",
         "text_size": "point"
       }
     },

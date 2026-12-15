@@ -1,0 +1,11 @@
+{
+  "title": "Espressif",
+  "pages": [
+    "overview",
+    "add_lvgl_to_esp32_idf_project",
+    "tips_and_tricks",
+    "---Hardware Acceleration---",
+    "[PPA](/hardware/gpu/ppa)",
+    "hardware_accelerator_dma2d"
+  ]
+}

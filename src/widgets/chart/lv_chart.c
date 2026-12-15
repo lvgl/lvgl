@@ -841,6 +841,7 @@ int32_t lv_chart_get_first_point_center_offset(lv_obj_t * obj)
 
     int32_t x_ofs = lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
     if(chart->type == LV_CHART_TYPE_BAR || chart->type == LV_CHART_TYPE_STACKED) {
+        /*Fails inside a layout update, but the sizes are already final there*/
         lv_obj_update_layout(obj);
         /*Gap between the columns on ~adjacent X*/
         int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
@@ -1245,8 +1246,8 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
     }
 
     float dashes[2];
-    dashes[0] = lv_obj_get_style_line_dash_width_internal(obj, LV_PART_ITEMS);
-    dashes[1] = lv_obj_get_style_line_dash_gap_internal(obj, LV_PART_ITEMS);
+    dashes[0] = (float)lv_obj_get_style_line_dash_width_internal(obj, LV_PART_ITEMS);
+    dashes[1] = (float)lv_obj_get_style_line_dash_gap_internal(obj, LV_PART_ITEMS);
 
     lv_draw_vector_dsc_t * dsc = lv_draw_vector_dsc_create(layer);
     if(dsc == NULL) {
@@ -1272,7 +1273,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
         lv_draw_vector_dsc_set_stroke_color(dsc, ser->color);
         lv_draw_vector_dsc_set_stroke_opa(dsc, lv_obj_get_style_line_opa_internal(obj, LV_PART_ITEMS));
         lv_draw_vector_dsc_set_stroke_width(dsc, (float)lv_obj_get_style_line_width_internal(obj, LV_PART_ITEMS));
-        if(dashes[0]) lv_draw_vector_dsc_set_stroke_dash(dsc, dashes, 2);
+        if(dashes[0] > 0.0f) lv_draw_vector_dsc_set_stroke_dash(dsc, dashes, 2);
 
         point_dsc_default.bg_color = ser->color;
         dsc->base.id2 = 0;
@@ -1293,6 +1294,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
 
         int32_t i;
         int32_t valid_point_cnt = 0;
+        bool points_seeded = false;
         int32_t point_cnt = chart->point_cnt;
         for(i = 0; i <= point_cnt; i++) {
             int32_t p_x = ((w * i) / (point_cnt - 1)) + x_ofs;
@@ -1321,9 +1323,12 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
                 else {
                     scaled_points[2].x = p_x;
                     scaled_points[2].y = value_to_y_unclamped(ser->y_points[p_next], min_v, max_v, y_ofs, h);
-                    if(i == 0) {
+                    /*Not `i == 0`: points left of the clip area and leading LV_CHART_POINT_NONE values
+                     *are skipped, and the slope must not be taken from uninitialized neighbors*/
+                    if(!points_seeded) {
                         scaled_points[0] = scaled_points[2];
                         scaled_points[1] = scaled_points[2];
+                        points_seeded = true;
                     }
 
                     if((scaled_points[2].y >= scaled_points[1].y && scaled_points[1].y >= scaled_points[0].y) ||
@@ -1354,7 +1359,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
             }
             s_prev = s_act;
 
-            if(point_w && point_h && ser->y_points[p_next] != LV_CHART_POINT_NONE) {
+            if(i < point_cnt && point_w && point_h && ser->y_points[p_next] != LV_CHART_POINT_NONE) {
                 lv_area_t point_area;
                 point_area.x1 = (int32_t)scaled_points[2].x - point_w;
                 point_area.x2 = (int32_t)scaled_points[2].x + point_w;

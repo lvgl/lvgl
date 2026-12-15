@@ -11,6 +11,7 @@
 #include "../misc/lv_event_private.h"
 #include "../misc/lv_anim_private.h"
 #include "../draw/lv_draw_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "../core/lv_obj_private.h"
 #include "../core/lv_refr_private.h"
 #include "../core/lv_global.h"
@@ -21,14 +22,9 @@
 #define disp_def LV_GLOBAL_DEFAULT()->disp_default
 #define disp_ll_p &(LV_GLOBAL_DEFAULT()->disp_ll)
 
-#if LV_DRAW_DISABLE_TILED_RENDERING
-    #define DEFAULT_TILE_CNT 1
-#else
-    #if LV_DRAW_SW_DRAW_UNIT_CNT < 1
-        #error LV_DRAW_SW_DRAW_UNIT_CNT should be at least 1
-    #endif
-    #define DEFAULT_TILE_CNT LV_DRAW_SW_DRAW_UNIT_CNT
-#endif
+#define DEFAULT_TILE_CNT 1
+
+#define LV_DISPLAY_SCREEN_LAYER_COUNT (3)
 
 /**********************
  *      TYPEDEFS
@@ -48,6 +44,9 @@ typedef enum {
 static bool old_screen_deleted(lv_load_screen_result_t res);
 static bool new_screen_deleted(lv_load_screen_result_t res);
 
+static void delete_draw_buffers(lv_display_t * display);
+static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_t buf_size,
+                             lv_display_render_mode_t render_mode);
 static lv_obj_tree_walk_res_t invalidate_layout_cb(lv_obj_t * obj, void * user_data);
 static void update_resolution(lv_display_t * disp);
 static void screen_event_delete_cb(lv_event_t * e);
@@ -106,11 +105,15 @@ lv_display_t * lv_display_create(int32_t hor_res, int32_t ver_res)
     * instead of assuming it needs to be bound to the refreshing display*/
     lv_display_t * original_refr_disp = lv_refr_get_disp_refreshing();
     lv_refr_set_disp_refreshing(disp);
-    disp->layer_head = lv_draw_layer_create(NULL, disp->color_format, &disp_area);
-    if(!disp->layer_head) {
+    /*The display's layer draws into the display's buffers, set at each refresh*/
+    lv_layer_t * layer = lv_malloc_zeroed(sizeof(lv_layer_t));
+    LV_ASSERT_MALLOC(layer);
+    if(!layer) {
         lv_ll_remove(disp_ll_p, disp);
         return NULL;
     }
+    /*Also makes it the display's `layer_head`*/
+    lv_draw_layer_init_with_buf(layer, NULL, NULL, disp->color_format, &disp_area);
     lv_refr_set_disp_refreshing(original_refr_disp);
 
     disp->inv_en_cnt = 1;
@@ -154,9 +157,12 @@ lv_display_t * lv_display_create(int32_t hor_res, int32_t ver_res)
 #endif
 
     disp->bottom_layer = lv_obj_create(NULL); /*Create bottom layer on the display*/
-    disp->act_scr   = lv_obj_create(NULL); /*Create a default screen on the display*/
     disp->top_layer = lv_obj_create(NULL); /*Create top layer on the display*/
     disp->sys_layer = lv_obj_create(NULL); /*Create sys layer on the display*/
+
+    /* IMPORTANT: act_scr should be the last so that other parts of the code can rely on
+     * user screens starting at disp->screens + 3*/
+    disp->act_scr = lv_obj_create(NULL); /*Create a default screen on the display*/
     lv_obj_remove_style_all(disp->bottom_layer);
     lv_obj_remove_style_all(disp->top_layer);
     lv_obj_remove_style_all(disp->sys_layer);
@@ -202,6 +208,7 @@ void lv_display_delete(lv_display_t * disp)
     const bool was_default = disp == lv_display_get_default();
     const bool was_refr = disp == lv_refr_get_disp_refreshing();
 
+    lv_draw_buf_unmap(&disp->flush_mapping);
     lv_display_send_event(disp, LV_EVENT_DELETE, NULL);
     lv_event_mark_deleted(disp);
     lv_event_remove_all(&(disp->event_list));
@@ -216,20 +223,18 @@ void lv_display_delete(lv_display_t * disp)
         indev = lv_indev_get_next(indev);
     }
 
-    /* Delete screen and other obj */
-    if(disp->sys_layer) {
-        lv_obj_delete(disp->sys_layer);
-        disp->sys_layer = NULL;
-    }
-    if(disp->top_layer) {
-        lv_obj_delete(disp->top_layer);
-        disp->top_layer = NULL;
-    }
+    /* set the layers to NULL first so obj delete allows their deletion*/
+    lv_obj_t * layer = disp->sys_layer;
+    disp->sys_layer = NULL;
+    lv_obj_delete(layer);
 
-    if(disp->bottom_layer) {
-        lv_obj_delete(disp->bottom_layer);
-        disp->bottom_layer = NULL;
-    }
+    layer = disp->top_layer;
+    disp->top_layer = NULL;
+    lv_obj_delete(layer);
+
+    layer = disp->bottom_layer;
+    disp->bottom_layer = NULL;
+    lv_obj_delete(layer);
 
     disp->act_scr = NULL;
 
@@ -251,6 +256,7 @@ void lv_display_delete(lv_display_t * disp)
     }
 #endif
 
+    delete_draw_buffers(disp);
     lv_free(disp);
 
     if(was_default) lv_display_set_default(lv_ll_get_head(disp_ll_p));
@@ -429,85 +435,122 @@ int32_t lv_display_get_dpi(const lv_display_t * disp)
  * BUFFERING
  *--------------------*/
 
-void lv_display_set_draw_buf_handlers(lv_display_t * disp, const lv_draw_buf_handlers_t * handlers)
-{
-    LV_ASSERT(disp != NULL);
-    LV_ASSERT(handlers != NULL);
-
-    if(disp->buf_1) disp->buf_1->handlers = handlers;
-    if(disp->buf_2) disp->buf_2->handlers = handlers;
-    if(disp->buf_3) disp->buf_3->handlers = handlers;
-}
-
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2)
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2, lv_draw_buf_t * buf3)
 {
     LV_CHECK_ARG(disp != NULL, return);
     LV_CHECK_ARG(buf1 != NULL, return);
+    LV_CHECK_ARG_MSG(buf2 != NULL || buf3 == NULL, return, "buf2 is required when buf3 is set");
 
+    delete_draw_buffers(disp);
     disp->buf_1 = buf1;
     disp->buf_2 = buf2;
+    disp->buf_3 = buf3;
     disp->buf_act = disp->buf_1;
+    disp->buf_size = lv_draw_buf_get_content_size(buf1);
+    if(buf2) disp->buf_size = LV_MIN(disp->buf_size, lv_draw_buf_get_content_size(buf2));
+    if(buf3) disp->buf_size = LV_MIN(disp->buf_size, lv_draw_buf_get_content_size(buf3));
 
     disp->stride_is_auto = 0;
 }
 
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3)
+lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode)
 {
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG_MSG(disp->buf_1 != NULL, return, "buf1 should already exist in order to provide a third buffer");
-    LV_CHECK_ARG_MSG(disp->buf_2 != NULL, return, "buf2 should already exist in order to provide a third buffer");
+    LV_CHECK_ARG(display != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(count >= 1 && count <= 3, return LV_RESULT_INVALID);
+    lv_color_format_t cf = lv_display_get_color_format(display);
+    uint32_t w = lv_display_get_original_horizontal_resolution(display);
+    uint32_t h = lv_display_get_original_vertical_resolution(display);
+    LV_CHECK_ARG_MSG(w != 0 && h != 0, return LV_RESULT_INVALID, "display resolution is 0");
 
-    disp->buf_3 = buf3;
+    uint32_t stride = lv_draw_buf_width_to_stride(w, cf);
+    /*0: size the buffers for the whole screen*/
+    if(buf_size == 0) buf_size = stride * h;
+
+    uint32_t rows = get_buf_rows(display, stride, buf_size, render_mode);
+    LV_CHECK_ARG_MSG(rows != 0, return LV_RESULT_INVALID, "invalid buffer size");
+
+    lv_draw_buf_t * bufs[3] = {NULL};
+    for(uint32_t i = 0; i < count; i++) {
+        bufs[i] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), w, rows, cf);
+        if(!bufs[i]) {
+            for(uint32_t j = 0; j < i; j++) {
+                lv_draw_buf_destroy(bufs[j]);
+            }
+            return LV_RESULT_INVALID;
+        }
+    }
+
+    lv_display_set_draw_buffers(display, bufs[0], bufs[1], bufs[2]);
+    lv_display_set_render_mode(display, render_mode);
+    /*Recompute the stride on reshape, like for lv_display_set_buffers()*/
+    display->stride_is_auto = 1;
+
+    display->buf_1_owned = 1;
+    display->buf_2_owned = bufs[1] != NULL;
+    display->buf_3_owned = bufs[2] != NULL;
+    return LV_RESULT_OK;
 }
 
-void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                            lv_display_render_mode_t render_mode)
+lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                   lv_display_render_mode_t render_mode)
 {
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG(buf1 != NULL, return);
-    lv_display_set_buffers_with_stride(disp, buf1, buf2, buf_size, LV_STRIDE_AUTO, render_mode);
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf1 != NULL, return LV_RESULT_INVALID);
+    return lv_display_set_buffers_with_stride(disp, buf1, buf2, buf_size, LV_STRIDE_AUTO, render_mode);
 }
 
-void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                                        uint32_t stride, lv_display_render_mode_t render_mode)
+lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                               uint32_t stride, lv_display_render_mode_t render_mode)
 {
-    LV_CHECK_ARG(disp != NULL, return);
-    LV_CHECK_ARG(buf1 != NULL, return);
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(buf1 != NULL, return LV_RESULT_INVALID);
 
     lv_color_format_t cf = lv_display_get_color_format(disp);
     uint32_t w = lv_display_get_original_horizontal_resolution(disp);
-    uint32_t h = lv_display_get_original_vertical_resolution(disp);
+    LV_CHECK_ARG_MSG(w != 0 && lv_display_get_original_vertical_resolution(disp) != 0,
+                     return LV_RESULT_INVALID,
+                     "display resolution is 0");
 
-    LV_CHECK_ARG_MSG(w != 0 && h != 0, return, "display resolution is 0");
-
-    /* buf1 or buf2 is not aligned according to LV_DRAW_BUF_ALIGN */
-    LV_CHECK_ARG_FORMAT_MSG(buf1 == lv_draw_buf_align(buf1, cf), return, "buf1 is not properly aligned: %p", buf1);
-    LV_CHECK_ARG_FORMAT_MSG(buf2 == NULL ||
-                            buf2 == lv_draw_buf_align(buf2, cf), return, "buf2 is not properly aligned: %p", buf2);
-
-    bool is_auto_stride = stride == LV_STRIDE_AUTO;
+    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const bool is_auto_stride = stride == LV_STRIDE_AUTO;
     if(is_auto_stride) {
-        stride = lv_draw_buf_width_to_stride(w, cf);
+        stride = lv_draw_buf_get_stride(ifc, w, cf);
     }
 
-    if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
-        LV_CHECK_ARG_FORMAT_MSG(stride != 0, return, "stride is 0, check your color format %d and width: %" LV_PRIu32, cf, w);
-        /* for partial mode, we calculate the height based on the buf_size and stride */
-        h = buf_size / stride;
-        LV_CHECK_ARG_MSG(h, return, "the buffer is too small");
-    }
-    else {
-        LV_CHECK_ARG_FORMAT_MSG(stride * h <= buf_size, return, "%s mode requires screen sized buffer(s)",
-                                render_mode == LV_DISPLAY_RENDER_MODE_FULL ? "FULL" : "DIRECT");
-    }
+    lv_uintptr_t align = lv_draw_buf_get_align(ifc);
 
-    lv_draw_buf_init(&disp->_static_buf1, w, h, cf, stride, buf1, buf_size);
+    /*Bytes the import will skip to reach an aligned start*/
+    const uint32_t skip1 = LV_ROUND_UP((lv_uintptr_t)buf1, align) - (lv_uintptr_t)buf1;
+    uint32_t usable = buf_size > skip1 ? buf_size - skip1 : 0;
+
     if(buf2) {
-        lv_draw_buf_init(&disp->_static_buf2, w, h, cf, stride, buf2, buf_size);
+        const uint32_t skip2 = LV_ROUND_UP((lv_uintptr_t)buf2, align) - (lv_uintptr_t)buf2;
+        const uint32_t usable2 = buf_size > skip2 ? buf_size - skip2 : 0;
+        usable = LV_MIN(usable, usable2);
     }
-    lv_display_set_draw_buffers(disp, &disp->_static_buf1, buf2 ? &disp->_static_buf2 : NULL);
+
+    const uint32_t rows = get_buf_rows(disp, stride, usable, render_mode);
+    LV_CHECK_ARG_MSG(rows != 0, return LV_RESULT_INVALID, "invalid buffer size");
+
+    lv_draw_buf_t * draw_buf1 = lv_draw_buf_import(ifc, buf1, buf_size, w, rows, cf, stride, 0);
+    lv_draw_buf_t * draw_buf2 = NULL;
+    if(buf2) {
+        draw_buf2 = lv_draw_buf_import(ifc, buf2, buf_size, w, rows, cf, stride, 0);
+    }
+    if(draw_buf1 == NULL || (buf2 && draw_buf2 == NULL)) {
+        LV_LOG_WARN("the display buffers can't be imported");
+        lv_draw_buf_destroy(draw_buf1);
+        lv_draw_buf_destroy(draw_buf2);
+        return LV_RESULT_INVALID;
+    }
+    lv_display_set_draw_buffers(disp, draw_buf1, draw_buf2, NULL);
     lv_display_set_render_mode(disp, render_mode);
+
+    disp->buf_1_owned = 1;
+    disp->buf_2_owned = draw_buf2 != NULL;
     disp->stride_is_auto = is_auto_stride;
+    return LV_RESULT_OK;
 }
 
 void lv_display_set_render_mode(lv_display_t * disp, lv_display_render_mode_t render_mode)
@@ -528,6 +571,21 @@ void lv_display_set_flush_cb(lv_display_t * disp, lv_display_flush_cb_t flush_cb
     LV_CHECK_ARG(disp != NULL, return);
 
     disp->flush_cb = flush_cb;
+    disp->draw_buf_flush_cb = NULL;
+}
+
+lv_display_draw_buf_flush_cb_t lv_display_get_draw_buf_flush_cb(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    return disp->draw_buf_flush_cb;
+}
+
+void lv_display_set_draw_buf_flush_cb(lv_display_t * disp, lv_display_draw_buf_flush_cb_t flush_cb)
+{
+    LV_CHECK_ARG(disp != NULL, return);
+
+    disp->draw_buf_flush_cb = flush_cb;
+    disp->flush_cb = NULL;
 }
 
 void lv_display_set_flush_wait_cb(lv_display_t * disp, lv_display_flush_wait_cb_t wait_cb)
@@ -637,6 +695,33 @@ LV_ATTRIBUTE_FLUSH_READY bool lv_display_flush_is_last(lv_display_t * disp)
     return disp->flushing_last;
 }
 
+void lv_display_wait_flush(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return);
+
+    LV_PROFILER_REFR_BEGIN;
+    LV_LOG_TRACE("begin");
+
+    lv_display_send_event(disp, LV_EVENT_FLUSH_WAIT_START, NULL);
+
+    if(disp->flush_wait_cb) {
+        if(disp->flushing) {
+            disp->flush_wait_cb(disp);
+            disp->flushing = 0;
+        }
+    }
+    else {
+        while(disp->flushing);
+    }
+    disp->flushing_last = 0;
+
+    lv_draw_buf_unmap(&disp->flush_mapping);
+    lv_display_send_event(disp, LV_EVENT_FLUSH_WAIT_FINISH, NULL);
+
+    LV_LOG_TRACE("end");
+    LV_PROFILER_REFR_END;
+}
+
 LV_ATTRIBUTE_SYNC_READY void lv_display_sync_ready(lv_display_t * disp)
 {
     LV_CHECK_ARG(disp != NULL, return);
@@ -699,6 +784,20 @@ lv_obj_t * lv_display_get_layer_bottom(lv_display_t * disp)
     LV_CHECK_ARG(disp != NULL, return NULL);
 
     return disp->bottom_layer;
+}
+
+uint32_t lv_display_get_screen_count(const lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return 0);
+    return disp->screen_cnt - LV_DISPLAY_SCREEN_LAYER_COUNT;
+}
+
+lv_obj_t * lv_display_get_screen(const lv_display_t * disp, uint32_t idx)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    LV_CHECK_ARG(idx < disp->screen_cnt - LV_DISPLAY_SCREEN_LAYER_COUNT, return NULL);
+
+    return disp->screens[idx + LV_DISPLAY_SCREEN_LAYER_COUNT];
 }
 
 #if LV_USE_OBJ_NAME
@@ -991,18 +1090,24 @@ void lv_display_set_theme(lv_display_t * disp, lv_theme_t * th)
 
     disp->theme = th;
 
-    if(disp->screen_cnt == 4 &&
-       lv_obj_get_child_count(disp->screens[0]) == 0 &&
-       lv_obj_get_child_count(disp->screens[1]) == 0 &&
-       lv_obj_get_child_count(disp->screens[2]) == 0) {
-        lv_theme_apply(disp->screens[0]);
+    /*Only re-theme a fresh display: the three layers and the default screen, all empty*/
+    if(disp->screen_cnt != LV_DISPLAY_SCREEN_LAYER_COUNT + 1) {
+        return;
+    }
+    if(lv_obj_get_child_count(disp->bottom_layer) != 0 ||
+       lv_obj_get_child_count(disp->top_layer) != 0 ||
+       lv_obj_get_child_count(disp->act_scr) != 0) {
+        return;
+    }
 
-        if(!th) {
-            /* When th is NULL, clear all styles */
-            for(uint32_t i = 1; i < disp->screen_cnt; i++) {
-                lv_theme_apply(disp->screens[i]);
-            }
-        }
+    if(th) {
+        lv_theme_apply(disp->bottom_layer);
+        return;
+    }
+
+    /*No theme: clear the theme styles from the layers too*/
+    for(uint32_t i = 0; i < disp->screen_cnt; i++) {
+        lv_theme_apply(disp->screens[i]);
     }
 }
 
@@ -1204,7 +1309,7 @@ uint32_t lv_display_get_draw_buf_size(lv_display_t * disp)
 {
     LV_CHECK_ARG(disp != NULL, return 0);
     LV_CHECK_ARG(disp->buf_1 != NULL, return 0);
-    return disp->buf_1->data_size;
+    return disp->buf_size;
 }
 
 uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t width, uint32_t height)
@@ -1221,9 +1326,7 @@ uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t 
     uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
     uint32_t buf_size = stride * height;
 
-    LV_ASSERT(disp->buf_1 == NULL || disp->buf_1->data_size >= buf_size);
-    LV_ASSERT(disp->buf_2 == NULL || disp->buf_2->data_size >= buf_size);
-    LV_ASSERT(disp->buf_3 == NULL || disp->buf_3->data_size >= buf_size);
+    LV_ASSERT(disp->buf_1 == NULL || disp->buf_size >= buf_size);
 
     return buf_size;
 }
@@ -1494,4 +1597,50 @@ static void disp_event_cb(lv_event_t * e)
     if(disp->refr_timer) {
         lv_timer_resume(disp->refr_timer);
     }
+}
+
+static uint32_t get_buf_rows(const lv_display_t * disp, uint32_t stride, uint32_t buf_size,
+                             lv_display_render_mode_t render_mode)
+{
+    if(stride == 0) {
+        LV_LOG_WARN("stride is 0, check the color format and the width");
+        return 0;
+    }
+
+    /*The palette of an indexed format is stored in front of the rows*/
+    const uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(disp->color_format) * sizeof(lv_color32_t);
+    buf_size = buf_size > palette_size ? buf_size - palette_size : 0;
+
+    if(render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
+        uint32_t rows = buf_size / stride;
+        if(rows == 0) LV_LOG_WARN("the buffer is too small");
+        return rows;
+    }
+
+    uint32_t h = lv_display_get_original_vertical_resolution(disp);
+    if(stride * h > buf_size) {
+        LV_LOG_WARN("%s mode requires screen sized buffer(s)",
+                    render_mode == LV_DISPLAY_RENDER_MODE_FULL ? "FULL" : "DIRECT");
+        return 0;
+    }
+    return h;
+}
+
+static void delete_draw_buffers(lv_display_t * display)
+{
+    lv_draw_buf_unmap(&display->flush_mapping);
+    if(display->buf_1_owned) {
+        lv_draw_buf_destroy(display->buf_1);
+    }
+    if(display->buf_2_owned) {
+        lv_draw_buf_destroy(display->buf_2);
+    }
+    if(display->buf_3_owned) {
+        lv_draw_buf_destroy(display->buf_3);
+    }
+    display->buf_1_owned = 0;
+    display->buf_2_owned = 0;
+    display->buf_3_owned = 0;
+    display->buf_1 = display->buf_2 = display->buf_3 = NULL;
+    display->buf_size = 0;
 }

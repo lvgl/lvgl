@@ -44,7 +44,6 @@ extern "C" {
 #if LV_USE_NEMA_GFX
 
 #include "lv_draw_nema_gfx_utils.h"
-#include "lv_draw_nema_gfx_cache.h"
 
 #include "../lv_draw_private.h"
 #include "../lv_draw_buf_private.h"
@@ -59,13 +58,7 @@ extern "C" {
  **********************/
 typedef struct {
     lv_draw_unit_t base_unit;
-    lv_draw_task_t * task_act;
-#if LV_USE_OS
-    lv_thread_sync_t sync;
-    lv_thread_t thread;
-    volatile bool inited;
-    volatile bool exit_status;
-#endif
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     uint32_t idx;
     nema_cmdlist_t cl;
 #if LV_USE_NEMA_VG
@@ -114,6 +107,12 @@ void lv_draw_nema_gfx_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, con
                              const lv_draw_vector_dsc_t * dsc);
 #endif
 
+
+/**
+ * Set up the draw buffer interface of the NemaGFX draw unit.
+ * @param u     the NemaGFX draw unit
+ */
+void lv_draw_buf_nema_gfx_init_interface(lv_draw_nema_gfx_unit_t * u);
 
 /**********************
  *      MACROS

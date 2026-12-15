@@ -6,18 +6,6 @@ config LV_USE_NEMA_GFX
 
 if LV_USE_NEMA_GFX
 
-config LV_NEMA_USE_CACHE
-	bool "Cache maintenance"
-	default n
-	help
-		Clean and invalidate the CPU cache around draw buffers so the GPU sees
-		coherent data. Needed on cores with a data cache.
-
-config LV_NEMA_CACHE_HAL_INCLUDE
-	string "Cache HAL header"
-	default "stm32u5xx_hal.h"
-	depends on LV_NEMA_USE_CACHE
-
 choice LV_USE_NEMA_LIB
 	prompt "NemaGFX static library"
 	default LV_NEMA_LIB_NONE

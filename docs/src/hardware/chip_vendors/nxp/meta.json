@@ -1,0 +1,12 @@
+{
+  "title": "NXP",
+  "pages": [
+    "overview",
+    "---Display---",
+    "nxp_elcdif",
+    "---GPU---",
+    "[PXP](/hardware/gpu/pxp)",
+    "[VG-Lite](/hardware/gpu/vg_lite)",
+    "[G2D](/hardware/gpu/g2d)"
+  ]
+}

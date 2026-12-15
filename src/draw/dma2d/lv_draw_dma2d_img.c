@@ -8,6 +8,7 @@
  *********************/
 
 #include "lv_draw_dma2d_private.h"
+#include "../lv_draw_buf_private.h"
 #if LV_USE_DRAW_DMA2D
 
 #include "../lv_draw_image_private.h"
@@ -72,7 +73,7 @@ static void lv_draw_dma2d_image_core(lv_layer_t * layer, const lv_draw_image_dsc
     void * dest_first_pixel = lv_draw_layer_go_to_xy(layer,
                                                      clipped_img_area->x1 - layer->buf_area.x1,
                                                      clipped_img_area->y1 - layer->buf_area.y1);
-    int32_t dest_stride = lv_draw_buf_width_to_stride(lv_area_get_width(&layer->buf_area), layer->color_format);
+    int32_t dest_stride = layer->draw_buf->header.stride;
 
     int32_t w = lv_area_get_width(clipped_img_area);
     int32_t h = lv_area_get_height(clipped_img_area);
@@ -82,7 +83,7 @@ static void lv_draw_dma2d_image_core(lv_layer_t * layer, const lv_draw_image_dsc
     lv_draw_dma2d_output_cf_t output_cf_dma2d = lv_draw_dma2d_cf_to_dma2d_output_cf(output_cf);
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     uint32_t image_stride = decoded->header.stride;
     lv_color_format_t image_cf = decoded->header.cf;
     lv_opa_t opa = draw_dsc->opa;

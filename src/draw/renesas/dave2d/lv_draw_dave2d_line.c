@@ -71,8 +71,11 @@ void lv_draw_dave2d_line(lv_layer_t * layer, const lv_area_t * clip_area,
 
     d2_setlinecap(u->d2_handle, mode);
 
-    d2_renderline(u->d2_handle, D2_FIX4(p1_x), D2_FIX4(p1_y), D2_FIX4(p2_x),
-                  D2_FIX4(p2_y), D2_FIX4(dsc->width), d2_le_exclude_none);
+    /*An even wide line is centered between pixels*/
+    d2_point o = (dsc->width & 1) ? 0 : D2_FIX4(1) / 2;
+    d2_renderline(u->d2_handle, D2_FIX4(p1_x) - o, D2_FIX4(p1_y) - o,
+                  D2_FIX4(p2_x) - o, D2_FIX4(p2_y) - o, D2_FIX4(dsc->width),
+                  d2_le_exclude_none);
 
     d2_setalpha(u->d2_handle, current_alpha);
 #if LV_USE_OS

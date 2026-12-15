@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_dave2d.h"
+#include "../../lv_draw_buf_private.h"
 #if LV_USE_DRAW_DAVE2D
 
 #include "../../../image/lv_image_decoder_private.h"
@@ -67,8 +68,8 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
                        draw_dsc->scale_y != LV_SCALE_NONE ? true : false;
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
-    const lv_image_header_t * header = &decoded->header;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
+    const lv_draw_buf_header_t * header = &decoded->header;
     uint32_t img_stride = decoded->header.stride;
     lv_color_format_t cf = decoded->header.cf;
     lv_area_t buffer_area;
@@ -114,13 +115,6 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
     b_texture_op      = d2_gettextureoperationb(u->d2_handle);
     src_blend_mode    = d2_getblendmodesrc(u->d2_handle);
     dst_blend_mode    = d2_getblendmodedst(u->d2_handle);
-
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-    d1_cacheblockflush(u->d2_handle, 0, src_buf,
-                       img_stride * header->h); //Stride is in bytes, not pixels/texels
-#endif
-#endif
 
     if(LV_COLOR_FORMAT_RGB565A8 == cf) {
 
@@ -237,18 +231,24 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
         /* TODO */
     }
 
+    /*Avoid a zero width or height quad, otherwise d2_renderquad() divides by zero*/
+    int32_t qw = LV_MAX(header->w - 1, 1);
+    int32_t qh = LV_MAX(header->h - 1, 1);
     lv_point_t p[4] = { //Points in clockwise order
         {0, 0},
-        {header->w - 1, 0},
-        {header->w - 1, header->h - 1},
-        {0, header->h - 1},
+        {qw, 0},
+        {qw, qh},
+        {0, qh},
     };
 
     d2_settexture(u->d2_handle, (void *)src_buf,
                   (d2_s32)(img_stride / lv_color_format_get_size(cf)),
                   header->w,  header->h, lv_draw_dave2d_lv_colour_fmt_to_d2_fmt(cf));
 
-    d2_settexturemode(u->d2_handle, d2_tm_filter);
+    /*Filter only a transformed image with antialiasing: at 1:1 bilinear filtering would only blur it*/
+    bool img_transformed = draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE ||
+                           draw_dsc->scale_y != LV_SCALE_NONE;
+    d2_settexturemode(u->d2_handle, img_transformed && draw_dsc->antialias ? d2_tm_filter : 0);
     d2_setfillmode(u->d2_handle, d2_fm_texture);
 
     d2_s32 dxu = D2_FIX16(1);
@@ -297,16 +297,30 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
 
     d2_settexturemapping(u->d2_handle, D2_FIX4(p[0].x), D2_FIX4(p[0].y), D2_FIX16(0), D2_FIX16(0), dxu, dxv, dyu,  dyv);
 
-    d2_renderquad(u->d2_handle,
-                  (d2_point)D2_FIX4(p[0].x),
-                  (d2_point)D2_FIX4(p[0].y),
-                  (d2_point)D2_FIX4(p[1].x),
-                  (d2_point)D2_FIX4(p[1].y),
-                  (d2_point)D2_FIX4(p[2].x),
-                  (d2_point)D2_FIX4(p[2].y),
-                  (d2_point)D2_FIX4(p[3].x),
-                  (d2_point)D2_FIX4(p[3].y),
-                  0);
+    /*Small scales can still collapse the quad, and d2_renderquad() divides by zero then*/
+    bool collapsed = (p[0].x == p[1].x && p[0].y == p[1].y && p[2].x == p[3].x && p[2].y == p[3].y) ||
+                     (p[1].x == p[2].x && p[1].y == p[2].y && p[3].x == p[0].x && p[3].y == p[0].y);
+    if(transformed && !collapsed) {
+        d2_renderquad(u->d2_handle,
+                      (d2_point)D2_FIX4(p[0].x),
+                      (d2_point)D2_FIX4(p[0].y),
+                      (d2_point)D2_FIX4(p[1].x),
+                      (d2_point)D2_FIX4(p[1].y),
+                      (d2_point)D2_FIX4(p[2].x),
+                      (d2_point)D2_FIX4(p[2].y),
+                      (d2_point)D2_FIX4(p[3].x),
+                      (d2_point)D2_FIX4(p[3].y),
+                      0);
+    }
+    else if(!transformed) {
+        d2_renderbox(u->d2_handle, (d2_point)D2_FIX4(draw_area.x1), (d2_point)D2_FIX4(draw_area.y1),
+                     (d2_width)D2_FIX4(header->w), (d2_width)D2_FIX4(header->h));
+    }
+
+    /*Draw it now, because the decoder reuses or frees its buffer before the draw task ends*/
+    d2_executerenderbuffer(u->d2_handle, u->renderbuffer, 0);
+    d2_flushframe(u->d2_handle);
+    d2_selectrenderbuffer(u->d2_handle, u->renderbuffer);
 
     d2_setfillmode(u->d2_handle, current_fill_mode);
     d2_settextureoperation(u->d2_handle, a_texture_op, r_texture_op, g_texture_op, b_texture_op);

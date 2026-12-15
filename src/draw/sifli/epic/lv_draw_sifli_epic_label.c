@@ -18,6 +18,7 @@
 #if LV_USE_SIFLI_EPIC
 #include "lv_sifli_epic_utils.h"
 #include "../../../draw/lv_draw_label_private.h"
+#include "../../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES
@@ -137,7 +138,8 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
     }
 
     const lv_draw_buf_t * glyph_buf = (const lv_draw_buf_t *)glyph_draw_dsc->glyph_data;
-    if(glyph_buf->data == NULL) {
+    const lv_draw_buf_cpu_t * glyph_cpu = lv_draw_buf_cpu_get(glyph_buf);
+    if(glyph_cpu == NULL || glyph_cpu->data == NULL) {
         EPIC_ASSERT_MSG(false, "EPIC: Bitmap glyph buffer has no data");
         return;
     }
@@ -154,7 +156,7 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
     input_layers[0] = bg_layer;
     HAL_EPIC_LayerConfigInit(&input_layers[1]);
 
-    input_layers[1].data = (uint8_t *)glyph_buf->data;
+    input_layers[1].data = (uint8_t *)glyph_cpu->data;
     input_layers[1].color_mode = lv_img_cf_to_epic_cf(glyph_buf->header.cf);
     input_layers[1].width = glyph_buf->header.w;
     input_layers[1].height = glyph_buf->header.h;

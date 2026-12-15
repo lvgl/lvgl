@@ -219,7 +219,7 @@ typedef struct gif_image_tag
 #else
     // Due to unaligned memory causing an exception, we have to do these macros the slow way
     #define INTELSHORT(p) ((*p) + (*(p+1)<<8))
-    #define INTELLONG(p) ((*p) + (*(p+1)<<8) + (*(p+2)<<16) + (*(p+3)<<24))
+    #define INTELLONG(p) ((*p) + (*(p+1)<<8) + (*(p+2)<<16) + ((uint32_t)*(p+3)<<24))
 #endif // ALLOWS_UNALIGNED
 #define BIGINT int32_t
 #define BIGUINT uint32_t

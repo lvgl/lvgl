@@ -52,7 +52,6 @@ def collect_all() -> dict:
         "displays": _collect_displays(lvgl),
         "object_trees": _collect_object_trees(lvgl),
         "image_cache": _collect_image_cache(lvgl),
-        "draw_tasks": _collect_draw_tasks(lvgl),
         "subjects": _collect_subjects(lvgl),
     }
     # Registry-driven simple collectors
@@ -165,22 +164,6 @@ def _collect_image_cache(lvgl) -> list:
     return result
 
 
-@safe_collect("draw tasks")
-def _collect_draw_tasks(lvgl) -> list:
-    """Collect draw tasks from each display's layer chain."""
-    from lvglgdb.lvgl.draw.lv_draw_task import LVDrawTask
-    result = []
-    for disp in lvgl.displays():
-        layer = disp.super_value("layer_head")
-        while layer and int(layer):
-            task_head = layer["draw_task_head"]
-            if int(task_head):
-                for t in LVDrawTask(task_head):
-                    result.append(t.snapshot().as_dict())
-            layer = layer["next"]
-    return result
-
-
 @safe_collect("subjects")
 def _collect_subjects(lvgl) -> list:
     """Collect subjects from object event lists across all displays."""
@@ -227,9 +210,10 @@ def _collect_subjects_from_obj(obj, seen, result):
 def _collect_widget_specs(object_trees: list) -> dict:
     """Build widget_specs dict for all class_names found in object trees."""
     import json as _json
-    from pathlib import Path
 
-    specs_path = Path(__file__).parent.parent.parent.parent / "scripts" / "generators" / "widget_specs.json"
+    from lvglgdb.lvgl.widgets.specs import specs_path as _specs_path
+
+    specs_path = _specs_path()
     if not specs_path.exists():
         return {}
 

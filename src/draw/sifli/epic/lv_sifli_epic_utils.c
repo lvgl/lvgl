@@ -17,6 +17,7 @@
 
 #if LV_USE_SIFLI_EPIC
 #include "../../../misc/lv_area_private.h"
+#include "../../lv_draw_buf_private.h"
 #include <string.h>
 
 /*********************

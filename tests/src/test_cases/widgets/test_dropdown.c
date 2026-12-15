@@ -147,6 +147,43 @@ void test_dropdown_set_options_while_open(void)
     lv_obj_delete(dd);
 }
 
+void test_dropdown_select_after_clearing_options(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_set_options(dd, "One\nTwo\nThree");
+    lv_dropdown_set_selected(dd, 2);
+    lv_dropdown_clear_options(dd);
+
+    /*The request equals the old selection, but there are no options left.*/
+    lv_dropdown_set_selected(dd, 2);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_selected(dd));
+    lv_obj_delete(dd);
+}
+
+void test_dropdown_select_with_no_options(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_clear_options(dd);
+
+    lv_dropdown_set_selected(dd, UINT32_MAX);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_selected(dd));
+    lv_dropdown_set_selected(dd, 1);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_selected(dd));
+    lv_dropdown_set_selected(dd, 0);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_selected(dd));
+
+    /*An explicitly configured empty option is still a valid option.*/
+    lv_dropdown_set_options(dd, "");
+    TEST_ASSERT_EQUAL_UINT32(1, lv_dropdown_get_option_count(dd));
+    lv_dropdown_set_selected(dd, UINT32_MAX);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_selected(dd));
+
+    lv_dropdown_set_options(dd, "a\nb\nc");
+    lv_dropdown_set_selected(dd, 2);
+    TEST_ASSERT_EQUAL_UINT32(2, lv_dropdown_get_selected(dd));
+    lv_obj_delete(dd);
+}
+
 void test_dropdown_select(void)
 {
     lv_obj_t * dd1 = lv_dropdown_create(lv_screen_active());
@@ -485,6 +522,42 @@ void test_dropdown_get_options_should_check_lengths(void)
     TEST_ASSERT_EQUAL_INT(-1, lv_dropdown_get_option_index(dd, "Option "));
 }
 
+void test_dropdown_empty_option_at_end(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_set_options(dd, "Alpha\n");
+    TEST_ASSERT_EQUAL_UINT32(2, lv_dropdown_get_option_count(dd));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, ""));
+    lv_obj_delete(dd);
+}
+
+void test_dropdown_empty_option_only(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_set_options(dd, "");
+    TEST_ASSERT_EQUAL_UINT32(1, lv_dropdown_get_option_count(dd));
+    TEST_ASSERT_EQUAL_INT32(0, lv_dropdown_get_option_index(dd, ""));
+    lv_obj_delete(dd);
+}
+
+void test_dropdown_empty_option_at_start(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_set_options(dd, "\nAlpha");
+    TEST_ASSERT_EQUAL_INT32(0, lv_dropdown_get_option_index(dd, ""));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, "Alpha"));
+    lv_obj_delete(dd);
+}
+
+void test_dropdown_empty_option_after_clear(void)
+{
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    lv_dropdown_clear_options(dd);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_dropdown_get_option_count(dd));
+    TEST_ASSERT_EQUAL_INT32(-1, lv_dropdown_get_option_index(dd, ""));
+    lv_obj_delete(dd);
+}
+
 void test_dropdown_text_align(void)
 {
     lv_obj_set_flex_flow(lv_screen_active(), LV_FLEX_FLOW_COLUMN_WRAP);
@@ -782,5 +855,40 @@ void test_dropdown_setting_options_disables_translation(void)
     lv_dropdown_clear_options(dd);
     lv_translation_set_language("de");
     TEST_ASSERT_EQUAL_STRING("", lv_dropdown_get_options(dd));
+}
+
+void test_dropdown_arabic_text_is_shaped(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    lv_dropdown_set_text(dd, "\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", lv_dropdown_get_text(dd));
+
+    lv_dropdown_set_text(dd, NULL);
+    TEST_ASSERT_NULL(lv_dropdown_get_text(dd));
+    lv_obj_delete(dd);
+#endif
+}
+
+void test_dropdown_arabic_get_option_index(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    /* "بب", then "سلا" */
+    lv_dropdown_set_options(dd, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_INT32(0, lv_dropdown_get_option_index(dd, "\xD8\xA8\xD8\xA8"));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, "\xD8\xB3\xD9\x84\xD8\xA7"));
+    TEST_ASSERT_EQUAL_INT32(-1, lv_dropdown_get_option_index(dd, "\xD8\xA8"));
+
+    lv_dropdown_set_selected(dd, 1);
+    char buf[32];
+    lv_dropdown_get_selected_str(dd, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, buf));
+
+    lv_dropdown_set_options_static(dd, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, "\xD8\xB3\xD9\x84\xD8\xA7"));
+    lv_obj_delete(dd);
+#endif
 }
 #endif

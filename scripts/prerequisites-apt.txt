@@ -5,7 +5,7 @@ gcc-multilib
 g++-multilib
 ninja-build
 libpng-dev
-libjpeg-turbo8-dev
+libjpeg-dev
 libwebp-dev
 libfreetype-dev
 libglfw3-dev

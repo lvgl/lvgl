@@ -454,7 +454,7 @@ static bool lv_font_manager_check_resource(lv_font_manager_t * manager)
 
         lv_font_rec_node_t * node;
         LV_LL_READ(rec_ll, node) {
-            LV_LOG_WARN("font: %p(%d) -> ref: %s(%d)",
+            LV_LOG_WARN("font: %p(%d) -> ref: %s(%" LV_PRIu32 ")",
                         (void *)node,
                         (int)node->font.line_height,
                         node->refer_node_p->ft_info.name,
@@ -470,7 +470,7 @@ static bool lv_font_manager_check_resource(lv_font_manager_t * manager)
 
         lv_font_refer_node_t * node;
         LV_LL_READ(refer_ll, node) {
-            LV_LOG_WARN("font: %s(%d), ref_cnt = %d",
+            LV_LOG_WARN("font: %s(%" LV_PRIu32 "), ref_cnt = %d",
                         node->ft_info.name,
                         node->ft_info.size,
                         node->ref_cnt);
@@ -496,7 +496,7 @@ static bool lv_font_manager_check_src_resource(lv_font_manager_t * manager, cons
         LV_LL_READ(refer_ll, node) {
             if(lv_strcmp(name, node->name) == 0) {
                 has_resource = true;
-                LV_LOG_WARN("font: %s(%d), ref_cnt = %d",
+                LV_LOG_WARN("font: %s(%" LV_PRIu32 "), ref_cnt = %d",
                             node->ft_info.name,
                             node->ft_info.size,
                             node->ref_cnt);
@@ -532,7 +532,7 @@ static lv_font_refer_node_t * lv_font_manager_search_refer_node(lv_font_manager_
     lv_font_refer_node_t * refer_node;
     LV_LL_READ(&manager->refer_ll, refer_node) {
         if(lv_font_info_is_equal(ft_info, &refer_node->ft_info)) {
-            LV_LOG_INFO("font: %s(%d) matched", ft_info->name, ft_info->size);
+            LV_LOG_INFO("font: %s(%" LV_PRIu32 ") matched", ft_info->name, ft_info->size);
             return refer_node;
         }
     }
@@ -565,7 +565,7 @@ static lv_font_t * lv_font_manager_create_font_wrapper(lv_font_manager_t * manag
 
     font = font_src->class_p->create_cb(ft_info, font_src->src);
     if(!font) {
-        LV_LOG_ERROR("font create failed, name: %s, render_mode: %d, size: %d, style: %d",
+        LV_LOG_ERROR("font create failed, name: %s, render_mode: %" LV_PRIu32 ", size: %" LV_PRIu32 ", style: %" LV_PRIu32,
                      ft_info->name, ft_info->render_mode, ft_info->size, ft_info->style);
         return NULL;
     }
@@ -631,7 +631,7 @@ static bool lv_font_manager_drop_font(lv_font_manager_t * manager, const lv_font
     /* Check refer_node is existed */
     lv_font_refer_node_t * refer_node = lv_font_manager_search_refer_node(manager, &node->ft_info);
     if(!refer_node) {
-        LV_LOG_WARN("NO record found for font: %s(%d),"
+        LV_LOG_WARN("NO record found for font: %s(%" LV_PRIu32 "),"
                     " it was not created by font manager",
                     node->ft_info.name, node->ft_info.size);
         return false;

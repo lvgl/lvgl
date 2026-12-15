@@ -26,7 +26,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y software-properties-common
-          sudo add-apt-repository ppa:andrecosta/fastgltf
+          sudo add-apt-repository -y ppa:lvgl/lvgl
 
           sudo apt-get update  && sudo apt-get install -y  \
                                   cmake \

@@ -26,7 +26,7 @@ jobs:
     name: QEMU Benchmark - Publish the master baseline
     steps:
       - name: Download the results of that run
-        uses: dawidd6/action-download-artifact@v24
+        uses: dawidd6/action-download-artifact@v28
         with:
           run_id: ${{ github.event.workflow_run.id }}
           pattern: perf-qemu-*

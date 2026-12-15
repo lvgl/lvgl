@@ -1,4 +1,5 @@
 #include "lv_draw_dave2d.h"
+#include "../../lv_draw_buf_private.h"
 #if LV_USE_DRAW_DAVE2D
 
 #include "../../lv_draw_label_private.h"
@@ -95,12 +96,7 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
 
                     const lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
 
-#if defined(RENESAS_CORTEX_M85) || defined(_RENESAS_RZA_)
-#if (BSP_CFG_DCACHE_ENABLED) || defined(_RENESAS_RZA_)
-                    d1_cacheblockflush(unit->d2_handle, 0, draw_buf->data, draw_buf->data_size);
-#endif
-#endif
-                    d2_settexture(unit->d2_handle, (void *)draw_buf->data,
+                    d2_settexture(unit->d2_handle, (void *)lv_draw_buf_cpu_get(draw_buf)->data,
                                   (d2_s32)lv_draw_buf_width_to_stride((uint32_t)lv_area_get_width(&letter_coords), LV_COLOR_FORMAT_A8),
                                   lv_area_get_width(&letter_coords),  lv_area_get_height(&letter_coords), d2_mode_alpha8);
                     d2_settexopparam(unit->d2_handle, d2_cc_red, glyph_draw_dsc->color.red, 0);
@@ -108,12 +104,14 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
                     d2_settexopparam(unit->d2_handle, d2_cc_blue, glyph_draw_dsc->color.blue, 0);
                     d2_settexopparam(unit->d2_handle, d2_cc_alpha, glyph_draw_dsc->opa, 0);
 
-                    d2_settextureoperation(unit->d2_handle, d2_to_multiply, d2_to_multiply, d2_to_multiply, d2_to_multiply);
+                    /*Only the alpha is multiplied by the coverage, else it is applied twice*/
+                    d2_settextureoperation(unit->d2_handle, d2_to_multiply, d2_to_replace, d2_to_replace, d2_to_replace);
 
                     d2_settexturemapping(unit->d2_handle, D2_FIX4(letter_coords.x1), D2_FIX4(letter_coords.y1), D2_FIX16(0), D2_FIX16(0),
                                          D2_FIX16(1), D2_FIX16(0), D2_FIX16(0), D2_FIX16(1));
 
-                    d2_settexturemode(unit->d2_handle, d2_tm_filter);
+                    /*The glyph is drawn 1:1: bilinear filtering would only blur it*/
+                    d2_settexturemode(unit->d2_handle, 0);
 
                     d2_setfillmode(unit->d2_handle, d2_fm_texture);
 
@@ -161,7 +159,14 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
     }
 
     if(fill_draw_dsc && fill_area) {
+        lv_area_t fill_clip_area;
+        if(!lv_area_intersect(&fill_clip_area, fill_area, clip_area)) return;
+        lv_draw_dave2d_unit_t * unit = (lv_draw_dave2d_unit_t *)draw_unit;
+        d2_selectrenderbuffer(unit->d2_handle, unit->label_renderbuffer);
         lv_draw_dave2d_fill(draw_unit, layer, clip_area, fill_draw_dsc, fill_area);
+        d2_executerenderbuffer(unit->d2_handle, unit->label_renderbuffer, 0);
+        d2_flushframe(unit->d2_handle);
+        d2_selectrenderbuffer(unit->d2_handle, unit->renderbuffer);
     }
 }
 

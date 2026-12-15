@@ -58,14 +58,16 @@ void lv_obj_delete(lv_obj_t * obj)
 
     LV_LOG_TRACE("begin (delete %p)", (void *)obj);
     lv_obj_invalidate(obj);
-
     lv_obj_t * par = lv_obj_get_parent(obj);
-
     lv_display_t * disp = NULL;
     bool act_screen_del = false;
     if(par == NULL) {
         disp = lv_obj_get_display(obj);
-        if(!disp) return;   /*Shouldn't happen*/
+        LV_ASSERT(disp != NULL);
+        if(disp->bottom_layer == obj || disp->sys_layer == obj || disp->top_layer == obj) {
+            LV_LOG_ERROR("display layers can't be deleted");
+            return;
+        }
         if(disp->act_scr == obj) act_screen_del = true;
     }
 
@@ -80,6 +82,7 @@ void lv_obj_delete(lv_obj_t * obj)
 
     /*Handle if the active screen was deleted*/
     if(act_screen_del) {
+        LV_ASSERT(disp != NULL);
         LV_LOG_WARN("the active screen was deleted");
         disp->act_scr = NULL;
     }
@@ -180,6 +183,15 @@ void lv_obj_set_parent(lv_obj_t * obj, lv_obj_t * parent)
     lv_obj_send_event(obj->parent, LV_EVENT_CHILD_DELETED, NULL);
     obj->parent = parent;
 
+    /*Copy the new parent's state exactly if it trickles its state to the children.
+     *Use add/remove so that the changes trickle further to obj's children too.*/
+    if(lv_obj_is_state_trickle(parent)) {
+        lv_state_t parent_state = lv_obj_get_state(parent);
+        lv_state_t obj_state = lv_obj_get_state(obj);
+        lv_obj_remove_state(obj, obj_state & ~parent_state);
+        lv_obj_add_state(obj, parent_state & ~obj_state);
+    }
+
     /*Notify the new parent about the child*/
     lv_obj_send_event(parent, LV_EVENT_CHILD_CHANGED, obj);
     lv_obj_send_event(parent, LV_EVENT_CHILD_CREATED, NULL);
@@ -235,6 +247,8 @@ void lv_obj_move_to_index(lv_obj_t * obj, int32_t index)
 
     parent->spec_attr->children[index] = obj;
     lv_obj_send_event(parent, LV_EVENT_CHILD_CHANGED, NULL);
+    lv_obj_mark_layout_as_dirty(parent);
+
     /*Only the stacking order changed, so only the area obj draws can look different*/
     lv_obj_invalidate(obj);
 }
@@ -475,9 +489,13 @@ void lv_obj_get_name_resolved(const lv_obj_t * obj, char buf[], size_t buf_size)
 
     size_t name_len = lv_strlen(name);
     lv_obj_t * parent = lv_obj_get_parent(obj);
+    if(parent == NULL) {
+        lv_strlcpy(buf, name, buf_size);
+        return;
+    }
 
     /*If the last character is # automatically index the children with the same name start*/
-    if(parent && name_len > 0 && name[name_len - 1] == '#') {
+    if(name_len > 0 && name[name_len - 1] == '#') {
         uint32_t child_cnt = lv_obj_get_child_count(parent);
         uint32_t cnt = 0;
         uint32_t i;

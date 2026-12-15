@@ -140,7 +140,7 @@ static void _svg_parser_xml_inst(_lv_svg_token_state_t * state, _lv_svg_token_t 
 {
     LV_UNUSED(token);
 
-    while(state->cur <= state->end) {
+    while(state->cur < state->end) {
         char ch = *(state->cur);
         if(ch == '>' && (*(state->cur - 1)) == '?') {
             _clear_state(state, SVG_XMLINST);
@@ -155,7 +155,7 @@ static void _svg_parser_comment(_lv_svg_token_state_t * state, _lv_svg_token_t *
 {
     LV_UNUSED(token);
 
-    while(state->cur <= state->end) {
+    while(state->cur < state->end) {
         char ch = *(state->cur);
         if(ch == '>' && (*(state->cur - 1)) == '-' && (*(state->cur - 2)) == '-') {
             _clear_state(state, SVG_COMMENT);
@@ -171,7 +171,7 @@ static void _svg_parser_doctype(_lv_svg_token_state_t * state, _lv_svg_token_t *
     LV_UNUSED(token);
 
     //TODO: processing DTD type
-    while(state->cur <= state->end) {
+    while(state->cur < state->end) {
         char ch = *(state->cur);
         if(ch == '>') {
             _clear_state(state, SVG_DOCTYPE);
@@ -184,7 +184,7 @@ static void _svg_parser_doctype(_lv_svg_token_state_t * state, _lv_svg_token_t *
 
 static bool _svg_parser_tag(_lv_svg_token_state_t * state, _lv_svg_token_t * token, svg_token_process cb, void * data)
 {
-    while(state->cur <= state->end) {
+    while(state->cur < state->end) {
         switch(state->flags & SVG_TAG_MASK) {
             case SVG_NO_TAG: {
                     if(!_lv_svg_token_process(token, cb, data)) {

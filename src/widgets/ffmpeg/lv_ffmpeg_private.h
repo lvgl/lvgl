@@ -29,7 +29,7 @@ extern "C" {
 struct _lv_ffmpeg_player_t {
     lv_image_t img;
     lv_timer_t * timer;
-    lv_image_dsc_t imgdsc;
+    lv_draw_buf_t * draw_buf;   /**< The frame the context converts into */
     bool auto_restart;
     struct ffmpeg_context_s * ffmpeg_ctx;
     const char * decoder_name;

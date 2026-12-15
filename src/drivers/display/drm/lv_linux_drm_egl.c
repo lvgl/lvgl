@@ -38,7 +38,12 @@ typedef struct {
  **********************/
 
 static uint32_t tick_cb(void);
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void present(lv_display_t * disp);
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    static void draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
+#else
+    static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+#endif
 static void event_cb(lv_event_t * e);
 
 static lv_result_t drm_device_init(lv_drm_ctx_t * ctx, const char * path);
@@ -130,8 +135,12 @@ lv_result_t lv_linux_drm_set_file(lv_display_t * disp, const char * file, int64_
         return LV_RESULT_INVALID;
     }
 
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+    lv_display_set_draw_buf_flush_cb(disp, draw_buf_flush_cb);
+#else
     lv_display_set_flush_cb(disp, flush_cb);
-    lv_display_set_render_mode(disp, LV_USE_DRAW_NANOVG ? LV_DISPLAY_RENDER_MODE_FULL : LV_DISPLAY_RENDER_MODE_DIRECT);
+#endif
+    lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_DIRECT);
 
     lv_display_add_event_cb(ctx->display, event_cb, LV_EVENT_RESOLUTION_CHANGED, NULL);
     lv_display_add_event_cb(ctx->display, event_cb, LV_EVENT_DELETE, NULL);
@@ -187,10 +196,11 @@ static uint32_t tick_cb(void)
     return ts.tv_sec * 1000 + (ts.tv_nsec / 1000000);;
 }
 
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+/**
+ * Show the rendered frame once its last area is flushed
+ */
+static void present(lv_display_t * disp)
 {
-    LV_UNUSED(area);
-    LV_UNUSED(px_map);
     if(lv_display_flush_is_last(disp)) {
         lv_drm_ctx_t * ctx = lv_display_get_driver_data(disp);
         lv_opengles_texture_render_display(&ctx->texture, disp);
@@ -198,6 +208,25 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
     }
     lv_display_flush_ready(disp);
 }
+
+#if LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
+/**
+ * The draw unit has drawn into the texture of the display's buffer, which is shown
+ */
+static void draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(draw_buf);
+    present(disp);
+}
+#else
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(px_map);
+    present(disp);
+}
+#endif
 
 void drm_device_deinit(lv_drm_ctx_t * ctx)
 {

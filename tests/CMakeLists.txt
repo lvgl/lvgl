@@ -190,6 +190,9 @@ if(CONFIG_LV_USE_DRAW_VG_LITE AND NON_AMD64_BUILD)
     # On 32-bit systems the output of ThorVG's anti-aliasing algorithm deviates
     # slightly
     target_compile_definitions(lvgl PUBLIC REF_IMG_TOLERANCE=9)
+elseif(CONFIG_LV_USE_DRAW_NANOVG AND NON_AMD64_BUILD)
+    # llvmpipe's highp float math differs between i386 and amd64 by a few LSBs
+    target_compile_definitions(lvgl PUBLIC REF_IMG_TOLERANCE=2)
 endif()
 
 ############################# BUILD TESTS #############################
@@ -296,6 +299,11 @@ foreach(test_case_fname ${TEST_CASE_FILES})
         NAME ${test_name}
         WORKING_DIRECTORY ${LVGL_TEST_DIR}
         COMMAND ${test_name})
+
+    # The render suites draw every demo scene, so give them more time than the default
+    if(test_name MATCHES "^test_render_to_")
+        set_tests_properties(${test_name} PROPERTIES TIMEOUT 600)
+    endif()
 
     if(CONFIG_LV_USE_NANOVG_TEST_HEADLESS)
         # Force the Mesa driver so that rendering is reproducible

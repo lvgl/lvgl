@@ -12,6 +12,7 @@
 #if LV_USE_LIBJPEG_TURBO
 
 #include "lv_image_decoder_private.h"
+#include "../draw/lv_draw_buf_private.h"
 #include <stdio.h>
 #include <jpeglib.h>
 #include <setjmp.h>
@@ -23,7 +24,6 @@
 
 #define DECODER_NAME    "JPEG_TURBO"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #define JPEG_PIXEL_SIZE 3 /* RGB888 */
 #define JPEG_SIGNATURE 0xFFD8FF
@@ -212,7 +212,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = decoded->data_size;
+        search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+                                                          decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
 
@@ -269,6 +270,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     uint32_t row_stride;     /* physical row width in output buffer */
 
     lv_draw_buf_t * decoded = NULL;
+    lv_draw_buf_mapping_t mapping = {0};
 
     /* In this example we want to open the input file before doing anything else,
      * so that the setjmp() error recovery below can assume the file is open.
@@ -295,6 +297,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     if(setjmp(jerr.jb)) {
         LV_LOG_WARN("decoding error");
         if(decoded) {
+            lv_draw_buf_unmap(&mapping);
             lv_draw_buf_destroy(decoded);
         }
 
@@ -367,7 +370,11 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     }
 
     /* Allocate the decoded draw buffer */
-    decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, width, height, fm, LV_STRIDE_AUTO);
+    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height, fm);
+    if(decoded != NULL && lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        decoded = NULL;
+    }
     if(decoded != NULL) {
         uint32_t line_index = 0;
         /* while (scan lines remain to be read) */
@@ -388,10 +395,11 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
             }
 
             /* Assume put_scanline_someplace wants a pointer and sample count. */
-            process_buffer_orientation(image_orientation, decoded->data, &image_header, line_index, buffer[0],
-                                       decoded->header.stride);
+            process_buffer_orientation(image_orientation, mapping.data, &image_header, line_index, buffer[0],
+                                       mapping.stride);
             line_index++;
         }
+        lv_draw_buf_unmap(&mapping);
     }
 
     /* Finish decompression */
@@ -426,13 +434,14 @@ static bool get_jpeg_head_info(const char * filename, uint32_t * width, uint32_t
         return false;
     }
 
-    if(!get_jpeg_size(data, data_size, width, height)) {
+    bool size_ok = get_jpeg_size(data, data_size, width, height);
+    if(!size_ok) {
         LV_LOG_WARN("read jpeg size failed.");
     }
 
     lv_free(data);
 
-    return JPEG_HEADER_OK;
+    return size_ok;
 }
 
 static void jpeg_decompress_prepare(struct jpeg_decompress_struct * cinfo, uint8_t * data, uint32_t data_size)

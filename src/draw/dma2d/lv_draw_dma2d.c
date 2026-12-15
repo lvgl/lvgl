@@ -28,7 +28,6 @@
  *      DEFINES
  *********************/
 
-#define DRAW_UNIT_ID_DMA2D 5
 
 /**********************
  *      TYPEDEFS
@@ -41,18 +40,18 @@
 static bool is_dest_cf_supported(lv_color_format_t cf);
 static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
 static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
-static int32_t dispatch_cb(lv_draw_unit_t * draw_unit, lv_layer_t * layer);
 static int32_t delete_cb(lv_draw_unit_t * draw_unit);
 #if LV_DRAW_DMA2D_ASYNC
     static int32_t wait_finish_cb(lv_draw_unit_t * u);
 #endif
-static void post_transfer_tasks(lv_draw_dma2d_unit_t * u);
+static bool draw_begin(lv_draw_dma2d_unit_t * u, const lv_area_t * clip_area, const lv_area_t * coords);
+static void draw_end(lv_draw_dma2d_unit_t * u, lv_layer_t * layer);
+static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
+static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
 #if defined(__ZEPHYR__) && LV_USE_DRAW_DMA2D_INTERRUPT
     static void zephyr_dma2d_irq_handler(void *);
-#endif
-#if LV_DRAW_DMA2D_CACHE
-    static void invalidate_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
-    static void flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
 #endif
 
 /**********************
@@ -60,9 +59,9 @@ static void post_transfer_tasks(lv_draw_dma2d_unit_t * u);
  **********************/
 
 static const lv_draw_unit_draw_cbs_t draw_cbs = {
-    .draw_fill_cb = lv_draw_dma2d_fill,
+    .draw_fill_cb = draw_fill,
     .can_draw_fill_cb = can_draw_fill,
-    .draw_image_cb = lv_draw_dma2d_image,
+    .draw_image_cb = draw_image,
     .can_draw_image_cb = can_draw_image,
 };
 
@@ -77,26 +76,11 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-void lv_draw_buf_dma2d_init_handlers(void)
-{
-#if LV_DRAW_DMA2D_CACHE
-    lv_draw_buf_handlers_t * handlers = lv_draw_buf_get_handlers();
-    lv_draw_buf_handlers_t * font_handlers = lv_draw_buf_get_font_handlers();
-    lv_draw_buf_handlers_t * image_handlers = lv_draw_buf_get_image_handlers();
-    handlers->invalidate_cache_cb = invalidate_cache;
-    handlers->flush_cache_cb = flush_cache;
-    font_handlers->invalidate_cache_cb = invalidate_cache;
-    font_handlers->flush_cache_cb = flush_cache;
-    image_handlers->invalidate_cache_cb = invalidate_cache;
-    image_handlers->flush_cache_cb = flush_cache;
-#endif
-}
-
 void lv_draw_dma2d_init(void)
 {
-    lv_draw_buf_dma2d_init_handlers();
     lv_draw_dma2d_unit_t * draw_dma2d_unit = lv_draw_create_unit(sizeof(lv_draw_dma2d_unit_t));
-    draw_dma2d_unit->base_unit.dispatch_cb = dispatch_cb;
+    lv_draw_buf_dma2d_init_interface(draw_dma2d_unit);
+    draw_dma2d_unit->base_unit.buf_ifc = &draw_dma2d_unit->buf_ifc;
     draw_dma2d_unit->base_unit.delete_cb = delete_cb;
 #if LV_DRAW_DMA2D_ASYNC
     draw_dma2d_unit->base_unit.wait_for_finish_cb = wait_finish_cb;
@@ -104,7 +88,6 @@ void lv_draw_dma2d_init(void)
     draw_dma2d_unit->base_unit.name = "DMA2D";
     draw_dma2d_unit->base_unit.draw_cbs = &draw_cbs;
     draw_dma2d_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
-    draw_dma2d_unit->base_unit.id = DRAW_UNIT_ID_DMA2D;
 
 #if LV_DRAW_DMA2D_ASYNC
     g_unit = draw_dma2d_unit;
@@ -294,65 +277,6 @@ void lv_draw_dma2d_configure_and_start_transfer(const lv_draw_dma2d_configuratio
 }
 
 
-#if LV_DRAW_DMA2D_CACHE
-static void __invalidate_flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area,
-                                     bool flush)
-{
-    LV_ASSERT(draw_buf != NULL);
-    LV_ASSERT(area != NULL);
-
-    const lv_image_header_t * header = &draw_buf->header;
-    uint32_t stride = header->stride;
-    lv_color_format_t cf = header->cf;
-
-    uint32_t bpp = lv_color_format_get_bpp(cf);
-    int32_t lines = lv_area_get_height(area);
-
-    if(lines <= 0 || bpp == 0U || stride == 0U) {
-        return;
-    }
-
-    /* As area coordinates, x1, x2 and y1 are always expected to be values > 0 */
-    LV_ASSERT(area->x1 >= 0);
-    LV_ASSERT(area->x2 >= 0);
-    LV_ASSERT(area->y1 >= 0);
-    LV_ASSERT(area->x2 >= area->x1);
-
-    uint64_t start_bit = (uint64_t)(uint32_t)area->x1 * (uint64_t)bpp;
-    uint64_t end_bit = (uint64_t)((uint32_t)area->x2 + 1U) * (uint64_t)bpp;
-    uint32_t start_byte = (uint32_t)(start_bit >> 3);
-    uint32_t end_byte = (uint32_t)((end_bit + 7U) >> 3);
-    int32_t bytes_to_flush_per_line = (int32_t)(end_byte - start_byte);
-    uint8_t * address = draw_buf->data + start_byte + (stride * (uint32_t)area->y1);
-    int32_t i = 0;
-
-    if(bytes_to_flush_per_line <= 0) {
-        return;
-    }
-
-    for(i = 0; i < lines; i++) {
-        if(SCB->CCR & SCB_CCR_DC_Msk) {
-            if(flush) {
-                SCB_CleanDCache_by_Addr(address, bytes_to_flush_per_line);
-            }
-            else {
-                SCB_InvalidateDCache_by_Addr(address, bytes_to_flush_per_line);
-            }
-        }
-        address += stride;
-    }
-}
-
-static void invalidate_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    __invalidate_flush_cache(draw_buf, area, false);
-}
-
-static void flush_cache(const lv_draw_buf_t * draw_buf, const lv_area_t * area)
-{
-    __invalidate_flush_cache(draw_buf, area, true);
-}
-#endif
 
 /**********************
  *   STATIC FUNCTIONS
@@ -398,71 +322,14 @@ static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
            && dsc->scale_x == LV_SCALE_NONE
            && dsc->scale_y == LV_SCALE_NONE
            && dsc->rotation == 0
-           && lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE
+           && (lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_VARIABLE ||
+               lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF)
            && (dsc->header.cf == LV_COLOR_FORMAT_ARGB8888
                || dsc->header.cf == LV_COLOR_FORMAT_XRGB8888
                || dsc->header.cf == LV_COLOR_FORMAT_RGB888
                || dsc->header.cf == LV_COLOR_FORMAT_RGB565
                || dsc->header.cf == LV_COLOR_FORMAT_ARGB1555)
            && is_dest_cf_supported(layer->color_format);
-}
-
-static int32_t dispatch_cb(lv_draw_unit_t * draw_unit, lv_layer_t * layer)
-{
-    lv_draw_dma2d_unit_t * draw_dma2d_unit = (lv_draw_dma2d_unit_t *) draw_unit;
-
-    if(draw_dma2d_unit->task_act) {
-        /*Return immediately if it's busy with draw task*/
-        return LV_DRAW_UNIT_IDLE;
-    }
-
-    lv_draw_task_t * t = lv_draw_get_available_task(layer, NULL, DRAW_UNIT_ID_DMA2D);
-    if(t == NULL) {
-        return LV_DRAW_UNIT_IDLE;
-    }
-
-    void * buf = lv_draw_layer_alloc_buf(layer);
-    if(buf == NULL) {
-        t->state = LV_DRAW_TASK_STATE_FAILED;
-        return LV_DRAW_UNIT_IDLE;
-    }
-
-    t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
-    t->draw_unit = draw_unit;
-    draw_dma2d_unit->task_act = t;
-
-    /* Abort rapidly if nothing to do */
-    lv_area_t clipped_coords;
-    if(!lv_area_intersect(&clipped_coords, &t->area, &t->clip_area)) {
-        draw_dma2d_unit->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
-        draw_dma2d_unit->task_act = NULL;
-
-        lv_draw_dispatch_request();
-        return 1;
-    }
-
-    int32_t x = 0 - t->target_layer->buf_area.x1;
-    int32_t y = 0 - t->target_layer->buf_area.y1;
-
-    draw_dma2d_unit->last_clipped_area = clipped_coords;
-    lv_area_move(&draw_dma2d_unit->last_clipped_area, x, y);
-
-    /* Flush cache before drawing. This is a no-op when DMA2D_CACHE is disabled */
-    lv_draw_buf_flush_cache(layer->draw_buf, &draw_dma2d_unit->last_clipped_area);
-
-    lv_draw_unit_draw_task(t->draw_unit, t);
-
-#if LV_DRAW_DMA2D_ASYNC
-    return LV_DRAW_UNIT_IDLE;
-#else
-    while(DMA2D->CR & DMA2D_CR_START);
-
-    post_transfer_tasks(draw_dma2d_unit);
-
-    lv_draw_dispatch_request();
-
-    return 1;
-#endif
 }
 
 static int32_t delete_cb(lv_draw_unit_t * draw_unit)
@@ -475,25 +342,63 @@ static int32_t wait_finish_cb(lv_draw_unit_t * draw_unit)
 {
     lv_draw_dma2d_unit_t * u = (lv_draw_dma2d_unit_t *) draw_unit;
 
-    /* No need to wait if the DMA2D doesn't have task to complete */
-    if(u->task_act == NULL) return 0;
+    /* No need to wait if no transfer is in flight */
+    if(u->pending_buf == NULL) return 0;
 
-    /* If a DMA2D task has been dispatched, wait its interrupt */
+    /* Wait for the transfer complete interrupt */
     lv_thread_sync_wait(&u->interrupt_signal);
-
-    /* Then cleanup the DMA2D draw unit to accept a new task */
-    post_transfer_tasks(u);
+    u->pending_buf = NULL;
     return 0;
 }
 #endif /*LV_DRAW_DMA2D_ASYNC*/
 
-static void post_transfer_tasks(lv_draw_dma2d_unit_t * u)
+/**
+ * Prepare a transfer: wait for the previous one. The CPU's writes are already in memory: unmapping cleaned them.
+ * Return false if there is nothing to draw.
+ */
+static bool draw_begin(lv_draw_dma2d_unit_t * u, const lv_area_t * clip_area, const lv_area_t * coords)
 {
-    /* Invalidate cache after drawing. This is a no-op when DMA2D_CACHE is disabled */
-    lv_draw_buf_invalidate_cache(u->task_act->target_layer->draw_buf, &u->last_clipped_area);
+#if LV_DRAW_DMA2D_ASYNC
+    /* The DMA2D runs one transfer at a time */
+    wait_finish_cb(&u->base_unit);
+#else
+    LV_UNUSED(u);
+#endif
 
-    u->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
-    u->task_act = NULL;
+    lv_area_t clipped_coords;
+    return lv_area_intersect(&clipped_coords, coords, clip_area);
+}
+
+/**
+ * Finish a transfer: wait for it (sync) or leave it in flight until the next draw or `wait_finish_cb` (async)
+ */
+static void draw_end(lv_draw_dma2d_unit_t * u, lv_layer_t * layer)
+{
+#if LV_DRAW_DMA2D_ASYNC
+    u->pending_buf = layer->draw_buf;
+#else
+    LV_UNUSED(u);
+    LV_UNUSED(layer);
+    while(DMA2D->CR & DMA2D_CR_START);
+#endif
+}
+
+static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_dma2d_unit_t * u = (lv_draw_dma2d_unit_t *) draw_unit;
+    if(!draw_begin(u, clip_area, coords)) return;
+    lv_draw_dma2d_fill(draw_unit, layer, clip_area, dsc, coords);
+    draw_end(u, layer);
+}
+
+static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_dma2d_unit_t * u = (lv_draw_dma2d_unit_t *) draw_unit;
+    if(!draw_begin(u, clip_area, coords)) return;
+    lv_draw_dma2d_image(draw_unit, layer, clip_area, dsc, coords);
+    draw_end(u, layer);
 }
 
 #endif /*LV_USE_DRAW_DMA2D*/

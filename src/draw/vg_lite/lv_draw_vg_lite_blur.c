@@ -33,6 +33,10 @@
  *      DEFINES
  *********************/
 
+/* A8 layers are copied in VG_LITE_MULTIPLY_IMAGE_MODE: opaque white leaves them unchanged.
+ * Other formats ignore the color. */
+#define ALPHA_IMAGE_COLOR 0xFFFFFFFF
+
 /**********************
  *      TYPEDEFS
  **********************/
@@ -91,8 +95,8 @@ void lv_draw_vg_lite_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
         return;
     }
 
-    lv_draw_buf_t * small = lv_draw_buf_create(small_width, small_height,
-                                               layer->draw_buf->header.cf, LV_STRIDE_AUTO);
+    lv_draw_buf_t * small = lv_draw_buf_create_layer(&u->buf_ifc, small_width, small_height,
+                                                     layer->draw_buf->header.cf);
     if(!small) {
         LV_LOG_ERROR("failed to allocate temporary buffer");
         LV_PROFILER_DRAW_END;
@@ -126,7 +130,7 @@ void lv_draw_vg_lite_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 
     /* Replace semantics: every pixel of the temporary buffer comes from the
      * source, uninitialized content must not leak in. */
-    lv_vg_lite_blit(&small_vg_buf, &u->target_buffer, &matrix, VG_LITE_BLEND_NONE, 0,
+    lv_vg_lite_blit(&small_vg_buf, &u->target_buffer, &matrix, VG_LITE_BLEND_NONE, ALPHA_IMAGE_COLOR,
                     VG_LITE_FILTER_BI_LINEAR);
 
     /* The temporary buffer is the source of the next operation */
@@ -135,7 +139,7 @@ void lv_draw_vg_lite_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
     /* Restore the layer scissor. disable_scissor does not update the cached
      * area, so invalidate it to force the reprogramming. */
     if(has_scissor) {
-        lv_area_set(&u->current_scissor_area, 0, 0, -1, -1);
+        u->scissor_valid = false;
         lv_vg_lite_set_scissor_area(u, &scissor_ori);
     }
 
@@ -166,7 +170,7 @@ void lv_draw_vg_lite_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
         VG_LITE_BLEND_NONE,
         VG_LITE_PATTERN_COLOR,
         0,
-        0,
+        ALPHA_IMAGE_COLOR,
         VG_LITE_FILTER_BI_LINEAR);
 
     lv_vg_lite_path_drop(u, path);

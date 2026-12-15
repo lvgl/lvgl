@@ -1,0 +1,13 @@
+{
+  "title": "Running on PC",
+  "pages": [
+    "---Operating Systems---",
+    "linux",
+    "windows",
+    "macos",
+    "browser",
+    "---Drivers---",
+    "sdl",
+    "uefi"
+  ]
+}

@@ -21,15 +21,7 @@ DRAW_TASK_TYPE_NAMES = {
     12: "BLUR",
     13: "VECTOR",
     14: "3D",
-}
-
-DRAW_TASK_STATE_NAMES = {
-    0: "BLOCKED",
-    1: "WAITING",
-    2: "QUEUED",
-    3: "IN_PROGRESS",
-    4: "FINISHED",
-    5: "FAILED",
+    15: "COUNT",
 }
 
 DRAW_UNIT_TYPE_NAMES = {
@@ -42,7 +34,6 @@ DRAW_UNIT_TYPE_NAMES = {
     "NEMA_GFX": "lv_draw_nema_gfx_unit_t",
     "NXP_PXP": "lv_draw_pxp_unit_t",
     "OPENGLES": "lv_draw_opengles_unit_t",
-    "SDL": "lv_draw_sdl_unit_t",
     "SW": "lv_draw_sw_unit_t",
     "SW_ARM2D": "lv_draw_sw_unit_t",
     "SW_CUSTOM": "lv_draw_sw_unit_t",
