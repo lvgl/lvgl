@@ -359,6 +359,12 @@ static lv_result_t calc_cols(lv_obj_t * cont, lv_grid_calc_t * c)
     int32_t cont_w = lv_obj_get_content_width(cont);
 
     c->col_num = count_tracks(col_templ);
+    if(c->col_num == 0) {
+        LV_LOG_WARN("The column descriptor has no tracks");
+        if(subgrid) lv_free((void *)col_templ);
+        return LV_RESULT_INVALID;
+    }
+
     c->x = lv_malloc(sizeof(int32_t) * c->col_num);
     c->w = lv_malloc(sizeof(int32_t) * c->col_num);
     LV_ASSERT_MALLOC(c->x);
@@ -536,6 +542,12 @@ static lv_result_t calc_rows(lv_obj_t * cont, lv_grid_calc_t * c)
     }
 
     c->row_num = count_tracks(row_templ);
+    if(c->row_num == 0) {
+        LV_LOG_WARN("The row descriptor has no tracks");
+        if(subgrid) lv_free((void *)row_templ);
+        return LV_RESULT_INVALID;
+    }
+
     c->y = lv_malloc(sizeof(int32_t) * c->row_num);
     c->h = lv_malloc(sizeof(int32_t) * c->row_num);
     LV_ASSERT_MALLOC(c->y);
