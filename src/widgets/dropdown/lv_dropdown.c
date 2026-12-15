@@ -63,6 +63,7 @@ static void remove_options_translation_tag(lv_obj_t * obj);
 static lv_result_t update_text(lv_obj_t * obj, const char * text);
 static lv_result_t update_options(lv_obj_t * obj, const char * options);
 static uint32_t count_options_in_str(const char * options);
+static int32_t find_option_index(const char * opts, uint32_t option_count, const char * option);
 static void remove_text_translation_tag(lv_obj_t * obj);
 
 #if LV_USE_OBSERVER
@@ -554,26 +555,24 @@ int32_t lv_dropdown_get_option_index(lv_obj_t * obj, const char * option)
     LV_CHECK_ARG(option != NULL, return 0);
 
     const char * opts = lv_dropdown_get_options(obj);
-    uint32_t char_i = 0;
-    uint32_t opt_i = 0;
-    const char * start = opts;
-    const size_t option_len = lv_strlen(option); /*avoid recomputing this multiple times in the loop*/
     const uint32_t option_count = lv_dropdown_get_option_count(obj);
-
-    while(opt_i < option_count) {
-        for(char_i = 0; (start[char_i] != '\n') && (start[char_i] != '\0'); char_i++);
-
-        if(option_len == char_i && (option_len == 0 || lv_memcmp(start, option, option_len) == 0)) {
-            return opt_i;
+    int32_t res = find_option_index(opts, option_count, option);
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
+    if(res < 0 && !dropdown->static_options) {
+        char * ap_buf = lv_malloc(lv_text_ap_strlen(option) + 1);
+        LV_ASSERT_MALLOC(ap_buf);
+        if(ap_buf == NULL) {
+            LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
+            return -1;
         }
-
-        start = &start[char_i];
-        if(start[0] == '\n') start++;
-        char_i = 0;
-        opt_i++;
+        lv_text_ap_proc(option, ap_buf);
+        res = find_option_index(opts, option_count, ap_buf);
+        lv_free(ap_buf);
     }
+#endif
 
-    return -1;
+    return res;
 }
 
 const char * lv_dropdown_get_symbol(lv_obj_t * obj)
@@ -1552,12 +1551,23 @@ static lv_result_t update_text(lv_obj_t * obj, const char * text)
 
     char * copied_text = NULL;
     if(text) {
-        copied_text = lv_strdup(text);
+#if LV_USE_ARABIC_PERSIAN_CHARS == 0
+        size_t len = lv_strlen(text) + 1;
+#else
+        size_t len = lv_text_ap_strlen(text) + 1;
+#endif
+        copied_text = lv_malloc(len);
         LV_ASSERT_MALLOC(copied_text);
         if(copied_text == NULL) {
             LV_LOG_WARN("Couldn't set the text.");
             return LV_RESULT_INVALID;
         }
+
+#if LV_USE_ARABIC_PERSIAN_CHARS == 0
+        lv_strcpy(copied_text, text);
+#else
+        lv_text_ap_proc(text, copied_text);
+#endif
     }
 
     /*Free only when successfully allocated*/
@@ -1633,6 +1643,26 @@ static uint32_t count_options_in_str(const char * options)
         if(options[i] == '\n') cnt++;
     }
     return cnt + 1;   /*Last option has no `\n`*/
+}
+
+static int32_t find_option_index(const char * opts, uint32_t option_count, const char * option)
+{
+    const size_t option_len = lv_strlen(option);
+    const char * start = opts;
+
+    for(uint32_t opt_i = 0; opt_i < option_count; opt_i++) {
+        uint32_t char_i;
+        for(char_i = 0; (start[char_i] != '\n') && (start[char_i] != '\0'); char_i++);
+
+        if(option_len == char_i && (option_len == 0 || lv_memcmp(start, option, option_len) == 0)) {
+            return (int32_t)opt_i;
+        }
+
+        start = &start[char_i];
+        if(start[0] == '\n') start++;
+    }
+
+    return -1;
 }
 
 static void remove_options_translation_tag(lv_obj_t * obj)

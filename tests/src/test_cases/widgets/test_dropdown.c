@@ -856,4 +856,39 @@ void test_dropdown_setting_options_disables_translation(void)
     lv_translation_set_language("de");
     TEST_ASSERT_EQUAL_STRING("", lv_dropdown_get_options(dd));
 }
+
+void test_dropdown_arabic_text_is_shaped(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    lv_dropdown_set_text(dd, "\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", lv_dropdown_get_text(dd));
+
+    lv_dropdown_set_text(dd, NULL);
+    TEST_ASSERT_NULL(lv_dropdown_get_text(dd));
+    lv_obj_delete(dd);
+#endif
+}
+
+void test_dropdown_arabic_get_option_index(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * dd = lv_dropdown_create(lv_screen_active());
+    /* "بب", then "سلا" */
+    lv_dropdown_set_options(dd, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_INT32(0, lv_dropdown_get_option_index(dd, "\xD8\xA8\xD8\xA8"));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, "\xD8\xB3\xD9\x84\xD8\xA7"));
+    TEST_ASSERT_EQUAL_INT32(-1, lv_dropdown_get_option_index(dd, "\xD8\xA8"));
+
+    lv_dropdown_set_selected(dd, 1);
+    char buf[32];
+    lv_dropdown_get_selected_str(dd, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, buf));
+
+    lv_dropdown_set_options_static(dd, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7");
+    TEST_ASSERT_EQUAL_INT32(1, lv_dropdown_get_option_index(dd, "\xD8\xB3\xD9\x84\xD8\xA7"));
+    lv_obj_delete(dd);
+#endif
+}
 #endif
