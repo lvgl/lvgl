@@ -116,4 +116,12 @@ void test_jpg_decode_failed(void)
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
 }
 
+void test_jpg_info_fails_on_corrupt_header(void)
+{
+    lv_image_header_t header;
+    lv_result_t res = lv_image_decoder_get_info("A:src/test_assets/test_img_lvgl_logo_with_decode_failed.jpg", &header);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
+}
+
 #endif

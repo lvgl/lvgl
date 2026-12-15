@@ -434,13 +434,14 @@ static bool get_jpeg_head_info(const char * filename, uint32_t * width, uint32_t
         return false;
     }
 
-    if(!get_jpeg_size(data, data_size, width, height)) {
+    bool size_ok = get_jpeg_size(data, data_size, width, height);
+    if(!size_ok) {
         LV_LOG_WARN("read jpeg size failed.");
     }
 
     lv_free(data);
 
-    return JPEG_HEADER_OK;
+    return size_ok;
 }
 
 static void jpeg_decompress_prepare(struct jpeg_decompress_struct * cinfo, uint8_t * data, uint32_t data_size)
