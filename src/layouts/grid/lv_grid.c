@@ -896,6 +896,7 @@ static int32_t grid_align(int32_t cont_size,  bool auto_size, lv_grid_align_t al
 {
     LV_ASSERT(size_array != NULL);
     LV_ASSERT(pos_array != NULL);
+    LV_ASSERT(track_num > 0);
     int32_t grid_size = 0;
     uint32_t i;
 

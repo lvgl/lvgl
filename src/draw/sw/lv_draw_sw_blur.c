@@ -367,6 +367,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
 static void blur_1_bytes_init(uint32_t * sum, uint8_t * buf, uint32_t sample_len, int32_t stride)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;
@@ -380,6 +381,7 @@ static void blur_1_bytes_init(uint32_t * sum, uint8_t * buf, uint32_t sample_len
 
 static void blur_3_bytes_init(uint32_t * sum, volatile uint8_t * buf, uint32_t sample_len, int32_t stride)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;
@@ -399,6 +401,7 @@ static void blur_3_bytes_init(uint32_t * sum, volatile uint8_t * buf, uint32_t s
 
 static void blur_2_bytes_init(uint32_t * sum, lv_color16_t * buf, uint32_t sample_len, int32_t stride, bool swapped)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;

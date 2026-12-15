@@ -149,7 +149,7 @@ void lv_draw_sw_blend(lv_layer_t * layer, const lv_area_t * clip_area, const lv_
         else image_dsc.mask_buf = dsc->mask_buf;
 
         if(image_dsc.mask_buf) {
-            LV_ASSERT_NULL(dsc->mask_area);
+            LV_ASSERT(dsc->mask_area != NULL);
             image_dsc.mask_buf = dsc->mask_buf;
             image_dsc.mask_stride = dsc->mask_stride ? dsc->mask_stride : lv_area_get_width(dsc->mask_area);
             image_dsc.mask_buf += image_dsc.mask_stride * (blend_area.y1 - dsc->mask_area->y1) +
