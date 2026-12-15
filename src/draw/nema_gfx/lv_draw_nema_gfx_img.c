@@ -192,6 +192,8 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     }
 
     nema_cl_submit(&(draw_nema_gfx_unit->cl));
+    /* The decoder may reuse or free the source as soon as this callback returns. */
+    nema_cl_wait(&(draw_nema_gfx_unit->cl));
 
 }
 
