@@ -1246,8 +1246,8 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
     }
 
     float dashes[2];
-    dashes[0] = lv_obj_get_style_line_dash_width_internal(obj, LV_PART_ITEMS);
-    dashes[1] = lv_obj_get_style_line_dash_gap_internal(obj, LV_PART_ITEMS);
+    dashes[0] = (float)lv_obj_get_style_line_dash_width_internal(obj, LV_PART_ITEMS);
+    dashes[1] = (float)lv_obj_get_style_line_dash_gap_internal(obj, LV_PART_ITEMS);
 
     lv_draw_vector_dsc_t * dsc = lv_draw_vector_dsc_create(layer);
     if(dsc == NULL) {
@@ -1273,7 +1273,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
         lv_draw_vector_dsc_set_stroke_color(dsc, ser->color);
         lv_draw_vector_dsc_set_stroke_opa(dsc, lv_obj_get_style_line_opa_internal(obj, LV_PART_ITEMS));
         lv_draw_vector_dsc_set_stroke_width(dsc, (float)lv_obj_get_style_line_width_internal(obj, LV_PART_ITEMS));
-        if(dashes[0]) lv_draw_vector_dsc_set_stroke_dash(dsc, dashes, 2);
+        if(dashes[0] > 0.0f) lv_draw_vector_dsc_set_stroke_dash(dsc, dashes, 2);
 
         point_dsc_default.bg_color = ser->color;
         dsc->base.id2 = 0;
@@ -1359,7 +1359,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
             }
             s_prev = s_act;
 
-            if(point_w && point_h && ser->y_points[p_next] != LV_CHART_POINT_NONE) {
+            if(i < point_cnt && point_w && point_h && ser->y_points[p_next] != LV_CHART_POINT_NONE) {
                 lv_area_t point_area;
                 point_area.x1 = (int32_t)scaled_points[2].x - point_w;
                 point_area.x2 = (int32_t)scaled_points[2].x + point_w;

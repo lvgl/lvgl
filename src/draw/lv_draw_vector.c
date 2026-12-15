@@ -981,6 +981,10 @@ void lv_draw_vector_dsc_add_path(lv_draw_vector_dsc_t * dsc, const lv_vector_pat
     LV_CHECK_ARG(dsc != NULL, return);
     LV_CHECK_ARG(path != NULL, return);
 
+    if(lv_array_is_empty(&path->ops)) {
+        return;
+    }
+
     lv_area_t rect;
     if(!lv_area_intersect(&rect, &(dsc->base.layer->_clip_area), &(dsc->ctx->scissor_area))) {
         return;
