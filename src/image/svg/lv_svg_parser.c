@@ -475,6 +475,9 @@ static const char * _parse_number(const char * str, const char * str_end, float 
 
     char * end = NULL;
     *val = strtof(str, &end);
+    if(end == str) { // not a number, e.g. a lone sign or dot
+        return NULL;
+    }
     return end;
 }
 
@@ -569,7 +572,10 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
 
         for(int i = 0; i < 3; i++) {
             str = _parse_number(str, ptr, &vals[i]);
-            if(!str) valid_color = false;
+            if(!str) {
+                valid_color = false;
+                break;
+            }
 
             if(*str == '%') {
                 vals[i] *= 2.56f;
@@ -585,13 +591,13 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
             else if(a >= 0.0f && a <= 1.0f) {
                 a *= 255.0f;
             }
-            alpha = (uint8_t)a;
+            alpha = (uint8_t)LV_CLAMP(0.0f, a, 255.0f);
         }
 
         if(valid_color) {
-            r = (uint8_t)vals[0];
-            g = (uint8_t)vals[1];
-            b = (uint8_t)vals[2];
+            r = (uint8_t)LV_CLAMP(0.0f, vals[0], 255.0f);
+            g = (uint8_t)LV_CLAMP(0.0f, vals[1], 255.0f);
+            b = (uint8_t)LV_CLAMP(0.0f, vals[2], 255.0f);
         }
         // make color
         *val = (alpha << 24) + (r << 16) + (g << 8) + b;
@@ -603,7 +609,10 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
 
         for(int i = 0; i < 3; i++) {
             str = _parse_number(str, ptr, &vals[i]);
-            if(!str) valid_color = false;
+            if(!str) {
+                valid_color = false;
+                break;
+            }
 
             if(*str == '%') {
                 vals[i] *= 2.56f;
@@ -611,9 +620,9 @@ static const char * _parse_color(const char * str, const char * str_end, uint32_
         }
 
         if(valid_color) {
-            r = (uint8_t)vals[0];
-            g = (uint8_t)vals[1];
-            b = (uint8_t)vals[2];
+            r = (uint8_t)LV_CLAMP(0.0f, vals[0], 255.0f);
+            g = (uint8_t)LV_CLAMP(0.0f, vals[1], 255.0f);
+            b = (uint8_t)LV_CLAMP(0.0f, vals[2], 255.0f);
         }
         // make color
         *val = (r << 16) + (g << 8) + b;
@@ -991,6 +1000,9 @@ static void _process_path_value(lv_svg_node_t * node, lv_svg_attr_type_t type, c
                 }
                 else if(cur_cmd == 'm') {
                     ch = 'l';
+                }
+                else if(cur_cmd == 'Z' || cur_cmd == 'z') {
+                    break; /* "Z" takes no numbers, so it can't be repeated */
                 }
                 else {
                     ch = cur_cmd;
@@ -1440,7 +1452,10 @@ static void _process_paint_attrs(lv_svg_node_t * node, lv_svg_attr_type_t type, 
     else if(type == LV_SVG_ATTR_GRADIENT_STOP_OFFSET) {
         float val = 0.0f;
         val_start = _parse_number(val_start, val_end, &val);
-        attr->value.fval = val;
+        if(val_start && val_start < val_end && *val_start == '%') {
+            val *= 0.01f;
+        }
+        attr->value.fval = LV_CLAMP(0.0f, val, 1.0f);
     }
 }
 
@@ -2006,6 +2021,9 @@ static void _anim_values_cb(lv_svg_node_t * node, lv_svg_attr_t * attr, const ch
         val_start = _parse_number(val_start, val_end, &point->x);
         val_start = _parse_number(val_start, val_end, &point->y);
     }
+    else {
+        return; // "values" on an element that is not an animation
+    }
     ctx->list->length = ctx->list_count;
 }
 
@@ -2174,6 +2192,7 @@ static void _process_attr_tag(_lv_svg_parser_t * parser, lv_svg_node_t * node, _
         LV_ASSERT_MALLOC(str);
         lv_memcpy(str, tok_attr->value_start, value_len);
         str[value_len] = '\0';
+        lv_free(node->xml_id); // the element may have both id and xml:id
         node->xml_id = str;
         return;
     }
@@ -2369,6 +2388,7 @@ static bool _process_begin_tag(_lv_svg_parser_t * parser, lv_svg_tag_t tag, cons
 
     if(!parser->doc_root) { // root node
         parser->doc_root = node;
+        parser->cur_node = node;
     }
     if(!token->flat) { // FIXME: not leaf node
         parser->cur_node = node;
