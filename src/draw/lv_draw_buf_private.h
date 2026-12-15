@@ -25,187 +25,207 @@ extern "C" {
  **********************/
 
 /**
- * A draw buffer. It is never created on the stack or as a static: an interface creates it
- * (`lv_draw_buf_create_*()`, `lv_draw_buf_import()`) and embeds it in its own struct.
+ * A draw buffer.
+ * Only an interface creates a draw buffer. Do not declare one on the stack or as a static variable.
+ * An interface can put this struct at the start of its own struct to add more data.
  */
 struct _lv_draw_buf_t {
-    lv_draw_buf_header_t header;
-    const lv_draw_buf_interface_t * ifc;    /**< Who owns the memory and how to map it */
-    uint32_t write_count;     /**< Changes after each write mapping and each draw into the buffer */
-    uint16_t map_count;       /**< Live mappings */
-    uint16_t write_map_count; /**< Live WRITE and RW mappings */
-    uint8_t imported : 1;     /**< Wraps memory from `lv_draw_buf_import()`, which LVGL never frees */
-    uint8_t read_only : 1;    /**< Imported with `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY` */
-    uint8_t is_cpu_buf : 1;   /**< The buffer is a `lv_draw_buf_cpu_t`: it holds the pointer to its memory */
+    lv_draw_buf_header_t header;            /**< Size, color format, stride and flags */
+    const lv_draw_buf_interface_t * ifc;    /**< The interface that owns the buffer */
+    uint32_t write_count;     /**< Changes after each WRITE or RW mapping and after each draw into the buffer */
+    uint16_t map_count;       /**< Number of open mappings */
+    uint16_t write_map_count; /**< Number of open WRITE and RW mappings */
+    uint8_t imported : 1;     /**< 1: the caller of `lv_draw_buf_import()` owns the memory. LVGL does not free it */
+    uint8_t read_only : 1;    /**< 1: the buffer was imported with `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY` */
+    uint8_t is_cpu_buf : 1;   /**< 1: the buffer is a `lv_draw_buf_cpu_t`. Only `lv_draw_buf_cpu_init()` sets it */
 };
 
+/**
+ * Allocate a draw buffer. LVGL sets the `ifc` of the new buffer.
+ * @param ifc       pointer to the interface
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @return          the new buffer, or NULL on failure
+ */
 typedef lv_draw_buf_t * (*lv_draw_buf_interface_alloc_cb_t)(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                                             lv_color_format_t cf);
 
 /**
- * How a draw buffer's memory is reached. One instance per draw unit; buffers keep a pointer to it.
- * Every callback gets the interface first, for its `ctx`.
+ * The functions that allocate, import and access draw buffers.
+ * A draw unit supplies an interface for the memory that it uses. Each draw buffer keeps a pointer to its interface.
+ * The interface must stay valid while its buffers exist.
+ * A callback can be NULL. The description of each callback tells you the result.
  */
 struct _lv_draw_buf_interface_t {
-    /**
-     * Allocate a buffer for a purpose; `alloc_glyph_cb`, `alloc_layer_cb` and `alloc_display_cb` have the same
-     * signature. NULL: the interface doesn't provide buffers for that purpose.
-     * @param ifc       this interface
-     * @param w         width in pixels
-     * @param h         height in pixels
-     * @param cf        color format
-     * @return          the new buffer, or NULL on failure. `lv_draw_buf_create_*()` sets its `ifc`.
-     */
+    /** Allocate a buffer for an image. NULL: `lv_draw_buf_create_image()` returns NULL */
     lv_draw_buf_interface_alloc_cb_t alloc_image_cb;
+
+    /** Allocate a buffer for a glyph. NULL: `lv_draw_buf_create_glyph()` returns NULL */
     lv_draw_buf_interface_alloc_cb_t alloc_glyph_cb;
+
+    /** Allocate a buffer for a layer. NULL: `lv_draw_buf_create_layer()` returns NULL */
     lv_draw_buf_interface_alloc_cb_t alloc_layer_cb;
+
+    /** Allocate a buffer for a display. NULL: `lv_draw_buf_create_display()` returns NULL */
     lv_draw_buf_interface_alloc_cb_t alloc_display_cb;
 
     /**
-     * Free a buffer this interface allocated: its memory and the struct. Called by `lv_draw_buf_destroy()`.
-     * @param ifc       this interface
-     * @param buf       the buffer
+     * Free a buffer of this interface. `lv_draw_buf_destroy()` calls it.
+     * Free the struct and the memory. If `imported` is 1, free only the struct.
+     * NULL: `lv_draw_buf_destroy()` does not free the buffer.
+     * @param ifc       pointer to the interface
+     * @param buf       the buffer to free
      */
     void (*free_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 
     /**
-     * Wrap memory the caller owns in a buffer. `lv_draw_buf_import()` has already checked the layout against
-     * the `import_*` fields, aligned the start, resolved `LV_STRIDE_AUTO`, and sets the buffer's `ifc`,
-     * `imported` and `read_only` after. `free_cb` frees only the struct of an `imported` buffer.
-     * NULL: the interface can't import.
-     * @param ifc       this interface
-     * @param data      the memory, aligned to the import alignment
-     * @param data_size bytes from `data` to the end of the memory
+     * Create a buffer that uses the memory of the caller. `lv_draw_buf_import()` calls it.
+     * The stride and the address obey `stride_cb` and `align`. The memory can hold the palette and the pixel rows.
+     * LVGL sets `ifc`, `imported` and `read_only` of the new buffer.
+     * NULL: the interface cannot import writable memory. Read-only memory can still go to `import_unaligned_cb`.
+     * @param ifc       pointer to the interface
+     * @param data      the aligned start of the memory
+     * @param data_size number of bytes from `data` to the end of the memory
      * @param w         width in pixels
      * @param h         height in pixels
      * @param cf        color format
-     * @param stride    bytes between the start of two rows
-     * @param flags     the caller's `lv_draw_buf_import_flag_t`
-     * @return          the new buffer, or NULL if the interface refuses the memory
+     * @param stride    number of bytes between the start of two rows
+     * @param flags     the flags from the caller of `lv_draw_buf_import()`
+     * @return          the new buffer, or NULL on failure
      */
     lv_draw_buf_t * (*import_cb)(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                  uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                  lv_draw_buf_import_flag_t flags);
 
     /**
-     * The smallest stride of imported memory. A larger stride is accepted when this callback returns it
-     * for the width the larger stride holds, so it describes byte and pixel alignment alike.
-     * NULL: `LV_DRAW_BUF_STRIDE(w, cf)`.
-     * @param ifc       this interface
+     * Get the smallest stride that the interface accepts for a width.
+     * A larger stride is also correct if this callback returns it for the width that the larger stride can hold.
+     * NULL: the stride is `LV_DRAW_BUF_STRIDE(w, cf)`.
+     * @param ifc       pointer to the interface
      * @param w         width in pixels
      * @param cf        color format
      * @return          the stride in bytes
      */
     uint32_t (*stride_cb)(const lv_draw_buf_interface_t * ifc, uint32_t w, lv_color_format_t cf);
 
-    /** Address alignment of imported memory, in bytes. 0: `LV_DRAW_BUF_ALIGN` */
+    /** Alignment of the memory address in bytes. 0: the alignment is `LV_DRAW_BUF_ALIGN` */
     uint32_t align;
 
     /**
-     * Make a buffer of read-only memory whose layout doesn't fit the `import_*` fields: a smaller or
-     * unaligned stride, or an unaligned start. Wrap the memory as it is if the unit reads any layout, or copy it
-     * into memory the interface allocates, so that the unit can use the buffer. Called by `lv_draw_buf_import()`
-     * only for `LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`, after it checked that the stride holds `w` and that the memory
-     * is big enough. Set `imported` when the memory is wrapped and clear it for a copy, so that `free_cb` frees
-     * the copy. `lv_draw_buf_import()` sets `ifc` and `read_only` after.
-     * NULL: memory that doesn't fit is refused.
-     * @param ifc       this interface
-     * @param data      the memory as the caller gave it
+     * Create a buffer from read-only memory that the interface cannot import with `import_cb`.
+     * The stride and the address can have any alignment. The stride can hold `w` pixels.
+     * The memory can hold the palette and the pixel rows.
+     * Use the memory directly, or copy it to memory that the interface allocates.
+     * Set `imported` to 1 if the buffer uses the memory directly. Set it to 0 if the buffer is a copy.
+     * LVGL sets `ifc` and `read_only` of the new buffer.
+     * NULL: `lv_draw_buf_import()` refuses this memory.
+     * @param ifc       pointer to the interface
+     * @param data      the start of the memory
      * @param data_size size of the memory in bytes
      * @param w         width in pixels
      * @param h         height in pixels
      * @param cf        color format
-     * @param stride    bytes between the start of two rows
-     * @param flags     the caller's `lv_draw_buf_import_flag_t`
-     * @return          the new buffer, or NULL if the interface refuses the memory
+     * @param stride    number of bytes between the start of two rows
+     * @param flags     the flags from the caller of `lv_draw_buf_import()`
+     * @return          the new buffer, or NULL on failure
      */
     lv_draw_buf_t * (*import_unaligned_cb)(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                            uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                            lv_draw_buf_import_flag_t flags);
 
     /**
-     * Make an area of the buffer visible to the CPU. Called by `lv_draw_buf_map()` after `finish_cb`.
-     * NULL: the CPU can't reach the pixels and `lv_draw_buf_map()` returns `LV_RESULT_INVALID`.
-     * Fill `data`, `palette`, `stride` and, if needed, `priv`.
-     * @param ifc       this interface
-     * @param buf       the buffer
-     * @param area      the area to map, in buffer coordinates, inside the buffer
+     * Give the CPU access to an area of a buffer. `lv_draw_buf_map()` calls it after `finish_cb`.
+     * Set `data` and `stride` of the mapping. Set `palette` for an indexed format and `alpha` for RGB565A8.
+     * `priv` is free for the interface to use. LVGL sets the other members after this callback.
+     * NULL: the CPU cannot access the buffer, and `lv_draw_buf_map()` returns `LV_RESULT_INVALID`.
+     * @param ifc       pointer to the interface
+     * @param buf       the buffer to map
+     * @param area      the area to map, in buffer coordinates. It is always inside the buffer
      * @param access    how the CPU uses the area
-     * @param mapping   the mapping to fill
-     * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the area can't be mapped
+     * @param mapping   the mapping to fill. All its members are zero
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID on failure
      */
     lv_result_t (*map_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                           lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
 
     /**
-     * End a mapping made by `map_cb`: after WRITE or RW, make what the CPU wrote visible to the owner unit.
-     * NULL: there is nothing to do.
-     * Called by `lv_draw_buf_unmap()` with the mapping still filled.
-     * @param ifc       this interface
-     * @param mapping   the mapping
+     * End the CPU access to an area. `lv_draw_buf_unmap()` calls it.
+     * After WRITE or RW access, make sure that the draw unit can read the data that the CPU wrote.
+     * NULL: no operation is necessary.
+     * @param ifc       pointer to the interface
+     * @param mapping   the mapping to end. All its members are still valid
      */
     void (*unmap_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
 
     /**
-     * Wait until the owner unit's queued work that conflicts with `access` is done: READ waits for queued writes
-     * of the buffer, WRITE and RW for any queued use of it. Waiting for all queued work is correct; tracking
-     * per buffer is the unit's business, e.g. in its `ctx`.
-     * Called by `lv_draw_buf_map()` before `map_cb`. NULL: the unit never queues work.
-     * @param ifc       this interface
-     * @param buf       the buffer
-     * @param access    how the CPU is about to use the buffer
+     * Wait until the CPU can access a buffer safely. `lv_draw_buf_map()` calls it before `map_cb`.
+     * For READ access, wait for the draw unit to complete all its writes to the buffer.
+     * For WRITE or RW access, wait for the draw unit to complete all its reads and writes of the buffer.
+     * NULL: the draw unit has no work in progress when a draw function returns.
+     * @param ifc       pointer to the interface
+     * @param buf       the buffer that the CPU will access
+     * @param access    how the CPU will use the buffer
+     * @note  It is also correct to wait for all the work of the draw unit.
      */
     void (*finish_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access);
 
     /**
-     * Make a buffer hold a new shape; its content may be lost.
-     * Called by `lv_draw_buf_reshape()` when the shape changes, which sets the header after it succeeds.
-     * NULL: the new shape has to fit the buffer's `data_size`.
-     * @param ifc       this interface
-     * @param buf       the buffer
+     * Prepare a buffer for a new shape. The content can be lost.
+     * `lv_draw_buf_reshape()` calls it only if the shape changes. LVGL updates the header after success.
+     * NULL: LVGL accepts the new shape if the buffer is a `lv_draw_buf_cpu_t` and its `data_size` is sufficient.
+     * @param ifc       pointer to the interface
+     * @param buf       the buffer to change
      * @param cf        the new color format
      * @param w         the new width in pixels
      * @param h         the new height in pixels
      * @param stride    the new stride in bytes
-     * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the buffer can't hold the shape
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the buffer cannot hold the new shape
      */
     lv_result_t (*reshape_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_color_format_t cf,
                               uint32_t w, uint32_t h, uint32_t stride);
 
     /**
-     * Set an area of the buffer to zero.
-     * Called by `lv_draw_buf_clear()` with the area clipped to the buffer, never for an empty area or a
-     * read-only buffer. The core bumps `write_count` after it succeeds.
-     * NULL, or LV_RESULT_INVALID: the core maps the area WRITE and zeroes it.
+     * Set an area of a buffer to zero. Do not change the palette. `lv_draw_buf_clear()` calls it.
+     * LVGL updates `write_count` after success.
+     * NULL: LVGL maps the area and the CPU clears it.
+     * @param ifc       pointer to the interface
+     * @param buf       the buffer to clear. It is never read-only
+     * @param area      the area to clear, in buffer coordinates. It is always inside the buffer
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID to let the CPU clear the area
      */
     lv_result_t (*clear_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area);
 
     /**
-     * Copy an area between two buffers of this interface, e.g. with a GPU blit.
-     * Called by `lv_draw_buf_copy()` only when both buffers have this interface, after it checked the arguments:
-     * same color format, areas of the same size inside their buffers, `dest` not read-only. When `dest_area` is
-     * the whole of `dest`, copy the palette of an indexed format too. The core bumps `dest`'s `write_count`
-     * after it succeeds.
-     * NULL, or LV_RESULT_INVALID: the core maps `src` READ and `dest` WRITE and copies the rows.
+     * Copy an area from one buffer to another. `lv_draw_buf_copy()` calls it.
+     * The two buffers use this interface and have the same color format. The two areas have the same size.
+     * If `dest_area` is the full `dest` buffer, also copy the palette of an indexed format.
+     * LVGL updates the `write_count` of `dest` after success.
+     * NULL: LVGL maps the two areas and the CPU copies the data.
+     * @param ifc       pointer to the interface
+     * @param dest      the destination buffer. It is never read-only
+     * @param dest_area the area to write, in `dest` coordinates. It is always inside the buffer
+     * @param src       the source buffer
+     * @param src_area  the area to read, in `src` coordinates. It is always inside the buffer
+     * @return          LV_RESULT_OK, or LV_RESULT_INVALID to let the CPU copy the area
      */
     lv_result_t (*copy_cb)(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * dest, const lv_area_t * dest_area,
                            const lv_draw_buf_t * src, const lv_area_t * src_area);
 
-    /** The interface's own state, e.g. its draw unit or allocator. The interface is passed as const,
-     *  the state `ctx` points to isn't */
+    /** Data of the interface, for example its draw unit or its allocator. LVGL does not use it */
     void * ctx;
 };
 
 /**
- * A draw buffer in CPU memory. Interfaces with buffers that have no CPU memory (an FBO, a texture, a display
- * list) don't use it. An interface that hands out both kinds tells them apart with `lv_draw_buf_t.is_cpu_buf`,
- * which only `lv_draw_buf_cpu_init()` sets.
+ * A draw buffer in memory that the CPU can address.
+ * An interface can put this struct at the start of its own struct to add more data.
+ * Use `lv_draw_buf_cpu_get()` to get this type from a `lv_draw_buf_t`.
  */
 typedef struct {
-    lv_draw_buf_t base;
-    uint32_t data_size;       /**< Total buf size in bytes */
-    uint8_t * data;
-    void * unaligned_data;    /**< Unaligned address of `data` */
+    lv_draw_buf_t base;       /**< The draw buffer. It must be the first member */
+    uint32_t data_size;       /**< Number of bytes available from `data` */
+    uint8_t * data;           /**< The aligned start of the memory: the palette of an indexed format, then the pixels */
+    void * unaligned_data;    /**< The start of the memory before alignment */
 } lv_draw_buf_cpu_t;
 
 /**********************
@@ -213,167 +233,208 @@ typedef struct {
  **********************/
 
 /**
- * Plain CPU memory that no other unit reads or writes: map is a view of the memory, with no cache operations.
+ * The interface for memory that only the CPU reads and writes.
+ * It does no data cache operations.
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
 /**
  * Get a draw buffer as a `lv_draw_buf_cpu_t`.
- * @param draw_buf  a draw buffer of any interface
- * @return          the buffer, or NULL if it isn't one in CPU memory
+ * @param draw_buf  pointer to a draw buffer of any interface @nullable. When NULL, it returns NULL
+ * @return          the CPU buffer, or NULL if the draw buffer is not a `lv_draw_buf_cpu_t`
  */
 lv_draw_buf_cpu_t * lv_draw_buf_cpu_get(const lv_draw_buf_t * draw_buf);
 
 /**
- * Fill the CPU part of a zeroed buffer: the header, the memory and `is_cpu_buf`. For allocators and imports of
- * interfaces whose buffers start with `lv_draw_buf_cpu_t`, so they don't set `is_cpu_buf` themselves.
- * `unaligned_data` is set to `data`; an allocator that aligned the start sets it afterwards.
- * @param cpu_buf   the buffer
+ * Initialize a CPU buffer. Use this function in an interface that allocates its own `lv_draw_buf_cpu_t`.
+ * @param cpu_buf   pointer to a CPU buffer. Set all its bytes to zero before this call
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
- * @param stride    bytes between the start of two rows
- * @param data      the memory
- * @param data_size size of `data` in bytes
+ * @param stride    number of bytes between the start of two rows
+ * @param data      the aligned start of the memory
+ * @param data_size number of bytes available from `data`
+ * @note  This function sets `unaligned_data` to `data`. If the allocated address is different, set
+ *        `unaligned_data` after this call.
  */
 void lv_draw_buf_cpu_init(lv_draw_buf_cpu_t * cpu_buf, uint32_t w, uint32_t h, lv_color_format_t cf,
                           uint32_t stride, uint8_t * data, uint32_t data_size);
 
 /**
- * `alloc_*_cb` for interfaces whose memory is CPU memory: allocates a buffer with the interface's stride and
- * alignment, `lv_draw_buf_get_stride()` and `lv_draw_buf_get_align()`. Free it with
- * `lv_draw_buf_cpu_free()`.
- * @param ifc       the interface the buffer is for
+ * Allocate a CPU buffer with the stride and the alignment of the interface.
+ * Use this function as an `alloc_*_cb`. Use `lv_draw_buf_cpu_free()` as the `free_cb`.
+ * @param ifc       pointer to the interface
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
- * @return          the new buffer, or NULL on failure. `lv_draw_buf_create_*()` sets its `ifc`.
+ * @return          the new buffer, or NULL on failure
+ * @note  This function does not set the `ifc` of the new buffer.
  */
 lv_draw_buf_t * lv_draw_buf_cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
                                       lv_color_format_t cf);
 
 /**
- * `free_cb` for buffers in CPU memory (`lv_draw_buf_cpu_t`): frees the buffer and, unless it's `imported`, its
- * memory.
- * For buffers from `lv_draw_buf_cpu_alloc()` and `lv_draw_buf_cpu_import()`. An interface with other kinds of
- * buffers as well calls it only for those.
+ * Free a buffer from `lv_draw_buf_cpu_alloc()` or `lv_draw_buf_cpu_import()`.
+ * If `imported` is 1, the memory stays with its owner. Use this function as a `free_cb`.
+ * @param ifc       pointer to the interface
+ * @param buf       the buffer to free. It must be a `lv_draw_buf_cpu_t`
  */
 void lv_draw_buf_cpu_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 
 /**
- * `map_cb` for memory only the CPU uses: a view of the memory.
+ * Map an area of a CPU buffer with no data cache operations.
+ * Use this function as a `map_cb` for memory that only the CPU uses.
+ * @param ifc       pointer to the interface
+ * @param buf       the buffer to map
+ * @param area      the area to map, in buffer coordinates. It must be inside the buffer
+ * @param access    how the CPU uses the area
+ * @param mapping   the mapping to fill. Set all its bytes to zero before this call
+ * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the buffer is not a `lv_draw_buf_cpu_t`
  */
 lv_result_t lv_draw_buf_cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                                 lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
 
+/*
+ * Shared memory model: the hardware of the draw unit and the CPU use the same memory.
+ * - Use `lv_draw_buf_cpu_alloc()`, `lv_draw_buf_cpu_import()` and `lv_draw_buf_cpu_free()` for the buffers.
+ * - Use `lv_draw_buf_shared_map()` and `lv_draw_buf_shared_unmap()` for the CPU access.
+ * - If the hardware cannot read all layouts, use `lv_draw_buf_import_copy()` as the `import_unaligned_cb`.
+ * - If a draw function returns before the hardware is done, set a `finish_cb` that waits for the hardware.
+ *   Also wait for the hardware in the `free_cb`, before you free the memory.
+ * - `clear_cb`, `copy_cb` and `reshape_cb` are not necessary.
+ */
+
 /**
- * `map_cb` for CPU memory that another bus master shares: a view of the memory, with the data cache
- * invalidated over the area.
+ * Map an area of a CPU buffer that the hardware also uses. The CPU can then read the data that the hardware wrote.
+ * This function invalidates the data cache for the area, but not for a read-only buffer.
+ * Use this function as a `map_cb`, together with `lv_draw_buf_shared_unmap()`.
+ * @param ifc       pointer to the interface
+ * @param buf       the buffer to map
+ * @param area      the area to map, in buffer coordinates. It must be inside the buffer
+ * @param access    how the CPU uses the area
+ * @param mapping   the mapping to fill. Set all its bytes to zero before this call
+ * @return          LV_RESULT_OK, or LV_RESULT_INVALID if the buffer is not a `lv_draw_buf_cpu_t`
  */
 lv_result_t lv_draw_buf_shared_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, const lv_area_t * area,
                                    lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping);
 
 /**
- * `unmap_cb` for CPU memory that another bus master shares: after WRITE or RW, cleans the data cache over the
- * mapped area.
+ * End a mapping from `lv_draw_buf_shared_map()`. The hardware can then read the data that the CPU wrote.
+ * This function cleans the data cache for the area after WRITE or RW access.
+ * Use this function as an `unmap_cb`.
+ * @param ifc       pointer to the interface
+ * @param mapping   the mapping to end
  */
 void lv_draw_buf_shared_unmap(const lv_draw_buf_interface_t * ifc, lv_draw_buf_mapping_t * mapping);
 
 /**
- * `import_cb` for interfaces whose memory is CPU memory: wraps the memory in a buffer.
+ * Create a CPU buffer that uses the memory of the caller. Use this function as an `import_cb`.
+ * @param ifc       pointer to the interface
+ * @param data      the start of the memory
+ * @param data_size size of the memory in bytes
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    number of bytes between the start of two rows
+ * @param flags     the flags from the caller of `lv_draw_buf_import()`
+ * @return          the new buffer, or NULL on failure
+ * @note  This function does not set `imported`. If you call it from an `import_unaligned_cb`, set `imported` to 1.
  */
 lv_draw_buf_t * lv_draw_buf_cpu_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                        uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                        lv_draw_buf_import_flag_t flags);
 
 /**
- * `import_unaligned_cb` for interfaces whose unit can't read memory of any layout: copies the memory into a
- * buffer from the interface's `alloc_image_cb`, the palette of an indexed format included. The buffer isn't
- * `imported`, so `free_cb` frees the copy.
+ * Create an image buffer of the interface and copy the memory into it. The copy includes the palette.
+ * Use this function as an `import_unaligned_cb` if the draw unit cannot read all layouts.
+ * @param ifc       pointer to the interface. It must have an `alloc_image_cb` and a `map_cb`
+ * @param data      the start of the memory to copy
+ * @param data_size size of the memory in bytes
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    number of bytes between the start of two rows of `data`
+ * @param flags     the flags from the caller of `lv_draw_buf_import()`
+ * @return          the new buffer, or NULL on failure
+ * @note  The new buffer does not use `data`. Its `imported` is 0.
  */
 lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                         uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                         lv_draw_buf_import_flag_t flags);
 
 /**
- * For given width, height, color format, and stride, calculate the size needed for a new draw buffer.
- * The result is rounded up to LV_DRAW_BUF_ALIGN so the allocated buffer length is a multiple of the
- * alignment boundary (required, for example, by the ESP32 PPA whose config structure wants the full
- * allocation size rather than the bytes actually in use).
+ * Calculate the memory size for a draw buffer. The size includes the palette of an indexed format and the
+ * alpha plane of RGB565A8.
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format
+ * @param stride    number of bytes between the start of two rows. Use `LV_STRIDE_AUTO` for the stride of the
+ *                  default interface
+ * @return          the size in bytes, rounded up to a multiple of `LV_DRAW_BUF_ALIGN`
  */
 uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
 
 /**
- * Get the bytes the pixels of a draw buffer take as its header describes them: the palette of an indexed
- * format, `header.h` rows of `header.stride` bytes and the alpha plane of RGB565A8. Not rounded up.
+ * Get the size of the content of a draw buffer. The size includes the palette of an indexed format and the
+ * alpha plane of RGB565A8.
  * @param draw_buf  pointer to a draw buffer
- * @return          the size in bytes
+ * @return          the size in bytes, not rounded up
  */
 uint32_t lv_draw_buf_get_content_size(const lv_draw_buf_t * draw_buf);
 
 /**
- * Get a pixel's address in a buffer's memory, for interfaces whose memory has a CPU address.
- * Skips the palette of indexed formats.
- * @param data      start of the memory (the palette for indexed formats)
- * @param x         X coordinate
- * @param y         Y coordinate
- * @param stride    bytes between the start of two rows
+ * Get the address of a pixel in memory that the CPU can address.
+ * @param data      the start of the memory. For an indexed format, this is the start of the palette
+ * @param x         X coordinate of the pixel
+ * @param y         Y coordinate of the pixel
+ * @param stride    number of bytes between the start of two rows
  * @param cf        color format
- * @return          the byte holding the pixel
+ * @return          the address of the byte that contains the pixel
+ * @note  Do not use this function with the `data` of a mapping. Use `lv_draw_buf_mapping_goto_xy()`.
  */
 uint8_t * lv_draw_buf_data_goto_xy(uint8_t * data, uint32_t x, uint32_t y, uint32_t stride, lv_color_format_t cf);
 
 /**
- * Set the rows of an area to zero in memory with a CPU address. Leaves the palette alone.
- * @param data      the byte holding the area's first pixel, e.g. a mapping's `data`
- * @param stride    bytes between the start of two rows
+ * Set the pixels of an area to zero in memory that the CPU can address.
+ * @param data      the address of the first pixel of the area, for example the `data` of a mapping
+ * @param stride    number of bytes between the start of two rows
  * @param cf        color format
  * @param w         width of the area in pixels
  * @param h         height of the area in pixels
+ * @note  This function does not clear the palette of an indexed format or the alpha plane of RGB565A8.
  */
 void lv_draw_buf_data_clear(uint8_t * data, uint32_t stride, lv_color_format_t cf, int32_t w, int32_t h);
 
 /**
- * Copy the rows of an area between two memories with a CPU address, of the same color format.
- * Leaves the palette alone.
- * @param dest          the byte holding the destination area's first pixel, e.g. a mapping's `data`
- * @param dest_stride   bytes between the start of two rows of `dest`
- * @param src           the byte holding the source area's first pixel
- * @param src_stride    bytes between the start of two rows of `src`
- * @param cf            color format of both
+ * Copy the pixels of an area in memory that the CPU can address. The source and the destination must not overlap.
+ * @param dest          the address of the first pixel of the destination area, for example the `data` of a mapping
+ * @param dest_stride   number of bytes between the start of two rows of `dest`
+ * @param src           the address of the first pixel of the source area
+ * @param src_stride    number of bytes between the start of two rows of `src`
+ * @param cf            color format of the source and the destination
  * @param w             width of the area in pixels
  * @param h             height of the area in pixels
+ * @note  This function does not copy the palette of an indexed format or the alpha plane of RGB565A8.
  */
 void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t * src, uint32_t src_stride,
                            lv_color_format_t cf, int32_t w, int32_t h);
 
 /**
- * Clean the data cache over an area of a draw buffer (see `lv_dcache_clean()`).
- * @param draw_buf  the buffer
- * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ * Clean the data cache for an area of a draw buffer. The hardware can then read the data that the CPU wrote.
+ * @param draw_buf  pointer to a draw buffer. If it is not a `lv_draw_buf_cpu_t`, this function does nothing
+ * @param area      the area to clean, in buffer coordinates @nullable. When NULL the whole buffer is cleaned.
+ *                  The part of the area outside the buffer is ignored
  */
 void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * area);
 
-/*
- * Shared memory model, for draw units whose hardware reads and writes the memory the CPU uses.
- * - Buffers are CPU buffers (`lv_draw_buf_cpu_t`): `lv_draw_buf_cpu_alloc()`, `lv_draw_buf_cpu_import()` and
- *   `lv_draw_buf_cpu_free()`. Memory that doesn't fit the interface's `stride_cb` and `align` is wrapped when it's
- *   read-only (`lv_draw_buf_import_copy()` copies it) and refused when it's writable.
- * - `lv_draw_buf_shared_map()` invalidates the data cache of the area for every access mode, except for read-only
- *   buffers, so the CPU reads what the hardware wrote. `lv_draw_buf_shared_unmap()` cleans it after WRITE and RW, so
- *   the hardware reads what the CPU wrote.
- * - A draw that blocks until the hardware is done needs no `finish_cb`. A draw that doesn't sets a `finish_cb` that
- *   waits, which `lv_draw_buf_map()` calls before every map, and a `free_cb` that waits before the memory is released.
- * - `clear_cb`, `copy_cb` and `reshape_cb` are not set: the core clears and copies through a mapping, and a reshape
- *   has to fit `data_size`.
- */
-
 /**
- * Invalidate the data cache over an area of a draw buffer (see `lv_dcache_invalidate()`).
- * @param draw_buf  the buffer
- * @param area      the area, clipped to the buffer @nullable. When NULL the whole buffer
+ * Invalidate the data cache for an area of a draw buffer. The CPU can then read the data that the hardware wrote.
+ * @param draw_buf  pointer to a draw buffer. If it is not a `lv_draw_buf_cpu_t`, this function does nothing
+ * @param area      the area to invalidate, in buffer coordinates @nullable. When NULL the whole buffer is
+ *                  invalidated. The part of the area outside the buffer is ignored
  */
 void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area);
+
 /**********************
  *      MACROS
  **********************/
