@@ -1166,7 +1166,14 @@ static void _init_tspan(lv_svg_render_obj_t * obj, const lv_svg_node_t * node)
     span->style = text->style;
     span->path = lv_vector_path_create(LV_VECTOR_PATH_QUALITY_MEDIUM);
 
+    if(LV_TREE_NODE(node)->child_cnt == 0) {
+        return;
+    }
+
     lv_svg_node_t * content_node = LV_SVG_NODE(LV_TREE_NODE(node)->children[0]);
+    if(content_node->type != LV_SVG_TAG_CONTENT) {
+        return;
+    }
     _init_content(obj, content_node);
 }
 #endif
