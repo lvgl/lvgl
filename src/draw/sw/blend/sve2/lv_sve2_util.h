@@ -92,7 +92,8 @@
                  SVE_SAFE_NAME(chVectorBuffer),                                 \
                  svreinterpret_u8(ma_VECOTOR));                                 \
                                                                                 \
-        ma_ELEMENT_T *pElement = (ma_ELEMENT_T *)SVE_SAFE_NAME(chVectorBuffer); \
+        const ma_ELEMENT_T *pElement =                                          \
+            (const ma_ELEMENT_T *)SVE_SAFE_NAME(chVectorBuffer);                \
         printf("%s\t[", #ma_VECOTOR);                                           \
         do {                                                                    \
             printf(ma_FORMAT_STRING "\t", (int)*pElement++);                    \
@@ -168,7 +169,7 @@
 
 #define SVT_PRINT_BUFFER(ma_BUFF_PTR, ma_SIZE, ma_TYPE_T, ma_FMT_STR, ma_STRIDE) \
     do {                                                                         \
-        ma_TYPE_T *pBuffer = (ma_TYPE_T *)(ma_BUFF_PTR);                         \
+        const ma_TYPE_T *pBuffer = (const ma_TYPE_T *)(ma_BUFF_PTR);             \
         size_t nElementCount = (ma_SIZE) / sizeof(ma_TYPE_T);                    \
                                                                                  \
         size_t nStrideSize = (ma_STRIDE);                                        \
