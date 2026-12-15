@@ -757,9 +757,9 @@ static lv_draw_buf_t * import_aligned(const lv_draw_buf_interface_t * ifc, void 
         return NULL;
     }
     const uint32_t offset = (uint32_t)(start - (uint8_t *)data);
-    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    const uint64_t needed = (uint64_t)stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
     if(offset > data_size || data_size - offset < needed) {
-        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu32 " needed",
+        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes after aligning, %" LV_PRIu64 " needed",
                      offset > data_size ? 0 : data_size - offset, needed);
         LV_PROFILER_DRAW_END;
         return NULL;
@@ -787,9 +787,9 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
         LV_PROFILER_DRAW_END;
         return NULL;
     }
-    const uint32_t needed = stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
+    const uint64_t needed = (uint64_t)stride * h + LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
     if(data_size < needed) {
-        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes, %" LV_PRIu32 " needed", data_size, needed);
+        LV_LOG_TRACE("Data too small: %" LV_PRIu32 " bytes, %" LV_PRIu64 " needed", data_size, needed);
         LV_PROFILER_DRAW_END;
         return NULL;
     }
