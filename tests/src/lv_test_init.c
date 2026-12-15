@@ -77,6 +77,7 @@ void lv_test_assert_fail(void)
 
     /*Handle error on test*/
     assert(false);
+    abort(); /*In case asserts are disabled*/
 }
 
 #endif
