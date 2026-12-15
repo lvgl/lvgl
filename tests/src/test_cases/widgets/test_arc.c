@@ -1052,4 +1052,45 @@ void test_arc_wide_box_hit_test_uses_drawn_center(void)
     lv_obj_delete(obj);
 }
 
+void test_arc_hit_test_when_filled_to_the_center(void)
+{
+    lv_obj_t * obj = create_geometry_arc(100, 100);
+    lv_obj_set_adv_hittest(obj, true);
+    lv_obj_set_style_arc_width(obj, 50, LV_PART_MAIN);
+    lv_obj_center(obj);
+    lv_arc_set_bg_angles(obj, 135, 45);
+    lv_obj_update_layout(obj);
+
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    int32_t x = coords.x1 + lv_area_get_width(&coords) / 2;
+    int32_t y = coords.y1 + lv_area_get_height(&coords) / 2;
+
+    lv_point_t on_arc = {x, y - 25};
+    TEST_ASSERT_TRUE(lv_obj_hit_test(obj, &on_arc));
+    lv_point_t in_gap = {x, y + 25};
+    TEST_ASSERT_FALSE(lv_obj_hit_test(obj, &in_gap));
+    lv_obj_delete(obj);
+}
+
+void test_arc_shrunk_to_a_point_while_dragging(void)
+{
+    lv_obj_t * obj = create_geometry_arc(100, 100);
+    lv_obj_update_layout(obj);
+
+    lv_test_mouse_release();
+    lv_test_mouse_move_to(115, 60);
+    lv_test_mouse_press();
+    lv_test_wait(50);
+
+    lv_obj_set_size(obj, 1, 1);
+    lv_test_mouse_move_to(100, 80);
+    lv_test_wait(50);
+    lv_test_mouse_release();
+    lv_test_wait(50);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_INT32(0, lv_arc_get_value(obj));
+    TEST_ASSERT_LESS_OR_EQUAL_INT32(100, lv_arc_get_value(obj));
+}
+
 #endif

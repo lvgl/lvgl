@@ -45,6 +45,7 @@ static void inv_arc_area(lv_obj_t * arc, lv_value_precise_t start_angle, lv_valu
 static void inv_knob_area(lv_obj_t * obj);
 static bool get_knob_inv_area(lv_obj_t * obj, lv_area_t * area);
 static void get_center(const lv_obj_t * obj, lv_point_t * center, int32_t * arc_r);
+static lv_value_precise_t get_angle_tolerance(int32_t r);
 static lv_value_precise_t get_angle(const lv_obj_t * obj);
 static void get_knob_area(lv_obj_t * arc, const lv_point_t * center, int32_t r, lv_area_t * knob_area);
 static void value_update(lv_obj_t * arc);
@@ -650,8 +651,7 @@ static void lv_arc_event(const lv_obj_class_t * class_p, lv_event_t * e)
         while(angle >= 360) angle -= 360;
 
 
-        const uint32_t circumference = (uint32_t)((2U * r * 314U) / 100U);  /* Equivalent to: 2r * 3.14, avoiding floats */
-        const lv_value_precise_t tolerance_deg = (360 * lv_dpx(20U)) / circumference;
+        const lv_value_precise_t tolerance_deg = get_angle_tolerance(r);
         const uint32_t min_close_prev = (uint32_t) arc->min_close;
 
         const bool is_angle_within_bg_bounds = lv_arc_angle_within_bg_bounds(obj, angle, tolerance_deg);
@@ -813,8 +813,7 @@ static void lv_arc_event(const lv_obj_class_t * class_p, lv_event_t * e)
         while(angle < 0) angle += 360;
         while(angle >= 360) angle -= 360;
 
-        const uint32_t circumference = (uint32_t)((2U * r * 314U) / 100U);  /* Equivalent to: 2r * 3.14, avoiding floats */
-        const lv_value_precise_t tolerance_deg = (360 * lv_dpx(20U)) / circumference;
+        const lv_value_precise_t tolerance_deg = get_angle_tolerance(r);
 
         /* Check if the angle is outside the drawn background arc */
         const bool is_angle_within_bg_bounds = lv_arc_angle_within_bg_bounds(obj, angle, tolerance_deg);
@@ -998,6 +997,18 @@ static void get_center(const lv_obj_t * obj, lv_point_t * center, int32_t * arc_
     *arc_r = r;
     center->x = obj->coords.x1 + left_bg + content_w / 2;
     center->y = obj->coords.y1 + top_bg + content_h / 2;
+}
+
+/**
+ * Get how many degrees a press can be outside of the background arc's ends.
+ * It's 0 if there is no radius to measure it on.
+ */
+static lv_value_precise_t get_angle_tolerance(int32_t r)
+{
+    if(r <= 0) return 0;
+
+    const uint32_t circumference = (uint32_t)((2U * r * 314U) / 100U);  /* Equivalent to: 2r * 3.14, avoiding floats */
+    return (360 * lv_dpx(20U)) / circumference;
 }
 
 static lv_value_precise_t get_angle(const lv_obj_t * obj)
