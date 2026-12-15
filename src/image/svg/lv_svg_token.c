@@ -331,6 +331,8 @@ static bool _svg_parser_tag(_lv_svg_token_state_t * state, _lv_svg_token_t * tok
                     }
                 }
                 break;
+            default:
+                break;
         }
         state->cur++;
     }

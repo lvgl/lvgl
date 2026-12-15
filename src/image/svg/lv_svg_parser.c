@@ -819,6 +819,8 @@ static const char * _parse_matrix(const char * str, const char * str_end, lv_svg
                 _multiply_matrix(matrix, &skm);
             }
             break;
+        default:
+            break;
     }
     return str;
 }
@@ -1256,6 +1258,8 @@ static void _process_path_value(lv_svg_node_t * node, lv_svg_attr_type_t type, c
                     cur_point.x = first_point.x;
                     cur_point.y = first_point.y;
                 }
+                break;
+            default:
                 break;
         }
 
@@ -1892,6 +1896,8 @@ static void _process_anim_attr_options(lv_svg_node_t * node, lv_svg_attr_type_t 
                 }
             }
             break;
+        default:
+            break;
     }
     attr->value.ival = 0;
 }
@@ -2315,6 +2321,8 @@ static void _process_attr_tag(_lv_svg_parser_t * parser, lv_svg_node_t * node, _
         case LV_SVG_ATTR_TEXT_ANCHOR:
             LV_LOG_USER("Attribute not supported %.*s", (int)(tok_attr->name_end - tok_attr->name_start), tok_attr->name_start);
             // not support yet
+            break;
+        default:
             break;
     }
 

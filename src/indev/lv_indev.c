@@ -1673,6 +1673,8 @@ static lv_result_t indev_proc_short_click(lv_indev_t * indev)
             return send_event(LV_EVENT_DOUBLE_CLICKED, indev_act);
         case 2:
             return send_event(LV_EVENT_TRIPLE_CLICKED, indev_act);
+        default:
+            break;
     }
     return res;
 }
