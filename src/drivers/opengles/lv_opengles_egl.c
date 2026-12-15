@@ -139,7 +139,9 @@ void lv_opengles_egl_clear(lv_opengles_egl_t * ctx)
 
 void lv_opengles_egl_update(lv_opengles_egl_t * ctx)
 {
-    eglSwapBuffers(ctx->egl_display, ctx->egl_surface);
+    if(!eglSwapBuffers(ctx->egl_display, ctx->egl_surface)) {
+        LV_LOG_ERROR("eglSwapBuffers failed: %#x", eglGetError());
+    }
     ctx->interface.flip_cb(ctx->interface.driver_data, ctx->vsync);
 }
 
