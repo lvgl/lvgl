@@ -354,7 +354,7 @@ void lv_indev_gesture_detect_pinch(lv_indev_gesture_recognizer_t * recognizer, l
                 reset_recognizer(r);
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -371,9 +371,11 @@ void lv_indev_gesture_detect_pinch(lv_indev_gesture_recognizer_t * recognizer, l
             case LV_INDEV_GESTURE_STATE_CANCELED:
                 reset_recognizer(r);
                 break;
-
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
@@ -442,7 +444,7 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
                 r->state = LV_INDEV_GESTURE_STATE_CANCELED;
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -460,8 +462,11 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
             case LV_INDEV_GESTURE_STATE_ENDED:
                 reset_recognizer(r);
                 break;
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
@@ -533,7 +538,7 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
                 reset_recognizer(r);
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -554,8 +559,11 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
                 reset_recognizer(r);
                 r->state = LV_INDEV_GESTURE_STATE_NONE;
                 break;
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
