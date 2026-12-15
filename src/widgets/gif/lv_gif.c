@@ -649,22 +649,22 @@ static void gif_next_frame_task_cb(lv_timer_t * t)
 
     if(has_next <= 0) {
         gifobj->cur_frame_index = 0;
-        /*It was the last repeat*/
-        lv_result_t res = lv_obj_send_event(obj, LV_EVENT_READY, NULL);
-        if(gifobj->loop_count > 0) {
-            if(gifobj->loop_count == 1) {
-                lv_timer_pause(t);
-            }
-            else {
-                gifobj->loop_count--;
-            }
-        }
-        else if(gifobj->loop_count < 0) {
+        int32_t loop_count = gifobj->loop_count;
+        bool last = loop_count == 1 || loop_count < 0;
+        if(last) {
             lv_timer_pause(t);
         }
+        else if(loop_count > 1) {
+            gifobj->loop_count--;
+        }
+        lv_result_t res = lv_obj_send_event(obj, LV_EVENT_READY, NULL);
         if(res != LV_RESULT_OK) {
             LV_PROFILER_DECODER_END;
             return;
+        }
+        /*The handler asked for more loops with lv_gif_set_loop_count()*/
+        if(last && gifobj->loop_count >= 0 && gifobj->loop_count != loop_count) {
+            lv_timer_resume(t);
         }
     }
     else {
