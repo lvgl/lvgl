@@ -46,10 +46,10 @@ extern "C" {
      * @param action  Statement to execute on failure (e.g. `return false`).
      */
     #define LV_CHECK_OBJ_CLASS(obj, cls, action) \
-        LV_CHECK_ARG(obj != NULL, action); \
+        LV_CHECK_ARG((obj) != NULL, action); \
         LV_CHECK_ARG(lv_obj_has_class(obj, cls), action);
 #else
-    #define LV_CHECK_OBJ_CLASS(obj, cls, action) LV_CHECK_ARG(obj != NULL, action);
+    #define LV_CHECK_OBJ_CLASS(obj, cls, action) LV_CHECK_ARG((obj) != NULL, action);
 #endif
 
 #if LV_USE_CHECK_OBJ_VALIDITY

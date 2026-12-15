@@ -26,7 +26,7 @@ extern "C" {
  * @param x how much space to take proportionally to other FR tracks
  * @return a special track size
  */
-#define LV_GRID_FR(x)          (LV_COORD_MAX - 100 + x)
+#define LV_GRID_FR(x)          (LV_COORD_MAX - 100 + (x))
 
 #define LV_GRID_CONTENT        (LV_COORD_MAX - 101)
 LV_EXPORT_CONST_INT(LV_GRID_CONTENT);

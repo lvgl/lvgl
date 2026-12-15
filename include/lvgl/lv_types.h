@@ -385,7 +385,7 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
  *      MACROS
  **********************/
 
-#define LV_UNUSED(x) ((void)x)
+#define LV_UNUSED(x) ((void)(x))
 
 #define _LV_CONCAT(x, y) x ## y
 #define LV_CONCAT(x, y) _LV_CONCAT(x, y)

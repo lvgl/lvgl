@@ -176,7 +176,7 @@ void lv_canvas_finish_layer(lv_obj_t * canvas, lv_layer_t * layer);
  *      MACROS
  **********************/
 
-#define LV_CANVAS_BUF_SIZE(w, h, bpp, stride) (((((w * bpp + 7) >> 3) + stride - 1) & ~(stride - 1)) * h + LV_DRAW_BUF_ALIGN)
+#define LV_CANVAS_BUF_SIZE(w, h, bpp, stride) ((((((w) * (bpp) + 7) >> 3) + (stride) - 1) & ~((stride) - 1)) * (h) + LV_DRAW_BUF_ALIGN)
 
 /**
  * Just a wrapper to `LV_CANVAS_BUF_SIZE` for bindings.
