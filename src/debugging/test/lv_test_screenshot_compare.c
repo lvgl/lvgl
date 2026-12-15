@@ -193,7 +193,7 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
         write_png_file(screen_buf_xrgb8888, draw_buf->header.w, draw_buf->header.h, fn_err_full);
     }
 
-    fflush(stdout);
+    (void)fflush(stdout);
     lv_free(screen_buf_xrgb8888);
     if(ref_draw_buf) lv_draw_buf_destroy(ref_draw_buf);
     return err ? LV_TEST_SCREENSHOT_RESULT_FAILED : LV_TEST_SCREENSHOT_RESULT_PASSED;
