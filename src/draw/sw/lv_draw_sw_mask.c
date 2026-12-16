@@ -614,8 +614,7 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM line_mask_steep(lv_opa_t * ma
             if(p->inv) {
                 k = xsi - abs_x - 1;
 
-                if(k > len) k = len;
-                else if(k > 0) lv_memzero(&mask_buf[0],  k);
+                if(k > 0 && k <= len) lv_memzero(&mask_buf[0],  k);
 
             }
             else {
@@ -854,7 +853,6 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t 
     int32_t k = rect.x1 - abs_x; /*First relevant coordinate on the of the mask*/
     int32_t w = lv_area_get_width(&rect);
     int32_t h = lv_area_get_height(&rect);
-    abs_x -= rect.x1;
     abs_y -= rect.y1;
 
     int32_t aa_len;

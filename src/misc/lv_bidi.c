@@ -216,7 +216,7 @@ void lv_bidi_process_paragraph(const char * str_in, char * str_out, uint32_t len
         uint32_t letter = lv_text_encoded_next(str_in, &rd);
         pos_conv_rd++;
         dir = lv_bidi_get_letter_dir(letter);
-        if(dir == LV_BASE_DIR_NEUTRAL)  dir = bracket_process(&ctx, str_in, rd, len, letter, base_dir);
+        if(dir == LV_BASE_DIR_NEUTRAL) bracket_process(&ctx, str_in, rd, len, letter, base_dir);
         else if(dir != LV_BASE_DIR_WEAK) break;
     }
 
@@ -528,7 +528,7 @@ static void rtl_reverse(char * dest, const char * src, uint32_t len, uint16_t * 
             uint32_t next_letter = letter;  /*The letter after `letter`, already part of the number*/
             while(i) {
                 letter = lv_text_encoded_prev(src, &i);
-                pos_conv_letter = --pos_conv_i;
+                pos_conv_i--;
 
                 /*No need to call `char_change_to_pair` because there not such chars here*/
 
@@ -564,7 +564,7 @@ static void rtl_reverse(char * dest, const char * src, uint32_t len, uint16_t * 
 
             /*Swap arithmetical symbols*/
             if(letter_size == 1) {
-                uint32_t new_letter = letter = char_change_to_pair(letter);
+                uint32_t new_letter = char_change_to_pair(letter);
                 if(dest) dest[wr] = (uint8_t)new_letter;
                 if(pos_conv_out) pos_conv_out[pos_conv_wr] = SET_RTL_POS(pos_conv_rd_base + pos_conv_letter, true);
                 wr++;

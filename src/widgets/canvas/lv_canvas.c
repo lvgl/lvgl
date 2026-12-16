@@ -435,7 +435,6 @@ static void set_px_at(uint8_t * data, lv_color_format_t cf, int32_t x, lv_color_
                 break;
             case LV_COLOR_FORMAT_I8:
                 /*Indexed8 format is a easy case, process and return.*/
-                shift = 0;
                 *data = c_int;
                 return;
             default:
