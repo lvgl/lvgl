@@ -88,7 +88,8 @@ static void injest_set_initial_bounds(lv_gltf_model_t * data, const fastgltf::ma
                                       const fastgltf::Mesh & mesh);
 
 static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data, fastgltf::Image & image,
-                         uint32_t index);
+                         uint32_t index, const std::string & source_name);
+static uint32_t hash_bytes(const uint8_t * bytes, size_t size);
 
 static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sources::BufferView & view);
 static bool injest_image_from_memory(const uint8_t * bytes, size_t size);
@@ -237,9 +238,16 @@ lv_gltf_model_t * lv_gltf_data_load_internal(const void * data_source, size_t da
                 return NULL;
             }
         }
+        /* The loader finds the textures by this name. Models loaded from bytes have no path, so
+         * identify them by their content */
+        std::string source_name = lv_gltf_get_filename(model);
+        if(data_size > 0) {
+            source_name += "_" + std::to_string(hash_bytes((const uint8_t *)data_source, data_size));
+            source_name += "_" + std::to_string(data_size);
+        }
         uint32_t i = 0;
         for(auto & image : model->asset.images) {
-            injest_image(loader, model, image, i);
+            injest_image(loader, model, image, i, source_name);
             i++;
         }
         if(owns_loader) {
@@ -538,14 +546,26 @@ static void injest_set_initial_bounds(lv_gltf_model_t * data, const fastgltf::ma
     set_bounds_info(data, v_min, v_max, v_cen, radius);
 }
 
+/**
+ * Get a hash of the content of a buffer (FNV-1a)
+ */
+static uint32_t hash_bytes(const uint8_t * bytes, size_t size)
+{
+    uint32_t hash = 2166136261U;
+    for(size_t i = 0; i < size; i++) {
+        hash = (hash ^ bytes[i]) * 16777619U;
+    }
+    return hash;
+}
+
 static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data, fastgltf::Image & image,
-                         uint32_t index)
+                         uint32_t index, const std::string & source_name)
 {
     LV_ASSERT(loader != NULL);
     LV_ASSERT(data != NULL);
 
     char tmp[512];
-    lv_snprintf(tmp, sizeof(tmp), "%s_img_%u", data->filename, index);
+    lv_snprintf(tmp, sizeof(tmp), "%s_img_%u", source_name.c_str(), index);
     const uint32_t hash = lv_opengl_shader_hash(tmp);
     GLuint texture_id = lv_gltf_model_loader_get_texture(loader, hash);
 
