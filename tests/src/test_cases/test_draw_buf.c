@@ -1690,4 +1690,19 @@ void test_draw_buf_allocation_size_is_the_content_size_rounded_up(void)
                              lv_draw_buf_calculate_size(7, 3, LV_COLOR_FORMAT_RGB888, g_buf->header.stride));
 }
 
+void test_draw_buf_import_refuses_a_size_larger_than_32_bits(void)
+{
+    /*4 ARGB8888 pixels in a row, so the size in bytes would wrap around to 0*/
+    static uint8_t data[LV_DRAW_BUF_ALIGN + 64];
+    const uint32_t h = 1U << 28;
+
+    g_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), data, sizeof(data), 4, h,
+                               LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NULL(g_buf);
+
+    g_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), data, sizeof(data), 4, h,
+                               LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NULL(g_buf);
+}
+
 #endif
