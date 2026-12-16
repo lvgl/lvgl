@@ -22,10 +22,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Doxygen and Latex dependencies
+      - name: Install Doxygen
         run: |
           sudo apt-get update
-          sudo apt-get install doxygen texlive-xetex texlive-binaries texlive-lang-english latexmk fonts-freefont-otf
+          sudo apt-get install doxygen
           doxygen --version
 
       - name: Install requirements
