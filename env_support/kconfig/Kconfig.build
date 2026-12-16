@@ -8,7 +8,7 @@ config LVGL_VERSION_MINOR
 	default 6
 config LVGL_VERSION_PATCH
 	int
-	default 0
+	default 1
 
 config LV_CONF_SKIP
 	bool "Skip lv_conf.h"
