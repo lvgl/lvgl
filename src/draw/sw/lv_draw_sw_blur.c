@@ -14,6 +14,7 @@
 #if LV_USE_DRAW_SW
 
 #include "../../core/lv_refr_private.h"
+#include "../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES
@@ -133,7 +134,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
         if(px_size == 1) {
             /*Compiler optimization might mishandle it, so add volatile*/
-            uint8_t * buf_column_start = lv_draw_buf_goto_xy(layer->draw_buf, x, y_start);
+            uint8_t * buf_column_start = lv_draw_layer_go_to_xy(layer, x, y_start);
             blur_1_bytes_init(sum, buf_column_start, sample_len_limited, stride_byte * skip_cnt);
 
             uint8_t buf_prev = buf_column_start[0] + 1; /*Make sure that it's not equal in the first round*/
@@ -145,7 +146,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf_column_start += stride_byte * skip_cnt;
             }
 
-            uint8_t * buf_column_end = lv_draw_buf_goto_xy(layer->draw_buf, x, y_end);
+            uint8_t * buf_column_end = lv_draw_layer_go_to_xy(layer, x, y_end);
             blur_1_bytes_init(sum, buf_column_end, sample_len_limited, -stride_byte * skip_cnt);
             buf_prev = buf_column_end[0] + 1; /*Make sure that it's not equal in the first round*/
             for(y = y_start; y <= y_end; y += skip_cnt) {
@@ -157,7 +158,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
             }
         }
         else if(px_size == 2) {
-            uint16_t * buf16_column_start = lv_draw_buf_goto_xy(layer->draw_buf, x, y_start);
+            uint16_t * buf16_column_start = lv_draw_layer_go_to_xy(layer, x, y_start);
             blur_2_bytes_init(sum, (lv_color16_t *)buf16_column_start, sample_len_limited, stride_px * skip_cnt, swapped);
             uint16_t buf16_prev = buf16_column_start[0] + 1; /*Make sure that it's not equal in the first round*/
 
@@ -169,7 +170,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf16_column_start += stride_px * skip_cnt;
             }
 
-            uint16_t * buf16_column_end = lv_draw_buf_goto_xy(layer->draw_buf, x, y_end);
+            uint16_t * buf16_column_end = lv_draw_layer_go_to_xy(layer, x, y_end);
             blur_2_bytes_init(sum, (lv_color16_t *)buf16_column_end, sample_len_limited, -stride_px * skip_cnt, swapped);
             buf16_prev = buf16_column_end[0] + 1; /*Make sure that it's not equal in the first round*/
 
@@ -183,7 +184,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
         }
         else if(px_size >= 3) {
             /*Compiler optimization might mishandle it, so add volatile*/
-            volatile uint8_t * buf_column_start = lv_draw_buf_goto_xy(layer->draw_buf, x, y_start);
+            volatile uint8_t * buf_column_start = lv_draw_layer_go_to_xy(layer, x, y_start);
             blur_3_bytes_init(sum, buf_column_start, sample_len_limited, stride_byte * skip_cnt);
 
             for(y = y_start; y <= y_end; y += skip_cnt) {
@@ -191,7 +192,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf_column_start += stride_byte * skip_cnt;
             }
 
-            volatile uint8_t * buf_column_end = lv_draw_buf_goto_xy(layer->draw_buf, x, y_end);
+            volatile uint8_t * buf_column_end = lv_draw_layer_go_to_xy(layer, x, y_end);
             blur_3_bytes_init(sum, buf_column_end, sample_len_limited, -stride_byte * skip_cnt);
             for(y = y_start; y <= y_end; y += skip_cnt) {
                 blur_3_bytes(sum, buf_column_end, intensity);
@@ -219,7 +220,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
         if(px_size == 1) {
             /*Compiler optimization might mishandle it, so add volatile*/
-            uint8_t * buf_line_start = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+            uint8_t * buf_line_start = lv_draw_layer_go_to_xy(layer, x_start, y);
 
             blur_1_bytes_init(sum, buf_line_start, sample_len_limited, px_size * skip_cnt);
 
@@ -232,7 +233,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf_line_start += next_px_ofs_byte;
             }
 
-            uint8_t * buf_line_end = lv_draw_buf_goto_xy(layer->draw_buf, x_end, y);
+            uint8_t * buf_line_end = lv_draw_layer_go_to_xy(layer, x_end, y);
             blur_1_bytes_init(sum, buf_line_end, sample_len_limited, -(int32_t)px_size * skip_cnt);
             buf_prev = buf_line_end[0] + 1; /*Make sure that it's not equal in the first round*/
 
@@ -253,7 +254,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
                 /*Fill the empty lines by duplicating a the finished filled lines to the gaps*/
                 if(skip_cnt > 1 && x + skip_cnt > x_end) {
-                    uint8_t * buf_copy_from = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+                    uint8_t * buf_copy_from = lv_draw_layer_go_to_xy(layer, x_start, y);
                     lv_memcpy(buf_copy_from + stride_byte, buf_copy_from, line_len_byte);
                     if(skip_cnt == 3) {
                         lv_memcpy(buf_copy_from + stride_byte * 2, buf_copy_from, line_len_byte);
@@ -265,7 +266,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
         }
         else if(px_size == 2) {
-            uint16_t * buf16_line_start = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+            uint16_t * buf16_line_start = lv_draw_layer_go_to_xy(layer, x_start, y);
             blur_2_bytes_init(sum, (lv_color16_t *)buf16_line_start, sample_len_limited,  skip_cnt, swapped);
 
             uint16_t buf16_prev = buf16_line_start[0] + 1; /*Make sure that it's not equal in the first round*/
@@ -278,7 +279,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf16_line_start += skip_cnt;
             }
 
-            uint16_t * buf16_line_end = lv_draw_buf_goto_xy(layer->draw_buf, x_end, y);
+            uint16_t * buf16_line_end = lv_draw_layer_go_to_xy(layer, x_end, y);
             blur_2_bytes_init(sum, (lv_color16_t *)buf16_line_end, sample_len_limited, - skip_cnt, swapped);
             buf16_prev = buf16_line_end[0] + 1; /*Make sure that it's not equal in the first round*/
 
@@ -301,7 +302,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
                 /*Fill the empty lines by duplicating a the finished filled lines to the gaps*/
                 if(skip_cnt > 1 && x + skip_cnt > x_end) {
-                    uint8_t * buf_copy_from = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+                    uint8_t * buf_copy_from = lv_draw_layer_go_to_xy(layer, x_start, y);
                     lv_memcpy(buf_copy_from + stride_byte, buf_copy_from, line_len_byte);
                     if(skip_cnt == 3) {
                         lv_memcpy(buf_copy_from + stride_byte * 2, buf_copy_from, line_len_byte);
@@ -313,7 +314,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
         }
         else if(px_size >= 3) {
             /*Compiler optimization might mishandle it, so add volatile*/
-            volatile uint8_t * buf_line_start = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+            volatile uint8_t * buf_line_start = lv_draw_layer_go_to_xy(layer, x_start, y);
 
             blur_3_bytes_init(sum, buf_line_start, sample_len_limited, px_size * skip_cnt);
             for(x = x_start + skip_cnt; x <= x_end; x += skip_cnt) {
@@ -321,7 +322,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
                 buf_line_start += next_px_ofs_byte;
             }
 
-            volatile uint8_t * buf_line_end = lv_draw_buf_goto_xy(layer->draw_buf, x_end, y);
+            volatile uint8_t * buf_line_end = lv_draw_layer_go_to_xy(layer, x_end, y);
             blur_3_bytes_init(sum, buf_line_end, sample_len_limited, -(int32_t)px_size * skip_cnt);
 
             for(x = x_start; x <= x_end; x += skip_cnt) {
@@ -344,7 +345,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
                 /*Fill the empty lines by duplicating a the finished filled lines to the gaps*/
                 if(skip_cnt > 1 && x + skip_cnt > x_end) {
-                    uint8_t * buf_copy_from = lv_draw_buf_goto_xy(layer->draw_buf, x_start, y);
+                    uint8_t * buf_copy_from = lv_draw_layer_go_to_xy(layer, x_start, y);
                     lv_memcpy(buf_copy_from + stride_byte, buf_copy_from, line_len_byte);
                     if(skip_cnt == 3) {
                         lv_memcpy(buf_copy_from + stride_byte * 2, buf_copy_from, line_len_byte);
@@ -366,6 +367,7 @@ void lv_draw_sw_blur(lv_layer_t * layer, const lv_area_t * clip_area, const lv_d
 
 static void blur_1_bytes_init(uint32_t * sum, uint8_t * buf, uint32_t sample_len, int32_t stride)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;
@@ -379,6 +381,7 @@ static void blur_1_bytes_init(uint32_t * sum, uint8_t * buf, uint32_t sample_len
 
 static void blur_3_bytes_init(uint32_t * sum, volatile uint8_t * buf, uint32_t sample_len, int32_t stride)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;
@@ -398,6 +401,7 @@ static void blur_3_bytes_init(uint32_t * sum, volatile uint8_t * buf, uint32_t s
 
 static void blur_2_bytes_init(uint32_t * sum, lv_color16_t * buf, uint32_t sample_len, int32_t stride, bool swapped)
 {
+    LV_ASSERT(sample_len > 0);
     uint32_t s;
 
     sum[0] = 0;

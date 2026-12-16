@@ -126,7 +126,7 @@ inline static lv_cache_compare_res_t image_cache_common_compare(const void * lhs
                 return cmp_res > 0 ? 1 : -1;
             }
         }
-        else if(lhs_src_type == LV_IMAGE_SRC_VARIABLE) {
+        else if(lhs_src_type == LV_IMAGE_SRC_VARIABLE || lhs_src_type == LV_IMAGE_SRC_DRAW_BUF) {
             if(lhs_src != rhs_src) {
                 return lhs_src > rhs_src ? 1 : -1;
             }
@@ -154,26 +154,32 @@ static void iter_inspect_cb(void * elem)
 {
     lv_image_cache_data_t * data = (lv_image_cache_data_t *)elem;
     lv_draw_buf_t * decoded = (lv_draw_buf_t *)data->decoded;
-    lv_image_header_t * header = &decoded->header;
+    lv_draw_buf_header_t * header = &decoded->header;
     lv_cache_entry_t * entry = lv_cache_entry_get_entry(data, img_header_cache_p->node_size);
 
     LV_UNUSED(decoded);
     LV_UNUSED(header);
     LV_UNUSED(entry);
 
+    uint32_t size = lv_draw_buf_calculate_size(header->w, header->h, header->cf, header->stride);
+    LV_UNUSED(size);
     /*  size    data_size   cf  rc  type    decoded         src*/
 #define IMAGE_CACHE_DUMP_FORMAT "	%4dx%-4d	%9"LV_PRIu32"	%d	%" LV_PRId32 "	"
     switch(data->src_type) {
         case LV_IMAGE_SRC_FILE:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "file\t%-12p\t%s", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "file\t%-12p\t%s", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, (char *)data->src);
             break;
         case LV_IMAGE_SRC_VARIABLE:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "var \t%-12p\t%p", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "var \t%-12p\t%p", header->w, header->h, size, header->cf,
+                        lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
+            break;
+        case LV_IMAGE_SRC_DRAW_BUF:
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "buf \t%-12p\t%p", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
             break;
         default:
-            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "unkn\t%-12p\t%p", header->w, header->h, decoded->data_size, header->cf,
+            LV_LOG_USER(IMAGE_CACHE_DUMP_FORMAT "unkn\t%-12p\t%p", header->w, header->h, size, header->cf,
                         lv_cache_entry_get_ref(entry), (void *)data->decoded, data->src);
             break;
     }

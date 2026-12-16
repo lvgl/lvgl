@@ -13,7 +13,6 @@
 
 #include "../../misc/cache/lv_cache_entry.h"
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /*********************
  *      DEFINES
@@ -651,7 +650,7 @@ static bool tiny_ttf_draw_data_cache_create_cb(tiny_ttf_cache_data_t * node, voi
     w = x2 - x1 + 1;
     h = y2 - y1 + 1;
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers, w, h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), w, h, LV_COLOR_FORMAT_A8);
     if(NULL == draw_buf) {
         LV_LOG_ERROR("tiny_ttf: out of memory");
         return false;
@@ -659,10 +658,15 @@ static bool tiny_ttf_draw_data_cache_create_cb(tiny_ttf_cache_data_t * node, voi
 
     lv_draw_buf_clear(draw_buf, NULL);
 
-    uint32_t stride = draw_buf->header.stride;
-    stbtt_MakeGlyphBitmap(info, draw_buf->data, w, h, stride, dsc->scale, dsc->scale, g1);
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("tiny_ttf: could not map the draw buffer");
+        lv_draw_buf_destroy(draw_buf);
+        return false;
+    }
+    stbtt_MakeGlyphBitmap(info, mapping.data, w, h, mapping.stride, dsc->scale, dsc->scale, g1);
+    lv_draw_buf_unmap(&mapping);
 
-    lv_draw_buf_flush_cache(draw_buf, NULL);
     node->draw_buf = draw_buf;
     return true;
 }

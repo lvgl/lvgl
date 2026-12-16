@@ -13,6 +13,7 @@
 
 #include "../../misc/lv_area_private.h"
 #include "../../core/lv_obj_class_private.h"
+#include "../../core/lv_obj_private.h"
 #include "../../core/lv_obj_style_internal.h"
 #include "../../lvgl_public.h"
 #include "../../draw/lv_draw_private.h"
@@ -62,6 +63,7 @@ static void remove_options_translation_tag(lv_obj_t * obj);
 static lv_result_t update_text(lv_obj_t * obj, const char * text);
 static lv_result_t update_options(lv_obj_t * obj, const char * options);
 static uint32_t count_options_in_str(const char * options);
+static int32_t find_option_index(const char * opts, uint32_t option_count, const char * option);
 static void remove_text_translation_tag(lv_obj_t * obj);
 
 #if LV_USE_OBSERVER
@@ -417,6 +419,13 @@ void lv_dropdown_set_selected(lv_obj_t * obj, uint32_t sel_opt)
     LV_CHECK_OBJ(obj, MY_CLASS, return);
 
     lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
+    /*An empty dropdown has no last option to clamp to.*/
+    if(dropdown->option_cnt == 0) {
+        dropdown->sel_opt_id = 0;
+        dropdown->sel_opt_id_orig = 0;
+        return;
+    }
+
     if(dropdown->sel_opt_id == sel_opt) return;
 
     dropdown->sel_opt_id      = sel_opt < dropdown->option_cnt ? sel_opt : dropdown->option_cnt - 1;
@@ -546,25 +555,24 @@ int32_t lv_dropdown_get_option_index(lv_obj_t * obj, const char * option)
     LV_CHECK_ARG(option != NULL, return 0);
 
     const char * opts = lv_dropdown_get_options(obj);
-    uint32_t char_i = 0;
-    uint32_t opt_i = 0;
-    const char * start = opts;
-    const size_t option_len = lv_strlen(option); /*avoid recomputing this multiple times in the loop*/
-
-    while(start[0] != '\0') {
-        for(char_i = 0; (start[char_i] != '\n') && (start[char_i] != '\0'); char_i++);
-
-        if(option_len == char_i && lv_memcmp(start, option, LV_MIN(option_len, char_i)) == 0) {
-            return opt_i;
+    const uint32_t option_count = lv_dropdown_get_option_count(obj);
+    int32_t res = find_option_index(opts, option_count, option);
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
+    if(res < 0 && !dropdown->static_options) {
+        char * ap_buf = lv_malloc(lv_text_ap_strlen(option) + 1);
+        LV_ASSERT_MALLOC(ap_buf);
+        if(ap_buf == NULL) {
+            LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
+            return -1;
         }
-
-        start = &start[char_i];
-        if(start[0] == '\n') start++;
-        char_i = 0;
-        opt_i++;
+        lv_text_ap_proc(option, ap_buf);
+        res = find_option_index(opts, option_count, ap_buf);
+        lv_free(ap_buf);
     }
+#endif
 
-    return -1;
+    return res;
 }
 
 const char * lv_dropdown_get_symbol(lv_obj_t * obj)
@@ -610,7 +618,8 @@ void lv_dropdown_open(lv_obj_t * dropdown_obj)
     lv_label_set_text_static(label, dropdown->options ? dropdown->options : "");
     lv_obj_set_width(dropdown->list, LV_SIZE_CONTENT);
 
-    lv_obj_update_layout(label);
+    /*Fails inside a layout update, but the sizes are already final there*/
+    lv_obj_update_layout(dropdown->list);
     /*Set smaller width to the width of the button*/
     if(lv_obj_get_width(dropdown->list) <= lv_obj_get_width(dropdown_obj) &&
        (dropdown->dir == LV_DIR_TOP || dropdown->dir == LV_DIR_BOTTOM)) {
@@ -658,6 +667,7 @@ void lv_dropdown_open(lv_obj_t * dropdown_obj)
 
     /*Update the layout to know the real size of the list. It can be smaller than `list_h`
      *e.g. if a `max_height` style is applied on it.*/
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(dropdown->list);
 
     position_to_selected(dropdown_obj, LV_ANIM_OFF);
@@ -667,6 +677,7 @@ void lv_dropdown_open(lv_obj_t * dropdown_obj)
     else if(dir == LV_DIR_LEFT)  lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_LEFT_TOP, 0, 0);
     else if(dir == LV_DIR_RIGHT) lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_RIGHT_TOP, 0, 0);
 
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(dropdown->list);
 
     if(dropdown->dir == LV_DIR_LEFT || dropdown->dir == LV_DIR_RIGHT) {
@@ -876,9 +887,6 @@ static void lv_dropdown_event(const lv_obj_class_t * class_p, lv_event_t * e)
         refresh_size(obj);
     }
     else if(code == LV_EVENT_STYLE_CHANGED) {
-        lv_obj_refresh_self_size(obj);
-    }
-    else if(code == LV_EVENT_SIZE_CHANGED) {
         lv_obj_refresh_self_size(obj);
     }
     else if(code == LV_EVENT_GET_SELF_SIZE) {
@@ -1200,9 +1208,6 @@ static void draw_main(lv_event_t * e)
     }
 
     label_dsc.text = opt_txt;
-    if(dropdown->text == NULL) {
-        label_dsc.text_local = true;
-    }
 
     lv_draw_label(layer, &label_dsc, &txt_area);
 }
@@ -1546,12 +1551,23 @@ static lv_result_t update_text(lv_obj_t * obj, const char * text)
 
     char * copied_text = NULL;
     if(text) {
-        copied_text = lv_strdup(text);
+#if LV_USE_ARABIC_PERSIAN_CHARS == 0
+        size_t len = lv_strlen(text) + 1;
+#else
+        size_t len = lv_text_ap_strlen(text) + 1;
+#endif
+        copied_text = lv_malloc(len);
         LV_ASSERT_MALLOC(copied_text);
         if(copied_text == NULL) {
             LV_LOG_WARN("Couldn't set the text.");
             return LV_RESULT_INVALID;
         }
+
+#if LV_USE_ARABIC_PERSIAN_CHARS == 0
+        lv_strcpy(copied_text, text);
+#else
+        lv_text_ap_proc(text, copied_text);
+#endif
     }
 
     /*Free only when successfully allocated*/
@@ -1627,6 +1643,26 @@ static uint32_t count_options_in_str(const char * options)
         if(options[i] == '\n') cnt++;
     }
     return cnt + 1;   /*Last option has no `\n`*/
+}
+
+static int32_t find_option_index(const char * opts, uint32_t option_count, const char * option)
+{
+    const size_t option_len = lv_strlen(option);
+    const char * start = opts;
+
+    for(uint32_t opt_i = 0; opt_i < option_count; opt_i++) {
+        uint32_t char_i;
+        for(char_i = 0; (start[char_i] != '\n') && (start[char_i] != '\0'); char_i++);
+
+        if(option_len == char_i && (option_len == 0 || lv_memcmp(start, option, option_len) == 0)) {
+            return (int32_t)opt_i;
+        }
+
+        start = &start[char_i];
+        if(start[0] == '\n') start++;
+    }
+
+    return -1;
 }
 
 static void remove_options_translation_tag(lv_obj_t * obj)

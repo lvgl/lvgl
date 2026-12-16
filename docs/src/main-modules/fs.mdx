@@ -93,6 +93,7 @@ drv.letter = 'S';                         /* An uppercase letter to identify the
 drv.cache_size = my_cache_size;           /* Cache size for reading in bytes. 0 to not cache. */
 
 drv.ready_cb = my_ready_cb;               /* Callback to tell if the drive is ready to use */
+drv.stat_cb = my_stat_cb;                 /* Callback to get the size and type of a file or directory */
 drv.open_cb = my_open_cb;                 /* Callback to open a file */
 drv.close_cb = my_close_cb;               /* Callback to close a file */
 drv.read_cb = my_read_cb;                 /* Callback to read a file */
@@ -124,6 +125,9 @@ void * (*open_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 
 `path` is the path after the drive letter (e.g. "S:path/to/file.txt" -> "path/to/file.txt").
 `mode` can be <ApiLink name="LV_FS_MODE_WR" /> or <ApiLink name="LV_FS_MODE_RD" /> to open for writes or reads.
+<ApiLink name="LV_FS_MODE_TRUNC" /> can be added to <ApiLink name="LV_FS_MODE_WR" /> (`lv_fs_open`
+rejects it otherwise). In that case the driver must create the file if it doesn't exist,
+and truncate it to 0 bytes if it does.
 
 The return value is a pointer to a *file object* that describes the
 opened file or `NULL` if there were any issues (e.g. the file wasn't
@@ -142,6 +146,10 @@ lv_fs_res_t (*write_cb)(lv_fs_drv_t * drv, void * file_p, const void * buf, uint
 For `file_p`, LVGL passes the return value of `open_cb`, `buf` is
 the data to write, `btw` is the number of "bytes to write", `bw` is the number of
 "bytes written" (written to during the function call).
+
+`stat_cb` fills an <ApiLink name="lv_fs_stat_t" /> for `path` (after the drive letter, as in
+`open_cb`) without opening it, and returns <ApiLink name="LV_FS_RES_NOT_EX" /> if nothing is there.
+Without it, <ApiLink name="lv_fs_stat" /> tries to open the file or directory.
 
 For a list of prototypes for these callbacks see
 [lv_fs_template.c](https://github.com/lvgl/lvgl/blob/master/examples/porting/lv_port_fs_template.c).
@@ -223,6 +231,26 @@ lv_fs_close(&f);
 The mode in <ApiLink name="lv_fs_open" /> can be <ApiLink name="LV_FS_MODE_WR" /> to open for
 writes only, <ApiLink name="LV_FS_MODE_RD" /> for reads only, or
 <ApiLink name="LV_FS_MODE_RD" /> `|` <ApiLink name="LV_FS_MODE_WR" /> for both.
+
+Add <ApiLink name="LV_FS_MODE_TRUNC" /> to a mode that includes <ApiLink name="LV_FS_MODE_WR" />
+to start from an empty file: the file is created if it doesn't exist and its content is
+discarded if it does (like `fopen(path, "w")`). Without it, whether an existing file is
+truncated depends on the driver, so a short write over a longer file can leave the old
+tail behind.
+
+```c
+/*Replace the content of the file*/
+res = lv_fs_open(&f, "S:folder/file.txt", LV_FS_MODE_WR | LV_FS_MODE_TRUNC);
+```
+
+To check whether a file or directory exists, and get its size and type, without opening it:
+
+```c
+lv_fs_stat_t st;
+res = lv_fs_stat("S:folder/file.txt", &st);
+if(res == LV_FS_RES_NOT_EX) my_missing_file_handling();
+else if(res == LV_FS_RES_OK && !st.is_dir) LV_LOG_USER("%" LV_PRIu32 " bytes\n", st.size);
+```
 
 This example shows how to read a directory's content. It's up to the
 driver how to mark directories in the result but it can be a good

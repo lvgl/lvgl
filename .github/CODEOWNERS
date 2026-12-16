@@ -15,6 +15,6 @@ src/drivers/libinput @AndreCostaaa
 src/drivers/sdl @kisvegabor
 src/drivers/wayland @AndreCostaaa
 src/libs/gltf @AndreCostaaa
-src/libs/gstreamer @AndreCostaaa
 src/libs/tiny_ttf @AndreCostaaa
 src/misc/cache @AndreCostaaa
+src/widgets/gstreamer @AndreCostaaa

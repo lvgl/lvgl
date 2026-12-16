@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="O que é o LVGL">Visão geral</a> •
   <a href="#features" title="O que o LVGL pode fazer">Recursos</a> •
-  <a href="#lvgl-pro" title="A cadeia de ferramentas profissional">LVGL Pro</a> •
+  <a href="#build-uis-with-xml" title="A forma recomendada de construir UIs">XML</a> •
   <a href="#examples" title="Exemplos em C e XML">Exemplos</a> •
   <a href="#integration" title="Como adicionar o LVGL ao seu projeto">Integração</a> •
   <a href="#contributing" title="Como participar">Contribuindo</a> •
@@ -54,10 +54,13 @@ de pequenos MCUs a MPUs multi-core baseados em Linux com suporte a 3D. Para uma 
 e fabricantes de placas (Riverdi, Seeed Studio, VIEWE, Elecrow, etc.) já integraram o LVGL. Se uma placa de desenvolvimento tem um display, é muito provável
 que o fabricante também ofereça suporte ao LVGL.
 
-**Ferramentas profissionais**: em vez de escrever código C, você pode acelerar e simplificar enormemente o desenvolvimento de UI usando o [LVGL Pro](#lvgl-pro), um kit de ferramentas completo com Editor, integração com Figma, Online Viewer e CLI. Ele exporta código C puro do LVGL a partir de XML, sem runtime extra ou mágica oculta. É gratuito para uso não comercial e avaliação.
+**Construindo UIs**: você pode construir UIs diretamente em C, mas para novas UIs recomendamos o [LVGL XML](#build-uis-with-xml).
+UIs em XML são mais curtas, mais fáceis de revisar e podem ser validadas, capturadas em screenshot e testadas automaticamente,
+por você ou por agentes de IA.
 
-**Para começar**, navegue pelos [Exemplos](#examples), inicie um [projeto de Simulador](https://lvgl.io/docs/open/integration/pc), explore o [Online Viewer](https://viewer.lvgl.io/) do LVGL Pro, compile e execute uma UI em uma janela no [LVGL Pro](https://lvgl.io/docs/pro/integration/simulator) com um clique, ou mergulhe na nossa [documentação](https://lvgl.io/docs/open) pronta para IA. Basta clicar em [**Ask AI**](https://lvgl.io/docs/open)
-e perguntar qualquer coisa!
+**Para começar**, navegue pelos [Exemplos](#examples), inicie um [projeto de Simulador](https://lvgl.io/docs/open/platforms/pc),
+explore o [Online Viewer](https://viewer.lvgl.io/) do LVGL Pro, ou mergulhe na nossa [documentação](https://lvgl.io/docs/open) pronta para IA.
+Basta clicar em [**Ask AI**](https://lvgl.io/docs/open) e perguntar qualquer coisa!
 
 <a id="features"></a>
 ## Recursos
@@ -85,31 +88,33 @@ e perguntar qualquer coisa!
   - O texto é renderizado com codificação UTF-8, com suporte aos sistemas de escrita CJK, tailandês, hindi, árabe e persa.
   - Suporte integrado a GPUs como VG-Lite, Dave2D, NeoChrome, OpenGL, etc.
 
-<a id="lvgl-pro"></a>
-## LVGL Pro
+<a id="build-uis-with-xml"></a>
+## Construa UIs com XML
 
-Construir UIs em C funciona bem, mas se torna lento para iterar e mais difícil de manter consistente à medida que um projeto cresce.
-O [LVGL Pro](https://lvgl.io/pro) permite construir componentes e telas reutilizáveis visualmente, visualizar mudanças
-instantaneamente e gerenciar data bindings, traduções, animações e testes em um só lugar.
+O LVGL é a base, mas uma UI escrita em C fica longa, difícil de revisar e difícil de manter consistente à medida que
+um projeto cresce. UIs em XML continuam curtas e legíveis, e ferramentas podem verificá-las. Por isso recomendamos
+começar novas UIs em XML, com o [LVGL Pro](https://lvgl.io/pro).
 
-O Pro exporta código C puro do LVGL: o mesmo LVGL que você já usa, sem runtime extra ou dependência. Ele se encaixa
-em um projeto existente sem mudar a forma como você compila ou entrega.
+O que você ganha:
+  - **Editor com pré-visualização ao vivo**: construa componentes e telas reutilizáveis em XML e veja o resultado enquanto digita.
+  - **Bindings, traduções, animações, testes**: todos descritos nos mesmos arquivos XML.
+  - **Importação do Figma**: traga telas, estilos e imagens dos seus designs.
+  - **Pronto para IA**: agentes de IA podem validar, capturar screenshots e testar a UI com a [CLI](https://lvgl.io/docs/pro/cli),
+    e obter respostas da documentação atual pelo [servidor MCP](https://lvgl.io/docs/pro/ai).
+  - **C puro ou carregamento em tempo de execução**: exporte código C puro do LVGL, ou carregue os arquivos XML em tempo de execução
+    com o LVGL Runtime e atualize a UI sem atualizar o firmware, por 60-70 kB de flash extra e alguns kB de RAM.
 
 <p align="center">
   <img height="500" alt="Construindo uma UI no editor LVGL Pro com pré-visualização ao vivo" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
 
-Você pode experimentá-lo no navegador em [viewer.lvgl.io](https://viewer.lvgl.io) sem instalar nada, ou
-[baixar o Editor](https://lvgl.io/pro#download) e usá-lo sob a licença gratuita Community.
-
-O LVGL Pro consiste em quatro ferramentas fortemente relacionadas:
-
-1. **Editor**: o coração do LVGL Pro. Um aplicativo desktop para construir componentes e telas em XML, gerenciar data bindings, traduções, animações, testes e muito mais. Saiba mais sobre o [Formato XML](https://lvgl.io/docs/pro/syntax) e os [Widgets](https://lvgl.io/docs/pro/built_in_widgets).
-2. **Online Viewer**: execute o Editor no seu navegador, abra projetos do GitHub e compartilhe facilmente sem configurar um ambiente de desenvolvimento. Visite [https://viewer.lvgl.io](https://viewer.lvgl.io).
-3. **Plugin do Figma**: mova um design do Figma para o LVGL Pro com um clique. Veja como funciona [aqui](https://lvgl.io/docs/pro/figma).
-4. **Ferramenta CLI**: gere código C e execute testes em CI/CD. Veja os detalhes [aqui](https://lvgl.io/docs/pro/cli).
-
-As camadas Community e Evaluation são gratuitas para uso; consulte o [licenciamento](#license) para uso comercial.
+**Primeiros passos**
+  - Experimente no navegador em [viewer.lvgl.io](https://viewer.lvgl.io), sem instalar nada.
+  - [Baixe o Editor](https://lvgl.io/pro#download) e instale a [CLI](https://lvgl.io/docs/pro/cli). Ambos
+    são gratuitos para uso não comercial sob a licença Community.
+  - Migre uma UI existente em C para XML com o [conversor](https://lvgl.io/docs/pro/migration/from-c-code).
+  - Veja [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) para o schema XML de cada widget integrado, exemplos e
+    tutoriais.
 
 <a id="examples"></a>
 ## Exemplos
@@ -164,7 +169,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-O XML acima é com o que o [LVGL Pro](#lvgl-pro) trabalha: você constrói a tela visualmente e ele gera o C para você.
+O XML acima é o que você escreve no [LVGL Pro](#build-uis-with-xml). O Editor mostra uma pré-visualização ao vivo e exporta o C para você.
 
 <a id="integration"></a>
 ## Integração
@@ -180,15 +185,15 @@ muitos gerenciadores de pacotes e RTOSes, e também é fácil de portar para qua
 
 - **Frameworks**: [Arduino](https://lvgl.io/docs/open/integration/framework/arduino), [PlatformIO](https://registry.platformio.org/libraries/lvgl/lvgl), [CMSIS-Pack](https://lvgl.io/docs/open/integration/framework/cmsis-pack)
 
-- **Fabricantes de placas**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/integration/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/integration/boards/manufacturers/viewe), e [muitos outros](https://lvgl.io/boards)
+- **Fabricantes de placas**: [Seeed Studio](https://www.seeedstudio.com), [Elecrow](https://www.elecrow.com/display/esp-hmi-display.html), [Riverdi](https://lvgl.io/docs/open/hardware/boards/manufacturers/riverdi), [VIEWE](https://lvgl.io/docs/open/hardware/boards/manufacturers/viewe), e [muitos outros](https://lvgl.io/boards)
 
 ### Drivers integrados
 O LVGL vem com drivers prontos para uso, então em plataformas comuns você não precisa escrever o tratamento de display e entrada por conta própria:
 
-- **Simulador / desktop**: janelas [SDL](https://lvgl.io/docs/open/integration/pc/sdl), X11 e [Wayland](https://lvgl.io/docs/open/integration/embedded_linux/drivers/wayland) para desenvolver e pré-visualizar sua UI em um PC.
-- **Controladores de display**: LCDs MIPI-DBI/SPI genéricos ([ILI9341](https://lvgl.io/docs/open/integration/external_display_controllers/ili9341), ST7789 e similares), além de controladores de fabricantes como o [LTDC](https://lvgl.io/docs/open/integration/chip_vendors/stm32/ltdc) da ST e o [eLCDIF](https://lvgl.io/docs/open/integration/chip_vendors/nxp/elcdif) da NXP.
-- **Linux embarcado**: framebuffer (fbdev), DRM/KMS, Wayland e `libinput`/`evdev` para entrada de toque e ponteiro. Saiba mais [aqui](https://lvgl.io/docs/open/integration/embedded_linux).
-- **GPU / aceleradores**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D  e [OpenGL ES](https://lvgl.io/docs/open/integration/embedded_linux/drivers/opengl_driver)
+- **Simulador / desktop**: janelas [SDL](https://lvgl.io/docs/open/platforms/pc/sdl), X11 e [Wayland](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/wayland) para desenvolver e pré-visualizar sua UI em um PC.
+- **Controladores de display**: LCDs MIPI-DBI/SPI genéricos ([ILI9341](https://lvgl.io/docs/open/hardware/external_display_controllers/ili9341), ST7789 e similares), além de controladores de fabricantes como o [LTDC](https://lvgl.io/docs/open/hardware/chip_vendors/stm32/st_ltdc) da ST e o [eLCDIF](https://lvgl.io/docs/open/hardware/chip_vendors/nxp/nxp_elcdif) da NXP.
+- **Linux embarcado**: framebuffer (fbdev), DRM/KMS, Wayland e `libinput`/`evdev` para entrada de toque e ponteiro. Saiba mais [aqui](https://lvgl.io/docs/open/platforms/embedded_linux).
+- **GPU / aceleradores**: VG-Lite, NXP PXP, ThinkSilicon NemaGFX, Arm-2D  e [OpenGL ES](https://lvgl.io/docs/open/platforms/embedded_linux/drivers/opengl_driver)
 
 Veja a lista completa e os guias de configuração na [documentação de Integração](https://lvgl.io/docs/open/integration).
 
@@ -296,7 +301,7 @@ produtos de código aberto quanto comerciais sem royalties. Veja [`LICENCE.txt`]
 Todas as bibliotecas de terceiros incluídas no LVGL também são lançadas sob licenças compatíveis com a MIT,
 então você pode usar o LVGL e suas dependências com confiança.
 
-O **[LVGL Pro](https://lvgl.io/pro)** possui licenciamento separado:
-- As camadas **Community** e **Evaluation** são **gratuitas para uso não comercial**, perfeitas para
+O **[LVGL Pro e a CLI](https://lvgl.io/pro)** possuem licenciamento separado:
+- As camadas **Community** são **gratuitas para uso não comercial**, perfeitas para
   aprendizado, projetos de hobby e avaliação das ferramentas.
 - O uso comercial do LVGL Pro requer uma licença paga. Veja os [Preços e Detalhes](https://lvgl.io/pro#pricing).

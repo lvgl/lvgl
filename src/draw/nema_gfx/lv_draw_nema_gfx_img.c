@@ -33,6 +33,7 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_nema_gfx.h"
+#include "../lv_draw_buf_private.h"
 
 #if LV_USE_NEMA_GFX
 
@@ -60,7 +61,7 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = user_data;
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const lv_image_header_t * header = &decoded->header;
+    const lv_draw_buf_header_t * header = &decoded->header;
 
     bool masked = dsc->bitmap_mask_src != NULL;
 
@@ -77,18 +78,23 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     nema_set_clip(rel_clip_area.x1, rel_clip_area.y1, lv_area_get_width(&rel_clip_area),
                   lv_area_get_height(&rel_clip_area));
 
-    lv_color_format_t dst_cf = layer->draw_buf->header.cf;
-    uint32_t dst_nema_cf = lv_nemagfx_cf_to_nema(dst_cf);
 
-    const void * src_buf = decoded->data;
+    const void * src_buf = lv_draw_buf_cpu_get(decoded)->data;
 
     uint32_t blending_mode = lv_nemagfx_blending_mode(dsc->blend_mode);
 
     lv_color_format_t src_cf = header->cf;
 
+    bool src_premultiplied = src_cf == LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED;
+
     /*Image contains Alpha*/
     if(src_cf == LV_COLOR_FORMAT_ARGB8888 || src_cf == LV_COLOR_FORMAT_XRGB8888) {
         blending_mode |= NEMA_BLOP_SRC_PREMULT;
+    }
+    else if(src_premultiplied) {
+        /*The colors are already multiplied by alpha: blend them with a factor of 1 and don't premultiply them again*/
+        if(blending_mode == NEMA_BL_SIMPLE) blending_mode = NEMA_BL_SRC_OVER;
+        blending_mode &= ~NEMA_BLOP_SRC_PREMULT;
     }
 
     uint32_t src_nema_cf = lv_nemagfx_cf_to_nema(src_cf);
@@ -96,11 +102,7 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     int32_t src_stride = (src_cf >= LV_COLOR_FORMAT_NEMA_TSC_START && src_cf <= LV_COLOR_FORMAT_NEMA_TSC_END)
                          || header->stride == 0 ? -1 : (int32_t)header->stride;
 
-    int32_t stride = (dst_cf >= LV_COLOR_FORMAT_NEMA_TSC_START && dst_cf <= LV_COLOR_FORMAT_NEMA_TSC_END) ?
-                     -1 : lv_area_get_width(&(layer->buf_area)) * lv_color_format_get_size(dst_cf);
-
-    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(layer->draw_buf->data), lv_area_get_width(&(layer->buf_area)),
-                      lv_area_get_height(&(layer->buf_area)), dst_nema_cf, stride);
+    lv_nemagfx_bind_dst(layer);
 
     if(!LV_COLOR_FORMAT_IS_INDEXED(src_cf)) {
         nema_bind_src_tex((uintptr_t)(src_buf), tex_w, tex_h, src_nema_cf, src_stride,
@@ -127,13 +129,16 @@ static void _draw_nema_gfx_img(lv_layer_t * layer, const lv_draw_image_dsc_t * d
                                                                                                                       uint32_t)dsc->opa);
         nema_set_const_color(rgba);
         blending_mode |= NEMA_BLOP_MODULATE_A;
+        /*Premultiplied colors carry the alpha, so scale them by the opacity too*/
+        if(src_premultiplied) blending_mode |= NEMA_BLOP_MODULATE_RGB;
     }
 
     if(!has_transform && masked && !recolor) {
         if(dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_A8 || dsc->bitmap_mask_src->header.cf == LV_COLOR_FORMAT_L8) {
             blending_mode |= NEMA_BLOP_STENCIL_TXTY;
             const lv_image_dsc_t * mask = dsc->bitmap_mask_src;
-            const uint8_t * mask_buf = mask->data;
+            const uint8_t * mask_buf = (mask->header.magic == LV_DRAW_BUF_HEADER_MAGIC) ?
+                                       lv_draw_buf_cpu_get((const lv_draw_buf_t *)mask)->data : mask->data;
 
             const lv_area_t * image_area;
             lv_area_t mask_area;

@@ -286,6 +286,43 @@ void test_gif_src_type_variable(void)
     TEST_ASSERT_TRUE(opened);
 }
 
+/* 1x1 GIF89a. Byte 23 is the LZW minimum code size, which the spec limits to 2..8 */
+static uint8_t gif_1px_map[] = {
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00,
+    0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3B
+};
+
+static void play_gif_with_lzw_code_size(uint8_t code_size)
+{
+    gif_1px_map[23] = code_size;
+
+    lv_image_dsc_t dsc = {
+        .header.cf = LV_COLOR_FORMAT_RAW,
+        .data = gif_1px_map,
+        .data_size = sizeof(gif_1px_map),
+    };
+
+    lv_obj_t * gif = lv_gif_create(active_screen);
+    lv_obj_add_event_cb(gif, event_handler, LV_EVENT_READY, NULL);
+    lv_gif_set_src(gif, &dsc);
+    lv_refr_now(NULL);
+    lv_obj_delete(gif);
+}
+
+void test_gif_invalid_lzw_code_size(void)
+{
+    /* Valid control: decodes the only frame and reports the end of the animation */
+    play_gif_with_lzw_code_size(2);
+    TEST_ASSERT_TRUE(event_triggered);
+
+    /* Out of range values must be rejected instead of indexing/overflowing the
+     * decoder's fixed-size tables (caught by ASan without the range check) */
+    play_gif_with_lzw_code_size(1);
+    play_gif_with_lzw_code_size(9);
+    play_gif_with_lzw_code_size(14);
+    play_gif_with_lzw_code_size(0xFF);
+}
+
 void test_gif_restart_not_loaded(void)
 {
     lv_obj_t * gif = lv_gif_create(active_screen);
@@ -346,6 +383,96 @@ void test_gif_set_src_null(void)
 
     opened = lv_gif_is_loaded(gif);
     TEST_ASSERT_FALSE(opened);
+}
+
+static bool deleted_in_ready = false;
+
+static void delete_on_ready(lv_event_t * e)
+{
+    deleted_in_ready = true;
+    lv_obj_delete(lv_event_get_target_obj(e));
+}
+
+void test_gif_delete_in_ready_event(void)
+{
+    /* Deleting the widget from its LV_EVENT_READY handler (play once, then
+     * remove it) must not touch the freed widget or its deleted timer
+     * afterwards (caught by ASan without the fix) */
+    deleted_in_ready = false;
+
+    lv_obj_t * gif = create_gif_image("A:src/test_assets/totoro_transparent.gif");
+    lv_obj_add_event_cb(gif, delete_on_ready, LV_EVENT_READY, NULL);
+
+    uint32_t i = 0;
+    while(!deleted_in_ready) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 1000, "Timeout waiting for LV_EVENT_READY");
+    }
+
+    lv_test_wait(100);
+    TEST_ASSERT_EQUAL(0, lv_obj_get_child_count(active_screen));
+}
+
+static uint32_t ready_count = 0;
+
+static void restart_on_first_ready(lv_event_t * e)
+{
+    if(ready_count++ == 0) {
+        lv_gif_restart(lv_event_get_target_obj(e));
+    }
+}
+
+void test_gif_restart_in_ready_event(void)
+{
+    /* lv_gif_restart() called from LV_EVENT_READY at the end of the last
+     * loop must start a new pass, not be undone by the end-of-loop pause */
+    ready_count = 0;
+
+    lv_obj_t * gif = create_gif_image("A:src/test_assets/totoro_transparent.gif");
+    lv_gif_set_loop_count(gif, 1);
+    lv_obj_add_event_cb(gif, restart_on_first_ready, LV_EVENT_READY, NULL);
+
+    uint32_t i = 0;
+    while(ready_count == 0) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 1000, "Timeout waiting for LV_EVENT_READY");
+    }
+
+    i = 0;
+    while(lv_gif_get_current_frame_index(gif) < 3) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 100, "The GIF did not play again after lv_gif_restart()");
+    }
+}
+
+static void more_loops_on_first_ready(lv_event_t * e)
+{
+    if(ready_count++ == 0) {
+        lv_gif_set_loop_count(lv_event_get_target_obj(e), 2);
+    }
+}
+
+void test_gif_set_loop_count_in_ready_event(void)
+{
+    /* lv_gif_set_loop_count() called from LV_EVENT_READY at the end of the
+     * last loop must keep the GIF playing */
+    ready_count = 0;
+
+    lv_obj_t * gif = create_gif_image("A:src/test_assets/totoro_transparent.gif");
+    lv_gif_set_loop_count(gif, 1);
+    lv_obj_add_event_cb(gif, more_loops_on_first_ready, LV_EVENT_READY, NULL);
+
+    uint32_t i = 0;
+    while(ready_count == 0) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 1000, "Timeout waiting for LV_EVENT_READY");
+    }
+
+    i = 0;
+    while(lv_gif_get_current_frame_index(gif) < 3) {
+        lv_test_wait(10);
+        TEST_ASSERT_MESSAGE(++i < 100, "The GIF did not play again after lv_gif_set_loop_count()");
+    }
 }
 
 #endif

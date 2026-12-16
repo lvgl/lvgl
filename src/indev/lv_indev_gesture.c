@@ -294,7 +294,7 @@ void lv_indev_gesture_detect_pinch(lv_indev_gesture_recognizer_t * recognizer, l
     LV_CHECK_ARG(touches != NULL, return);
     lv_indev_touch_data_t * touch;
     lv_indev_gesture_recognizer_t * r = recognizer;
-    uint8_t i;
+    uint32_t i;
 
     if(r->info == NULL) {
         LV_LOG_TRACE("init gesture info");
@@ -354,7 +354,7 @@ void lv_indev_gesture_detect_pinch(lv_indev_gesture_recognizer_t * recognizer, l
                 reset_recognizer(r);
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -371,9 +371,11 @@ void lv_indev_gesture_detect_pinch(lv_indev_gesture_recognizer_t * recognizer, l
             case LV_INDEV_GESTURE_STATE_CANCELED:
                 reset_recognizer(r);
                 break;
-
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
@@ -385,7 +387,7 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
     LV_CHECK_ARG(touches != NULL, return);
     lv_indev_touch_data_t * touch;
     lv_indev_gesture_recognizer_t * r = recognizer;
-    uint8_t i;
+    uint32_t i;
 
     if(r->info == NULL) {
         LV_LOG_TRACE("init gesture info");
@@ -442,7 +444,7 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
                 r->state = LV_INDEV_GESTURE_STATE_CANCELED;
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -460,8 +462,11 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
             case LV_INDEV_GESTURE_STATE_ENDED:
                 reset_recognizer(r);
                 break;
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
@@ -474,7 +479,7 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
     LV_CHECK_ARG(touches != NULL, return);
     lv_indev_touch_data_t * touch;
     lv_indev_gesture_recognizer_t * r = recognizer;
-    uint8_t i;
+    uint32_t i;
     float dist;
 
     if(r->info == NULL) {
@@ -533,7 +538,7 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
                 reset_recognizer(r);
                 break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
     else {
@@ -554,8 +559,11 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
                 reset_recognizer(r);
                 r->state = LV_INDEV_GESTURE_STATE_NONE;
                 break;
+            case LV_INDEV_GESTURE_STATE_NONE:
+                /* Less than 2 fingers down - nothing to do */
+                break;
             default:
-                LV_ASSERT_MSG(true, "invalid gesture recognizer state");
+                LV_ASSERT_MSG(false, "invalid gesture recognizer state");
         }
     }
 }
@@ -832,8 +840,6 @@ static void process_touch_event(lv_indev_touch_data_t * touch, lv_indev_gesture_
             if(g->finger_cnt > 0) {
                 g->motions[g->finger_cnt - 1].finger = -1;
             }
-
-            LV_ASSERT(g->motions[motion_idx + 1].finger == -1);
         }
 
         if(g->finger_cnt > 0) {
@@ -873,7 +879,7 @@ static void gesture_update_center_point(lv_indev_gesture_t * gesture, int touch_
     lv_indev_gesture_t * g = gesture;
     int32_t x = 0;
     int32_t y = 0;
-    uint8_t i;
+    int i;
     float scale_factor = 0.0f;
     float delta_x[LV_GESTURE_MAX_POINTS] = {0.0f};
     float delta_y[LV_GESTURE_MAX_POINTS] = {0.0f};
@@ -898,6 +904,7 @@ static void gesture_update_center_point(lv_indev_gesture_t * gesture, int touch_
         }
     }
 
+    LV_ASSERT(touch_cnt > 0);
     g->center.x = x / touch_cnt;
     g->center.y = y / touch_cnt;
 
@@ -935,7 +942,7 @@ static void gesture_calculate_factors(lv_indev_gesture_t * gesture, int touch_po
     float b = 0;
     float d_x;
     float d_y;
-    int8_t i;
+    int i;
     int8_t touch_cnt = 0;
 
     for(i = 0; i < touch_points_nb; i++) {
@@ -999,7 +1006,7 @@ static void indev_delete_event_cb(lv_event_t * e)
     LV_ASSERT(e != NULL);
     lv_indev_t * indev = lv_event_get_current_target(e);
 
-    for(uint8_t i = 0; i < LV_INDEV_GESTURE_CNT; i++) {
+    for(uint32_t i = 0; i < LV_INDEV_GESTURE_CNT; i++) {
         if(indev->recognizers[i].info) {
             lv_free(indev->recognizers[i].info);
             indev->recognizers[i].info = NULL;

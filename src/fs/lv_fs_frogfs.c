@@ -180,7 +180,6 @@ static bool get_blob_and_entry(const char * path, blob_t ** blob_dst, const frog
         }
     }
     if(blob == NULL) {
-        LV_LOG_WARN("Path '%s' does not have a prefix that matches any of the registered frogfs blobs", path);
         return false;
     }
 
@@ -189,7 +188,6 @@ static bool get_blob_and_entry(const char * path, blob_t ** blob_dst, const frog
 
     const frogfs_entry_t * entry = frogfs_get_entry(blob->blob_fs, path);
     if(entry == NULL) {
-        LV_LOG_WARN("No entry '%s' in frogfs blob registered under '%s'", path, blob->path_prefix);
         return false;
     }
 
@@ -228,7 +226,6 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
     }
 
     if(frogfs_is_dir(entry)) {
-        LV_LOG_WARN("Cannot open directory as file with frogfs");
         return NULL;
     }
 
@@ -308,7 +305,6 @@ static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
     }
 
     if(!frogfs_is_dir(entry)) {
-        LV_LOG_WARN("Cannot open non-directory as directory with frogfs");
         return NULL;
     }
 

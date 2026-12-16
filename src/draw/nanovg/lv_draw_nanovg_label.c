@@ -264,12 +264,26 @@ static bool letter_create_cb(letter_item_t * item, void * user_data)
         return false;
     }
 
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map((lv_draw_buf_t *)bitmap_draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        lv_font_glyph_release_draw_data_internal(g_dsc);
+        LV_PROFILER_DRAW_END;
+        return false;
+    }
+
     LV_PROFILER_DRAW_BEGIN_TAG("nvgCreateImage");
-    item->image_handle = nvgCreateImage(item->u->vg, w, h, 0, NVG_TEXTURE_ALPHA, lv_draw_buf_goto_xy(bitmap_draw_buf, 0,
-                                                                                                     0));
+    item->image_handle = nvgCreateImage(item->u->vg, w, h, 0, NVG_TEXTURE_ALPHA, mapping.data);
     LV_PROFILER_DRAW_END_TAG("nvgCreateImage");
+    lv_draw_buf_unmap(&mapping);
 
     lv_font_glyph_release_draw_data_internal(g_dsc);
+
+    /* nvgCreateImage() returns 0 on failure, so a created image always has handle > 0 */
+    if(item->image_handle <= 0) {
+        LV_LOG_WARN("Failed to create the glyph image");
+        LV_PROFILER_DRAW_END;
+        return false;
+    }
 
     LV_LOG_TRACE("image_handle: %d", item->image_handle);
     LV_PROFILER_DRAW_END;

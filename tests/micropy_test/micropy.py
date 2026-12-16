@@ -83,10 +83,8 @@ disp_drv = lv.display_create(WIDTH, HEIGHT)
 disp_drv.set_flush_cb(flush)
 disp_drv.set_color_format(lv.COLOR_FORMAT.RGB888)
 
-buf = lv.draw_buf_create(WIDTH, HEIGHT, lv.COLOR_FORMAT.RGB888, 0)
 color_size = lv.color_format_get_size(disp_drv.get_color_format())
-disp_drv.set_draw_buffers(buf, None)
-disp_drv.set_render_mode(lv.DISPLAY_RENDER_MODE.FULL)
+disp_drv.create_draw_buffers(1, 0, lv.DISPLAY_RENDER_MODE.FULL)
 
 
 @test_func_wrapper
@@ -282,7 +280,8 @@ def create_ui():
     canvas.set_grid_cell(lv.GRID_ALIGN.START, 0, 2, lv.GRID_ALIGN.START, 2, 1)
     # Test RGB565 rendering
     canvas.set_buffer(
-        lv.draw_buf_align(canvas_buf, lv.COLOR_FORMAT.RGB565),
+        canvas_buf,
+        len(canvas_buf),
         400,
         100,
         lv.COLOR_FORMAT.RGB565

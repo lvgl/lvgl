@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <errno.h>
@@ -43,6 +44,7 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st);
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
@@ -82,6 +84,7 @@ void lv_fs_posix_init(void)
     fs_drv_p->letter = LV_FS_POSIX_LETTER;
     fs_drv_p->cache_size = LV_FS_POSIX_CACHE_SIZE;
 
+    fs_drv_p->stat_cb = fs_stat;
     fs_drv_p->open_cb = fs_open;
     fs_drv_p->close_cb = fs_close;
     fs_drv_p->read_cb = fs_read;
@@ -100,11 +103,32 @@ void lv_fs_posix_init(void)
  *   STATIC FUNCTIONS
  **********************/
 
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+    char buf[LV_FS_MAX_PATH_LEN];
+    lv_snprintf(buf, sizeof(buf), LV_FS_POSIX_PATH "%s", path);
+    struct stat sst;
+    if(stat(buf, &sst) < 0) {
+        return fs_errno_to_res(errno);
+    }
+    st->is_dir = S_ISDIR(sst.st_mode);
+    if(st->is_dir) {
+        st->size = 0;
+    }
+    else {
+        st->size = (uint64_t)sst.st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)sst.st_size;
+    }
+    return LV_FS_RES_OK;
+}
+
 /**
  * Open a file
  * @param drv   pointer to a driver where this function belongs
  * @param path  path to the file beginning with the driver letter (e.g. S:/folder/file.txt)
- * @param mode  read: FS_MODE_RD, write: FS_MODE_WR, both: FS_MODE_RD | FS_MODE_WR
+ * @param mode  read: FS_MODE_RD, write: FS_MODE_WR, both: FS_MODE_RD | FS_MODE_WR,
+ *              FS_MODE_TRUNC can be added to FS_MODE_WR to truncate the file
  * @return a file handle or -1 in case of fail
  */
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
@@ -112,10 +136,15 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
     LV_ASSERT(path != NULL);
     LV_UNUSED(drv);
 
+    const bool trunc = (mode & LV_FS_MODE_TRUNC) != 0;
+    const lv_fs_mode_t rw_mode = (lv_fs_mode_t)(mode & ~LV_FS_MODE_TRUNC);
+
     int flags = 0;
-    if(mode == LV_FS_MODE_WR) flags = O_WRONLY | O_CREAT;
-    else if(mode == LV_FS_MODE_RD) flags = O_RDONLY;
-    else if(mode == (LV_FS_MODE_WR | LV_FS_MODE_RD)) flags = O_RDWR | O_CREAT;
+    if(rw_mode == LV_FS_MODE_WR) flags = O_WRONLY | O_CREAT;
+    else if(rw_mode == LV_FS_MODE_RD) flags = O_RDONLY;
+    else if(rw_mode == (LV_FS_MODE_WR | LV_FS_MODE_RD)) flags = O_RDWR | O_CREAT;
+
+    if(trunc && (rw_mode & LV_FS_MODE_WR)) flags |= O_TRUNC;
 
     /*Make the path relative to the current directory (the projects root folder)*/
     char buf[LV_FS_MAX_PATH_LEN];
@@ -123,7 +152,6 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
 
     int fd = open(buf, flags, 0666);
     if(fd < 0) {
-        LV_LOG_WARN("Could not open file: %s, flags: 0x%x, errno: %d", buf, flags, errno);
         return NULL;
     }
 
@@ -286,7 +314,6 @@ static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
 
     void * dir = opendir(buf);
     if(!dir) {
-        LV_LOG_WARN("Could not open directory: %s, errno: %d", buf, errno);
         return NULL;
     }
 
@@ -361,6 +388,7 @@ static lv_fs_res_t fs_errno_to_res(int errno_val)
         case EFAULT: /* Bad address */
             return LV_FS_RES_FS_ERR;
 
+        case ENOTDIR:
         case ENOENT: /* No such file or directory */
             return LV_FS_RES_NOT_EX;
 

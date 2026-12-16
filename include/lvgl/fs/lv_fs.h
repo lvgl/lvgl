@@ -50,10 +50,20 @@ typedef enum {
 
 /**
  * File open mode.
+ * LV_FS_MODE_RD and LV_FS_MODE_WR can be combined with `|`.
+ * LV_FS_MODE_TRUNC is a modifier and must be combined with LV_FS_MODE_WR.
  */
 typedef enum {
     LV_FS_MODE_WR = 0x01,
     LV_FS_MODE_RD = 0x02,
+    /**
+     * Open for writing, create the file if it doesn't exist and discard its
+     * content (set the length to 0) if it does, like `fopen(path, "w")`.
+     * Use it as `LV_FS_MODE_WR | LV_FS_MODE_TRUNC`, or
+     * `LV_FS_MODE_RD | LV_FS_MODE_WR | LV_FS_MODE_TRUNC` to read back too.
+     * Without it, the behavior of LV_FS_MODE_WR is up to the driver.
+     */
+    LV_FS_MODE_TRUNC = 0x04,
 } lv_fs_mode_t;
 
 /**
@@ -65,6 +75,14 @@ typedef enum {
     LV_FS_SEEK_END = 0x02,      /**< Set the position from the end of the file*/
 } lv_fs_whence_t;
 
+/**
+ * Size and type of a file or directory, see `lv_fs_stat`
+ */
+typedef struct {
+    uint32_t size;  /**< Size in bytes, 0 for a directory */
+    bool is_dir;    /**< true for a directory, false for a file */
+} lv_fs_stat_t;
+
 struct _lv_fs_drv_t;
 typedef struct _lv_fs_drv_t lv_fs_drv_t;
 struct _lv_fs_drv_t {
@@ -74,6 +92,15 @@ struct _lv_fs_drv_t {
 
     void(*remove_cb)(lv_fs_drv_t * drv); /*Optional*/
 
+    /**
+     * Optional. Fill `stat` with the size and type of the file or directory at `path` (after the driver letter),
+     * without opening it. Return `LV_FS_RES_NOT_EX` if it doesn't exist.
+     * Without it, `lv_fs_stat` still works through `open_cb` and `dir_open_cb`, just more slowly.
+     */
+    lv_fs_res_t (*stat_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * stat);
+
+    /*If `cache_size` is `LV_FS_CACHE_FROM_BUFFER`, the returned pointer is not used (the file handle is the
+     *`lv_fs_file_t`), so it must not need to be freed. `open_cb` only accepts the mode, NULL rejects it.*/
     void * (*open_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
     lv_fs_res_t (*close_cb)(lv_fs_drv_t * drv, void * file_p);
     lv_fs_res_t (*read_cb)(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
@@ -149,11 +176,25 @@ void lv_fs_remove_drive(char letter);
 bool lv_fs_is_ready(char letter);
 
 /**
+ * Get the size and type of a file or directory
+ * @param path      path to the file or directory beginning with the driver letter (e.g. S:/folder/file.txt)
+ * @param stat      pointer to a lv_fs_stat_t variable to fill
+ * @return          LV_FS_RES_OK or any error from lv_fs_res_t enum
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
+ *                  (LV_FS_RES_NOT_IMP if the driver can't stat, open files or open directories)
+ */
+lv_fs_res_t lv_fs_stat(const char * path, lv_fs_stat_t * stat);
+
+/**
  * Open a file
  * @param file_p    pointer to a lv_fs_file_t variable
  * @param path      path to the file beginning with the driver letter (e.g. S:/folder/file.txt)
- * @param mode      read: FS_MODE_RD, write: FS_MODE_WR, both: FS_MODE_RD | FS_MODE_WR
+ * @param mode      read: LV_FS_MODE_RD, write: LV_FS_MODE_WR, both: LV_FS_MODE_RD | LV_FS_MODE_WR.
+ *                  Add LV_FS_MODE_TRUNC (only valid together with LV_FS_MODE_WR) to create the
+ *                  file if missing and truncate it to 0 bytes if it exists.
  * @return          LV_FS_RES_OK or any error from lv_fs_res_t enum
+ *                  (LV_FS_RES_INV_PARAM if LV_FS_MODE_TRUNC is used without LV_FS_MODE_WR)
+ *                  (LV_FS_RES_UNKNOWN if LV_FS_MODE_TRUNC is used on a memory-mapped file, see `lv_fs_make_path_from_buffer`)
  */
 lv_fs_res_t lv_fs_open(lv_fs_file_t * file_p, const char * path, lv_fs_mode_t mode);
 
@@ -241,10 +282,11 @@ lv_fs_res_t lv_fs_tell(lv_fs_file_t * file_p, uint32_t * pos);
 lv_fs_res_t lv_fs_get_size(lv_fs_file_t * file_p, uint32_t * size_res);
 
 /**
- * Get the size in bytes of a file at the given path.
+ * Get the size in bytes of a file at the given path, 0 for a directory. See `lv_fs_stat`.
  * @param path      the path of the file
  * @param size_res  pointer to store the file size
  * @return          LV_FS_RES_OK or any error from `lv_fs_res_t`
+ *                  (LV_FS_RES_NOT_EX if the driver, file or directory doesn't exist)
  */
 lv_fs_res_t lv_fs_path_get_size(const char * path, uint32_t * size_res);
 

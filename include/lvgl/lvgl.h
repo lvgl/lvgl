@@ -152,6 +152,7 @@
 #include "misc/lv_math.h"
 #include "misc/lv_ll.h"
 #include "osal/lv_os.h"
+#include "dcache/lv_dcache.h"
 #include "stdlib/lv_mem.h"
 #include "stdlib/lv_sprintf.h"
 #include "stdlib/lv_string.h"
@@ -245,7 +246,7 @@
  * @param y  minor version to check against
  * @param z  patch version to check against
  */
-#define LV_VERSION_CHECK(x, y, z) (x == LVGL_VERSION_MAJOR && (y < LVGL_VERSION_MINOR || (y == LVGL_VERSION_MINOR && z <= LVGL_VERSION_PATCH)))
+#define LV_VERSION_CHECK(x, y, z) ((x) == LVGL_VERSION_MAJOR && ((y) < LVGL_VERSION_MINOR || ((y) == LVGL_VERSION_MINOR && (z) <= LVGL_VERSION_PATCH)))
 
 /**
  * Wrapper functions for VERSION macros

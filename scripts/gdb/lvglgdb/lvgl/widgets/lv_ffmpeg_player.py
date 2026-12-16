@@ -22,6 +22,11 @@ class LVFfmpegPlayer(LVImage):
         return ptr_or_none(self._wv_lv_ffmpeg_player_t.safe_field("timer"))
 
     @property
+    def draw_buf(self):
+        """The frame the context converts into"""
+        return ptr_or_none(self._wv_lv_ffmpeg_player_t.safe_field("draw_buf"))
+
+    @property
     def auto_restart(self):
         return int(self._wv_lv_ffmpeg_player_t.safe_field("auto_restart", 0))
 
@@ -34,6 +39,7 @@ class LVFfmpegPlayer(LVImage):
         s = super().snapshot(include_children=include_children, include_styles=include_styles)
         d = s.get('widget_data') or {}
         d["timer"] = self.timer
+        d["draw_buf"] = self.draw_buf
         d["auto_restart"] = self.auto_restart
         d["decoder_name"] = self.decoder_name
         s['widget_data'] = d

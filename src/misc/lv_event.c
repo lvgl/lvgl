@@ -386,6 +386,7 @@ const char * lv_event_code_get_name(lv_event_code_t code)
             ENUM_CASE(EVENT_LEAVE);
             ENUM_CASE(EVENT_HIT_TEST);
             ENUM_CASE(EVENT_INDEV_RESET);
+            ENUM_CASE(EVENT_INDEV_SAMPLE);
             ENUM_CASE(EVENT_HOVER_OVER);
             ENUM_CASE(EVENT_HOVER_LEAVE);
 
@@ -423,9 +424,7 @@ const char * lv_event_code_get_name(lv_event_code_t code)
             ENUM_CASE(EVENT_SCREEN_UNLOADED);
             ENUM_CASE(EVENT_SIZE_CHANGED);
             ENUM_CASE(EVENT_STYLE_CHANGED);
-            ENUM_CASE(EVENT_LAYOUT_CHANGED);
             ENUM_CASE(EVENT_GET_SELF_SIZE);
-            ENUM_CASE(EVENT_UPDATE_LAYOUT_COMPLETED);
 
             /** Events of optional LVGL components*/
             ENUM_CASE(EVENT_INVALIDATE_AREA);

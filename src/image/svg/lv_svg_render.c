@@ -260,6 +260,7 @@ static struct _lv_svg_draw_dsc * _lv_svg_draw_dsc_pop(struct _lv_svg_draw_dsc * 
 {
     if(!dsc) return NULL;
     struct _lv_svg_draw_dsc * cur = dsc->next;
+    _deinit_draw_dsc(&(dsc->dsc));
     lv_free(dsc);
     return cur;
 }
@@ -314,6 +315,8 @@ static void _set_viewport_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t *
                 }
             }
             break;
+        default:
+            break;
     }
 }
 
@@ -333,6 +336,8 @@ static void _set_use_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc,
                 use->xlink = lv_strdup(attr->value.sval);
             }
             break;
+        default:
+            break;
     }
 }
 
@@ -346,6 +351,8 @@ static void _set_solid_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * ds
             break;
         case LV_SVG_ATTR_SOLID_OPACITY:
             solid->opacity = attr->value.fval;
+            break;
+        default:
             break;
     }
 }
@@ -379,6 +386,8 @@ static void _set_gradient_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t *
         case LV_SVG_ATTR_GRADIENT_UNITS:
             grad->units = attr->value.ival;
             break;
+        default:
+            break;
     }
 }
 
@@ -405,6 +414,8 @@ static void _set_rect_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
         case LV_SVG_ATTR_RY:
             rect->ry = attr->value.fval;
             break;
+        default:
+            break;
     }
 }
 
@@ -421,6 +432,8 @@ static void _set_circle_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * d
             break;
         case LV_SVG_ATTR_R:
             circle->r = attr->value.fval;
+            break;
+        default:
             break;
     }
 }
@@ -442,6 +455,8 @@ static void _set_ellipse_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * 
         case LV_SVG_ATTR_RY:
             ellipse->ry = attr->value.fval;
             break;
+        default:
+            break;
     }
 }
 
@@ -461,6 +476,8 @@ static void _set_line_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
             break;
         case LV_SVG_ATTR_Y2:
             line->y2 = attr->value.fval;
+            break;
+        default:
             break;
     }
 }
@@ -578,6 +595,8 @@ static void _set_path_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
                         lv_vector_path_close(poly->path);
                     }
                     break;
+                default:
+                    break;
             }
             size_t mem_inc = _get_path_seg_size(cmd);
             data_ptr += mem_inc;
@@ -655,6 +674,8 @@ static void _set_path_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
                     } \
                 } \
                 break; \
+            default: \
+                break; \
         } \
     } while(0)
 
@@ -679,6 +700,8 @@ static void _set_text_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
             break;
         case LV_SVG_ATTR_Y:
             text->y = attr->value.fval;
+            break;
+        default:
             break;
     }
 }
@@ -716,6 +739,8 @@ static void _set_image_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * ds
                     image->ratio = attr->value.uval;
                 }
             }
+            break;
+        default:
             break;
     }
 }
@@ -885,6 +910,8 @@ static void _set_draw_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
             break;
         case LV_SVG_ATTR_STROKE_DASH_OFFSET:
             /* not support yet */
+            break;
+        default:
             break;
     }
 }
@@ -1165,7 +1192,15 @@ static void _init_tspan(lv_svg_render_obj_t * obj, const lv_svg_node_t * node)
     span->style = text->style;
     span->path = lv_vector_path_create(LV_VECTOR_PATH_QUALITY_MEDIUM);
 
+    if(LV_TREE_NODE(node)->child_cnt == 0) {
+        span->base.render_content = NULL;
+        return;
+    }
+
     lv_svg_node_t * content_node = LV_SVG_NODE(LV_TREE_NODE(node)->children[0]);
+    if(content_node->type != LV_SVG_TAG_CONTENT) {
+        return;
+    }
     _init_content(obj, content_node);
 }
 #endif
@@ -1220,6 +1255,8 @@ static void _init_gradient(lv_svg_render_obj_t * obj, const lv_svg_node_t * node
                         stop_frac = (uint8_t)(attr->value.fval * 255.0f);
                         is_stop = true;
                     }
+                    break;
+                default:
                     break;
             }
         }
@@ -1542,6 +1579,8 @@ static void _render_image(const lv_svg_render_obj_t * obj, lv_draw_vector_dsc_t 
                 lv_matrix_scale(&mtx, scale, scale);
             }
             break;
+        default:
+            break;
     }
 
     lv_draw_vector_dsc_set_fill_transform(dsc, &mtx);
@@ -1654,7 +1693,7 @@ static void _render_text(const lv_svg_render_obj_t * obj, lv_draw_vector_dsc_t *
 
                     lv_matrix_t scale_matrix = mtx;
                     lv_matrix_translate(&mtx, g.ofs_x, 0);
-                    lv_matrix_scale(&scale_matrix, scale, scale);
+                    lv_matrix_scale(&scale_matrix, scale, -scale); /*FreeType outlines are Y-up*/
                     lv_matrix_transform_path(&scale_matrix, glyph_path);
 
                     lv_vector_path_append_path(text->path, glyph_path);
@@ -1723,7 +1762,7 @@ static void _render_span(const lv_svg_render_content_t * content, lv_draw_vector
 
             lv_matrix_t scale_matrix = *mtx;
             lv_matrix_translate(mtx, g.ofs_x, 0);
-            lv_matrix_scale(&scale_matrix, scale, scale);
+            lv_matrix_scale(&scale_matrix, scale, -scale); /*FreeType outlines are Y-up*/
             lv_matrix_transform_path(&scale_matrix, glyph_path);
 
             lv_vector_path_append_path(span->path, glyph_path);
@@ -2399,6 +2438,7 @@ static void _lv_svg_doc_walk_after_cb(const lv_tree_node_t * node, void * data)
 #endif
     if(svg_node->type == LV_SVG_TAG_G) {
         lv_svg_render_group_t * group = (lv_svg_render_group_t *)svg_node->render_obj;
+        LV_ASSERT(group != NULL);
         uint32_t count = LV_TREE_NODE(node)->child_cnt;
         for(uint32_t i = 0; i < count; i++) {
             lv_svg_node_t * child = LV_SVG_NODE_CHILD(node, i);
@@ -2434,31 +2474,31 @@ static void _freetype_outline_cb(lv_event_t * e)
                 if(param->type == LV_FREETYPE_OUTLINE_MOVE_TO) {
                     lv_fpoint_t pt = {0};
                     pt.x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.x);
-                    pt.y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
+                    pt.y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
                     lv_vector_path_move_to(param->outline, &pt);
                 }
                 else if(param->type == LV_FREETYPE_OUTLINE_LINE_TO) {
                     lv_fpoint_t pt = {0};
                     pt.x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.x);
-                    pt.y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
+                    pt.y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
                     lv_vector_path_line_to(param->outline, &pt);
                 }
                 else if(param->type == LV_FREETYPE_OUTLINE_CUBIC_TO) {
                     lv_fpoint_t pt[3] = {0};
                     pt[0].x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.x);
-                    pt[0].y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.y);
+                    pt[0].y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.y);
                     pt[1].x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control2.x);
-                    pt[1].y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->control2.y);
+                    pt[1].y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control2.y);
                     pt[2].x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.x);
-                    pt[2].y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
+                    pt[2].y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
                     lv_vector_path_cubic_to(param->outline, &pt[0], &pt[1], &pt[2]);
                 }
                 else if(param->type == LV_FREETYPE_OUTLINE_CONIC_TO) {
                     lv_fpoint_t pt[2] = {0};
                     pt[0].x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.x);
-                    pt[0].y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.y);
+                    pt[0].y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->control1.y);
                     pt[1].x = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.x);
-                    pt[1].y = -LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
+                    pt[1].y = LV_FREETYPE_F26DOT6_TO_FLOAT(param->to.y);
                     lv_vector_path_quad_to(param->outline, &pt[0], &pt[1]);
                 }
                 else if(param->type == LV_FREETYPE_OUTLINE_END) {

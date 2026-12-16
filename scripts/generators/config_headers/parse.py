@@ -71,6 +71,7 @@ MEMBER_IS_TOKEN: set[str] = {
     "LV_SDL_MOUSEWHEEL_MODE",  # LV_SDL_MOUSEWHEEL_MODE_* owned by a C header
     "LV_VG_LITE_GPU",  # LV_VG_LITE_GPU_* defined into lv_conf_internal.h; the
     # VG-Lite options dispatch header compares against these tokens
+    "LV_DCACHE_PROVIDER",  # LV_DCACHE_* defined into lv_conf_internal.h
 }
 
 # Symbols that must never appear in the lv_conf_template.h

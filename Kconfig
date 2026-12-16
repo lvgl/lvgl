@@ -246,6 +246,56 @@ config LV_OS_IDLE_PERCENT_CUSTOM
 endmenu
 endif #LV_OS_FREERTOS
 endmenu
+menu "Data Cache Abstraction (DCACHE)"
+
+choice LV_DCACHE_PROVIDER
+	prompt "Data cache provider"
+	default LV_DCACHE_NUTTX if LV_USE_NUTTX
+	default LV_DCACHE_NONE
+	help
+		Cleans and invalidates the data cache for memory that the CPU shares with
+		a GPU, a DMA or a display controller.
+
+	config LV_DCACHE_NONE
+		bool "None (no data cache, or coherent memory)"
+	config LV_DCACHE_CMSIS
+		bool "CMSIS"
+	config LV_DCACHE_ZEPHYR
+		bool "Zephyr"
+	config LV_DCACHE_ESP_IDF
+		bool "ESP-IDF"
+	config LV_DCACHE_NUTTX
+		bool "NuttX"
+	config LV_DCACHE_CUSTOM
+		bool "Custom"
+		help
+			Link your own lv_dcache_clean(), lv_dcache_invalidate(),
+			lv_dcache_clean_invalidate() and lv_dcache_get_line_size().
+endchoice
+
+config LV_DCACHE_PROVIDER
+	int
+	default 0 if LV_DCACHE_NONE
+	default 1 if LV_DCACHE_CMSIS
+	default 2 if LV_DCACHE_ZEPHYR
+	default 3 if LV_DCACHE_ESP_IDF
+	default 4 if LV_DCACHE_NUTTX
+	default 255 if LV_DCACHE_CUSTOM
+
+config LV_DCACHE_USE_CUSTOM_INCLUDE
+	bool "Include a custom header"
+	help
+		Include the header given by LV_DCACHE_CUSTOM_INCLUDE, e.g. the device
+		header that declares the CMSIS SCB_*DCache_by_Addr functions.
+
+config LV_DCACHE_CUSTOM_INCLUDE
+	string "Custom header"
+	default ""
+	depends on LV_DCACHE_USE_CUSTOM_INCLUDE
+	help
+		For example "stm32h7xx.h".
+
+endmenu
 menu "Rendering Configuration"
 
 menu "Color Settings"
@@ -392,29 +442,6 @@ config LV_DRAW_LAYER_MAX_MEMORY
 		Must be at least `LV_DRAW_LAYER_SIMPLE_BUF_SIZE`, and with transformed layers large enough
 		for the largest widget too (width x height x 4).
 
-config LV_DRAW_THREAD_STACK_SIZE
-	int "Draw thread stack size (bytes)"
-	default 8192
-	depends on !LV_OS_NONE
-	help
-		If FreeType or ThorVG is enabled, it is recommended to set it to 32KB or more.
-
-config LV_DRAW_THREAD_PRIO
-	int "Draw thread priority"
-	range 0 4
-	default 3
-	depends on !LV_OS_NONE
-	help
-		Thread priority controls the relative importance of the drawing threads.
-		Values correspond to lv_thread_prio_t enum in lv_os.h:
-		0: LV_THREAD_PRIO_LOWEST
-		1: LV_THREAD_PRIO_LOW
-		2: LV_THREAD_PRIO_MID (default)
-		3: LV_THREAD_PRIO_HIGH
-		4: LV_THREAD_PRIO_HIGHEST
-
-		Higher priority can improve rendering performance but might cause
-		starvation of lower priority tasks.
 
 config LV_USE_VECTOR_GRAPHIC
 	bool "Vector graphics"
@@ -435,6 +462,8 @@ config LV_USE_THORVG
 	bool "Vector graphics engine (ThorVG)"
 	default n
 	select LV_DRAW_HAS_VECTOR_SUPPORT if LV_USE_DRAW_SW
+	select LV_DRAW_SW_SUPPORT_ARGB8888 if LV_USE_DRAW_SW
+	select LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED if LV_USE_DRAW_SW
 	help
 		Backend that gives the SW renderer vector graphics support.
 
@@ -444,6 +473,14 @@ config LV_USE_THORVG_INTERNAL
 	depends on LV_USE_THORVG
 	help
 		Build the ThorVG copy shipped with LVGL instead of linking an external one.
+
+config LV_THORVG_THREAD_COUNT
+	int "ThorVG threads"
+	default 1
+	range 1 255
+	depends on LV_USE_THORVG && !LV_OS_NONE
+	help
+		Number of threads ThorVG renders vector graphics with. More than 1 needs an OS.
 
 
 menu "SW"
@@ -510,14 +547,6 @@ config LV_DRAW_SW_I1_LUM_THRESHOLD
 		Pixels brighter than this luminance become active (set) when rendering to I1.
 
 endmenu
-
-config LV_DRAW_SW_DRAW_UNIT_CNT
-	int "Number of draw units"
-	default 1
-	range 1 255
-	depends on !LV_OS_NONE
-	help
-		Number of threads used to render a frame in parallel
 
 config LV_USE_DRAW_ARM2D_SYNC
 	bool "Arm-2D acceleration (Cortex-M)"
@@ -612,6 +641,7 @@ config LV_USE_DRAW_VG_LITE
 	default n
 	select LV_USE_MATRIX
 	select LV_DRAW_HAS_VECTOR_SUPPORT
+	select LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED if LV_USE_DRAW_SW
 	help
 		Renders with a VG-Lite GPU. Requires a VG-Lite driver, or the VG-Lite simulator below.
 
@@ -733,6 +763,13 @@ config LV_VG_LITE_THORVG_LVGL_BLEND_SUPPORT
 	default n
 	depends on LV_USE_VG_LITE_THORVG
 
+config LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+	bool "Hardware premultiplication"
+	default y
+	help
+		Report the hardware premultiplication of GC355 and GC555: honour the buffers' premultiplied flags in the
+		OpenVG blend modes. Disable it to simulate a GPU without it, such as GC255.
+
 config LV_VG_LITE_THORVG_YUV_SUPPORT
 	bool "YUV color formats"
 	default n
@@ -773,18 +810,6 @@ config LV_USE_NEMA_GFX
 		Accelerate drawing with the Think Silicon (TSi) NemaGFX GPU library.
 
 if LV_USE_NEMA_GFX
-
-config LV_NEMA_USE_CACHE
-	bool "Cache maintenance"
-	default n
-	help
-		Clean and invalidate the CPU cache around draw buffers so the GPU sees
-		coherent data. Needed on cores with a data cache.
-
-config LV_NEMA_CACHE_HAL_INCLUDE
-	string "Cache HAL header"
-	default "stm32u5xx_hal.h"
-	depends on LV_NEMA_USE_CACHE
 
 choice LV_USE_NEMA_LIB
 	prompt "NemaGFX static library"
@@ -907,14 +932,6 @@ config LV_USE_ROTATE_PXP
 	help
 		Rotate the rendered display buffer with the PXP instead of the CPU.
 
-config LV_USE_PXP_DRAW_THREAD
-	bool "Dedicated draw thread"
-	depends on !LV_OS_NONE
-	default y
-	help
-		Dispatch PXP operations from their own thread so the CPU can keep
-		rendering in parallel. Needs an OS.
-
 config LV_USE_PXP_ASSERT
 	bool "Asserts"
 	help
@@ -967,6 +984,20 @@ config LV_PPA_BURST_LENGTH
 	default 32 if LV_PPA_BURST_LENGTH_32
 	default 64 if LV_PPA_BURST_LENGTH_64
 	default 128 if LV_PPA_BURST_LENGTH_128
+
+config LV_PPA_ROTATE_MIN_PIXELS
+	int "Minimum pixels to rotate 90 or 270 degrees with the PPA"
+	range 0 2147483647
+	default 10240
+	help
+		Smaller areas are rotated on the CPU, which is faster for them.
+
+config LV_PPA_ROTATE_180_MIN_PIXELS
+	int "Minimum pixels to rotate 180 degrees with the PPA"
+	range 0 2147483647
+	default 10240
+	help
+		Smaller areas are rotated on the CPU, which is faster for them.
 endif
 endmenu
 
@@ -1006,14 +1037,6 @@ config LV_USE_SIFLI_EPIC
 		operations fall back to software rendering.
 
 if LV_USE_SIFLI_EPIC
-
-config LV_USE_SIFLI_EPIC_DRAW_THREAD
-	bool "Draw thread"
-	depends on !LV_OS_NONE
-	default y
-	help
-		Dispatch EPIC operations from their own thread so the CPU can keep
-		rendering in parallel.
 
 config LV_USE_SIFLI_EPIC_ASSERT
 	bool "Asserts"
@@ -1068,21 +1091,6 @@ config LV_USE_DRAW_G2D
 		Requires the g2d library and its headers.
 
 if LV_USE_DRAW_G2D
-
-config LV_G2D_HASH_TABLE_SIZE
-	int "Buffer hash table size (entries)"
-	default 50
-	help
-		Maximum number of buffers mapped for the G2D draw unit, including frame
-		buffers and assets. Drawing asserts once the table is full.
-
-config LV_USE_G2D_DRAW_THREAD
-	bool "Dedicated draw thread"
-	depends on !LV_OS_NONE
-	default y
-	help
-		Dispatch G2D operations from their own thread so the CPU can keep
-		rendering in parallel. Needs an OS.
 
 config LV_USE_G2D_ASSERT
 	bool "Asserts"
@@ -1154,6 +1162,7 @@ config LV_USE_DRAW_OPENGLES
 	bool "OpenGL ES renderer"
 	default n
 	select LV_USE_OPENGLES
+	select LV_USE_DRAW_SW
 	select LV_DRAW_HAS_3D_SUPPORT
 	select LV_DRAW_DISABLE_TILED_RENDERING
 	help
@@ -1200,15 +1209,6 @@ config LV_USE_DRAW_IPA_INTERRUPT
 endif
 endmenu
 
-menu "SDL"
-config LV_USE_DRAW_SDL
-	bool "SDL renderer"
-	select LV_USE_DRAW_SW
-	select LV_DRAW_DISABLE_TILED_RENDERING
-	default n
-	help
-		Render with the SDL renderer API, caching widgets and images as SDL textures.
-endmenu
 endmenu
 menu "Input Devices"
 
@@ -2607,17 +2607,6 @@ config LV_USE_NUTTX
 
 if LV_USE_NUTTX
 
-config LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap"
-	default n
-	help
-		Allocate cached image buffers from a separate NuttX heap to keep the main heap from fragmenting.
-
-config LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-	bool "Independent image heap for the default draw buffer"
-	depends on LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-	default n
-
 config LV_USE_NUTTX_LIBUV
 	bool "libuv event loop"
 	default n
@@ -2778,12 +2767,6 @@ choice
 		help
 		  Render in software and upload via an SDL surface.
 
-	config LV_SDL_BACKEND_TEXTURE
-		bool "Cached SDL textures"
-		select LV_USE_DRAW_SDL
-		help
-		  Render into cached SDL textures. Enables the SDL renderer.
-
 	config LV_SDL_BACKEND_EGL
 		bool "EGL (OpenGL ES, hardware-accelerated)"
 		depends on LV_USE_DRAW_OPENGLES || LV_USE_DRAW_NANOVG
@@ -2796,7 +2779,6 @@ endchoice
 config LV_SDL_BACKEND
 	int
 	default 0 if LV_SDL_BACKEND_SW
-	default 1 if LV_SDL_BACKEND_TEXTURE
 	default 2 if LV_SDL_BACKEND_EGL
 
 config LV_SDL_USE_EGL
@@ -3447,6 +3429,12 @@ config LV_USE_PARALLEL_DRAW_DEBUG
 	help
 		Draw an overlay in a different color for each draw unit's tasks, with the
 		draw unit's index number on a white background (black for layers).
+
+config LV_USE_DRAW_COUNTERS
+	bool "Draw counters"
+	help
+		Count the descriptors each draw unit draws and those no unit can draw, per draw type.
+
 endmenu
 endmenu
 menu "Build"

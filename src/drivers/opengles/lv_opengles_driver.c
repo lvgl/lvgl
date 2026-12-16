@@ -15,6 +15,7 @@
 
 #include "../../display/lv_display_private.h"
 #include "../../draw/nanovg/lv_draw_nanovg.h"
+#include "../../draw/opengles/lv_draw_opengles.h"
 #include "../../misc/lv_area_private.h"
 #include "opengl_shader/lv_opengl_shader_internal.h"
 #include "assets/lv_opengles_shader.h"
@@ -62,8 +63,7 @@ static void lv_opengles_shader_set_uniform3f(const char * name, float value_0, f
 static void lv_opengles_render_draw(void);
 static float lv_opengles_map_float(float x, float min_in, float max_in, float min_out, float max_out);
 static void populate_vertex_buffer(float vertex_buffer[LV_OPENGLES_VERTEX_BUFFER_LEN],
-                                   lv_rotation_t rotation, bool * h_flip, bool * v_flip,
-                                   float clip_x1, float clip_y1, float clip_x2, float clip_y2);
+                                   lv_rotation_t rotation, float clip_x1, float clip_y1, float clip_x2, float clip_y2);
 
 /***********************
  *   GLOBAL PROTOTYPES
@@ -346,24 +346,23 @@ void lv_opengles_render_display(lv_display_t * display, const lv_opengles_render
     LV_ASSERT(display != NULL);
     LV_ASSERT(params != NULL);
     LV_PROFILER_DRAW_BEGIN;
-    unsigned int texture = (lv_uintptr_t)display->layer_head->user_data;
+    /*Without a texture in the parameters, the display layer holds it*/
+    unsigned int texture = params->texture ? params->texture : (lv_uintptr_t)display->layer_head->user_data;
     GL_CALL(glActiveTexture(GL_TEXTURE0));
     GL_CALL(glBindTexture(GL_TEXTURE_2D, texture));
 
-    lv_rotation_t rotation = lv_display_get_rotation(display);
-    bool h_flip = params->h_flip;
-    bool v_flip = params->v_flip;
+    lv_rotation_t rotation = lv_display_get_matrix_rotation(display) ? LV_ROTATION_0 : lv_display_get_rotation(display);
 
     float vert_buffer[LV_OPENGLES_VERTEX_BUFFER_LEN];
-    populate_vertex_buffer(vert_buffer, rotation, &h_flip, &v_flip, 0.f, 0.f, 1.f, 1.f);
+    populate_vertex_buffer(vert_buffer, rotation, 0.f, 0.f, 1.f, 1.f);
     lv_opengles_vertex_buffer_init(vert_buffer, sizeof(vert_buffer));
 
     float hor_scale = 1.0f;
     float ver_scale = 1.0f;
     float hor_translate = 0.0f;
     float ver_translate = 0.0f;
-    hor_scale = h_flip ? -hor_scale : hor_scale;
-    ver_scale = v_flip ? ver_scale : -ver_scale;
+    hor_scale = params->h_flip ? -hor_scale : hor_scale;
+    ver_scale = params->v_flip ? ver_scale : -ver_scale;
 
     const float transposed_matrix[9] = {
         hor_scale,  0.0f,        0.0f,
@@ -400,6 +399,8 @@ void lv_opengles_render_display_texture_internal(lv_display_t * display, bool h_
     params.h_flip = h_flip;
     params.v_flip = v_flip;
 #if LV_USE_DRAW_OPENGLES
+    /*OpenGL ES has drawn into the texture of the display's buffer, in LVGL's channel order*/
+    params.texture = lv_draw_opengles_buf_get_texture(lv_display_get_buf_active(display));
     params.rb_swap = true;
 #else
     /*The texture was uploaded from the buffer of the display*/
@@ -820,13 +821,8 @@ static float lv_opengles_map_float(float x, float min_in, float max_in, float mi
 }
 
 static void populate_vertex_buffer(float vertex_buffer[LV_OPENGLES_VERTEX_BUFFER_LEN],
-                                   lv_rotation_t rotation, bool * h_flip, bool * v_flip, float clip_x1, float clip_y1, float clip_x2,
-                                   float clip_y2)
+                                   lv_rotation_t rotation, float clip_x1, float clip_y1, float clip_x2, float clip_y2)
 {
-#if !LV_USE_DRAW_OPENGLES
-    LV_UNUSED(h_flip);
-    LV_UNUSED(v_flip);
-#endif
     switch(rotation) {
         case LV_ROTATION_0:
             vertex_buffer[0] = -1.f;
@@ -848,10 +844,6 @@ static void populate_vertex_buffer(float vertex_buffer[LV_OPENGLES_VERTEX_BUFFER
             break;
 
         case LV_ROTATION_270:
-#if LV_USE_DRAW_OPENGLES
-            *h_flip = !*h_flip;
-            *v_flip = !*v_flip;
-#endif
             vertex_buffer[0] = 1.0f;
             vertex_buffer[1] = 1.0f;
             vertex_buffer[2] = clip_x1;
@@ -889,10 +881,6 @@ static void populate_vertex_buffer(float vertex_buffer[LV_OPENGLES_VERTEX_BUFFER
             vertex_buffer[15] = clip_y1;
             break;
         case LV_ROTATION_90:
-#if LV_USE_DRAW_OPENGLES
-            *h_flip = !*h_flip;
-            *v_flip = !*v_flip;
-#endif
             vertex_buffer[0] = -1.f;
             vertex_buffer[1] = -1.0f;
             vertex_buffer[2] = clip_x1;

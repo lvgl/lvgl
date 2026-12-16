@@ -1,0 +1,9 @@
+{
+  "title": "Hardware Support",
+  "pages": [
+    "chip_vendors",
+    "gpu",
+    "external_display_controllers",
+    "boards"
+  ]
+}

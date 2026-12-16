@@ -12,4 +12,8 @@ sudo dpkg --add-architecture i386
 sudo apt update
 
 cat $SCRIPT_DIR/prerequisites-apt.txt | xargs sudo apt install -y
-pip3 install --user -r $SCRIPT_DIR/prerequisites-pip.txt
+if [ -n "$VIRTUAL_ENV" ]; then
+    pip3 install -r $SCRIPT_DIR/prerequisites-pip.txt
+else
+    pip3 install --user -r $SCRIPT_DIR/prerequisites-pip.txt
+fi

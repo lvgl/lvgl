@@ -39,6 +39,16 @@ void tearDown(void)
     lv_obj_clean(lv_screen_active());
 }
 
+static void copy_rows(lv_draw_buf_t * buf, uint8_t * dest, uint32_t row_size)
+{
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    for(int32_t y = 0; y < (int32_t)buf->header.h; y++) {
+        lv_memcpy(dest + y * row_size, lv_draw_buf_mapping_goto_xy(&mapping, 0, y), row_size);
+    }
+    lv_draw_buf_unmap(&mapping);
+}
+
 /**
  * Re-render only the middle of `img` and verify that the result
  * is bit-identical to the full render.
@@ -51,10 +61,11 @@ static void invalidate_middle_and_compare(lv_obj_t * img)
 
     lv_display_t * disp = lv_display_get_default();
     lv_draw_buf_t * front = lv_display_get_buf_active(disp);
-    uint32_t size = front->header.stride * front->header.h;
+    uint32_t row_size = front->header.w * lv_color_format_get_size(front->header.cf);
+    uint32_t size = row_size * front->header.h;
     uint8_t * full_render = lv_malloc(size);
     TEST_ASSERT_NOT_NULL(full_render);
-    lv_memcpy(full_render, front->data, size);
+    copy_rows(front, full_render, row_size);
 
     /*Invalidate only the middle part of the image and render again*/
     lv_area_t area;
@@ -70,9 +81,13 @@ static void invalidate_middle_and_compare(lv_obj_t * img)
 
     /*Compare and release the buffer before asserting, else a failing assert
      *aborts the test and leaks `full_render`*/
+    uint8_t * partial_render = lv_malloc(size);
+    TEST_ASSERT_NOT_NULL(partial_render);
+    copy_rows(front, partial_render, row_size);
     uint32_t diff_at = 0;
-    while(diff_at < size && full_render[diff_at] == ((const uint8_t *)front->data)[diff_at]) diff_at++;
+    while(diff_at < size && full_render[diff_at] == partial_render[diff_at]) diff_at++;
     lv_free(full_render);
+    lv_free(partial_render);
 
     if(diff_at < size) {
         char msg[128];

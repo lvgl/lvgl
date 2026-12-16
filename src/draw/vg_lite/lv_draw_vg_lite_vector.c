@@ -74,7 +74,6 @@ void lv_draw_vg_lite_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 
     lv_layer_t * dsc_layer = dsc->base.layer;
     if(dsc_layer->draw_buf == NULL) {
-        lv_vector_for_each_destroy_tasks(dsc->task_list, NULL, NULL);
         return;
     }
 
@@ -85,7 +84,7 @@ void lv_draw_vg_lite_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     draw_ctx.opa = dsc->opa;
 
     LV_PROFILER_DRAW_BEGIN;
-    lv_vector_for_each_destroy_tasks(dsc->task_list, task_draw_cb, &draw_ctx);
+    lv_vector_for_each_task(dsc->task_list, task_draw_cb, &draw_ctx);
     LV_PROFILER_DRAW_END;
 }
 
@@ -95,13 +94,7 @@ void lv_draw_vg_lite_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 
 static vg_lite_color_t lv_color32_to_vg(lv_color32_t color, lv_opa_t opa)
 {
-    uint8_t a = LV_OPA_MIX2(color.alpha, opa);
-    if(a < LV_OPA_COVER) {
-        color.red = LV_UDIV255(color.red * a);
-        color.green = LV_UDIV255(color.green * a);
-        color.blue = LV_UDIV255(color.blue * a);
-    }
-    return (uint32_t)a << 24 | (uint32_t)color.blue << 16 | (uint32_t)color.green << 8 | color.red;
+    return lv_vg_lite_paint_color(lv_color_make(color.red, color.green, color.blue), OPA_MIX(color.alpha, opa));
 }
 
 static void draw_fill(lv_draw_vg_lite_unit_t * u,
@@ -139,7 +132,8 @@ static void draw_fill(lv_draw_vg_lite_unit_t * u,
                 /* draw image */
                 vg_lite_buffer_t image_buffer;
                 lv_image_decoder_dsc_t decoder_dsc;
-                if(lv_vg_lite_buffer_open_image(&image_buffer, &decoder_dsc, ctx->fill_dsc.img_dsc.src, false, true)) {
+                if(lv_vg_lite_buffer_open_image(&image_buffer, &decoder_dsc, ctx->fill_dsc.img_dsc.src, false,
+                                                !lv_vg_lite_hw_premultiply())) {
                     /* Calculate pattern matrix. Should start from path bond box, and also apply fill matrix. */
                     vg_lite_matrix_t pattern_matrix = *matrix;
 
@@ -160,7 +154,7 @@ static void draw_fill(lv_draw_vg_lite_unit_t * u,
                         img_dsc = &tmp_dsc;
                     }
 
-                    vg_lite_color_t recolor = lv_vg_lite_image_recolor(&image_buffer, img_dsc);
+                    vg_lite_color_t recolor = lv_vg_lite_image_recolor(&image_buffer, img_dsc, blend, true);
 
                     if(ctx->fill_dsc.img_dsc.colorkey) {
                         lv_vg_lite_set_color_key(ctx->fill_dsc.img_dsc.colorkey);
@@ -291,8 +285,25 @@ static void task_draw_cb(void * user_data, const lv_vector_path_t * path, const 
 
     /* clear area */
     if(!path) {
-        vg_lite_color_t c = lv_color32_to_vg(ctx->fill_dsc.color, OPA_MIX(ctx->fill_dsc.opa, layer_opa));
-        lv_vg_lite_clear(&u->target_buffer, &scissor_area, c);
+        const lv_opa_t opa = OPA_MIX(ctx->fill_dsc.opa, layer_opa);
+        if(opa >= LV_OPA_MAX && ctx->fill_dsc.color.alpha >= LV_OPA_MAX) {
+            /* Opaque: replacing the pixels is the same as blending, and faster */
+            lv_vg_lite_clear(&u->target_buffer, &scissor_area, lv_color32_to_vg(ctx->fill_dsc.color, LV_OPA_COVER));
+        }
+        else {
+            /* vg_lite_clear replaces the pixels: blend a rectangle instead, as the other renderers do */
+            lv_vg_lite_path_t * rect = lv_vg_lite_path_get(u, VG_LITE_FP32);
+            lv_vg_lite_path_set_bounding_box_area(rect, &scissor_area);
+            lv_vg_lite_path_append_rect(rect, scissor_area.x1, scissor_area.y1,
+                                        lv_area_get_width(&scissor_area), lv_area_get_height(&scissor_area), 0);
+            lv_vg_lite_path_end(rect);
+
+            vg_lite_matrix_t identity;
+            vg_lite_identity(&identity);
+            lv_vg_lite_draw(&u->target_buffer, lv_vg_lite_path_get_path(rect), VG_LITE_FILL_NON_ZERO, &identity,
+                            VG_LITE_BLEND_SRC_OVER, lv_color32_to_vg(ctx->fill_dsc.color, opa));
+            lv_vg_lite_path_drop(u, rect);
+        }
         LV_PROFILER_DRAW_END;
         return;
     }

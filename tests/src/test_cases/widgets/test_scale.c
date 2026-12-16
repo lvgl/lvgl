@@ -266,15 +266,10 @@ static void draw_event_cb(lv_event_t * e)
             uint8_t major_tick = lv_scale_get_major_tick_every(obj);
             label_draw_dsc->color = color_idx[base_dsc->id1 / major_tick];
 
-            /*Free the previously allocated text if needed*/
-            if(label_draw_dsc->text_local) lv_free((void *)label_draw_dsc->text);
-
-            /*Malloc the text and set text_local as 1 to make LVGL automatically free the text.
-             * (Local texts are malloc'd internally by LVGL. Mimic this behavior here too)*/
-            char tmp_buffer[20] = {0}; /* Big enough buffer */
+            /*The text only has to be valid until the label is drawn, so a static buffer is enough*/
+            static char tmp_buffer[20]; /* Big enough buffer */
             lv_snprintf(tmp_buffer, sizeof(tmp_buffer), "%.1f", base_dsc->id2 * 1.0f);
-            label_draw_dsc->text = lv_strdup(tmp_buffer);
-            label_draw_dsc->text_local = 1;
+            label_draw_dsc->text = tmp_buffer;
 
             lv_point_t size;
             lv_text_attributes_t attributes = {0};
@@ -397,6 +392,41 @@ void test_scale_custom_labels_count(void)
 
     TEST_ASSERT_EQUAL(2U, scale_widget->custom_label_cnt);
 }
+
+#if LV_USE_ARABIC_PERSIAN_CHARS
+static char drawn_label[32];
+
+static void capture_label_cb(lv_event_t * e)
+{
+    lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+    if(lv_draw_dsc_get_type(base_dsc) != LV_DRAW_DSC_TYPE_LABEL || base_dsc->part != LV_PART_INDICATOR) return;
+
+    const char * text = lv_draw_dsc_get_label_dsc(base_dsc)->text;
+    if(text) {
+        lv_strlcpy(drawn_label, text, sizeof(drawn_label));
+    }
+}
+
+void test_scale_custom_labels_are_shaped(void)
+{
+    lv_obj_t * scale = lv_scale_create(lv_screen_active());
+    lv_obj_set_size(scale, 200, 60);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_HORIZONTAL_BOTTOM);
+    lv_scale_set_label_show(scale, true);
+    lv_scale_set_total_tick_count(scale, 2);
+    lv_scale_set_major_tick_every(scale, 1);
+
+    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    static const char * labels[] = {"\xD8\xB3\xD9\x84\xD8\xA7", NULL};
+    lv_scale_set_text_src(scale, labels);
+
+    lv_obj_add_event_cb(scale, capture_label_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+    lv_obj_set_send_draw_dsc_events(scale, true);
+    lv_refr_now(NULL);
+
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", drawn_label);
+}
+#endif
 
 void test_scale_mode(void)
 {
@@ -753,6 +783,35 @@ void test_scale_self_size(void)
     set_tick_length(create_self_size_scale(cont, LV_SCALE_MODE_VERTICAL_RIGHT), 30, 5);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_self_size.png");
+}
+
+/*Set the label translation and tell how much the size of the scale has grown*/
+static int32_t self_size_growth(lv_scale_mode_t mode, int32_t translate)
+{
+    bool hor = mode == LV_SCALE_MODE_HORIZONTAL_TOP || mode == LV_SCALE_MODE_HORIZONTAL_BOTTOM;
+    lv_obj_t * scale = create_self_size_scale(lv_screen_active(), mode);
+    int32_t size_before = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+
+    if(hor) lv_obj_set_style_translate_y(scale, translate, LV_PART_INDICATOR);
+    else lv_obj_set_style_translate_x(scale, translate, LV_PART_INDICATOR);
+
+    int32_t size_after = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+    return size_after - size_before;
+}
+
+void test_scale_self_size_with_translated_labels(void)
+{
+    /*Labels moved away from the line need more space*/
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, 10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, 10));
+
+    /*Labels moved inwards don't change the size*/
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, -10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, -10));
 }
 
 #endif

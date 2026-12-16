@@ -21,7 +21,6 @@
 #include "nxp/pxp/lv_draw_pxp.h"
 #include "opengles/lv_draw_opengles.h"
 #include "renesas/dave2d/lv_draw_dave2d.h"
-#include "sdl/lv_draw_sdl.h"
 #include "vg_lite/lv_draw_vg_lite.h"
 
 /*********************
@@ -484,7 +483,7 @@ static void rotate270_rgb565(const uint16_t * src, uint16_t * dst, int32_t src_w
 static void rotate180_rgb565(const uint16_t * src, uint16_t * dst, int32_t width, int32_t height, int32_t src_stride,
                              int32_t dest_stride)
 {
-    if(LV_RESULT_OK == LV_DRAW_ROTATE180_RGB565(src, dst, width, height, src_stride)) {
+    if(LV_RESULT_OK == LV_DRAW_ROTATE180_RGB565(src, dst, width, height, src_stride, dest_stride)) {
         return ;
     }
 
@@ -542,7 +541,7 @@ static void rotate90_l8(const uint8_t * src, uint8_t * dst, int32_t src_width, i
 static void rotate180_l8(const uint8_t * src, uint8_t * dst, int32_t width, int32_t height, int32_t src_stride,
                          int32_t dest_stride)
 {
-    if(LV_RESULT_OK == LV_DRAW_ROTATE180_L8(src, dst, width, height, src_stride)) {
+    if(LV_RESULT_OK == LV_DRAW_ROTATE180_L8(src, dst, width, height, src_stride, dest_stride)) {
         return ;
     }
 

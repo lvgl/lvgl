@@ -62,3 +62,5 @@ However, there are some limitations:
 - Static text (i.e. const) is not processed. E.g. text set by <ApiLink name="lv_label_set_text" />
   will be "Arabic processed" but <ApiLink name="lv_label_set_text_static" /> will not.
 - Text get functions (e.g. <ApiLink name="lv_label_get_text" />) will return the processed text.
+- The font needs the presentation forms of the letters in the text, which are in
+  U+FB50 to U+FBFF and U+FE70 to U+FEFF.

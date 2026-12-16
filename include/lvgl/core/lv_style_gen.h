@@ -1157,7 +1157,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_WIDTH(val) \
     { \
-        .prop = LV_STYLE_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1168,7 +1168,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MIN_WIDTH(val) \
     { \
-        .prop = LV_STYLE_MIN_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MIN_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1179,7 +1179,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MAX_WIDTH(val) \
     { \
-        .prop = LV_STYLE_MAX_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MAX_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1190,7 +1190,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_HEIGHT(val) \
     { \
-        .prop = LV_STYLE_HEIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_HEIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1201,7 +1201,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MIN_HEIGHT(val) \
     { \
-        .prop = LV_STYLE_MIN_HEIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MIN_HEIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1212,7 +1212,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MAX_HEIGHT(val) \
     { \
-        .prop = LV_STYLE_MAX_HEIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MAX_HEIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1223,7 +1223,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LENGTH(val) \
     { \
-        .prop = LV_STYLE_LENGTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LENGTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1235,7 +1235,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_X(val) \
     { \
-        .prop = LV_STYLE_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1247,7 +1247,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_Y(val) \
     { \
-        .prop = LV_STYLE_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1262,7 +1262,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ALIGN(val) \
     { \
-        .prop = LV_STYLE_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1273,7 +1273,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_WIDTH(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1284,7 +1284,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_HEIGHT(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_HEIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_HEIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1296,7 +1296,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSLATE_X(val) \
     { \
-        .prop = LV_STYLE_TRANSLATE_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSLATE_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1308,7 +1308,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSLATE_Y(val) \
     { \
-        .prop = LV_STYLE_TRANSLATE_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSLATE_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1319,7 +1319,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSLATE_RADIAL(val) \
     { \
-        .prop = LV_STYLE_TRANSLATE_RADIAL, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSLATE_RADIAL, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1330,7 +1330,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_SCALE_X(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_SCALE_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_SCALE_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1341,7 +1341,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_SCALE_Y(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_SCALE_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_SCALE_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1351,7 +1351,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_ROTATION(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_ROTATION, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_ROTATION, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1361,7 +1361,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_PIVOT_X(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_PIVOT_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_PIVOT_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1371,7 +1371,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_PIVOT_Y(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_PIVOT_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_PIVOT_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1382,7 +1382,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_SKEW_X(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_SKEW_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_SKEW_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1393,7 +1393,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSFORM_SKEW_Y(val) \
     { \
-        .prop = LV_STYLE_TRANSFORM_SKEW_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TRANSFORM_SKEW_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1403,7 +1403,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_TOP(val) \
     { \
-        .prop = LV_STYLE_PAD_TOP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_TOP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1413,7 +1413,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_BOTTOM(val) \
     { \
-        .prop = LV_STYLE_PAD_BOTTOM, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_BOTTOM, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1423,7 +1423,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_LEFT(val) \
     { \
-        .prop = LV_STYLE_PAD_LEFT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_LEFT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1433,7 +1433,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_RIGHT(val) \
     { \
-        .prop = LV_STYLE_PAD_RIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_RIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1443,7 +1443,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_ROW(val) \
     { \
-        .prop = LV_STYLE_PAD_ROW, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_ROW, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1453,7 +1453,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_COLUMN(val) \
     { \
-        .prop = LV_STYLE_PAD_COLUMN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_COLUMN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1463,7 +1463,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_PAD_RADIAL(val) \
     { \
-        .prop = LV_STYLE_PAD_RADIAL, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_PAD_RADIAL, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1473,7 +1473,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MARGIN_TOP(val) \
     { \
-        .prop = LV_STYLE_MARGIN_TOP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MARGIN_TOP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1483,7 +1483,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MARGIN_BOTTOM(val) \
     { \
-        .prop = LV_STYLE_MARGIN_BOTTOM, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MARGIN_BOTTOM, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1493,7 +1493,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MARGIN_LEFT(val) \
     { \
-        .prop = LV_STYLE_MARGIN_LEFT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MARGIN_LEFT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1503,17 +1503,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_MARGIN_RIGHT(val) \
     { \
-        .prop = LV_STYLE_MARGIN_RIGHT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_MARGIN_RIGHT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set background color of Widget.
  * Default: `0xffffff`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_COLOR(val) \
+#define LV_STYLE_CONST_BG_COLOR(...) \
     { \
-        .prop = LV_STYLE_BG_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1525,17 +1525,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_OPA(val) \
     { \
-        .prop = LV_STYLE_BG_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set gradient color of the background. Used only if `grad_dir` is not `LV_GRAD_DIR_NONE`.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_GRAD_COLOR(val) \
+#define LV_STYLE_CONST_BG_GRAD_COLOR(...) \
     { \
-        .prop = LV_STYLE_BG_GRAD_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_GRAD_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1546,7 +1546,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_GRAD_DIR(val) \
     { \
-        .prop = LV_STYLE_BG_GRAD_DIR, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_GRAD_DIR, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1557,7 +1557,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_MAIN_STOP(val) \
     { \
-        .prop = LV_STYLE_BG_MAIN_STOP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_MAIN_STOP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1568,7 +1568,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_GRAD_STOP(val) \
     { \
-        .prop = LV_STYLE_BG_GRAD_STOP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_GRAD_STOP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1578,7 +1578,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_MAIN_OPA(val) \
     { \
-        .prop = LV_STYLE_BG_MAIN_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_MAIN_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1588,7 +1588,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_GRAD_OPA(val) \
     { \
-        .prop = LV_STYLE_BG_GRAD_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_GRAD_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1601,7 +1601,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_GRAD(val) \
     { \
-        .prop = LV_STYLE_BG_GRAD, .value = { .ptr = val } \
+        .prop = LV_STYLE_BG_GRAD, .value = { .ptr = (val) } \
     }
 
 /**
@@ -1612,7 +1612,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_IMAGE_SRC(val) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_SRC, .value = { .ptr = val } \
+        .prop = LV_STYLE_BG_IMAGE_SRC, .value = { .ptr = (val) } \
     }
 
 /**
@@ -1624,17 +1624,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_IMAGE_OPA(val) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_IMAGE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set a color to mix to the background image.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_IMAGE_RECOLOR(val) \
+#define LV_STYLE_CONST_BG_IMAGE_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_IMAGE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1647,7 +1647,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_IMAGE_RECOLOR_OPA(val) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_RECOLOR_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_IMAGE_RECOLOR_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1657,17 +1657,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BG_IMAGE_TILED(val) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_TILED, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BG_IMAGE_TILED, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color of the border.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BORDER_COLOR(val) \
+#define LV_STYLE_CONST_BORDER_COLOR(...) \
     { \
-        .prop = LV_STYLE_BORDER_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BORDER_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1679,7 +1679,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BORDER_OPA(val) \
     { \
-        .prop = LV_STYLE_BORDER_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BORDER_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1689,7 +1689,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BORDER_WIDTH(val) \
     { \
-        .prop = LV_STYLE_BORDER_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BORDER_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1701,7 +1701,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BORDER_SIDE(val) \
     { \
-        .prop = LV_STYLE_BORDER_SIDE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BORDER_SIDE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1712,7 +1712,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BORDER_POST(val) \
     { \
-        .prop = LV_STYLE_BORDER_POST, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BORDER_POST, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1722,17 +1722,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_OUTLINE_WIDTH(val) \
     { \
-        .prop = LV_STYLE_OUTLINE_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_OUTLINE_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color of outline.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_OUTLINE_COLOR(val) \
+#define LV_STYLE_CONST_OUTLINE_COLOR(...) \
     { \
-        .prop = LV_STYLE_OUTLINE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_OUTLINE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1744,7 +1744,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_OUTLINE_OPA(val) \
     { \
-        .prop = LV_STYLE_OUTLINE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_OUTLINE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1754,7 +1754,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_OUTLINE_PAD(val) \
     { \
-        .prop = LV_STYLE_OUTLINE_PAD, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_OUTLINE_PAD, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1764,7 +1764,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_SHADOW_WIDTH(val) \
     { \
-        .prop = LV_STYLE_SHADOW_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_SHADOW_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1774,7 +1774,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_SHADOW_OFFSET_X(val) \
     { \
-        .prop = LV_STYLE_SHADOW_OFFSET_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_SHADOW_OFFSET_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1784,7 +1784,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_SHADOW_OFFSET_Y(val) \
     { \
-        .prop = LV_STYLE_SHADOW_OFFSET_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_SHADOW_OFFSET_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1795,17 +1795,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_SHADOW_SPREAD(val) \
     { \
-        .prop = LV_STYLE_SHADOW_SPREAD, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_SHADOW_SPREAD, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color of shadow.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_SHADOW_COLOR(val) \
+#define LV_STYLE_CONST_SHADOW_COLOR(...) \
     { \
-        .prop = LV_STYLE_SHADOW_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_SHADOW_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1817,7 +1817,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_SHADOW_OPA(val) \
     { \
-        .prop = LV_STYLE_SHADOW_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_SHADOW_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1829,17 +1829,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_IMAGE_OPA(val) \
     { \
-        .prop = LV_STYLE_IMAGE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_IMAGE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color to mix with the image.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_IMAGE_RECOLOR(val) \
+#define LV_STYLE_CONST_IMAGE_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_IMAGE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_IMAGE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1851,7 +1851,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_IMAGE_RECOLOR_OPA(val) \
     { \
-        .prop = LV_STYLE_IMAGE_RECOLOR_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_IMAGE_RECOLOR_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1863,7 +1863,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_IMAGE_COLORKEY(val) \
     { \
-        .prop = LV_STYLE_IMAGE_COLORKEY, .value = { .ptr = val } \
+        .prop = LV_STYLE_IMAGE_COLORKEY, .value = { .ptr = (val) } \
     }
 
 /**
@@ -1873,7 +1873,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LINE_WIDTH(val) \
     { \
-        .prop = LV_STYLE_LINE_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LINE_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1883,7 +1883,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LINE_DASH_WIDTH(val) \
     { \
-        .prop = LV_STYLE_LINE_DASH_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LINE_DASH_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1894,7 +1894,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LINE_DASH_GAP(val) \
     { \
-        .prop = LV_STYLE_LINE_DASH_GAP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LINE_DASH_GAP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1904,17 +1904,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LINE_ROUNDED(val) \
     { \
-        .prop = LV_STYLE_LINE_ROUNDED, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LINE_ROUNDED, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color of lines.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_LINE_COLOR(val) \
+#define LV_STYLE_CONST_LINE_COLOR(...) \
     { \
-        .prop = LV_STYLE_LINE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_LINE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1924,7 +1924,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LINE_OPA(val) \
     { \
-        .prop = LV_STYLE_LINE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LINE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1934,7 +1934,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ARC_WIDTH(val) \
     { \
-        .prop = LV_STYLE_ARC_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ARC_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1944,17 +1944,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ARC_ROUNDED(val) \
     { \
-        .prop = LV_STYLE_ARC_ROUNDED, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ARC_ROUNDED, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set color of arc.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_ARC_COLOR(val) \
+#define LV_STYLE_CONST_ARC_COLOR(...) \
     { \
-        .prop = LV_STYLE_ARC_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_ARC_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1964,7 +1964,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ARC_OPA(val) \
     { \
-        .prop = LV_STYLE_ARC_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ARC_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -1975,17 +1975,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ARC_IMAGE_SRC(val) \
     { \
-        .prop = LV_STYLE_ARC_IMAGE_SRC, .value = { .ptr = val } \
+        .prop = LV_STYLE_ARC_IMAGE_SRC, .value = { .ptr = (val) } \
     }
 
 /**
  * Sets color of text.
  * Default: `0x000000`, inherited: Yes, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_TEXT_COLOR(val) \
+#define LV_STYLE_CONST_TEXT_COLOR(...) \
     { \
-        .prop = LV_STYLE_TEXT_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_TEXT_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1997,7 +1997,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_OPA(val) \
     { \
-        .prop = LV_STYLE_TEXT_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2007,7 +2007,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_FONT(val) \
     { \
-        .prop = LV_STYLE_TEXT_FONT, .value = { .ptr = val } \
+        .prop = LV_STYLE_TEXT_FONT, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2017,7 +2017,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_LETTER_SPACE(val) \
     { \
-        .prop = LV_STYLE_TEXT_LETTER_SPACE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_LETTER_SPACE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2027,7 +2027,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_LINE_SPACE(val) \
     { \
-        .prop = LV_STYLE_TEXT_LINE_SPACE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_LINE_SPACE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2038,7 +2038,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_DECOR(val) \
     { \
-        .prop = LV_STYLE_TEXT_DECOR, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_DECOR, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2051,17 +2051,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_ALIGN(val) \
     { \
-        .prop = LV_STYLE_TEXT_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Sets the color of letter outline stroke.
  * Default: `0x000000`, inherited: Yes, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_COLOR(val) \
+#define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_COLOR(...) \
     { \
-        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2071,7 +2071,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_WIDTH(val) \
     { \
-        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_WIDTH, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_WIDTH, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2083,7 +2083,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_OPA(val) \
     { \
-        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2095,7 +2095,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TEXT_LEADING_TRIM(val) \
     { \
-        .prop = LV_STYLE_TEXT_LEADING_TRIM, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_TEXT_LEADING_TRIM, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2106,7 +2106,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BLUR_RADIUS(val) \
     { \
-        .prop = LV_STYLE_BLUR_RADIUS, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BLUR_RADIUS, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2118,7 +2118,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BLUR_BACKDROP(val) \
     { \
-        .prop = LV_STYLE_BLUR_BACKDROP, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BLUR_BACKDROP, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2130,7 +2130,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BLUR_QUALITY(val) \
     { \
-        .prop = LV_STYLE_BLUR_QUALITY, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BLUR_QUALITY, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2141,7 +2141,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_DROP_SHADOW_RADIUS(val) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_RADIUS, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_DROP_SHADOW_RADIUS, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2151,7 +2151,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_DROP_SHADOW_OFFSET_X(val) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_OFFSET_X, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_DROP_SHADOW_OFFSET_X, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2161,17 +2161,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_DROP_SHADOW_OFFSET_Y(val) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_OFFSET_Y, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_DROP_SHADOW_OFFSET_Y, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set the color of the shadow.
  * Default: `0`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_DROP_SHADOW_COLOR(val) \
+#define LV_STYLE_CONST_DROP_SHADOW_COLOR(...) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_DROP_SHADOW_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2181,7 +2181,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_DROP_SHADOW_OPA(val) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_DROP_SHADOW_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2193,7 +2193,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_DROP_SHADOW_QUALITY(val) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_QUALITY, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_DROP_SHADOW_QUALITY, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2204,7 +2204,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_RADIUS(val) \
     { \
-        .prop = LV_STYLE_RADIUS, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_RADIUS, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2214,7 +2214,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_RADIAL_OFFSET(val) \
     { \
-        .prop = LV_STYLE_RADIAL_OFFSET, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_RADIAL_OFFSET, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2225,7 +2225,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_CLIP_CORNER(val) \
     { \
-        .prop = LV_STYLE_CLIP_CORNER, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_CLIP_CORNER, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2237,7 +2237,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_OPA(val) \
     { \
-        .prop = LV_STYLE_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2250,7 +2250,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_OPA_LAYERED(val) \
     { \
-        .prop = LV_STYLE_OPA_LAYERED, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_OPA_LAYERED, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2260,7 +2260,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_COLOR_FILTER_DSC(val) \
     { \
-        .prop = LV_STYLE_COLOR_FILTER_DSC, .value = { .ptr = val } \
+        .prop = LV_STYLE_COLOR_FILTER_DSC, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2270,17 +2270,17 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_COLOR_FILTER_OPA(val) \
     { \
-        .prop = LV_STYLE_COLOR_FILTER_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_COLOR_FILTER_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
  * Set a color to mix to the obj.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_RECOLOR(val) \
+#define LV_STYLE_CONST_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2293,7 +2293,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_RECOLOR_OPA(val) \
     { \
-        .prop = LV_STYLE_RECOLOR_OPA, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_RECOLOR_OPA, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2306,7 +2306,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ANIM(val) \
     { \
-        .prop = LV_STYLE_ANIM, .value = { .ptr = val } \
+        .prop = LV_STYLE_ANIM, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2318,7 +2318,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ANIM_DURATION(val) \
     { \
-        .prop = LV_STYLE_ANIM_DURATION, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ANIM_DURATION, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2328,7 +2328,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_TRANSITION(val) \
     { \
-        .prop = LV_STYLE_TRANSITION, .value = { .ptr = val } \
+        .prop = LV_STYLE_TRANSITION, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2339,7 +2339,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BLEND_MODE(val) \
     { \
-        .prop = LV_STYLE_BLEND_MODE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BLEND_MODE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2350,7 +2350,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_LAYOUT(val) \
     { \
-        .prop = LV_STYLE_LAYOUT, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_LAYOUT, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2360,7 +2360,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BASE_DIR(val) \
     { \
-        .prop = LV_STYLE_BASE_DIR, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_BASE_DIR, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2371,7 +2371,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_BITMAP_MASK_SRC(val) \
     { \
-        .prop = LV_STYLE_BITMAP_MASK_SRC, .value = { .ptr = val } \
+        .prop = LV_STYLE_BITMAP_MASK_SRC, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2382,7 +2382,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_ROTARY_SENSITIVITY(val) \
     { \
-        .prop = LV_STYLE_ROTARY_SENSITIVITY, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_ROTARY_SENSITIVITY, .value = { .num = (int32_t)(val) } \
     }
 
 #if LV_USE_FLEX
@@ -2393,7 +2393,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_FLEX_FLOW(val) \
     { \
-        .prop = LV_STYLE_FLEX_FLOW, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_FLEX_FLOW, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2403,7 +2403,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_FLEX_MAIN_PLACE(val) \
     { \
-        .prop = LV_STYLE_FLEX_MAIN_PLACE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_FLEX_MAIN_PLACE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2413,7 +2413,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_FLEX_CROSS_PLACE(val) \
     { \
-        .prop = LV_STYLE_FLEX_CROSS_PLACE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_FLEX_CROSS_PLACE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2423,7 +2423,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_FLEX_TRACK_PLACE(val) \
     { \
-        .prop = LV_STYLE_FLEX_TRACK_PLACE, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_FLEX_TRACK_PLACE, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2433,7 +2433,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_FLEX_GROW(val) \
     { \
-        .prop = LV_STYLE_FLEX_GROW, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_FLEX_GROW, .value = { .num = (int32_t)(val) } \
     }
 
 #endif /* LV_USE_FLEX */
@@ -2446,7 +2446,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_COLUMN_DSC_ARRAY(val) \
     { \
-        .prop = LV_STYLE_GRID_COLUMN_DSC_ARRAY, .value = { .ptr = val } \
+        .prop = LV_STYLE_GRID_COLUMN_DSC_ARRAY, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2456,7 +2456,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_COLUMN_ALIGN(val) \
     { \
-        .prop = LV_STYLE_GRID_COLUMN_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_COLUMN_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2466,7 +2466,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_ROW_DSC_ARRAY(val) \
     { \
-        .prop = LV_STYLE_GRID_ROW_DSC_ARRAY, .value = { .ptr = val } \
+        .prop = LV_STYLE_GRID_ROW_DSC_ARRAY, .value = { .ptr = (val) } \
     }
 
 /**
@@ -2476,7 +2476,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_ROW_ALIGN(val) \
     { \
-        .prop = LV_STYLE_GRID_ROW_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_ROW_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2486,7 +2486,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_COLUMN_POS(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_COLUMN_POS, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_COLUMN_POS, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2496,7 +2496,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_X_ALIGN(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_X_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_X_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2506,7 +2506,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_COLUMN_SPAN(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_COLUMN_SPAN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_COLUMN_SPAN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2516,7 +2516,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_ROW_POS(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_ROW_POS, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_ROW_POS, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2526,7 +2526,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_Y_ALIGN(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_Y_ALIGN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_Y_ALIGN, .value = { .num = (int32_t)(val) } \
     }
 
 /**
@@ -2536,7 +2536,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
  */
 #define LV_STYLE_CONST_GRID_CELL_ROW_SPAN(val) \
     { \
-        .prop = LV_STYLE_GRID_CELL_ROW_SPAN, .value = { .num = (int32_t)val } \
+        .prop = LV_STYLE_GRID_CELL_ROW_SPAN, .value = { .num = (int32_t)(val) } \
     }
 
 #endif /* LV_USE_GRID */

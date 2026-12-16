@@ -250,7 +250,7 @@ static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, lv_font
     }
 
     if(g_dsc->stride == 0 || !LV_VG_LITE_IS_ALIGNED(g_dsc->stride, 16)) {
-        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", g_dsc->stride);
+        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", (uint32_t)g_dsc->stride);
         return false;
     }
 
@@ -322,7 +322,11 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
     vg_lite_matrix_t matrix = u->global_matrix;
     convert_letter_matrix(&matrix, dsc);
 
-    const vg_lite_color_t color = lv_vg_lite_color(dsc->color, dsc->opa, true);
+    const vg_lite_blend_t blend = VG_LITE_BLEND_SRC_OVER;
+    const bool blit_pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(src_buf->format, blend, false);
+    const bool pattern_pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(src_buf->format, blend, true);
+    const vg_lite_color_t blit_color = lv_vg_lite_color(dsc->color, dsc->opa, blit_pre_mul);
+    const vg_lite_color_t pattern_color = lv_vg_lite_color(dsc->color, dsc->opa, pattern_pre_mul);
 
     const int32_t clip_offset_x = clipped_area.x1 - image_area.x1;
     const int32_t clip_offset_y = clipped_area.y1 - image_area.y1;
@@ -354,8 +358,8 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
             src_buf,
             &rect,
             &matrix,
-            VG_LITE_BLEND_SRC_OVER,
-            color,
+            blend,
+            blit_color,
             lv_vg_lite_matrix_get_filter(&matrix));
     }
     else {
@@ -377,10 +381,10 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
             &path_matrix,
             src_buf,
             &matrix,
-            VG_LITE_BLEND_SRC_OVER,
+            blend,
             VG_LITE_PATTERN_COLOR,
             0,
-            color,
+            pattern_color,
             lv_vg_lite_matrix_get_filter(&matrix));
 
         lv_vg_lite_path_drop(u, path);
@@ -494,7 +498,7 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
             VG_LITE_FILL_NON_ZERO,
             &draw_matrix,
             VG_LITE_BLEND_SRC_OVER,
-            lv_vg_lite_color(dsc->color, dsc->opa, true));
+            lv_vg_lite_paint_color(dsc->color, dsc->opa));
 
         lv_vg_lite_path_drop(u, outline_transformed);
 
@@ -531,7 +535,7 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
         LV_VG_LITE_CHECK_ERROR(vg_lite_set_stroke(vg_path,
                                                   VG_LITE_CAP_ROUND, VG_LITE_JOIN_ROUND, stroke_width_scaled, 1.0,
                                                   NULL, 0, 0,
-                                                  lv_vg_lite_color(dsc->outline_stroke_color, dsc->outline_stroke_opa, true)), {});
+                                                  lv_vg_lite_paint_color(dsc->outline_stroke_color, dsc->outline_stroke_opa)), {});
 
         LV_VG_LITE_CHECK_ERROR(vg_lite_set_path_type(vg_path, VG_LITE_DRAW_STROKE_PATH), {});
         LV_VG_LITE_CHECK_ERROR(vg_lite_update_stroke(vg_path), {});
@@ -543,7 +547,7 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
             VG_LITE_FILL_NON_ZERO,
             &draw_matrix,
             VG_LITE_BLEND_SRC_OVER,
-            lv_vg_lite_color(dsc->color, 0, true));
+            lv_vg_lite_paint_color(dsc->color, 0));
 
         /*Restore the path to fill mode, it will release the local memory allocated for the stroke op */
         LV_VG_LITE_CHECK_ERROR(vg_lite_set_draw_path_type(vg_path, VG_LITE_DRAW_FILL_PATH), {});
@@ -557,7 +561,7 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
         VG_LITE_FILL_NON_ZERO,
         &draw_matrix,
         VG_LITE_BLEND_SRC_OVER,
-        lv_vg_lite_color(dsc->color, dsc->opa, true));
+        lv_vg_lite_paint_color(dsc->color, dsc->opa));
 
 
     LV_PROFILER_DRAW_END;

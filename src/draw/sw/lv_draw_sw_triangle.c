@@ -137,6 +137,7 @@ void lv_draw_sw_triangle(lv_layer_t * layer, const lv_area_t * clip_area, const 
 
     lv_draw_sw_grad_calc_t * grad = lv_draw_sw_grad_get(&dsc->grad, lv_area_get_width(&tri_area),
                                                         lv_area_get_height(&tri_area));
+    if(grad == NULL) grad_dir = LV_GRAD_DIR_NONE; /*Draw a plain color if there is no memory for the gradient*/
     lv_opa_t * grad_opa_map = NULL;
     if(grad && grad_dir == LV_GRAD_DIR_HOR) {
         blend_dsc.src_area = &blend_area;
@@ -152,7 +153,6 @@ void lv_draw_sw_triangle(lv_layer_t * layer, const lv_area_t * clip_area, const 
         lv_memset(mask_buf, 0xff, area_w);
         blend_dsc.mask_res = lv_draw_sw_mask_apply(masks, mask_buf, draw_area.x1, y, area_w);
         if(grad_dir == LV_GRAD_DIR_VER) {
-            LV_ASSERT_NULL(grad);
             blend_dsc.color = grad->color_map[y - tri_area.y1];
             blend_dsc.opa = grad->opa_map[y - tri_area.y1];
             if(dsc->opa < LV_OPA_MAX) blend_dsc.opa = LV_OPA_MIX2(blend_dsc.opa, dsc->opa);

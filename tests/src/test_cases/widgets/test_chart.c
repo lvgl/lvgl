@@ -168,7 +168,6 @@ static void chart_event_cb(lv_event_t * e)
         label_dsc.color = lv_color_white();
         label_dsc.font = LV_FONT_DEFAULT;
         label_dsc.text = buf;
-        label_dsc.text_local = true;
         lv_draw_label(base_dsc->layer, &label_dsc, &txt_area);
     }
 }
@@ -228,7 +227,6 @@ void test_chart_scatter(void)
 }
 void test_chart_curve(void)
 {
-#if LV_USE_VECTOR_GRAPHIC
     /*Create a chart*/
     lv_obj_set_size(chart, 400, 300);
     lv_obj_center(chart);
@@ -274,7 +272,6 @@ void test_chart_curve(void)
     lv_chart_set_next_value(chart, ser2, LV_CHART_POINT_NONE);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/chart_curve" EXT_NAME);
-#endif /*LV_USE_VECTOR_GRAPHIC*/
 }
 
 static int32_t series_line_min_y;
@@ -358,6 +355,66 @@ void test_chart_properties(void)
     TEST_ASSERT_TRUE(lv_obj_set_property(chart, &prop) == LV_RESULT_OK);
     TEST_ASSERT_EQUAL_INT(7, lv_obj_get_property(chart, LV_PROPERTY_CHART_VER_DIV_LINE_COUNT).num);
 #endif
+}
+
+static uint32_t point_draw_cnt;
+
+static void count_points_cb(lv_event_t * e)
+{
+    lv_draw_dsc_t * dsc = lv_event_get_param(e);
+    if(dsc->part == LV_PART_INDICATOR && dsc->type == LV_DRAW_DSC_TYPE_FILL) point_draw_cnt++;
+}
+
+static lv_chart_series_t * curve_with_counted_points_create(uint32_t point_cnt)
+{
+    point_draw_cnt = 0;
+    lv_obj_set_size(chart, 400, 300);
+    lv_obj_center(chart);
+    lv_obj_set_style_size(chart, 10, 10, LV_PART_INDICATOR);
+    lv_chart_set_type(chart, LV_CHART_TYPE_CURVE);
+    lv_chart_set_point_count(chart, point_cnt);
+    lv_obj_set_send_draw_dsc_events(chart, true);
+    lv_obj_add_event_cb(chart, count_points_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+    return lv_chart_add_series(chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+}
+
+void test_chart_curve_draws_every_point_once(void)
+{
+    lv_chart_series_t * ser = curve_with_counted_points_create(5);
+    lv_chart_set_all_values(chart, ser, 50);
+
+    lv_obj_invalidate(chart);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL_UINT32(5, point_draw_cnt);
+}
+
+void test_chart_curve_is_drawn_at_the_left_edge(void)
+{
+    lv_chart_series_t * ser = curve_with_counted_points_create(5);
+    lv_chart_set_all_values(chart, ser, 50);
+    lv_obj_set_align(chart, LV_ALIGN_LEFT_MID);
+
+    lv_refr_now(NULL);
+    point_draw_cnt = 0;
+    lv_obj_invalidate(chart);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL_UINT32(5, point_draw_cnt);
+}
+
+void test_chart_curve_does_not_draw_a_clipped_point(void)
+{
+    /*Only the first, leftmost point has a value*/
+    lv_chart_series_t * ser = curve_with_counted_points_create(50);
+    lv_chart_set_all_values(chart, ser, LV_CHART_POINT_NONE);
+    lv_chart_set_series_value_by_id(chart, ser, 0, 50);
+
+    /*Leave only the right side of the chart on the screen*/
+    lv_obj_align(chart, LV_ALIGN_LEFT_MID, -300, 0);
+    lv_refr_now(NULL);
+    point_draw_cnt = 0;
+    lv_obj_invalidate(chart);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL_UINT32(0, point_draw_cnt);
 }
 
 #endif

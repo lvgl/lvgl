@@ -26,6 +26,12 @@
  *      TYPEDEFS
  **********************/
 
+/*A draw buffer holding an SVG's draw list instead of pixels*/
+typedef struct {
+    lv_draw_buf_t base;
+    lv_svg_render_obj_t * draw_list;
+} svg_buf_t;
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -34,15 +40,16 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
 static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void svg_decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static uint8_t * alloc_file(const char * filename, uint32_t * size);
-static void svg_draw_buf_free(void * svg_buf);
+static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
 
 static void svg_draw(lv_layer_t * layer, const lv_image_decoder_dsc_t * dsc, const lv_area_t * coords,
                      const lv_draw_image_dsc_t * draw_dsc, const lv_area_t * clip_area);
 /**********************
  *  STATIC VARIABLES
  **********************/
-static struct _lv_draw_buf_handlers_t _svg_draw_buf_handler = {
-    .buf_free_cb = svg_draw_buf_free,
+/*The buffer holds the SVG's draw list instead of pixels*/
+static const lv_draw_buf_interface_t svg_buf_ifc = {
+    .free_cb = svg_buf_free,
 };
 
 /**********************
@@ -113,7 +120,7 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
                 lv_fs_seek(&src->file, 0, LV_FS_SEEK_SET); /* Reset position to start */
             }
 #ifdef LV_USE_SVG_DEBUG
-            LV_LOG_INFO("LVGL file_size = %d.", file_size);
+            LV_LOG_INFO("LVGL file_size = %" LV_PRIu32 ".", file_size);
 
 #endif
             if(file_size > 512)
@@ -142,7 +149,7 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
             uint8_t * ptr = buf;
             uint8_t * ptr_end = buf + file_size - 1;
             while(ptr < ptr_end) {
-                if(*ptr == '<') {
+                if(*ptr == '<' && ptr_end - ptr >= 3) {
                     if(lv_strncmp((char *)(ptr + 1), "svg", 3) == 0) {
                         svg_start = ptr;
                     }
@@ -155,9 +162,9 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
             }
 
             if(svg_start && svg_end) {
-                lv_svg_node_t * svg_doc = lv_svg_load_data((char *)svg_start, svg_end - svg_start);
+                lv_svg_node_t * svg_doc = lv_svg_load_data((char *)svg_start, svg_end - svg_start + 1);
                 lv_svg_render_obj_t * svg_header = lv_svg_render_create(svg_doc);
-                if(svg_header->tag == LV_SVG_TAG_SVG) {
+                if(svg_header && svg_header->tag == LV_SVG_TAG_SVG) {
                     lv_area_t bounds;
                     svg_header->clz->get_bounds(svg_header, &bounds);
                     width = lv_area_get_width(&bounds) - 1;
@@ -239,19 +246,23 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
     }
     lv_svg_node_delete(svg_doc);
 
-    /* create a fake draw_buf object */
-    lv_draw_buf_t * draw_buf = lv_zalloc(sizeof(lv_draw_buf_t));
+    svg_buf_t * svg_buf = lv_zalloc(sizeof(svg_buf_t));
+    LV_ASSERT_MALLOC(svg_buf);
+    if(svg_buf == NULL) {
+        lv_svg_render_delete(draw_list);
+        LV_PROFILER_DECODER_END_TAG("lv_svg_decoder_open");
+        return LV_RESULT_INVALID;
+    }
+    svg_buf->draw_list = draw_list;
+    lv_draw_buf_t * draw_buf = &svg_buf->base;
 
     draw_buf->header.w = 1;
     draw_buf->header.h = 1;
     draw_buf->header.cf = LV_COLOR_FORMAT_ARGB8888;
-    draw_buf->header.flags = LV_IMAGE_FLAGS_ALLOCATED | LV_IMAGE_FLAGS_CUSTOM_DRAW;
+    draw_buf->header.flags = LV_IMAGE_FLAGS_CUSTOM_DRAW;
     draw_buf->header.stride = 4;
-    draw_buf->header.magic = LV_IMAGE_HEADER_MAGIC;
-    draw_buf->data = NULL;
-    draw_buf->unaligned_data = (void *)draw_list;
-    draw_buf->data_size = lv_svg_render_get_size(draw_list);
-    draw_buf->handlers = &_svg_draw_buf_handler;
+    draw_buf->header.magic = LV_DRAW_BUF_HEADER_MAGIC;
+    draw_buf->ifc = &svg_buf_ifc;
 
     dsc->decoded = draw_buf;
 
@@ -260,7 +271,7 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = dsc->decoded->data_size;
+        search_key.slot.size = lv_svg_render_get_size(draw_list);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, draw_buf, NULL);
 
@@ -318,7 +329,7 @@ static uint8_t * alloc_file(const char * filename, uint32_t * size)
     /*Read file to buffer*/
     data = lv_malloc(data_size);
     if(data == NULL) {
-        LV_LOG_WARN("malloc failed for data size %u", data_size);
+        LV_LOG_WARN("malloc failed for data size %" LV_PRIu32, data_size);
         goto failed;
     }
 
@@ -338,17 +349,18 @@ failed:
     return data;
 }
 
-static void svg_draw_buf_free(void * svg_buf)
+static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 {
-    lv_svg_render_obj_t * draw_list = (lv_svg_render_obj_t *)svg_buf;
-    lv_svg_render_delete(draw_list);
+    LV_UNUSED(ifc);
+    lv_svg_render_delete(((svg_buf_t *)buf)->draw_list);
+    buf->header.magic = LV_IMAGE_HEADER_DEADBEEF;
+    lv_free(buf);
 }
 
 static void svg_draw(lv_layer_t * layer, const lv_image_decoder_dsc_t * decoder_dsc, const lv_area_t * coords,
                      const lv_draw_image_dsc_t * image_dsc, const lv_area_t * clip_area)
 {
-    const lv_draw_buf_t * draw_buf = decoder_dsc->decoded;
-    const lv_svg_render_obj_t * list = draw_buf->unaligned_data;
+    const lv_svg_render_obj_t * list = ((const svg_buf_t *)decoder_dsc->decoded)->draw_list;
 
     LV_PROFILER_DRAW_BEGIN;
 

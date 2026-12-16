@@ -14,6 +14,8 @@
 #ifndef WIN32
     #include <dirent.h>
     #include <unistd.h>
+    #include <sys/stat.h>
+    #include <errno.h>
 #else
     #include <windows.h>
 #endif
@@ -41,6 +43,9 @@ typedef struct {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+#ifndef WIN32
+    static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st);
+#endif /*WIN32*/
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 static lv_fs_res_t fs_close(lv_fs_drv_t * drv, void * file_p);
 static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_t btr, uint32_t * br);
@@ -79,6 +84,9 @@ void lv_fs_stdio_init(void)
     fs_drv_p->letter = LV_FS_STDIO_LETTER;
     fs_drv_p->cache_size = LV_FS_STDIO_CACHE_SIZE;
 
+#ifndef WIN32
+    fs_drv_p->stat_cb = fs_stat;
+#endif
     fs_drv_p->open_cb = fs_open;
     fs_drv_p->close_cb = fs_close;
     fs_drv_p->read_cb = fs_read;
@@ -96,12 +104,43 @@ void lv_fs_stdio_init(void)
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+#ifndef WIN32
+static lv_fs_res_t fs_stat(lv_fs_drv_t * drv, const char * path, lv_fs_stat_t * st)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+
+    char buf[LV_FS_MAX_PATH_LEN];
+    lv_snprintf(buf, sizeof(buf), LV_FS_STDIO_PATH "%s", path);
+    struct stat sst;
+    if(stat(buf, &sst) < 0) {
+        switch(errno) {
+            case ENOENT:
+            case ENOTDIR:
+                return LV_FS_RES_NOT_EX;
+            case EACCES:
+                return LV_FS_RES_DENIED;
+            default:
+                return LV_FS_RES_UNKNOWN;
+        }
+    }
+    st->is_dir = S_ISDIR(sst.st_mode);
+    if(st->is_dir) {
+        st->size = 0;
+    }
+    else {
+        st->size = (uint64_t)sst.st_size > UINT32_MAX ? UINT32_MAX : (uint32_t)sst.st_size;
+    }
+    return LV_FS_RES_OK;
+}
+#endif /*WIN32*/
 
 /**
  * Open a file
  * @param drv   pointer to a driver where this function belongs
  * @param path  path to the file beginning with the driver letter (e.g. S:/folder/file.txt)
- * @param mode  read: FS_MODE_RD, write: FS_MODE_WR, both: FS_MODE_RD | FS_MODE_WR
+ * @param mode  read: FS_MODE_RD, write: FS_MODE_WR, both: FS_MODE_RD | FS_MODE_WR,
+ *              FS_MODE_TRUNC can be added to FS_MODE_WR to truncate the file
  * @return pointer to FIL struct or NULL in case of fail
  */
 static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
@@ -109,11 +148,14 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
     LV_ASSERT(path != NULL);
     LV_UNUSED(drv);
 
+    const bool trunc = (mode & LV_FS_MODE_TRUNC) != 0;
+    const lv_fs_mode_t rw_mode = (lv_fs_mode_t)(mode & ~LV_FS_MODE_TRUNC);
+
     const char * flags = "";
 
-    if(mode == LV_FS_MODE_WR) flags = "wb";
-    else if(mode == LV_FS_MODE_RD) flags = "rb";
-    else if(mode == (LV_FS_MODE_WR | LV_FS_MODE_RD)) flags = "rb+";
+    if(rw_mode == LV_FS_MODE_WR) flags = "wb"; /*"wb" always creates and truncates*/
+    else if(rw_mode == LV_FS_MODE_RD) flags = "rb";
+    else if(rw_mode == (LV_FS_MODE_WR | LV_FS_MODE_RD)) flags = trunc ? "wb+" : "rb+";
 
     /*Make the path relative to the current directory (the projects root folder)*/
 
@@ -154,7 +196,7 @@ static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_
     LV_ASSERT(buf != NULL || btr == 0);
     LV_ASSERT(br != NULL);
     LV_UNUSED(drv);
-    *br = fread(buf, 1, btr, file_p);
+    *br = btr ? fread(buf, 1, btr, file_p) : 0;
     return (int32_t)(*br) < 0 ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
 }
 
@@ -173,7 +215,7 @@ static lv_fs_res_t fs_write(lv_fs_drv_t * drv, void * file_p, const void * buf, 
     LV_ASSERT(buf != NULL || btw == 0);
     LV_ASSERT(bw != NULL);
     LV_UNUSED(drv);
-    *bw = fwrite(buf, 1, btw, file_p);
+    *bw = btw ? fwrite(buf, 1, btw, file_p) : 0;
     return (int32_t)(*bw) < 0 ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
 }
 

@@ -84,6 +84,33 @@ void test_roller_get_option_str(void)
     TEST_ASSERT_EQUAL(res, LV_RESULT_INVALID);
 }
 
+void test_roller_selected_str_without_options(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "", LV_ROLLER_MODE_NORMAL);
+    /*Reproduce the constructor's state when default options are disabled.*/
+    ((lv_roller_t *)obj)->option_cnt = 0;
+
+    char buf[8] = "stale";
+    lv_roller_get_selected_str(obj, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("", buf);
+
+    strcpy(buf, "stale");
+    lv_roller_get_selected_str(obj, buf, 0);
+    TEST_ASSERT_EQUAL_STRING("", buf);
+
+    char small_buf[2] = {'x', 'y'};
+    lv_roller_get_selected_str(obj, small_buf, 1);
+    TEST_ASSERT_EQUAL_CHAR('\0', small_buf[0]);
+    TEST_ASSERT_EQUAL_CHAR('y', small_buf[1]);
+
+    lv_roller_set_options(obj, "", LV_ROLLER_MODE_NORMAL);
+    strcpy(buf, "stale");
+    lv_roller_get_selected_str(obj, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_STRING("", buf);
+    lv_obj_delete(obj);
+}
+
 void test_roller_get_selected_option(void)
 {
     char actual_str[OPTION_BUFFER_SZ] = {0x00};
@@ -151,6 +178,38 @@ void test_roller_infinite_mode_get_selected_option(void)
     TEST_ASSERT_EQUAL_STRING("Two", actual_str);
 }
 
+void test_roller_option_range_rejects_internal_pages(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "One\nTwo\nThree", LV_ROLLER_MODE_INFINITE);
+    char buf[16] = "unchanged";
+    TEST_ASSERT_EQUAL_UINT32(3, lv_roller_get_option_count(obj));
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_roller_get_option_str(obj, 3, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("unchanged", buf);
+    lv_obj_delete(obj);
+}
+
+void test_roller_option_range_accepts_last_infinite_option(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "One\nTwo\nThree", LV_ROLLER_MODE_INFINITE);
+    char buf[16];
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_roller_get_option_str(obj, 2, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("Three", buf);
+    lv_obj_delete(obj);
+}
+
+void test_roller_option_range_preserves_empty_option(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "One\n", LV_ROLLER_MODE_NORMAL);
+    char buf[16] = "unchanged";
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_roller_get_option_str(obj, 1, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_STRING("", buf);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_roller_get_option_str(obj, 2, buf, sizeof(buf)));
+    lv_obj_delete(obj);
+}
+
 void test_roller_set_selected_option_str(void)
 {
     bool selected;
@@ -168,6 +227,63 @@ void test_roller_set_selected_option_str(void)
 
     /* Make sure that the selection did not change */
     TEST_ASSERT_EQUAL(1, lv_roller_get_selected(roller));
+}
+
+void test_roller_string_match_last_option(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "One\nTwo\nThree", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "Three", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(2, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+}
+
+void test_roller_string_match_exact_length(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "A\nAB\nABC", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "AB", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    TEST_ASSERT_FALSE(lv_roller_set_selected_str(obj, "ABCD", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+}
+
+void test_roller_string_match_single_option(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "Only", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "Only", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(0, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+}
+
+void test_roller_string_match_infinite_options(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    lv_roller_set_options(obj, "A\nAB\nABC", LV_ROLLER_MODE_INFINITE);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "AB", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+}
+
+void test_roller_string_match_empty_options(void)
+{
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+#if LV_WIDGETS_HAS_DEFAULT_VALUE
+    /* Reproduce the constructor's state when default values are disabled. */
+    lv_roller_set_options(obj, "", LV_ROLLER_MODE_NORMAL);
+    ((lv_roller_t *)obj)->option_cnt = 0;
+#endif
+    TEST_ASSERT_EQUAL_UINT32(0, lv_roller_get_option_count(obj));
+    TEST_ASSERT_FALSE(lv_roller_set_selected_str(obj, "", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(0, lv_roller_get_selected(obj));
+
+    lv_roller_set_options(obj, "", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_option_count(obj));
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(0, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
 }
 
 void test_roller_keypad_events(void)
@@ -483,5 +599,69 @@ void test_roller_setting_options_disables_translation(void)
     TEST_ASSERT_EQUAL_STRING("Dog\nLion", lv_roller_get_options(obj));
 }
 #endif /*LV_USE_TRANSLATION*/
+
+/*A content sized roller is as wide as its wider part, so a larger selected font widens it*/
+void test_roller_selected_font_change_updates_the_width(void)
+{
+    lv_obj_update_layout(roller);
+    int32_t w_ori = lv_obj_get_width(roller);
+
+    lv_obj_set_style_text_font(roller, &lv_font_montserrat_24, LV_PART_SELECTED);
+    lv_obj_update_layout(roller);
+
+    lv_obj_t * ref = lv_roller_create(active_screen);
+    lv_roller_set_options(ref, default_roller_options, LV_ROLLER_MODE_NORMAL);
+    lv_obj_set_style_text_font(ref, &lv_font_montserrat_24, LV_PART_SELECTED);
+    lv_obj_update_layout(ref);
+
+    TEST_ASSERT_GREATER_THAN(w_ori, lv_obj_get_width(ref));
+    TEST_ASSERT_EQUAL_INT32(lv_obj_get_width(ref), lv_obj_get_width(roller));
+}
+
+/*The selected option has to stay centered when the main font changes after creation*/
+void test_roller_main_font_change_keeps_the_selected_option_centered(void)
+{
+    lv_roller_set_selected(roller, 1, LV_ANIM_OFF);
+    lv_obj_update_layout(roller);
+
+    lv_obj_set_style_text_font(roller, &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(roller, 20, LV_PART_MAIN);
+    lv_obj_update_layout(roller);
+
+    lv_obj_t * ref = lv_roller_create(active_screen);
+    lv_roller_set_options(ref, default_roller_options, LV_ROLLER_MODE_NORMAL);
+    lv_obj_set_style_text_font(ref, &lv_font_montserrat_24, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(ref, 20, LV_PART_MAIN);
+    lv_roller_set_selected(ref, 1, LV_ANIM_OFF);
+    lv_obj_update_layout(ref);
+
+    TEST_ASSERT_EQUAL_INT32(lv_obj_get_height(ref), lv_obj_get_height(roller));
+    TEST_ASSERT_EQUAL_INT32(lv_label_get_offset_y(lv_obj_get_child(ref, 0)),
+                            lv_label_get_offset_y(lv_obj_get_child(roller, 0)));
+}
+
+void test_roller_arabic_set_selected_str(void)
+{
+#if LV_USE_ARABIC_PERSIAN_CHARS
+    lv_obj_t * obj = lv_roller_create(lv_screen_active());
+    /* "بب", then "سلا" */
+    lv_roller_set_options(obj, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7", LV_ROLLER_MODE_NORMAL);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "\xD8\xB3\xD9\x84\xD8\xA7", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    TEST_ASSERT_FALSE(lv_roller_set_selected_str(obj, "\xD8\xA8", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+
+    char buf[32];
+    lv_roller_get_selected_str(obj, buf, sizeof(buf));
+    lv_roller_set_selected(obj, 0, LV_ANIM_OFF);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, buf, LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+
+    lv_roller_set_options(obj, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7", LV_ROLLER_MODE_INFINITE);
+    TEST_ASSERT_TRUE(lv_roller_set_selected_str(obj, "\xD8\xB3\xD9\x84\xD8\xA7", LV_ANIM_OFF));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_roller_get_selected(obj));
+    lv_obj_delete(obj);
+#endif
+}
 
 #endif

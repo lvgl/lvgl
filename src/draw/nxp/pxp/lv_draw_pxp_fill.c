@@ -14,6 +14,7 @@
  *********************/
 
 #include "lv_draw_pxp.h"
+#include "../../lv_draw_buf_private.h"
 
 #if LV_USE_DRAW_PXP
 #include "lv_pxp_cfg.h"
@@ -68,7 +69,7 @@ void lv_draw_pxp_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
     if(!lv_area_intersect(&blend_area, &rel_coords, &rel_clip_area))
         return; /*Fully clipped, nothing to do*/
 
-    _pxp_fill(draw_buf->data, &blend_area, draw_buf->header.stride, draw_buf->header.cf, dsc);
+    _pxp_fill(lv_draw_buf_cpu_get(draw_buf)->data, &blend_area, draw_buf->header.stride, draw_buf->header.cf, dsc);
 }
 
 /**********************

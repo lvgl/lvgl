@@ -18,6 +18,7 @@ void test_arc_angles_when_reversed(void);
 static lv_obj_t * active_screen = NULL;
 static lv_obj_t * arc = NULL;
 static lv_obj_t * arc2 = NULL;
+static lv_draw_buf_t * checker = NULL;
 static uint32_t event_cnt;
 static uint32_t event_cnt2;
 
@@ -33,6 +34,12 @@ void tearDown(void)
 {
     lv_obj_clean(active_screen);
     lv_obj_set_style_layout(active_screen, LV_LAYOUT_NONE, 0);
+
+    if(checker) {
+        lv_image_cache_drop(checker);
+        lv_draw_buf_destroy(checker);
+        checker = NULL;
+    }
 }
 
 void test_arc_creation_successful(void)
@@ -67,6 +74,91 @@ void test_arc_rgb565a8_image(void)
     lv_obj_set_style_bg_opa(arc, 0, LV_PART_KNOB);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arc_2.png");
+#endif
+}
+
+void test_arc_a8_image(void)
+{
+    /*An A8 image is an alpha mask: the arc is drawn in its own color through it.
+     *Drawn over a checkerboard so that translucency shows.*/
+    LV_IMAGE_DECLARE(test_image_cogwheel_a8);
+    checker = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, LV_COLOR_FORMAT_XRGB8888);
+    TEST_ASSERT_NOT_NULL(checker);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(checker, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
+    uint32_t x, y;
+    for(y = 0; y < checker->header.h; y++) {
+        uint32_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, y);
+        for(x = 0; x < checker->header.w; x++) {
+            row[x] = (x / 10 + y / 10) % 2 ? 0xffffffff : 0xff000000;
+        }
+    }
+    lv_draw_buf_unmap(&mapping);
+
+    static const lv_opa_t opas[] = {LV_OPA_MIN, LV_OPA_10, LV_OPA_COVER * 25 / 100, LV_OPA_50, LV_OPA_COVER * 75 / 100,
+                                    LV_OPA_90, LV_OPA_COVER * 95 / 100, LV_OPA_MAX, LV_OPA_COVER
+                                   };
+    uint32_t i;
+    for(i = 0; i < sizeof(opas) / sizeof(opas[0]); i++) {
+        int32_t pos_x = 40 + (i % 5) * 150;
+        int32_t pos_y = 100 + (i / 5) * 160;
+        lv_obj_t * bg = lv_image_create(active_screen);
+        lv_image_set_src(bg, checker);
+        lv_obj_set_pos(bg, pos_x, pos_y);
+
+        arc = lv_arc_create(active_screen);
+        lv_obj_set_size(arc, 100, 100);
+        lv_obj_set_pos(arc, pos_x, pos_y);
+        lv_arc_set_value(arc, 70);
+        lv_obj_set_style_arc_opa(arc, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_arc_width(arc, 30, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_image_src(arc, &test_image_cogwheel_a8, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_RED), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_opa(arc, opas[i], LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(arc, 0, LV_PART_KNOB);
+    }
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arc_a8_image.png");
+}
+
+void test_arc_image_smaller_than_arc(void)
+{
+    /*The image covers only the middle of the arc: nothing is drawn outside it*/
+    LV_IMAGE_DECLARE(test_image_cogwheel_a8);
+    LV_IMAGE_DECLARE(test_image_cogwheel_rgb565a8);
+    const void * srcs[] = {&test_image_cogwheel_a8, &test_image_cogwheel_rgb565a8};
+    uint32_t i;
+    for(i = 0; i < sizeof(srcs) / sizeof(srcs[0]); i++) {
+        arc = lv_arc_create(active_screen);
+        lv_obj_set_size(arc, 160, 160);
+        lv_obj_align(arc, LV_ALIGN_CENTER, i == 0 ? -100 : 100, 0);
+        lv_arc_set_value(arc, 100);
+        lv_obj_set_style_arc_opa(arc, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_arc_width(arc, 40, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_image_src(arc, srcs[i], LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_RED), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(arc, 0, LV_PART_KNOB);
+    }
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arc_image_smaller_than_arc.png");
+}
+
+void test_arc_same_image_file_twice(void)
+{
+#if LV_BIN_DECODER_RAM_LOAD
+    /*The second arc gets the image from the image cache*/
+    for(int32_t i = 0; i < 2; i++) {
+        arc = lv_arc_create(active_screen);
+        lv_obj_set_size(arc, 100, 100);
+        lv_obj_align(arc, LV_ALIGN_CENTER, i == 0 ? -80 : 80, 0);
+        lv_arc_set_value(arc, 70);
+        lv_obj_set_style_arc_width(arc, 30, 0);
+        lv_obj_set_style_arc_width(arc, 30, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_image_src(arc, "A:src/test_files/binimages/cogwheel.ARGB8888.bin", LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(arc, 0, LV_PART_KNOB);
+    }
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arc_same_image_file_twice.png");
 #endif
 }
 
@@ -847,6 +939,117 @@ void test_arc_zero_size_no_crash(void)
     lv_refr_now(NULL);
 
     TEST_ASSERT_NOT_NULL(arc);
+}
+
+typedef struct {
+    lv_point_t main_center;
+    lv_point_t indicator_center;
+    uint16_t main_radius;
+    uint16_t indicator_radius;
+    uint32_t main_count;
+    uint32_t indicator_count;
+} arc_geometry_t;
+
+static void arc_geometry_draw_cb(lv_event_t * e)
+{
+    lv_draw_dsc_t * base = lv_event_get_draw_dsc(e);
+    if(lv_draw_dsc_get_type(base) != LV_DRAW_DSC_TYPE_ARC) return;
+
+    const lv_draw_arc_dsc_t * dsc = lv_draw_dsc_get_arc_dsc(base);
+    arc_geometry_t * geometry = lv_event_get_user_data(e);
+    if(base->part == LV_PART_MAIN) {
+        geometry->main_center = dsc->center;
+        geometry->main_radius = dsc->radius;
+        geometry->main_count++;
+    }
+    else if(base->part == LV_PART_INDICATOR) {
+        geometry->indicator_center = dsc->center;
+        geometry->indicator_radius = dsc->radius;
+        geometry->indicator_count++;
+    }
+}
+
+static lv_obj_t * create_geometry_arc(int32_t width, int32_t height)
+{
+    lv_obj_t * obj = lv_arc_create(lv_screen_active());
+    lv_obj_remove_style_all(obj);
+    lv_obj_set_pos(obj, 20, 10);
+    lv_obj_set_size(obj, width, height);
+    lv_obj_set_ext_click_area(obj, 0);
+    lv_obj_set_style_arc_width(obj, 10, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(obj, 10, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(obj, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_arc_set_bg_angles(obj, 0, 360);
+    lv_arc_set_value(obj, 50);
+    return obj;
+}
+
+static void check_arc_geometry(lv_obj_t * obj, int32_t x, int32_t y, uint16_t radius)
+{
+    arc_geometry_t geometry = {0};
+    lv_obj_set_send_draw_dsc_events(obj, true);
+    lv_obj_add_event_cb(obj, arc_geometry_draw_cb, LV_EVENT_DRAW_DSC_BEGIN, &geometry);
+    lv_refr_now(NULL);
+
+    TEST_ASSERT_GREATER_THAN_UINT32(0, geometry.main_count);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, geometry.indicator_count);
+    TEST_ASSERT_EQUAL_INT32(x, geometry.main_center.x);
+    TEST_ASSERT_EQUAL_INT32(y, geometry.main_center.y);
+    TEST_ASSERT_EQUAL_INT32(x, geometry.indicator_center.x);
+    TEST_ASSERT_EQUAL_INT32(y, geometry.indicator_center.y);
+    TEST_ASSERT_EQUAL_UINT16(radius, geometry.main_radius);
+    TEST_ASSERT_EQUAL_UINT16(radius, geometry.indicator_radius);
+    lv_obj_delete(obj);
+}
+
+void test_arc_wide_box_centers_drawn_arcs(void)
+{
+    check_arc_geometry(create_geometry_arc(300, 100), 170, 60, 50);
+}
+
+void test_arc_tall_box_centers_drawn_arcs(void)
+{
+    check_arc_geometry(create_geometry_arc(100, 260), 70, 140, 50);
+}
+
+void test_arc_square_box_preserves_drawn_geometry(void)
+{
+    check_arc_geometry(create_geometry_arc(100, 100), 70, 60, 50);
+    check_arc_geometry(create_geometry_arc(101, 101), 70, 60, 50);
+}
+
+void test_arc_asymmetric_padding_centers_content(void)
+{
+    lv_obj_t * obj = create_geometry_arc(300, 120);
+    lv_obj_set_style_pad_left(obj, 10, LV_PART_MAIN);
+    lv_obj_set_style_pad_right(obj, 30, LV_PART_MAIN);
+    lv_obj_set_style_pad_top(obj, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(obj, 14, LV_PART_MAIN);
+    check_arc_geometry(obj, 160, 66, 50);
+
+    obj = create_geometry_arc(120, 280);
+    lv_obj_set_style_pad_left(obj, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_right(obj, 14, LV_PART_MAIN);
+    lv_obj_set_style_pad_top(obj, 10, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(obj, 30, LV_PART_MAIN);
+    check_arc_geometry(obj, 76, 140, 50);
+}
+
+void test_arc_wide_box_hit_test_uses_drawn_center(void)
+{
+    lv_obj_t * obj = create_geometry_arc(300, 100);
+    lv_obj_set_adv_hittest(obj, true);
+    lv_obj_update_layout(obj);
+
+    lv_point_t point = {215, 60};
+    TEST_ASSERT_TRUE(lv_obj_hit_test(obj, &point));
+    point.x = 170;
+    TEST_ASSERT_FALSE(lv_obj_hit_test(obj, &point));
+    /*The former circle center was at (70, 60). Its right edge is now outside the circle.*/
+    point.x = 115;
+    TEST_ASSERT_FALSE(lv_obj_hit_test(obj, &point));
+    lv_obj_delete(obj);
 }
 
 #endif

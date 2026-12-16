@@ -15,38 +15,40 @@
 #endif
 
 #include "../lv_draw_private.h"
+#include "../sw/lv_draw_sw_private.h"
 #include "../lv_draw_buf_private.h"
+#include "lv_draw_opengles_private.h"
 #include "../../misc/cache/lv_cache_entry_private.h"
+#include "../lv_draw_vector_private.h"
 #include "../../drivers/opengles/lv_opengles_debug.h"
 #include "../../drivers/opengles/lv_opengles_private.h"
 #include "../../core/lv_refr_private.h"
 #include "../../display/lv_display_private.h"
 #include "../../misc/lv_area_private.h"
+#include "../lv_draw_image_private.h"
+#include "../../core/lv_global.h"
 
 /*********************
  *      DEFINES
  *********************/
-
-#define DRAW_UNIT_ID_OPENGLES 6
 
 /**********************
  *      TYPEDEFS
  **********************/
 
 typedef struct {
-    lv_draw_unit_t base_unit;
-    lv_draw_task_t * task_act;
-    lv_cache_t * texture_cache;
-    unsigned int framebuffer;
-    lv_draw_buf_t render_draw_buf;
-} lv_draw_opengles_unit_t;
-
-typedef struct {
     lv_draw_dsc_t * draw_dsc;
     int32_t w;
     int32_t h;
     unsigned int texture;
+    uint32_t write_count;   /*Of the draw buffer an image comes from, when the texture was made: not part of the key*/
 } cache_data_t;
+
+typedef struct {
+    lv_draw_opengles_unit_t * u;
+    lv_area_t coords;       /*Relative to `real_area`'s origin*/
+    lv_area_t real_area;    /*Relative, (0;0) based*/
+} texture_data_t;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -56,25 +58,44 @@ static bool opengles_texture_cache_create_cb(cache_data_t * cached_data, void * 
 static void opengles_texture_cache_free_cb(cache_data_t * cached_data, void * user_data);
 static lv_cache_compare_res_t opengles_texture_cache_compare_cb(const cache_data_t * lhs, const cache_data_t * rhs);
 
-static void blend_texture_layer(lv_draw_task_t * t);
-static void draw_from_cached_texture(lv_draw_task_t * t);
-
-static void execute_drawing(lv_draw_opengles_unit_t * u);
-
-static int32_t dispatch(lv_draw_unit_t * draw_unit, lv_layer_t * layer);
-
-static int32_t evaluate(lv_draw_unit_t * draw_unit, lv_draw_task_t * task);
-static unsigned int draw_to_texture(lv_draw_opengles_unit_t * u, cache_data_t * cache_data);
-static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, unsigned int texture);
-static void draw_to_framebuffer(lv_draw_opengles_unit_t * u);
+static bool opengles_takes(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc);
+static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
+static bool can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_border_dsc_t * dsc);
+static bool can_draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_box_shadow_dsc_t * dsc);
+static bool can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_label_dsc_t * dsc);
+static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
+static bool can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
+static bool can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc);
+static bool can_draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_line_dsc_t * dsc);
+static bool can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_triangle_dsc_t * dsc);
+#if LV_USE_3DTEXTURE
+    static bool can_draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_3d_dsc_t * dsc);
+#endif
+static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc_t * dsc, cache_data_t * cache_data);
+static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
+static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_border_dsc_t * dsc, const lv_area_t * coords);
+static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_box_shadow_dsc_t * dsc, const lv_area_t * coords);
+static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_label_dsc_t * dsc, const lv_area_t * coords);
+static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
+static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
+static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                     const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords);
+static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_line_dsc_t * dsc);
+static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_triangle_dsc_t * dsc);
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
-static void gpu_buf_clear_cb(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer);
-static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u);
-static unsigned int create_texture(int32_t w, int32_t h, const void * data);
 
 #if LV_USE_3DTEXTURE
-    static void lv_draw_opengles_3d(lv_draw_task_t * t, const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords);
+static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                    const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords);
 #endif
 
 /**********************
@@ -82,7 +103,31 @@ static unsigned int create_texture(int32_t w, int32_t h, const void * data);
  **********************/
 
 static lv_draw_opengles_unit_t * g_unit;
-static lv_draw_buf_handlers_t gpu_draw_buf_handlers;
+
+static const lv_draw_unit_draw_cbs_t draw_cbs = {
+    .draw_fill_cb = draw_fill,
+    .can_draw_fill_cb = can_draw_fill,
+    .draw_border_cb = draw_border,
+    .can_draw_border_cb = can_draw_border,
+    .draw_box_shadow_cb = draw_box_shadow,
+    .can_draw_box_shadow_cb = can_draw_box_shadow,
+    .draw_label_cb = draw_label,
+    .can_draw_label_cb = can_draw_label,
+    .draw_image_cb = draw_image,
+    .can_draw_image_cb = can_draw_image,
+    .draw_layer_cb = draw_layer,
+    .can_draw_layer_cb = can_draw_layer,
+    .draw_arc_cb = draw_arc,
+    .can_draw_arc_cb = can_draw_arc,
+    .draw_line_cb = draw_line,
+    .can_draw_line_cb = can_draw_line,
+    .draw_triangle_cb = draw_triangle,
+    .can_draw_triangle_cb = can_draw_triangle,
+#if LV_USE_3DTEXTURE
+    .draw_3d_cb = draw_3d,
+    .can_draw_3d_cb = can_draw_3d,
+#endif
+};
 
 /**********************
  *      MACROS
@@ -95,9 +140,12 @@ static lv_draw_buf_handlers_t gpu_draw_buf_handlers;
 void lv_draw_opengles_init(void)
 {
     lv_draw_opengles_unit_t * draw_opengles_unit = lv_draw_create_unit(sizeof(lv_draw_opengles_unit_t));
-    draw_opengles_unit->base_unit.dispatch_cb = dispatch;
-    draw_opengles_unit->base_unit.evaluate_cb = evaluate;
+    draw_opengles_unit->base_unit.draw_cbs = &draw_cbs;
+    /*No software fallback: OpenGL ES draws into textures, drop what it can't draw*/
+    draw_opengles_unit->base_unit.fallback = NULL;
     draw_opengles_unit->base_unit.name = "OPENGLES";
+    lv_draw_buf_opengles_init_interface(draw_opengles_unit);
+    draw_opengles_unit->base_unit.buf_ifc = &draw_opengles_unit->buf_ifc;
     draw_opengles_unit->texture_cache = lv_cache_create(&lv_cache_class_lru_rb_count,
     sizeof(cache_data_t), LV_DRAW_OPENGLES_TEXTURE_CACHE_COUNT, (lv_cache_ops_t) {
         .compare_cb = (lv_cache_compare_cb_t)opengles_texture_cache_compare_cb,
@@ -106,17 +154,12 @@ void lv_draw_opengles_init(void)
     });
     lv_cache_set_name(draw_opengles_unit->texture_cache, "OPENGLES_TEXTURE");
 
-    lv_draw_buf_init(&draw_opengles_unit->render_draw_buf, 0, 0, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO, NULL, 0);
-
-    lv_draw_buf_init_with_default_handlers(&gpu_draw_buf_handlers);
-    gpu_draw_buf_handlers.buf_clear_cb = gpu_buf_clear_cb;
-
     g_unit = draw_opengles_unit;
 }
 
 void lv_draw_opengles_deinit(void)
 {
-    lv_free(g_unit->render_draw_buf.unaligned_data);
+    lv_draw_buf_destroy(g_unit->render_draw_buf);
     lv_cache_destroy(g_unit->texture_cache, g_unit);
     if(g_unit->framebuffer != 0) {
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
@@ -125,78 +168,30 @@ void lv_draw_opengles_deinit(void)
     g_unit = NULL;
 }
 
-const lv_draw_buf_handlers_t * lv_draw_opengles_get_draw_buf_handlers(void)
+lv_draw_buf_t * lv_draw_opengles_buf_create_from_texture(unsigned int texture, uint32_t w, uint32_t h,
+                                                         lv_color_format_t cf)
 {
-    return &gpu_draw_buf_handlers;
+    LV_CHECK_ARG(g_unit != NULL, return NULL);
+    LV_CHECK_ARG(texture != 0, return NULL);
+    LV_CHECK_ARG(lv_draw_buf_opengles_cf_is_texture_readable(cf), return NULL);
+    LV_PROFILER_DRAW_BEGIN;
+    const uint32_t stride = lv_draw_buf_get_stride(&g_unit->buf_ifc, w, cf);
+    lv_draw_opengles_buf_t * buf = lv_draw_buf_opengles_create_texture(w, h, cf, stride);
+    if(buf == NULL) {
+        LV_PROFILER_DRAW_END;
+        return NULL;
+    }
+    buf->texture = texture;
+    buf->texture_px_capacity = w * h;
+    buf->base.ifc = &g_unit->buf_ifc;
+    LV_PROFILER_DRAW_END;
+    return &buf->base;
 }
 
-static void gpu_buf_clear_cb(lv_draw_buf_t * draw_buf, const lv_area_t * a, lv_layer_t * layer)
+unsigned int lv_draw_opengles_buf_get_texture(const lv_draw_buf_t * draw_buf)
 {
-    if(layer == NULL) return;
-
-    /*Tiled rendering uses temporary tile layers that have no texture of their own.
-     *They render into the display's backing layer, so clear that one instead.*/
-    if(layer->user_data == NULL) {
-        lv_display_t * disp = lv_refr_get_disp_refreshing();
-        if(disp == NULL || disp->layer_head == NULL) return;
-        layer = disp->layer_head;
-    }
-
-    /*`a` is relative to the draw buffer, `lv_draw_opengles_clear_layer_area()` takes
-     *screen coordinates.*/
-    lv_area_t screen_area;
-    if(a == NULL) {
-        screen_area = layer->buf_area;
-    }
-    else {
-        screen_area = *a;
-        lv_area_move(&screen_area, layer->buf_area.x1, layer->buf_area.y1);
-    }
-
-    LV_UNUSED(draw_buf);
-    lv_draw_opengles_clear_layer_area(layer, &screen_area);
-}
-
-void lv_draw_opengles_clear_layer_area(lv_layer_t * layer, const lv_area_t * area)
-{
-    if(g_unit == NULL) return;
-    unsigned int target_texture = layer_get_texture(layer);
-    if(target_texture == 0) return;
-
-    lv_area_t a;
-    if(!lv_area_intersect(&a, area, &layer->_clip_area)) return;
-    lv_area_move(&a, -layer->buf_area.x1, -layer->buf_area.y1);
-
-    int32_t w = lv_area_get_width(&a);
-    int32_t h = lv_area_get_height(&a);
-    if(w <= 0 || h <= 0) return;
-
-    int32_t tex_h = lv_area_get_height(&layer->buf_area);
-
-    GLint prev_fbo = 0;
-    GLint prev_scissor_box[4] = {0};
-    GLfloat prev_clear_color[4] = {0};
-    GLboolean prev_scissor_test = glIsEnabled(GL_SCISSOR_TEST);
-    GL_CALL(glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo));
-    GL_CALL(glGetIntegerv(GL_SCISSOR_BOX, prev_scissor_box));
-    GL_CALL(glGetFloatv(GL_COLOR_CLEAR_VALUE, prev_clear_color));
-
-    unsigned int framebuffer = get_framebuffer(g_unit);
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-    GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-
-    GL_CALL(glEnable(GL_SCISSOR_TEST));
-    GL_CALL(glScissor(a.x1, tex_h - a.y1 - h, w, h));
-    GL_CALL(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
-    GL_CALL(glClear(GL_COLOR_BUFFER_BIT));
-
-    /*Restore previous GL state.*/
-    if(!prev_scissor_test) {
-        GL_CALL(glDisable(GL_SCISSOR_TEST));
-    }
-    GL_CALL(glScissor(prev_scissor_box[0], prev_scissor_box[1], prev_scissor_box[2], prev_scissor_box[3]));
-    GL_CALL(glClearColor(prev_clear_color[0], prev_clear_color[1], prev_clear_color[2], prev_clear_color[3]));
-    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fbo));
+    if(g_unit == NULL || draw_buf == NULL || draw_buf->ifc != &g_unit->buf_ifc || draw_buf->is_cpu_buf) return 0;
+    return ((const lv_draw_opengles_buf_t *)draw_buf)->texture;
 }
 
 /**********************
@@ -206,7 +201,7 @@ void lv_draw_opengles_clear_layer_area(lv_layer_t * layer, const lv_area_t * are
 static bool opengles_texture_cache_create_cb(cache_data_t * cached_data, void * user_data)
 {
     LV_PROFILER_DRAW_BEGIN;
-    bool ret = draw_to_texture((lv_draw_opengles_unit_t *)user_data, cached_data) != 0;
+    bool ret = draw_to_texture(user_data, cached_data->draw_dsc, cached_data) != 0;
     LV_PROFILER_DRAW_END;
     return ret;
 }
@@ -261,205 +256,144 @@ static lv_cache_compare_res_t opengles_texture_cache_compare_cb(const cache_data
     return 0;
 }
 
-static int32_t dispatch(lv_draw_unit_t * draw_unit, lv_layer_t * layer)
-{
-    lv_draw_opengles_unit_t * draw_opengles_unit = (lv_draw_opengles_unit_t *) draw_unit;
-
-    /*Return immediately if it's busy with a draw task*/
-    if(draw_opengles_unit->task_act) return 0;
-
-    lv_draw_task_t * t = NULL;
-    t = lv_draw_get_available_task(layer, NULL, DRAW_UNIT_ID_OPENGLES);
-    if(t == NULL) return -1;
-
-    unsigned int texture = layer_get_texture(layer);
-    if(texture == 0) {
-        lv_display_t * disp = lv_refr_get_disp_refreshing();
-        LV_ASSERT(layer != disp->layer_head);
-        int32_t w = lv_area_get_width(&layer->buf_area);
-        int32_t h = lv_area_get_height(&layer->buf_area);
-
-        texture = create_texture(w, h, NULL);
-        layer->user_data = (void *)(uintptr_t)texture;
-    }
-
-    t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
-    draw_opengles_unit->task_act = t;
-
-    execute_drawing(draw_opengles_unit);
-
-    draw_opengles_unit->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
-    draw_opengles_unit->task_act = NULL;
-
-    /*The draw unit is free now. Request a new dispatching as it can get a new task*/
-    lv_draw_dispatch_request();
-    return 1;
-}
-
-static int32_t evaluate(lv_draw_unit_t * draw_unit, lv_draw_task_t * task)
+static bool opengles_takes(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
+    LV_UNUSED(layer);
+    LV_UNUSED(dsc);
 
     /*If not refreshing the display probably it's a canvas rendering
      *which his not supported in OpenGL as it's not a texture.*/
-    if(lv_refr_get_disp_refreshing() == NULL) return 0;
-
-    if(((lv_draw_dsc_t *)task->draw_dsc)->user_data == NULL) {
-        task->preference_score = 0;
-        task->preferred_draw_unit_id = DRAW_UNIT_ID_OPENGLES;
-    }
-    return 0;
+    return lv_refr_get_disp_refreshing() != NULL;
 }
 
-static unsigned int draw_to_texture(lv_draw_opengles_unit_t * u, cache_data_t * cache_data)
+static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_border_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_box_shadow_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_label_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_line_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+static bool can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_triangle_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+
+#if LV_USE_3DTEXTURE
+static bool can_draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_3d_dsc_t * dsc)
+{
+    return opengles_takes(draw_unit, layer, &dsc->base);
+}
+#endif
+
+static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc_t * dsc, cache_data_t * cache_data)
 {
     LV_PROFILER_DRAW_BEGIN;
-    lv_draw_task_t * task = u->task_act;
+    lv_draw_opengles_unit_t * u = tex_data->u;
+    const lv_area_t * real_area = &tex_data->real_area;
+    const lv_area_t * coords = &tex_data->coords;
 
-    lv_layer_t dest_layer;
-    lv_layer_init(&dest_layer);
+    int32_t texture_w = lv_area_get_width(real_area);
+    int32_t texture_h = lv_area_get_height(real_area);
 
-    int32_t texture_w = lv_area_get_width(&task->_real_area);
-    int32_t texture_h = lv_area_get_height(&task->_real_area);
-
-    if(NULL == lv_draw_buf_reshape(&u->render_draw_buf, LV_COLOR_FORMAT_ARGB8888, texture_w, texture_h, LV_STRIDE_AUTO)) {
-        uint8_t * data = u->render_draw_buf.unaligned_data;
-        uint32_t data_size = LV_DRAW_BUF_SIZE(texture_w, texture_h, LV_COLOR_FORMAT_ARGB8888);
-        data = lv_realloc(data, data_size);
-        LV_ASSERT_MALLOC(data);
-        lv_result_t init_result = lv_draw_buf_init(&u->render_draw_buf, texture_w, texture_h, LV_COLOR_FORMAT_ARGB8888,
-                                                   LV_STRIDE_AUTO, data, data_size);
-        LV_ASSERT(init_result == LV_RESULT_OK);
-    }
-
-    dest_layer.draw_buf = &u->render_draw_buf;
-    dest_layer.color_format = LV_COLOR_FORMAT_ARGB8888;
-
-    dest_layer.buf_area = task->_real_area;
-    dest_layer._clip_area = task->_real_area;
-    dest_layer.phy_clip_area = task->_real_area;
-    lv_memzero(u->render_draw_buf.data, lv_area_get_size(&task->_real_area) * 4);
-
-    lv_display_t * disp = lv_refr_get_disp_refreshing();
-
-    lv_obj_t * obj = ((lv_draw_dsc_t *)task->draw_dsc)->obj;
-    bool original_send_draw_dsc_events = false;
-    if(obj) {
-        original_send_draw_dsc_events = lv_obj_is_send_draw_dsc_events(obj);
-        lv_obj_set_send_draw_dsc_events(obj, false);
-    }
-
-    if(cache_data != NULL) {
-        lv_draw_dsc_t * base_dsc = task->draw_dsc;
-        cache_data->draw_dsc = lv_malloc(base_dsc->dsc_size);
-        LV_ASSERT_MALLOC(cache_data->draw_dsc);
-        if(cache_data->draw_dsc == NULL) {
-            if(obj) {
-                lv_obj_set_send_draw_dsc_events(obj, original_send_draw_dsc_events);
-            }
+    if(NULL == lv_draw_buf_reshape(u->render_draw_buf, LV_COLOR_FORMAT_ARGB8888, texture_w, texture_h, LV_STRIDE_AUTO)) {
+        lv_draw_buf_destroy(u->render_draw_buf);
+        u->render_draw_buf = lv_draw_buf_create_layer(lv_draw_buf_get_cpu_interface(), texture_w, texture_h,
+                                                      LV_COLOR_FORMAT_ARGB8888);
+        if(u->render_draw_buf == NULL) {
             LV_PROFILER_DRAW_END;
             return 0;
         }
-        lv_memcpy((void *)cache_data->draw_dsc, base_dsc, base_dsc->dsc_size);
     }
 
-    switch(task->type) {
-        case LV_DRAW_DSC_TYPE_FILL: {
-                lv_draw_fill_dsc_t * fill_dsc = task->draw_dsc;
-                lv_draw_rect_dsc_t rect_dsc;
-                lv_draw_rect_dsc_init(&rect_dsc);
-                rect_dsc.base.user_data = (void *)(uintptr_t)1;
-                rect_dsc.bg_color = fill_dsc->color;
-                rect_dsc.bg_grad = fill_dsc->grad;
-                rect_dsc.radius = fill_dsc->radius;
-                rect_dsc.bg_opa = fill_dsc->opa;
-                lv_draw_rect(&dest_layer, &rect_dsc, &task->area);
-            }
+    lv_layer_t dest_layer;
+    lv_layer_init(&dest_layer);
+    dest_layer.draw_buf = u->render_draw_buf;
+    dest_layer.color_format = LV_COLOR_FORMAT_ARGB8888;
+    dest_layer.buf_area = *real_area;
+    dest_layer._clip_area = *real_area;
+    dest_layer.phy_clip_area = *real_area;
+    lv_memzero(lv_draw_buf_cpu_get(u->render_draw_buf)->data, lv_area_get_size(real_area) * 4);
+
+    if(cache_data != NULL) {
+        cache_data->draw_dsc = lv_malloc(dsc->dsc_size);
+        LV_ASSERT_MALLOC(cache_data->draw_dsc);
+        if(cache_data->draw_dsc == NULL) {
+            LV_PROFILER_DRAW_END;
+            return 0;
+        }
+        lv_memcpy((void *)cache_data->draw_dsc, dsc, dsc->dsc_size);
+    }
+
+    /*Draw with the SW leaves: no front end, so no draw task and no draw events*/
+    switch(dsc->type) {
+        case LV_DRAW_DSC_TYPE_FILL:
+            lv_draw_sw_fill(&dest_layer, real_area, (const lv_draw_fill_dsc_t *)dsc, coords);
             break;
-        case LV_DRAW_DSC_TYPE_BORDER: {
-                lv_draw_border_dsc_t * border_dsc = task->draw_dsc;
-                lv_draw_rect_dsc_t rect_dsc;
-                lv_draw_rect_dsc_init(&rect_dsc);
-                rect_dsc.base.user_data = (void *)(uintptr_t)1;
-                rect_dsc.bg_opa = LV_OPA_TRANSP;
-                rect_dsc.radius = border_dsc->radius;
-                rect_dsc.border_color = border_dsc->color;
-                rect_dsc.border_opa = border_dsc->opa;
-                rect_dsc.border_side = border_dsc->side;
-                rect_dsc.border_width = border_dsc->width;
-                lv_draw_rect(&dest_layer, &rect_dsc, &task->area);
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_BOX_SHADOW: {
-                lv_draw_box_shadow_dsc_t * box_shadow_dsc = task->draw_dsc;
-                lv_draw_rect_dsc_t rect_dsc;
-                lv_draw_rect_dsc_init(&rect_dsc);
-                rect_dsc.base.user_data = (void *)(uintptr_t)1;
-                rect_dsc.bg_opa = LV_OPA_0;
-                rect_dsc.radius = box_shadow_dsc->radius;
-                rect_dsc.bg_color = box_shadow_dsc->color;
-                rect_dsc.shadow_opa = box_shadow_dsc->opa;
-                rect_dsc.shadow_width = box_shadow_dsc->width;
-                rect_dsc.shadow_spread = box_shadow_dsc->spread;
-                rect_dsc.shadow_offset_x = box_shadow_dsc->ofs_x;
-                rect_dsc.shadow_offset_y = box_shadow_dsc->ofs_y;
-                lv_draw_rect(&dest_layer, &rect_dsc, &task->area);
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_LABEL: {
-                lv_draw_label_dsc_t label_dsc;
-                lv_memcpy(&label_dsc, task->draw_dsc, sizeof(label_dsc));
-                label_dsc.base.user_data = (void *)(uintptr_t)1;
-                lv_draw_label(&dest_layer, &label_dsc, &task->area);
-            }
+        case LV_DRAW_DSC_TYPE_BORDER:
+            lv_draw_sw_border(&dest_layer, real_area, (const lv_draw_border_dsc_t *)dsc, coords);
             break;
-        case LV_DRAW_DSC_TYPE_ARC: {
-                lv_draw_arc_dsc_t arc_dsc;
-                lv_memcpy(&arc_dsc, task->draw_dsc, sizeof(arc_dsc));
-                arc_dsc.base.user_data = (void *)(uintptr_t)1;
-                lv_draw_arc(&dest_layer, &arc_dsc);
-            }
+        case LV_DRAW_DSC_TYPE_BOX_SHADOW:
+            lv_draw_sw_box_shadow(&dest_layer, real_area, (const lv_draw_box_shadow_dsc_t *)dsc, coords);
             break;
-        case LV_DRAW_DSC_TYPE_LINE: {
-                lv_draw_line_dsc_t line_dsc;
-                lv_memcpy(&line_dsc, task->draw_dsc, sizeof(line_dsc));
-                line_dsc.base.user_data = (void *)(uintptr_t)1;
-                lv_draw_line(&dest_layer, &line_dsc);
-            }
+        case LV_DRAW_DSC_TYPE_LABEL:
+            lv_draw_sw_label(&dest_layer, real_area, (const lv_draw_label_dsc_t *)dsc, coords);
             break;
-        case LV_DRAW_DSC_TYPE_TRIANGLE: {
-                lv_draw_triangle_dsc_t triangle_dsc;
-                lv_memcpy(&triangle_dsc, task->draw_dsc, sizeof(triangle_dsc));
-                triangle_dsc.base.user_data = (void *)(uintptr_t)1;
-                lv_draw_triangle(&dest_layer, &triangle_dsc);
-            }
+        case LV_DRAW_DSC_TYPE_ARC:
+            lv_draw_sw_arc(&dest_layer, real_area, (const lv_draw_arc_dsc_t *)dsc, coords);
             break;
-        case LV_DRAW_DSC_TYPE_IMAGE: {
-                lv_draw_image_dsc_t image_dsc;
-                lv_memcpy(&image_dsc, task->draw_dsc, sizeof(image_dsc));
-                image_dsc.base.user_data = (void *)(uintptr_t)1;
-                lv_draw_image(&dest_layer, &image_dsc, &task->area);
-            }
+        case LV_DRAW_DSC_TYPE_LINE:
+            lv_draw_line_iterate(&dest_layer, real_area, (const lv_draw_line_dsc_t *)dsc, lv_draw_sw_line, NULL);
+            break;
+        case LV_DRAW_DSC_TYPE_TRIANGLE:
+            lv_draw_sw_triangle(&dest_layer, real_area, (const lv_draw_triangle_dsc_t *)dsc);
+            break;
+        case LV_DRAW_DSC_TYPE_IMAGE:
+            lv_draw_sw_image(&dest_layer, real_area, (const lv_draw_image_dsc_t *)dsc, coords);
             break;
         default:
             /*The malloced cache_data->draw_dsc will be freed automatically on failure
             *in opengles_texture_cache_free_cb*/
-            LV_LOG_ERROR("OpenGLES draw unit does not support tasks of type %d", task->type);
-            if(obj) {
-                lv_obj_set_send_draw_dsc_events(obj, original_send_draw_dsc_events);
-            }
+            LV_LOG_ERROR("OpenGLES draw unit does not support tasks of type %d", dsc->type);
             LV_PROFILER_DRAW_END;
             return 0;
     }
 
-    while(dest_layer.draw_task_head) {
-        lv_draw_dispatch_layer(disp, &dest_layer);
-        if(dest_layer.draw_task_head) {
-            lv_draw_dispatch_wait_for_request();
-        }
-    }
-
-    unsigned int texture = create_texture(texture_w, texture_h, u->render_draw_buf.data);
+    unsigned int texture = lv_draw_opengles_create_texture(texture_w, texture_h,
+                                                           lv_draw_buf_cpu_get(u->render_draw_buf)->data);
 
     if(cache_data != NULL) {
         cache_data->w = texture_w;
@@ -467,283 +401,312 @@ static unsigned int draw_to_texture(lv_draw_opengles_unit_t * u, cache_data_t * 
         cache_data->texture = texture;
     }
 
-    if(obj) {
-        lv_obj_set_send_draw_dsc_events(obj, original_send_draw_dsc_events);
-    }
-
     LV_PROFILER_DRAW_END;
     return texture;
 }
 
-static void blend_texture_layer(lv_draw_task_t * t)
+static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
+                                        unsigned int texture, const lv_area_t * real_area)
+{
+    unsigned int target_texture = layer_get_texture(layer);
+    int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
+    int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
+
+    if(target_texture) {
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
+        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
+        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
+    }
+
+    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+    lv_area_t clip = *clip_area;
+    lv_area_move(&clip, -layer->buf_area.x1, -layer->buf_area.y1);
+    lv_area_t render_area = *real_area;
+    lv_area_move(&render_area, -layer->buf_area.x1, -layer->buf_area.y1);
+    lv_opengles_render_texture_internal(texture, &render_area, 0xff, targ_tex_w, targ_tex_h, &clip, false, false);
+
+    if(target_texture) {
+        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
+    }
+}
+
+/**
+ * Draw `key` through a texture rendered with SW. With `cacheable` the texture is kept in the texture cache,
+ * otherwise it's deleted after drawing (e.g. the dsc points to memory that can change or be freed).
+ * `key` is a copy of the dsc with its geometry relative to `coords`. `real_area` is the absolute area the
+ * texture covers.
+ */
+static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
+                                    lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area,
+                                    bool cacheable, uint32_t write_count)
 {
     LV_PROFILER_DRAW_BEGIN;
-    lv_draw_image_dsc_t * draw_dsc = t->draw_dsc;
-    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)t->draw_unit;
-    lv_area_t area;
-    area.x1 = -draw_dsc->pivot.x;
-    area.y1 = -draw_dsc->pivot.y;
-    area.x1 = (area.x1 * draw_dsc->scale_x) / 256;
-    area.y1 = (area.y1 * draw_dsc->scale_y) / 256;
-    area.x1 += t->area.x1 + draw_dsc->pivot.x;
-    area.y1 += t->area.y1 + draw_dsc->pivot.y;
-    lv_area_set_width(&area, lv_area_get_width(&t->area) * draw_dsc->scale_x / 256);
-    lv_area_set_height(&area, lv_area_get_height(&t->area) * draw_dsc->scale_y / 256);
 
-    lv_layer_t * src_layer = (lv_layer_t *)draw_dsc->src;
-    unsigned int src_texture = layer_get_texture(src_layer);
+    /*Absolute coordinates differ for the same dsc on a different position, so render relative to (0;0)*/
+    texture_data_t tex_data;
+    tex_data.u = u;
+    tex_data.coords = *coords;
+    tex_data.real_area = *real_area;
+    lv_area_move(&tex_data.coords, -coords->x1, -coords->y1);
+    lv_area_move(&tex_data.real_area, -coords->x1, -coords->y1);
 
-
-    lv_layer_t * dest_layer = t->target_layer;
-    unsigned int target_texture = layer_get_texture(dest_layer);
-    int32_t targ_tex_w = lv_area_get_width(&dest_layer->buf_area);
-    int32_t targ_tex_h = lv_area_get_height(&dest_layer->buf_area);
-
-    if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-    }
-
-    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
-    // TODO rotation
-    bool h_flip = false;
-    bool v_flip = false;
-#if LV_USE_3DTEXTURE
-    if(t->type == LV_DRAW_DSC_TYPE_3D) {
-        lv_draw_3d_dsc_t * _3d_dsc = (lv_draw_3d_dsc_t *)t->draw_dsc;
-        h_flip = _3d_dsc->h_flip;
-        v_flip = _3d_dsc->v_flip;
-    }
-#endif
-    lv_opengles_render_texture_internal(src_texture, &area, draw_dsc->opa, targ_tex_w, targ_tex_h, &t->clip_area, h_flip,
-                                        !v_flip);
-
-    if(target_texture) {
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-    }
-
-    GL_CALL(glDeleteTextures(1, &src_texture));
-    LV_PROFILER_DRAW_END;
-}
-
-static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, unsigned int texture)
-{
-    lv_draw_task_t * t = u->task_act;
-
-    bool h_flip = false;
-    bool v_flip = false;
-#if LV_USE_3DTEXTURE
-    if(t->type == LV_DRAW_DSC_TYPE_3D) {
-        lv_draw_3d_dsc_t * _3d_dsc = (lv_draw_3d_dsc_t *)t->draw_dsc;
-        h_flip = _3d_dsc->h_flip;
-        v_flip = _3d_dsc->v_flip;
-    }
-#endif
-
-    lv_layer_t * dest_layer = t->target_layer;
-    unsigned int target_texture = layer_get_texture(dest_layer);
-    int32_t targ_tex_w = lv_area_get_width(&dest_layer->buf_area);
-    int32_t targ_tex_h = lv_area_get_height(&dest_layer->buf_area);
-
-    if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-    }
-
-    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
-    lv_area_move(&t->clip_area, -dest_layer->buf_area.x1, -dest_layer->buf_area.y1);
-    lv_area_t render_area = t->_real_area;
-    lv_area_move(&render_area, -dest_layer->buf_area.x1, -dest_layer->buf_area.y1);
-    lv_opengles_render_texture_internal(texture, &render_area, 0xff, targ_tex_w, targ_tex_h, &t->clip_area, h_flip, v_flip);
-
-    if(target_texture) {
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-    }
-}
-
-static void draw_to_framebuffer(lv_draw_opengles_unit_t * u)
-{
-    unsigned int texture = draw_to_texture(u, NULL);
-    if(texture == 0) {
-        /*Texture creation failed; nothing to render to the framebuffer.*/
+    if(!cacheable) {
+        unsigned int texture = draw_to_texture(&tex_data, key, NULL);
+        if(texture != 0) {
+            draw_texture_to_framebuffer(u, layer, clip_area, texture, real_area);
+            GL_CALL(glDeleteTextures(1, &texture));
+        }
+        LV_PROFILER_DRAW_END;
         return;
     }
-    draw_texture_to_framebuffer(u, texture);
-    GL_CALL(glDeleteTextures(1, &texture));
-}
 
-static void draw_from_cached_texture(lv_draw_task_t * t)
-{
-    LV_PROFILER_DRAW_BEGIN;
-    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)t->draw_unit;
     cache_data_t data_to_find;
-    data_to_find.draw_dsc = (lv_draw_dsc_t *)t->draw_dsc;
-    data_to_find.w = lv_area_get_width(&t->_real_area);
-    data_to_find.h = lv_area_get_height(&t->_real_area);
+    data_to_find.draw_dsc = key;
+    data_to_find.w = lv_area_get_width(real_area);
+    data_to_find.h = lv_area_get_height(real_area);
     data_to_find.texture = 0;
+    data_to_find.write_count = write_count;
 
-    /*user_data stores the renderer to differentiate it from SW rendered tasks.
-     *However the cached texture is independent from the renderer so use NULL user_data*/
-    void * user_data_saved = data_to_find.draw_dsc->user_data;
-    data_to_find.draw_dsc->user_data = NULL;
-
-    /*img_dsc->image_area is an absolute coordinate so it's different
-     *for the same image on a different position. So make it relative before using for cache. */
-    lv_area_t a = t->area;
-    if(t->type == LV_DRAW_DSC_TYPE_IMAGE) {
-        lv_draw_image_dsc_t * img_dsc = (lv_draw_image_dsc_t *)data_to_find.draw_dsc;
-        lv_area_move(&img_dsc->image_area, -t->area.x1, -t->area.y1);
-    }
-    else if(t->type == LV_DRAW_DSC_TYPE_TRIANGLE) {
-        lv_draw_triangle_dsc_t * tri_dsc = (lv_draw_triangle_dsc_t *)data_to_find.draw_dsc;
-        tri_dsc->p[0].x -= t->area.x1;
-        tri_dsc->p[0].y -= t->area.y1;
-        tri_dsc->p[1].x -= t->area.x1;
-        tri_dsc->p[1].y -= t->area.y1;
-        tri_dsc->p[2].x -= t->area.x1;
-        tri_dsc->p[2].y -= t->area.y1;
-    }
-    else if(t->type == LV_DRAW_DSC_TYPE_LINE) {
-        lv_draw_line_dsc_t * line_dsc = (lv_draw_line_dsc_t *)data_to_find.draw_dsc;
-        line_dsc->p1.x -= t->area.x1;
-        line_dsc->p1.y -= t->area.y1;
-        line_dsc->p2.x -= t->area.x1;
-        line_dsc->p2.y -= t->area.y1;
-    }
-    else if(t->type == LV_DRAW_DSC_TYPE_ARC) {
-        lv_draw_arc_dsc_t * arc_dsc = (lv_draw_arc_dsc_t *)data_to_find.draw_dsc;
-        arc_dsc->center.x -= t->area.x1;
-        arc_dsc->center.y -= t->area.y1;
-    }
-
-    lv_area_move(&t->area, -a.x1, -a.y1);
-    lv_area_move(&t->_real_area, -a.x1, -a.y1);
-
-    lv_cache_entry_t * entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, u);
-
-    lv_area_move(&t->area, a.x1, a.y1);
-    lv_area_move(&t->_real_area, a.x1, a.y1);
-
+    lv_cache_entry_t * entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, &tex_data);
     if(!entry_cached) {
         LV_PROFILER_DRAW_END;
         return;
     }
 
-    data_to_find.draw_dsc->user_data = user_data_saved;
-
     cache_data_t * data_cached = lv_cache_entry_get_data(entry_cached);
-    unsigned int texture = data_cached->texture;
-    draw_texture_to_framebuffer(u, texture);
+    if(data_cached->write_count != write_count) {
+        /*The buffer was written after the texture was made: replace the entry instead of keeping both*/
+        lv_cache_release(u->texture_cache, entry_cached, u);
+        lv_cache_drop(u->texture_cache, &data_to_find, u);
+        entry_cached = lv_cache_acquire_or_create(u->texture_cache, &data_to_find, &tex_data);
+        if(!entry_cached) {
+            LV_PROFILER_DRAW_END;
+            return;
+        }
+        data_cached = lv_cache_entry_get_data(entry_cached);
+    }
+    draw_texture_to_framebuffer(u, layer, clip_area, data_cached->texture, real_area);
 
     lv_cache_release(u->texture_cache, entry_cached, u);
 
     LV_PROFILER_DRAW_END;
 }
 
-static void execute_drawing(lv_draw_opengles_unit_t * u)
+static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
+                        lv_draw_dsc_t * key, const lv_area_t * coords, const lv_area_t * real_area, bool cacheable)
 {
-    lv_draw_task_t * t = u->task_act;
-    t->draw_unit = (lv_draw_unit_t *)u;
+    draw_cached_with_writes(u, layer, clip_area, key, coords, real_area, cacheable, 0);
+}
+
+static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)draw_unit;
 
     /* the shader-based fill is not working reliably with EGL. */
-    switch(t->type) {
-        case LV_DRAW_DSC_TYPE_FILL: {
-                lv_draw_fill_dsc_t * fill_dsc = t->draw_dsc;
-                if(fill_dsc->radius == 0 && fill_dsc->grad.dir == LV_GRAD_DIR_NONE) {
-                    lv_layer_t * layer = t->target_layer;
-                    lv_area_t fill_area = t->area;
-                    lv_area_intersect(&fill_area, &fill_area, &t->clip_area);
-                    lv_area_move(&fill_area, -layer->buf_area.x1, -layer->buf_area.y1);
+    if(dsc->radius == 0 && dsc->grad.dir == LV_GRAD_DIR_NONE) {
+        lv_area_t fill_area = *coords;
+        lv_area_intersect(&fill_area, &fill_area, clip_area);
+        lv_area_move(&fill_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-                    unsigned int target_texture = layer_get_texture(layer);
-                    int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
-                    int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
+        unsigned int target_texture = layer_get_texture(layer);
+        int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
+        int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
-                    if(target_texture) {
-                        unsigned int framebuffer = get_framebuffer(u);
-                        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-                        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-                    }
+        if(target_texture) {
+            unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
+            GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
+            GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
+        }
 
-                    if(fill_dsc->opa >= LV_OPA_MAX) {
-                        int32_t tex_w = lv_area_get_width(&fill_area);
-                        int32_t tex_h = lv_area_get_height(&fill_area);
-                        GL_CALL(glEnable(GL_SCISSOR_TEST));
-                        GL_CALL(glScissor(fill_area.x1, targ_tex_h - fill_area.y1 - tex_h, tex_w, tex_h));
-                        /* swap red and blue channels here as they will be swapped back during flushing*/
-                        GL_CALL(glClearColor((float)fill_dsc->color.blue / 255.0f, (float)fill_dsc->color.green / 255.0f,
-                                             (float)fill_dsc->color.red / 255.0f, 1.0f));
-                        GL_CALL(glClearDepthf(1.0f));
-                        GL_CALL(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-                        GL_CALL(glDisable(GL_SCISSOR_TEST));
-                    }
-                    else {
-                        lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
-                        lv_opengles_render_fill(fill_dsc->color, &fill_area, fill_dsc->opa, targ_tex_w, targ_tex_h);
-                    }
+        if(dsc->opa >= LV_OPA_MAX) {
+            int32_t tex_w = lv_area_get_width(&fill_area);
+            int32_t tex_h = lv_area_get_height(&fill_area);
+            GL_CALL(glEnable(GL_SCISSOR_TEST));
+            GL_CALL(glScissor(fill_area.x1, targ_tex_h - fill_area.y1 - tex_h, tex_w, tex_h));
+            /* swap red and blue channels here as they will be swapped back during flushing*/
+            GL_CALL(glClearColor((float)dsc->color.blue / 255.0f, (float)dsc->color.green / 255.0f,
+                                 (float)dsc->color.red / 255.0f, 1.0f));
+            GL_CALL(glClearDepthf(1.0f));
+            GL_CALL(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
+            GL_CALL(glDisable(GL_SCISSOR_TEST));
+        }
+        else {
+            lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+            lv_opengles_render_fill(dsc->color, &fill_area, dsc->opa, targ_tex_w, targ_tex_h);
+        }
 
-                    if(target_texture) {
-                        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-                    }
-
-                    return;
-                }
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_IMAGE: {
-                /*Do not cache modifiable images as they might change in the next frame
-                 *resulting in stale textures in the cache. */
-                lv_draw_image_dsc_t * img_dsc = (lv_draw_image_dsc_t *)t->draw_dsc;
-                if(img_dsc->header.flags & LV_IMAGE_FLAGS_MODIFIABLE) {
-                    draw_to_framebuffer(u);
-                    return;
-                }
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_LABEL: {
-                /*Do not cache non static (const) texts as the text's pointer can be freed/reallocated
-                 *at any time resulting in a wild pointer in the cached draw dsc. */
-                lv_draw_label_dsc_t * label_dsc = t->draw_dsc;
-                if(!label_dsc->text_static) {
-                    draw_to_framebuffer(u);
-                    return;
-                }
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_LINE: {
-                /*Do not cache lines rendered from points at dsc->points will be freed*/
-                lv_draw_line_dsc_t * line_dsc = t->draw_dsc;
-                if(line_dsc->points) {
-                    draw_to_framebuffer(u);
-                    return;
-                }
-                break;
-            }
-        case LV_DRAW_DSC_TYPE_LAYER: {
-                blend_texture_layer(t);
-                return;
-            }
-#if LV_USE_3DTEXTURE
-        case LV_DRAW_DSC_TYPE_3D: {
-                lv_draw_opengles_3d(t, t->draw_dsc, &t->area);
-                return;
-            }
-#endif
-        default:
-            break;
+        if(target_texture) {
+            GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
+        }
+        return;
     }
 
-    draw_from_cached_texture(t);
+    lv_draw_fill_dsc_t key = *dsc;
+    draw_cached(u, layer, clip_area, &key.base, coords, coords, true);
+}
+
+static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_border_dsc_t key = *dsc;
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, coords, true);
+}
+
+static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_box_shadow_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_box_shadow_dsc_t key = *dsc;
+
+    lv_area_t real_area = *coords;
+    lv_area_increase(&real_area, dsc->spread, dsc->spread);
+    lv_area_increase(&real_area, dsc->width, dsc->width);
+    lv_area_move(&real_area, dsc->ofs_x, dsc->ofs_y);
+
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, &real_area, true);
+}
+
+static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_label_dsc_t key = *dsc;
+
+    /*Do not cache non static (const) texts as the text's pointer can be freed/reallocated
+     *at any time resulting in a wild pointer in the cached draw dsc. */
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, coords, dsc->text_static);
+}
+
+static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_image_dsc_t key = *dsc;
+    lv_area_move(&key.image_area, -coords->x1, -coords->y1);
+
+    lv_area_t real_area;
+    lv_draw_image_get_transformed_area(&real_area, dsc, coords);
+
+    /*A draw buffer counts its writes, so its texture goes stale with the next one*/
+    uint32_t write_count = 0;
+    if(lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF) {
+        write_count = ((const lv_draw_buf_t *)dsc->src)->write_count;
+    }
+    draw_cached_with_writes((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, &real_area,
+                            true, write_count);
+}
+
+static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_PROFILER_DRAW_BEGIN;
+    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)draw_unit;
+    lv_area_t area;
+    area.x1 = -dsc->pivot.x;
+    area.y1 = -dsc->pivot.y;
+    area.x1 = (area.x1 * dsc->scale_x) / 256;
+    area.y1 = (area.y1 * dsc->scale_y) / 256;
+    area.x1 += coords->x1 + dsc->pivot.x;
+    area.y1 += coords->y1 + dsc->pivot.y;
+    lv_area_set_width(&area, lv_area_get_width(coords) * dsc->scale_x / 256);
+    lv_area_set_height(&area, lv_area_get_height(coords) * dsc->scale_y / 256);
+
+    lv_layer_t * src_layer = (lv_layer_t *)dsc->src;
+    unsigned int src_texture = layer_get_texture(src_layer);
+
+    unsigned int target_texture = layer_get_texture(layer);
+    int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
+    int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
+
+    if(target_texture) {
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
+        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
+        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
+    }
+
+    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+    // TODO rotation
+    lv_opengles_render_texture_internal(src_texture, &area, dsc->opa, targ_tex_w, targ_tex_h, clip_area, false, true);
+
+    if(target_texture) {
+        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
+    }
+    LV_PROFILER_DRAW_END;
+}
+
+static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                     const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_draw_arc_dsc_t key = *dsc;
+    key.center.x -= coords->x1;
+    key.center.y -= coords->y1;
+
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, coords, true);
+}
+
+static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_line_dsc_t * dsc)
+{
+    /*The same area as `lv_draw_line()`*/
+    lv_area_t coords;
+    if(dsc->points == NULL) {
+        coords.x1 = (int32_t)LV_MIN(dsc->p1.x, dsc->p2.x) - dsc->width;
+        coords.x2 = (int32_t)LV_MAX(dsc->p1.x, dsc->p2.x) + dsc->width;
+        coords.y1 = (int32_t)LV_MIN(dsc->p1.y, dsc->p2.y) - dsc->width;
+        coords.y2 = (int32_t)LV_MAX(dsc->p1.y, dsc->p2.y) + dsc->width;
+    }
+    else {
+        coords.x1 = LV_COORD_MAX;
+        coords.y1 = LV_COORD_MAX;
+        coords.x2 = LV_COORD_MIN;
+        coords.y2 = LV_COORD_MIN;
+        int32_t i;
+        for(i = 0; i < dsc->point_cnt; i++) {
+            if(dsc->points[i].x == LV_DRAW_LINE_POINT_NONE || dsc->points[i].y == LV_DRAW_LINE_POINT_NONE) continue;
+            coords.x1 = (int32_t)LV_MIN(coords.x1, dsc->points[i].x) - dsc->width;
+            coords.x2 = (int32_t)LV_MAX(coords.x2, dsc->points[i].x) + dsc->width;
+            coords.y1 = (int32_t)LV_MIN(coords.y1, dsc->points[i].y) - dsc->width;
+            coords.y2 = (int32_t)LV_MAX(coords.y2, dsc->points[i].y) + dsc->width;
+        }
+        if(coords.x1 == LV_COORD_MAX) return;
+        lv_area_increase(&coords, dsc->width, dsc->width);
+    }
+
+    lv_draw_line_dsc_t key = *dsc;
+    key.p1.x -= coords.x1;
+    key.p1.y -= coords.y1;
+    key.p2.x -= coords.x1;
+    key.p2.y -= coords.y1;
+
+    /*Do not cache lines rendered from points at dsc->points will be freed*/
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, &coords, &coords,
+                dsc->points == NULL);
+}
+
+static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_triangle_dsc_t * dsc)
+{
+    /*The same area as `lv_draw_triangle()`*/
+    lv_area_t coords;
+    coords.x1 = (int32_t)LV_MIN3(dsc->p[0].x, dsc->p[1].x, dsc->p[2].x);
+    coords.y1 = (int32_t)LV_MIN3(dsc->p[0].y, dsc->p[1].y, dsc->p[2].y);
+    coords.x2 = (int32_t)LV_MAX3(dsc->p[0].x, dsc->p[1].x, dsc->p[2].x);
+    coords.y2 = (int32_t)LV_MAX3(dsc->p[0].y, dsc->p[1].y, dsc->p[2].y);
+
+    lv_draw_triangle_dsc_t key = *dsc;
+    uint32_t i;
+    for(i = 0; i < 3; i++) {
+        key.p[i].x -= coords.x1;
+        key.p[i].y -= coords.y1;
+    }
+
+    draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, &coords, &coords, true);
 }
 
 static unsigned int layer_get_texture(lv_layer_t * layer)
 {
-    return (unsigned int)(uintptr_t)layer->user_data;
+    return lv_draw_opengles_buf_get_texture(layer->draw_buf);
 }
 
-static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u)
+unsigned int lv_draw_opengles_get_framebuffer(lv_draw_opengles_unit_t * u)
 {
     if(u->framebuffer == 0) {
         GL_CALL(glGenFramebuffers(1, &u->framebuffer));
@@ -751,7 +714,7 @@ static unsigned int get_framebuffer(lv_draw_opengles_unit_t * u)
     return u->framebuffer;
 }
 
-static unsigned int create_texture(int32_t w, int32_t h, const void * data)
+unsigned int lv_draw_opengles_create_texture(int32_t w, int32_t h, const void * data)
 {
     LV_PROFILER_DRAW_BEGIN;
     unsigned int texture;
@@ -785,25 +748,25 @@ static unsigned int create_texture(int32_t w, int32_t h, const void * data)
 }
 
 #if LV_USE_3DTEXTURE
-static void lv_draw_opengles_3d(lv_draw_task_t * t, const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords)
+static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                    const lv_draw_3d_dsc_t * dsc, const lv_area_t * coords)
 {
     LV_PROFILER_DRAW_BEGIN;
-    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *) t->draw_unit;
+    lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)draw_unit;
 
-    lv_layer_t * dest_layer = t->target_layer;
-    unsigned int target_texture = layer_get_texture(dest_layer);
-    int32_t targ_tex_w = lv_area_get_width(&dest_layer->buf_area);
-    int32_t targ_tex_h = lv_area_get_height(&dest_layer->buf_area);
+    unsigned int target_texture = layer_get_texture(layer);
+    int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
+    int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
 
     if(target_texture) {
-        unsigned int framebuffer = get_framebuffer(u);
+        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
         GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
         GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
     }
 
     lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
-    lv_area_t clip_area = t->clip_area;
-    lv_area_move(&clip_area, -dest_layer->buf_area.x1, -dest_layer->buf_area.y1);
+    lv_area_t clip = *clip_area;
+    lv_area_move(&clip, -layer->buf_area.x1, -layer->buf_area.y1);
 
     lv_opengles_render_params_t params;
     lv_opengles_render_params_init(&params);
@@ -812,7 +775,7 @@ static void lv_draw_opengles_3d(lv_draw_task_t * t, const lv_draw_3d_dsc_t * dsc
     params.opa = dsc->opa;
     params.disp_w = targ_tex_w;
     params.disp_h = targ_tex_h;
-    params.texture_clip_area = &clip_area;
+    params.texture_clip_area = &clip;
     params.h_flip = dsc->h_flip;
     params.v_flip = dsc->v_flip;
     params.blend_opt = true;
@@ -825,4 +788,7 @@ static void lv_draw_opengles_3d(lv_draw_task_t * t, const lv_draw_3d_dsc_t * dsc
 }
 #endif /*LV_USE_3DTEXTURE*/
 
+/*The texture holds the bytes of an ARGB8888 pixel in LVGL's memory order (B, G, R, A) in its R, G, B, A
+ *channels, and GL's origin is the bottom left, so LVGL row `y` is texture row `h - 1 - y`*/
+/*`area` is in texture coordinates with LVGL's top left origin and inside the texture*/
 #endif /*LV_USE_DRAW_OPENGLES*/

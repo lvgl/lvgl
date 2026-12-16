@@ -1,6 +1,14 @@
 ---
 title: Drawing
+description: "How LVGL turns Widgets into pixels: draw tasks, draw units (CPU and GPU renderers), layers, draw descriptors, and snapshots."
 ---
 
+When a part of the screen needs to be redrawn, LVGL walks the Widgets in that area and
+draws each of them with **draw descriptors** (fill a rectangle, draw a label, blend an image,
+and so on) onto a **layer**. Each descriptor is handed directly to a **draw unit**: the
+software renderer or a GPU such as VG-Lite, NemaGFX, Dave2D, or OpenGL ES. Start with
+the [Draw Pipeline](/main-modules/draw/draw_pipeline) for the big picture, see
+[Draw Units](/main-modules/draw/draw_units) for the available renderers, and
+[GPUs](/hardware/gpu) to enable hardware acceleration on your chip.
 
 <DirectoryIndex />

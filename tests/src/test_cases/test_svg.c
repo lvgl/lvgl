@@ -41,6 +41,189 @@ void testNode(void)
     lv_svg_node_delete(svg);
 }
 
+void test_svg_parser_stays_inside_truncated_data(void)
+{
+    static const char * const inputs[] = {
+        "<svg width=\"1",
+        "<svg width=1",
+        "<svg><!-- comment",
+        "<?xml version",
+        "<!DOCTYPE svg",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        /* Copy without the terminating zero so that reading past the end is caught */
+        uint32_t len = lv_strlen(inputs[i]);
+        char * data = lv_malloc(len);
+        TEST_ASSERT_NOT_NULL(data);
+        lv_memcpy(data, inputs[i], len);
+        lv_svg_node_t * svg = lv_svg_load_data(data, len);
+        lv_svg_node_delete(svg);
+        lv_free(data);
+    }
+}
+
+void test_svg_color_with_missing_components(void)
+{
+    static const char * const inputs[] = {
+        "<svg><rect width=\"9\" height=\"9\" fill=\"rgb(1)\"/></svg>",
+        "<svg><rect width=\"9\" height=\"9\" fill=\"rgba(1,2)\"/></svg>",
+        "<svg><rect width=\"9\" height=\"9\" stroke=\"rgb()\"/></svg>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_node_delete(svg);
+    }
+}
+
+void test_svg_self_closing_root(void)
+{
+    static const char * const inputs[] = {
+        "<svg />",
+        "<svg /></svg>",
+        "<svg /><rect width=\"9\" height=\"9\"/>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        TEST_ASSERT_EQUAL(LV_SVG_TAG_SVG, svg->type);
+        lv_svg_node_delete(svg);
+    }
+}
+
+void test_svg_color_out_of_range(void)
+{
+    const char * svg_str = "<svg><rect fill=\"rgb(300, -5, 1000)\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_node_t * rect = LV_SVG_NODE_CHILD(svg, 0);
+    lv_svg_attr_t * attr = lv_array_at(&rect->attrs, 0);
+    TEST_ASSERT_EQUAL_HEX32(0xFF00FF, attr->value.uval);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_number_without_digits(void)
+{
+    /* A sign or dot without digits must end the list instead of being read again and again */
+    static const char * const inputs[] = {
+        "<svg><path d=\"M+ 1\"/></svg>",
+        "<svg><path d=\"M 0 0 L - 1\"/></svg>",
+        "<svg><path d=\"M 0 0 L .\"/></svg>",
+        "<svg><polyline points=\"1 1 +\"/></svg>",
+    };
+
+    for(uint32_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_node_t * shape = LV_SVG_NODE_CHILD(svg, 0);
+        lv_svg_attr_t * attr = lv_array_at(&shape->attrs, 0);
+        lv_svg_attr_values_list_t * list = attr->value.val;
+        TEST_ASSERT_LESS_OR_EQUAL(2, list->length);
+        lv_svg_node_delete(svg);
+    }
+}
+
+void test_svg_number_after_close_path(void)
+{
+    /* A number after "Z" must end the path instead of adding "Z" again and again */
+    const char * svg_str = "<svg><path d=\"M 0 0 L 1 1 Z 0\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_attr_t * attr = lv_array_at(&LV_SVG_NODE_CHILD(svg, 0)->attrs, 0);
+    lv_svg_attr_values_list_t * list = attr->value.val;
+    TEST_ASSERT_EQUAL(3, list->length);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_values_on_non_animation_element(void)
+{
+    const char * svg_str = "<svg><rect width=\"9\" height=\"9\" values=\"1;2\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_gradient_stop_offset_is_clamped(void)
+{
+    const char * svg_str = "<svg><linearGradient><stop offset=\"2\"/><stop offset=\"-1\"/>"
+                           "<stop offset=\"50%\"/><stop offset=\"150%\"/>"
+                           "</linearGradient></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_node_t * grad = LV_SVG_NODE_CHILD(svg, 0);
+    lv_svg_attr_t * attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 0)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 1)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 2)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, attr->value.fval);
+    attr = lv_array_at(&LV_SVG_NODE_CHILD(grad, 3)->attrs, 0);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, attr->value.fval);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+}
+
+void test_svg_id_and_xml_id_do_not_leak(void)
+{
+    size_t alloc_cnt = lv_test_get_allocation_count();
+    const char * svg_str = "<svg><rect id=\"a\" xml:id=\"b\"/></svg>";
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    TEST_ASSERT_EQUAL_STRING("b", LV_SVG_NODE_CHILD(svg, 0)->xml_id);
+    lv_svg_node_delete(svg);
+    TEST_ASSERT_NO_MEM_LEAK(alloc_cnt);
+}
+
+void test_svg_file_header_size(void)
+{
+    lv_image_header_t header;
+
+    /* The size comes from the width and height of the <svg> tag */
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/circle_general_attributes.svg", &header));
+    TEST_ASSERT_EQUAL(400, header.w);
+    TEST_ASSERT_EQUAL(400, header.h);
+}
+
+void test_svg_file_header_that_does_not_parse(void)
+{
+    lv_image_header_t header;
+
+    /* Both fall back to the default size */
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/header_not_parsed.svg", &header));
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.w);
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.h);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_get_info("A:src/test_assets/svg/header_without_end.svg", &header));
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.w);
+    TEST_ASSERT_EQUAL(LV_DPI_DEF, header.h);
+}
+
+void test_stroke_dasharray_does_not_leak(void)
+{
+    const char * svg_str = "<svg><g stroke-dasharray=\"1,2\">"
+                           "<rect width=\"10\" height=\"10\" stroke-dasharray=\"3,4\"/>"
+                           "<rect width=\"5\" height=\"5\"/></g></svg>";
+
+    size_t allocs_before = lv_test_get_allocation_count();
+
+    lv_svg_node_t * svg = lv_svg_load_data(svg_str, lv_strlen(svg_str));
+    TEST_ASSERT_NOT_NULL(svg);
+    lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+    TEST_ASSERT_NOT_NULL(draw_list);
+    lv_svg_render_delete(draw_list);
+    lv_svg_node_delete(svg);
+
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+}
+
 void testNodeTree(void)
 {
     lv_svg_node_t * root = lv_svg_node_create(NULL);
@@ -118,14 +301,18 @@ void test_stretched_svg_is_drawn_in_partial_render_mode(void)
     refr_frame();
 
     /*Keep the frame that was assembled from the flushed bands, then drop the display*/
-    lv_draw_buf_t * frame = lv_draw_buf_create(400, 400, LV_COLOR_FORMAT_XRGB8888, LV_STRIDE_AUTO);
+    lv_draw_buf_t * frame = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 400, 400,
+                                                     LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(frame);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(frame, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));
     int32_t y;
     for(y = 0; y < 400; y++) {
-        lv_memcpy(frame->data + (uint32_t)y * frame->header.stride,
+        lv_memcpy(mapping.data + (uint32_t)y * mapping.stride,
                   refr_ctx.full_frame_buffer + (uint32_t)y * refr_ctx.full_frame_buffer_stride,
-                  refr_ctx.full_frame_buffer_stride);
+                  400 * lv_color_format_get_size(LV_COLOR_FORMAT_XRGB8888));
     }
+    lv_draw_buf_unmap(&mapping);
     refr_disp_delete();
 
     /*Show it on the test display so it can be compared with a reference image*/
@@ -218,7 +405,8 @@ void test_svg_is_drawn_in_a_layer(void)
 void test_svg_is_drawn_without_a_widget(void)
 {
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * buf = lv_draw_buf_create(120, 120, LV_COLOR_FORMAT_ARGB8888, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 120, 120,
+                                                   LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
     lv_canvas_set_draw_buf(canvas, buf);
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
@@ -1184,6 +1372,31 @@ void test_rotated_svg_keeps_its_position(void)
     }
 
     TEST_ASSERT_EQUAL_SCREENSHOT("svg_rotation_origin.png");
+}
+
+void test_tspan_without_text_is_empty(void)
+{
+    static const char * const inputs[] = {
+        "<svg><text><tspan></tspan></text></svg>",
+        "<svg><text><tspan /></text></svg>",
+        "<svg><text>a<tspan></tspan>b</text></svg>",
+        "<svg><text><tspan><rect width=\"9\" height=\"9\"/></tspan></text></svg>",
+        "<svg><g><tspan></tspan></g></svg>",
+    };
+
+    uint32_t i;
+    for(i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        size_t allocs_before = lv_test_get_allocation_count();
+
+        lv_svg_node_t * svg = lv_svg_load_data(inputs[i], lv_strlen(inputs[i]));
+        TEST_ASSERT_NOT_NULL(svg);
+        lv_svg_render_obj_t * draw_list = lv_svg_render_create(svg);
+        TEST_ASSERT_NOT_NULL(draw_list);
+        lv_svg_render_delete(draw_list);
+        lv_svg_node_delete(svg);
+
+        TEST_ASSERT_NO_MEM_LEAK(allocs_before);
+    }
 }
 
 #endif

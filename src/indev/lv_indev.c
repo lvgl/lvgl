@@ -133,6 +133,10 @@ void lv_indev_delete(lv_indev_t * indev)
 {
     if(indev == NULL) return;
 
+    if(indev == indev_act) {
+        indev_act = NULL;
+    }
+
     lv_indev_send_event(indev, LV_EVENT_DELETE, NULL);
     lv_event_mark_deleted(indev);
     lv_event_remove_all(&(indev->event_list));
@@ -243,6 +247,20 @@ void lv_indev_read(lv_indev_t * indev)
         }
         else if(indev->type == LV_INDEV_TYPE_ENCODER && data.enc_diff) {
             indev->disp->last_activity_time = data.timestamp;
+        }
+
+        if(lv_indev_send_event(indev, LV_EVENT_INDEV_SAMPLE, &data) != LV_RESULT_OK) {
+            /*The indev was deleted by the callback*/
+            indev_act     = NULL;
+            indev_obj_act = NULL;
+            LV_PROFILER_INDEV_END;
+            return;
+        }
+
+        /*The callback reset the indev, so drop this sample*/
+        if(indev_reset_check(indev)) {
+            indev_proc_reset_query_handler(indev);
+            continue;
         }
 
         if(indev->type == LV_INDEV_TYPE_POINTER) {
@@ -1655,6 +1673,8 @@ static lv_result_t indev_proc_short_click(lv_indev_t * indev)
             return send_event(LV_EVENT_DOUBLE_CLICKED, indev_act);
         case 2:
             return send_event(LV_EVENT_TRIPLE_CLICKED, indev_act);
+        default:
+            break;
     }
     return res;
 }

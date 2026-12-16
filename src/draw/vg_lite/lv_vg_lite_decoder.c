@@ -21,14 +21,6 @@
 
 #define DECODER_NAME    "VG_LITE"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
-
-/* Since the palette and index image are next to each other,
- * the palette size needs to be aligned to ensure that the image is aligned.
- */
-#define I8_IMG_OFFSET \
-    LV_VG_LITE_ALIGN(LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I8) * sizeof(lv_color32_t), LV_DRAW_BUF_ALIGN)
-
 #define SWAP_UINT16(x) ((((x) & 0x00FF) << 8) | (((x) & 0xFF00) >> 8))
 
 /**********************
@@ -210,6 +202,7 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
 
     if(header->flags & LV_IMAGE_FLAGS_COMPRESSED) {
         lv_image_src_t src_type = lv_image_src_get_type(dsc->src);
+        LV_UNUSED(src_type);
         LV_LOG_WARN("NOT Supported compressed flags: %d, format: %d, type: %d, src: %p (%s)",
                     header->flags, header->cf, src_type, dsc->src, src_type == LV_IMAGE_SRC_FILE ? (const char *)dsc->src : "variable");
         return LV_RESULT_INVALID;
@@ -219,7 +212,13 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
     return LV_RESULT_OK;
 }
 
-static lv_result_t decoder_open_variable_index(lv_draw_buf_t * dest_buf, const lv_draw_buf_t * src_buf,
+static void clear_palette_tail(lv_draw_buf_mapping_t * dest_map, uint32_t written)
+{
+    uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(dest_map->cf);
+    lv_memzero(dest_map->palette + written, (palette_size - written) * sizeof(lv_color32_t));
+}
+
+static lv_result_t decoder_open_variable_index(lv_draw_buf_mapping_t * dest_map, const lv_draw_buf_mapping_t * src_map,
                                                bool premultiply)
 {
     LV_PROFILER_DECODER_BEGIN;
@@ -227,33 +226,28 @@ static lv_result_t decoder_open_variable_index(lv_draw_buf_t * dest_buf, const l
      * the original format is obtained from src for conversion.
      */
 
-    /*In case of uncompressed formats the image stored in the ROM/RAM.
-     *So simply give its pointer*/
-    const uint8_t * src = src_buf->data;
-    uint8_t * dest = dest_buf->data;
-
     /* index format only */
-    uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(src_buf->header.cf);
+    uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(src_map->cf);
     LV_ASSERT(palette_size > 0);
-    uint32_t palette_size_bytes = palette_size * sizeof(lv_color32_t);
 
     /* copy palette */
-    lv_memcpy(dest, src, palette_size_bytes);
+    lv_memcpy(dest_map->palette, src_map->palette, palette_size * sizeof(lv_color32_t));
+    clear_palette_tail(dest_map, palette_size);
 
     if(premultiply) {
         /* pre-multiply palette */
-        image_color32_pre_mul((lv_color32_t *)dest, palette_size);
+        image_color32_pre_mul(dest_map->palette, palette_size);
     }
 
-    /* move to index image map */
-    src += palette_size_bytes;
-    dest += I8_IMG_OFFSET;
-
     /* copy index image */
-    for(int32_t y = 0; y < src_buf->header.h; y++) {
-        image_decode_to_index8_line(dest, src, src_buf->header.w, src_buf->header.cf);
-        src += src_buf->header.stride;
-        dest += dest_buf->header.stride;
+    const uint8_t * src_row = src_map->data;
+    uint8_t * dest_row = dest_map->data;
+    const int32_t w = lv_area_get_width(&src_map->area);
+    const int32_t h = lv_area_get_height(&src_map->area);
+    for(int32_t y = 0; y < h; y++) {
+        image_decode_to_index8_line(dest_row, src_row, w, src_map->cf);
+        src_row += src_map->stride;
+        dest_row += dest_map->stride;
     }
 
     LV_PROFILER_DECODER_END;
@@ -360,65 +354,69 @@ static void convert_alpha_to_a8_line(uint8_t * dest, const uint8_t * src, int32_
     }
 }
 
-static lv_result_t decoder_open_variable_alpha(lv_draw_buf_t * dest_buf, const lv_draw_buf_t * src_buf)
+static lv_result_t decoder_open_variable_alpha(lv_draw_buf_mapping_t * dest_map, const lv_draw_buf_mapping_t * src_map)
 {
     LV_PROFILER_DECODER_BEGIN;
 
-    const uint8_t * src = src_buf->data;
-    uint8_t * dest = dest_buf->data;
+    const uint8_t * src_row = src_map->data;
+    uint8_t * dest_row = dest_map->data;
+    const int32_t w = lv_area_get_width(&src_map->area);
+    const int32_t h = lv_area_get_height(&src_map->area);
 
-    for(int32_t y = 0; y < src_buf->header.h; y++) {
-        convert_alpha_to_a8_line(dest, src, src_buf->header.w, src_buf->header.cf);
-        src += src_buf->header.stride;
-        dest += dest_buf->header.stride;
+    for(int32_t y = 0; y < h; y++) {
+        convert_alpha_to_a8_line(dest_row, src_row, w, src_map->cf);
+        src_row += src_map->stride;
+        dest_row += dest_map->stride;
     }
 
     LV_PROFILER_DECODER_END;
     return LV_RESULT_OK;
 }
 
-static lv_result_t decoder_open_variable_rgb(lv_draw_buf_t * dest_buf,
-                                             const lv_draw_buf_t * src_buf, bool premultiply)
+static lv_result_t decoder_open_variable_rgb(lv_draw_buf_mapping_t * dest_map,
+                                             const lv_draw_buf_mapping_t * src_map, bool premultiply)
 {
     LV_PROFILER_DECODER_BEGIN;
 
-    switch(src_buf->header.cf) {
+    const int32_t w = lv_area_get_width(&src_map->area);
+    const int32_t h = lv_area_get_height(&src_map->area);
+
+    switch(src_map->cf) {
         case LV_COLOR_FORMAT_RGB565_SWAPPED: {
-                for(uint32_t y = 0; y < src_buf->header.h; y++) {
-                    const uint16_t * src = lv_draw_buf_goto_xy(src_buf, 0, y);
-                    uint16_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
-                    convert_rgb565_swapped_line(dest, src, src_buf->header.w);
+                for(int32_t y = 0; y < h; y++) {
+                    const uint16_t * src = lv_draw_buf_mapping_goto_xy(src_map, 0, y);
+                    uint16_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, y);
+                    convert_rgb565_swapped_line(dest, src, w);
                 }
             }
             break;
 
         case LV_COLOR_FORMAT_RGB888: {
-                for(uint32_t y = 0; y < src_buf->header.h; y++) {
-                    const lv_color_t * src = lv_draw_buf_goto_xy(src_buf, 0, y);
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
-                    convert_rgb888_line(dest, src, src_buf->header.w);
+                for(int32_t y = 0; y < h; y++) {
+                    const lv_color_t * src = lv_draw_buf_mapping_goto_xy(src_map, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, y);
+                    convert_rgb888_line(dest, src, w);
                 }
             }
             break;
 
         case LV_COLOR_FORMAT_ARGB8565: {
-                for(uint32_t y = 0; y < src_buf->header.h; y++) {
-                    const color16_alpha_t * src = lv_draw_buf_goto_xy(src_buf, 0, y);
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
-                    convert_argb8565_line(dest, src, src_buf->header.w, premultiply);
+                for(int32_t y = 0; y < h; y++) {
+                    const color16_alpha_t * src = lv_draw_buf_mapping_goto_xy(src_map, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, y);
+                    convert_argb8565_line(dest, src, w, premultiply);
                 }
             }
             break;
 
         case LV_COLOR_FORMAT_RGB565A8: {
-                const uint8_t * alpha_row = lv_draw_buf_goto_xy(src_buf, 0, src_buf->header.h - 1);
-                alpha_row += src_buf->header.stride;
+                const uint8_t * alpha_row = src_map->alpha;
 
-                for(uint32_t y = 0; y < src_buf->header.h; y++) {
-                    const lv_color16_t * src = lv_draw_buf_goto_xy(src_buf, 0, y);
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                for(int32_t y = 0; y < h; y++) {
+                    const lv_color16_t * src = lv_draw_buf_mapping_goto_xy(src_map, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, y);
                     const uint8_t * alpha_p = alpha_row;
-                    for(uint32_t x = 0; x < src_buf->header.w; x++) {
+                    for(int32_t x = 0; x < w; x++) {
                         dest->red = src->red * 0xFF / 0x1F;
                         dest->green = src->green * 0xFF / 0x3F;
                         dest->blue = src->blue * 0xFF / 0x1F;
@@ -433,16 +431,16 @@ static lv_result_t decoder_open_variable_rgb(lv_draw_buf_t * dest_buf,
                         alpha_p++;
                     }
 
-                    alpha_row += src_buf->header.stride / 2;
+                    alpha_row += src_map->stride / 2;
                 }
             }
             break;
 
         case LV_COLOR_FORMAT_AL88: {
-                for(uint32_t y = 0; y < src_buf->header.h; y++) {
-                    const lv_color16a_t * src = lv_draw_buf_goto_xy(src_buf, 0, y);
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
-                    convert_al88_line(dest, src, src_buf->header.w, premultiply);
+                for(int32_t y = 0; y < h; y++) {
+                    const lv_color16a_t * src = lv_draw_buf_mapping_goto_xy(src_map, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, y);
+                    convert_al88_line(dest, src, w, premultiply);
                 }
             }
             break;
@@ -468,7 +466,7 @@ static bool file_read_line(lv_fs_file_t * file, void * buf, uint32_t size)
     return true;
 }
 
-static lv_result_t decoder_open_file_index(lv_draw_buf_t * dest_buf,
+static lv_result_t decoder_open_file_index(lv_draw_buf_mapping_t * dest_map,
                                            lv_fs_file_t * file,
                                            const lv_image_header_t * src_header,
                                            bool premultiply)
@@ -478,33 +476,31 @@ static lv_result_t decoder_open_file_index(lv_draw_buf_t * dest_buf,
     uint32_t height = src_header->h;
     uint8_t * src_temp = NULL;
 
-    uint8_t * dest = dest_buf->data;
-
     /* index format only */
     uint32_t palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(src_header->cf);
     LV_ASSERT(palette_size > 0);
 
     /* read palette */
-    if(!file_read_line(file, dest, palette_size * sizeof(lv_color32_t))) {
+    if(!file_read_line(file, dest_map->palette, palette_size * sizeof(lv_color32_t))) {
         LV_LOG_ERROR("read palette failed");
         LV_PROFILER_DECODER_END;
         return LV_RESULT_INVALID;
     }
+    clear_palette_tail(dest_map, palette_size);
 
     if(premultiply) {
         /* pre-multiply palette */
-        image_color32_pre_mul((lv_color32_t *)dest, palette_size);
+        image_color32_pre_mul(dest_map->palette, palette_size);
     }
 
     src_temp = lv_malloc(src_header->stride);
     if(!src_temp) {
-        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", src_header->stride);
+        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", (uint32_t)src_header->stride);
         LV_PROFILER_DECODER_END;
         return LV_RESULT_INVALID;
     }
 
-    /* move to index image map */
-    dest += I8_IMG_OFFSET;
+    uint8_t * dest = dest_map->data;
 
     for(uint32_t y = 0; y < height; y++) {
         if(!file_read_line(file, src_temp, src_header->stride)) {
@@ -515,7 +511,7 @@ static lv_result_t decoder_open_file_index(lv_draw_buf_t * dest_buf,
 
         /* convert to index8 */
         image_decode_to_index8_line(dest, src_temp, width, src_header->cf);
-        dest += dest_buf->header.stride;
+        dest += dest_map->stride;
     }
 
     lv_free(src_temp);
@@ -523,7 +519,7 @@ static lv_result_t decoder_open_file_index(lv_draw_buf_t * dest_buf,
     return LV_RESULT_OK;
 }
 
-static lv_result_t decoder_open_file_alpha(lv_draw_buf_t * dest_buf,
+static lv_result_t decoder_open_file_alpha(lv_draw_buf_mapping_t * dest_map,
                                            lv_fs_file_t * file,
                                            const lv_image_header_t * src_header)
 {
@@ -533,12 +529,12 @@ static lv_result_t decoder_open_file_alpha(lv_draw_buf_t * dest_buf,
 
     uint8_t * src_temp = lv_malloc(src_header->stride);
     if(!src_temp) {
-        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", src_header->stride);
+        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", (uint32_t)src_header->stride);
         LV_PROFILER_DECODER_END;
         return LV_RESULT_INVALID;
     }
 
-    uint8_t * dest = dest_buf->data;
+    uint8_t * dest = dest_map->data;
 
     for(uint32_t y = 0; y < height; y++) {
         if(!file_read_line(file, src_temp, src_header->stride)) {
@@ -548,7 +544,7 @@ static lv_result_t decoder_open_file_alpha(lv_draw_buf_t * dest_buf,
         }
 
         convert_alpha_to_a8_line(dest, src_temp, width, src_header->cf);
-        dest += dest_buf->header.stride;
+        dest += dest_map->stride;
     }
 
     lv_free(src_temp);
@@ -556,7 +552,7 @@ static lv_result_t decoder_open_file_alpha(lv_draw_buf_t * dest_buf,
     return LV_RESULT_OK;
 }
 
-static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
+static lv_result_t decoder_open_file_rgb(lv_draw_buf_mapping_t * dest_map,
                                          lv_fs_file_t * file,
                                          const lv_image_header_t * src_header,
                                          bool premultiply)
@@ -567,7 +563,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
 
     void * src_temp = lv_malloc(src_header->stride);
     if(!src_temp) {
-        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", src_header->stride);
+        LV_LOG_ERROR("malloc src_stride: %" LV_PRIu32 " failed", (uint32_t)src_header->stride);
         LV_PROFILER_DECODER_END;
         return LV_RESULT_INVALID;
     }
@@ -581,7 +577,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                         goto failed;
                     }
 
-                    uint16_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    uint16_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     convert_rgb565_swapped_line(dest, src_temp, width);
                 }
 
@@ -595,7 +591,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                         goto failed;
                     }
 
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     convert_rgb888_line(dest, src_temp, width);
                 }
 
@@ -609,7 +605,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                         goto failed;
                     }
 
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     convert_argb8565_line(dest, src_temp, width, premultiply);
                 }
 
@@ -625,7 +621,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                     }
 
                     const lv_color16_t * src = src_temp;
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     for(uint32_t x = 0; x < width; x++) {
                         dest->red = src->red * 0xFF / 0x1F;
                         dest->green = src->green * 0xFF / 0x3F;
@@ -642,7 +638,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                         goto failed;
                     }
 
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     const uint8_t * src = src_temp;
                     for(uint32_t x = 0; x < width; x++) {
                         dest->alpha = *src;
@@ -666,7 +662,7 @@ static lv_result_t decoder_open_file_rgb(lv_draw_buf_t * dest_buf,
                         goto failed;
                     }
 
-                    lv_color32_t * dest = lv_draw_buf_goto_xy(dest_buf, 0, y);
+                    lv_color32_t * dest = lv_draw_buf_mapping_goto_xy(dest_map, 0, (int32_t)y);
                     convert_al88_line(dest, src_temp, width, premultiply);
                 }
 
@@ -692,9 +688,8 @@ static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color
         return NULL;
     }
 
-    lv_draw_buf_t * dest_buf = lv_draw_buf_create_ex(image_cache_draw_buf_handlers,
-                                                     width, height, dest_cf,
-                                                     LV_STRIDE_AUTO);
+    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
+                                                        width, height, dest_cf);
     if(!dest_buf) {
         return NULL;
     }
@@ -714,38 +709,61 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_result_t res = LV_RESULT_INVALID;
 
     switch(dsc->src_type) {
+        case LV_IMAGE_SRC_DRAW_BUF:
         case LV_IMAGE_SRC_VARIABLE: {
-                lv_draw_buf_t src_buf;
-                res = lv_draw_buf_from_image(&src_buf, dsc->src);
-                if(res != LV_RESULT_OK) {
-                    return res;
+                /*The CPU reads the image to convert it: a draw buffer is mapped, an image descriptor is wrapped
+                 *as CPU memory where it is*/
+                const lv_image_dsc_t * image = dsc->src;
+                lv_draw_buf_t * src_buf;
+                lv_draw_buf_t * imported_buf = NULL;
+                if(dsc->src_type == LV_IMAGE_SRC_DRAW_BUF) {
+                    src_buf = (lv_draw_buf_t *)dsc->src;
+                }
+                else {
+                    imported_buf = lv_draw_buf_import(lv_draw_buf_get_cpu_interface(), (void *)image->data,
+                                                      image->data_size, image->header.w, image->header.h,
+                                                      image->header.cf, get_image_stride(&image->header),
+                                                      LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+                    if(!imported_buf) {
+                        return LV_RESULT_INVALID;
+                    }
+                    src_buf = imported_buf;
                 }
 
-                const bool src_premultiplied = lv_draw_buf_has_flag(&src_buf, LV_IMAGE_FLAGS_PREMULTIPLIED);
+                const bool src_premultiplied = image->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED;
                 const bool premultiply = src_premultiplied ? false : dsc->args.premultiply;
 
-                /**
-                 * Since lv_draw_buf_from_image automatically calculates the stride,
-                 * we need to obtain the original stride information.
-                 */
-                src_buf.header.stride = get_image_stride(&((lv_image_dsc_t *)dsc->src)->header);
-
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf.header.cf);
+                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf->header.cf);
                 if(!dest_buf) {
+                    lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
                 }
 
-                switch(src_buf.header.cf) {
+                lv_draw_buf_mapping_t src_map;
+                lv_draw_buf_mapping_t dest_map;
+                if(lv_draw_buf_map(src_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &src_map) != LV_RESULT_OK) {
+                    lv_draw_buf_destroy(dest_buf);
+                    lv_draw_buf_destroy(imported_buf);
+                    return LV_RESULT_INVALID;
+                }
+                if(lv_draw_buf_map(dest_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &dest_map) != LV_RESULT_OK) {
+                    lv_draw_buf_unmap(&src_map);
+                    lv_draw_buf_destroy(dest_buf);
+                    lv_draw_buf_destroy(imported_buf);
+                    return LV_RESULT_INVALID;
+                }
+
+                switch(src_buf->header.cf) {
                     case LV_COLOR_FORMAT_I1:
                     case LV_COLOR_FORMAT_I2:
                     case LV_COLOR_FORMAT_I4:
                     case LV_COLOR_FORMAT_I8:
-                        res = decoder_open_variable_index(dest_buf, &src_buf, premultiply);
+                        res = decoder_open_variable_index(&dest_map, &src_map, premultiply);
                         break;
 
                     case LV_COLOR_FORMAT_A1:
                     case LV_COLOR_FORMAT_A2:
-                        res = decoder_open_variable_alpha(dest_buf, &src_buf);
+                        res = decoder_open_variable_alpha(&dest_map, &src_map);
                         break;
 
                     case LV_COLOR_FORMAT_RGB565_SWAPPED:
@@ -753,14 +771,18 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                     case LV_COLOR_FORMAT_ARGB8565:
                     case LV_COLOR_FORMAT_RGB565A8:
                     case LV_COLOR_FORMAT_AL88:
-                        res = decoder_open_variable_rgb(dest_buf, &src_buf, premultiply);
+                        res = decoder_open_variable_rgb(&dest_map, &src_map, premultiply);
                         break;
 
                     default:
-                        LV_LOG_WARN("NOT Supported color format: %d, src: %p", src_buf.header.cf, dsc->src);
+                        LV_LOG_WARN("NOT Supported color format: %d, src: %p", src_buf->header.cf, dsc->src);
                         res = LV_RESULT_INVALID;
                         break;
                 }
+
+                lv_draw_buf_unmap(&dest_map);
+                lv_draw_buf_unmap(&src_map);
+                lv_draw_buf_destroy(imported_buf);
 
                 if(res == LV_RESULT_OK) {
                     set_premultiplied_flag_if_needed(dest_buf, src_premultiplied || dsc->args.premultiply);
@@ -810,17 +832,24 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                     return LV_RESULT_INVALID;
                 }
 
+                lv_draw_buf_mapping_t dest_map;
+                if(lv_draw_buf_map(dest_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &dest_map) != LV_RESULT_OK) {
+                    lv_draw_buf_destroy(dest_buf);
+                    lv_fs_close(&file);
+                    return LV_RESULT_INVALID;
+                }
+
                 switch(src_header.cf) {
                     case LV_COLOR_FORMAT_I1:
                     case LV_COLOR_FORMAT_I2:
                     case LV_COLOR_FORMAT_I4:
                     case LV_COLOR_FORMAT_I8:
-                        res = decoder_open_file_index(dest_buf, &file, &src_header, premultiply);
+                        res = decoder_open_file_index(&dest_map, &file, &src_header, premultiply);
                         break;
 
                     case LV_COLOR_FORMAT_A1:
                     case LV_COLOR_FORMAT_A2:
-                        res = decoder_open_file_alpha(dest_buf, &file, &src_header);
+                        res = decoder_open_file_alpha(&dest_map, &file, &src_header);
                         break;
 
                     case LV_COLOR_FORMAT_RGB565_SWAPPED:
@@ -828,7 +857,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                     case LV_COLOR_FORMAT_ARGB8565:
                     case LV_COLOR_FORMAT_RGB565A8:
                     case LV_COLOR_FORMAT_AL88:
-                        res = decoder_open_file_rgb(dest_buf, &file, &src_header, premultiply);
+                        res = decoder_open_file_rgb(&dest_map, &file, &src_header, premultiply);
                         break;
 
                     default:
@@ -836,6 +865,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                         res = LV_RESULT_INVALID;
                         break;
                 }
+
+                lv_draw_buf_unmap(&dest_map);
 
                 if(res == LV_RESULT_OK) {
                     set_premultiplied_flag_if_needed(dest_buf, src_premultiplied || dsc->args.premultiply);
@@ -864,7 +895,8 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = dsc->decoded->data_size;
+        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+                                                          dsc->decoded->header.cf, dsc->decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, dsc->decoded, NULL);
 

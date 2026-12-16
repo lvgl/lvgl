@@ -60,6 +60,14 @@
 #define LV_OS_SDL2          7
 #define LV_OS_CUSTOM        255
 
+/* Data cache provider */
+#define LV_DCACHE_NONE      0
+#define LV_DCACHE_CMSIS     1
+#define LV_DCACHE_ZEPHYR    2
+#define LV_DCACHE_ESP_IDF   3
+#define LV_DCACHE_NUTTX     4
+#define LV_DCACHE_CUSTOM    255
+
 /* SW assembly optimization */
 #define LV_DRAW_SW_ASM_NONE      0
 #define LV_DRAW_SW_ASM_NEON      1
@@ -107,9 +115,8 @@
 #define LV_LINUX_DRM_BACKEND_EGL     2
 
 /* Rendering backend */
-#define LV_SDL_BACKEND_SW        0
-#define LV_SDL_BACKEND_TEXTURE   1
-#define LV_SDL_BACKEND_EGL       2
+#define LV_SDL_BACKEND_SW    0
+#define LV_SDL_BACKEND_EGL   2
 
 /* SDL mousewheel mode */
 #define LV_SDL_MOUSEWHEEL_MODE_ENCODER   0
@@ -320,6 +327,36 @@
 
 
 /*============================================================================
+ * DATA CACHE ABSTRACTION (DCACHE)
+ *============================================================================*/
+
+#ifndef LV_DCACHE_PROVIDER
+    #ifdef CONFIG_LV_DCACHE_PROVIDER
+        #define LV_DCACHE_PROVIDER CONFIG_LV_DCACHE_PROVIDER
+    #else
+        #define LV_DCACHE_PROVIDER LV_DCACHE_NONE
+    #endif
+#endif
+
+#ifndef LV_DCACHE_USE_CUSTOM_INCLUDE
+    #ifdef CONFIG_LV_DCACHE_USE_CUSTOM_INCLUDE
+        #define LV_DCACHE_USE_CUSTOM_INCLUDE CONFIG_LV_DCACHE_USE_CUSTOM_INCLUDE
+    #else
+        #define LV_DCACHE_USE_CUSTOM_INCLUDE 0
+    #endif
+#endif
+
+#ifndef LV_DCACHE_CUSTOM_INCLUDE
+    #ifdef CONFIG_LV_DCACHE_CUSTOM_INCLUDE
+        #define LV_DCACHE_CUSTOM_INCLUDE CONFIG_LV_DCACHE_CUSTOM_INCLUDE
+    #else
+        #define LV_DCACHE_CUSTOM_INCLUDE ""
+    #endif
+#endif
+
+
+
+/*============================================================================
  * RENDERING CONFIGURATION
  *============================================================================*/
 
@@ -403,22 +440,6 @@
     #endif
 #endif
 
-#ifndef LV_DRAW_THREAD_STACK_SIZE
-    #ifdef CONFIG_LV_DRAW_THREAD_STACK_SIZE
-        #define LV_DRAW_THREAD_STACK_SIZE CONFIG_LV_DRAW_THREAD_STACK_SIZE
-    #else
-        #define LV_DRAW_THREAD_STACK_SIZE 8192
-    #endif
-#endif
-
-#ifndef LV_DRAW_THREAD_PRIO
-    #ifdef CONFIG_LV_DRAW_THREAD_PRIO
-        #define LV_DRAW_THREAD_PRIO CONFIG_LV_DRAW_THREAD_PRIO
-    #else
-        #define LV_DRAW_THREAD_PRIO 3
-    #endif
-#endif
-
 #ifndef LV_USE_VECTOR_GRAPHIC
     #ifdef CONFIG_LV_USE_VECTOR_GRAPHIC
         #define LV_USE_VECTOR_GRAPHIC CONFIG_LV_USE_VECTOR_GRAPHIC
@@ -452,6 +473,14 @@
         #endif
     #else
           #define LV_USE_THORVG_INTERNAL LV_USE_THORVG
+    #endif
+#endif
+
+#ifndef LV_THORVG_THREAD_COUNT
+    #ifdef CONFIG_LV_THORVG_THREAD_COUNT
+        #define LV_THORVG_THREAD_COUNT CONFIG_LV_THORVG_THREAD_COUNT
+    #else
+        #define LV_THORVG_THREAD_COUNT 1
     #endif
 #endif
 
@@ -604,14 +633,6 @@
         #define LV_DRAW_SW_I1_LUM_THRESHOLD CONFIG_LV_DRAW_SW_I1_LUM_THRESHOLD
     #else
         #define LV_DRAW_SW_I1_LUM_THRESHOLD 127
-    #endif
-#endif
-
-#ifndef LV_DRAW_SW_DRAW_UNIT_CNT
-    #ifdef CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT
-        #define LV_DRAW_SW_DRAW_UNIT_CNT CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT
-    #else
-        #define LV_DRAW_SW_DRAW_UNIT_CNT 1
     #endif
 #endif
 
@@ -831,6 +852,18 @@
     #endif
 #endif
 
+#ifndef LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+    #ifdef LV_KCONFIG_PRESENT
+        #ifdef CONFIG_LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+            #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT CONFIG_LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT
+        #else
+            #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT 0
+        #endif
+    #else
+          #define LV_VG_LITE_THORVG_HW_PREMULTIPLY_SUPPORT LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE
+    #endif
+#endif
+
 #ifndef LV_VG_LITE_THORVG_YUV_SUPPORT
     #ifdef CONFIG_LV_VG_LITE_THORVG_YUV_SUPPORT
         #define LV_VG_LITE_THORVG_YUV_SUPPORT CONFIG_LV_VG_LITE_THORVG_YUV_SUPPORT
@@ -888,22 +921,6 @@
         #define LV_USE_NEMA_GFX CONFIG_LV_USE_NEMA_GFX
     #else
         #define LV_USE_NEMA_GFX 0
-    #endif
-#endif
-
-#ifndef LV_NEMA_USE_CACHE
-    #ifdef CONFIG_LV_NEMA_USE_CACHE
-        #define LV_NEMA_USE_CACHE CONFIG_LV_NEMA_USE_CACHE
-    #else
-        #define LV_NEMA_USE_CACHE 0
-    #endif
-#endif
-
-#ifndef LV_NEMA_CACHE_HAL_INCLUDE
-    #ifdef CONFIG_LV_NEMA_CACHE_HAL_INCLUDE
-        #define LV_NEMA_CACHE_HAL_INCLUDE CONFIG_LV_NEMA_CACHE_HAL_INCLUDE
-    #else
-        #define LV_NEMA_CACHE_HAL_INCLUDE "stm32u5xx_hal.h"
     #endif
 #endif
 
@@ -995,18 +1012,6 @@
     #endif
 #endif
 
-#ifndef LV_USE_PXP_DRAW_THREAD
-    #ifdef LV_KCONFIG_PRESENT
-        #ifdef CONFIG_LV_USE_PXP_DRAW_THREAD
-            #define LV_USE_PXP_DRAW_THREAD CONFIG_LV_USE_PXP_DRAW_THREAD
-        #else
-            #define LV_USE_PXP_DRAW_THREAD 0
-        #endif
-    #else
-          #define LV_USE_PXP_DRAW_THREAD !(LV_USE_OS == LV_OS_NONE) && LV_USE_DRAW_PXP
-    #endif
-#endif
-
 #ifndef LV_USE_PXP_ASSERT
     #ifdef CONFIG_LV_USE_PXP_ASSERT
         #define LV_USE_PXP_ASSERT CONFIG_LV_USE_PXP_ASSERT
@@ -1039,6 +1044,22 @@
     #endif
 #endif
 
+#ifndef LV_PPA_ROTATE_MIN_PIXELS
+    #ifdef CONFIG_LV_PPA_ROTATE_MIN_PIXELS
+        #define LV_PPA_ROTATE_MIN_PIXELS CONFIG_LV_PPA_ROTATE_MIN_PIXELS
+    #else
+        #define LV_PPA_ROTATE_MIN_PIXELS 10240
+    #endif
+#endif
+
+#ifndef LV_PPA_ROTATE_180_MIN_PIXELS
+    #ifdef CONFIG_LV_PPA_ROTATE_180_MIN_PIXELS
+        #define LV_PPA_ROTATE_180_MIN_PIXELS CONFIG_LV_PPA_ROTATE_180_MIN_PIXELS
+    #else
+        #define LV_PPA_ROTATE_180_MIN_PIXELS 10240
+    #endif
+#endif
+
 #ifndef LV_USE_DRAW_DMA2D
     #ifdef CONFIG_LV_USE_DRAW_DMA2D
         #define LV_USE_DRAW_DMA2D CONFIG_LV_USE_DRAW_DMA2D
@@ -1068,18 +1089,6 @@
         #define LV_USE_SIFLI_EPIC CONFIG_LV_USE_SIFLI_EPIC
     #else
         #define LV_USE_SIFLI_EPIC 0
-    #endif
-#endif
-
-#ifndef LV_USE_SIFLI_EPIC_DRAW_THREAD
-    #ifdef LV_KCONFIG_PRESENT
-        #ifdef CONFIG_LV_USE_SIFLI_EPIC_DRAW_THREAD
-            #define LV_USE_SIFLI_EPIC_DRAW_THREAD CONFIG_LV_USE_SIFLI_EPIC_DRAW_THREAD
-        #else
-            #define LV_USE_SIFLI_EPIC_DRAW_THREAD 0
-        #endif
-    #else
-          #define LV_USE_SIFLI_EPIC_DRAW_THREAD !(LV_USE_OS == LV_OS_NONE) && LV_USE_SIFLI_EPIC
     #endif
 #endif
 
@@ -1128,26 +1137,6 @@
         #define LV_USE_DRAW_G2D CONFIG_LV_USE_DRAW_G2D
     #else
         #define LV_USE_DRAW_G2D 0
-    #endif
-#endif
-
-#ifndef LV_G2D_HASH_TABLE_SIZE
-    #ifdef CONFIG_LV_G2D_HASH_TABLE_SIZE
-        #define LV_G2D_HASH_TABLE_SIZE CONFIG_LV_G2D_HASH_TABLE_SIZE
-    #else
-        #define LV_G2D_HASH_TABLE_SIZE 50
-    #endif
-#endif
-
-#ifndef LV_USE_G2D_DRAW_THREAD
-    #ifdef LV_KCONFIG_PRESENT
-        #ifdef CONFIG_LV_USE_G2D_DRAW_THREAD
-            #define LV_USE_G2D_DRAW_THREAD CONFIG_LV_USE_G2D_DRAW_THREAD
-        #else
-            #define LV_USE_G2D_DRAW_THREAD 0
-        #endif
-    #else
-          #define LV_USE_G2D_DRAW_THREAD !(LV_USE_OS == LV_OS_NONE) && LV_USE_DRAW_G2D
     #endif
 #endif
 
@@ -1228,14 +1217,6 @@
         #define LV_USE_DRAW_IPA_INTERRUPT CONFIG_LV_USE_DRAW_IPA_INTERRUPT
     #else
         #define LV_USE_DRAW_IPA_INTERRUPT 0
-    #endif
-#endif
-
-#ifndef LV_USE_DRAW_SDL
-    #ifdef CONFIG_LV_USE_DRAW_SDL
-        #define LV_USE_DRAW_SDL CONFIG_LV_USE_DRAW_SDL
-    #else
-        #define LV_USE_DRAW_SDL 0
     #endif
 #endif
 
@@ -3373,22 +3354,6 @@
     #endif
 #endif
 
-#ifndef LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-    #ifdef CONFIG_LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-        #define LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP CONFIG_LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP
-    #else
-        #define LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP 0
-    #endif
-#endif
-
-#ifndef LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-    #ifdef CONFIG_LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-        #define LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP CONFIG_LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP
-    #else
-        #define LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP 0
-    #endif
-#endif
-
 #ifndef LV_USE_NUTTX_LIBUV
     #ifdef CONFIG_LV_USE_NUTTX_LIBUV
         #define LV_USE_NUTTX_LIBUV CONFIG_LV_USE_NUTTX_LIBUV
@@ -4321,6 +4286,14 @@
     #endif
 #endif
 
+#ifndef LV_USE_DRAW_COUNTERS
+    #ifdef CONFIG_LV_USE_DRAW_COUNTERS
+        #define LV_USE_DRAW_COUNTERS CONFIG_LV_USE_DRAW_COUNTERS
+    #else
+        #define LV_USE_DRAW_COUNTERS 0
+    #endif
+#endif
+
 
 
 /*============================================================================
@@ -4725,6 +4698,14 @@
     #error LV_COLOR_16_SWAP has been removed. Use LV_COLOR_FORMAT_RGB565_SWAPPED as the display color format instead
 #endif
 
+#if defined(LV_DRAW_SW_DRAW_UNIT_CNT) && LV_DRAW_SW_DRAW_UNIT_CNT > 1
+    #warning LV_DRAW_SW_DRAW_UNIT_CNT has been removed: drawing runs on the calling thread. For ThorVG use LV_THORVG_THREAD_COUNT. See the v10 migration guide
+#endif
+
+#if defined(LV_USE_DRAW_SDL) && LV_USE_DRAW_SDL
+    #warning LV_USE_DRAW_SDL has been removed together with LV_SDL_BACKEND_TEXTURE: the SDL driver renders in software. For GPU rendering use LV_SDL_BACKEND_EGL with LV_USE_DRAW_NANOVG. See the v10 migration guide
+#endif
+
 /*----------------------------------
  * End of outdated config check block
  -----------------------------------*/
@@ -4840,7 +4821,7 @@
 #endif
 
 #ifndef LV_DRAW_DISABLE_TILED_RENDERING
-    #if (LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES || LV_USE_DRAW_SDL)
+    #if (LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES)
         #define LV_DRAW_DISABLE_TILED_RENDERING 1
     #else
         #define LV_DRAW_DISABLE_TILED_RENDERING 0
@@ -4908,6 +4889,10 @@
 
 #if LV_OS_USE_CUSTOM_INCLUDE
     #include LV_OS_CUSTOM_INCLUDE
+#endif
+
+#if LV_DCACHE_USE_CUSTOM_INCLUDE
+    #include LV_DCACHE_CUSTOM_INCLUDE
 #endif
 
 #if LV_DRAW_SW_ASM_USE_CUSTOM_INCLUDE
@@ -4988,17 +4973,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 #undef LV_KCONFIG_PRESENT
 
 
-#if LV_USE_OS
-    #if (LV_USE_FREETYPE || LV_USE_THORVG) && LV_DRAW_THREAD_STACK_SIZE < (32 * 1024)
-        #error "Increase LV_DRAW_THREAD_STACK_SIZE to at least 32KB for FreeType or ThorVG."
-    #endif
-
-    #if defined(LV_DRAW_THREAD_STACKSIZE) && !defined(LV_DRAW_THREAD_STACK_SIZE)
-        #warning "LV_DRAW_THREAD_STACKSIZE was renamed to LV_DRAW_THREAD_STACK_SIZE. Please update lv_conf.h or run menuconfig again."
-        #define LV_DRAW_THREAD_STACK_SIZE LV_DRAW_THREAD_STACKSIZE
-    #endif
-#endif
-
 /*Allow only upper case letters and '/'  ('/' is a special case for backward compatibility)*/
 #define LV_FS_IS_VALID_LETTER(l) ((l) == '/' || ((l) >= 'A' && (l) <= 'Z'))
 
@@ -5035,8 +5009,16 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
     #error "LV_USE_THORVG must be enabled: Kconfig selects it from LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE"
 #endif
 
-#if (LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_SDL) && !LV_USE_DRAW_SW
-    #error "LV_USE_DRAW_SW must be enabled: Kconfig selects it from LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_SDL"
+#if (LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES) && !LV_USE_DRAW_SW
+    #error "LV_USE_DRAW_SW must be enabled: Kconfig selects it from LV_USE_PPA || LV_USE_SIFLI_EPIC || LV_USE_DRAW_G2D || LV_USE_DRAW_OPENGLES"
+#endif
+
+#if (LV_USE_THORVG && LV_USE_DRAW_SW) && !LV_DRAW_SW_SUPPORT_ARGB8888
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888 must be enabled: Kconfig selects it from LV_USE_THORVG && LV_USE_DRAW_SW"
+#endif
+
+#if ((LV_USE_THORVG && LV_USE_DRAW_SW) || (LV_USE_DRAW_VG_LITE && LV_USE_DRAW_SW)) && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+    #error "LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED must be enabled: Kconfig selects it from (LV_USE_THORVG && LV_USE_DRAW_SW) || (LV_USE_DRAW_VG_LITE && LV_USE_DRAW_SW)"
 #endif
 
 #if LV_USE_DRAW_ARM2D_SYNC && !(LV_USE_DRAW_SW)
@@ -5095,10 +5077,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
     #error "LV_VG_LITE_THORVG_THREAD_RENDER requires LV_USE_VG_LITE_THORVG && LV_USE_DRAW_VG_LITE (Kconfig depends on)"
 #endif
 
-#if LV_NEMA_USE_CACHE && !(LV_USE_NEMA_GFX)
-    #error "LV_NEMA_USE_CACHE requires LV_USE_NEMA_GFX (Kconfig depends on)"
-#endif
-
 #if LV_NEMA_USE_CUSTOM_INCLUDE && !(LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32 && LV_USE_NEMA_GFX)
     #error "LV_NEMA_USE_CUSTOM_INCLUDE requires LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32 && LV_USE_NEMA_GFX (Kconfig depends on)"
 #endif
@@ -5141,10 +5119,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_USE_DRAW_IPA_INTERRUPT && !(LV_USE_OS == LV_OS_FREERTOS && LV_USE_DRAW_IPA)
     #error "LV_USE_DRAW_IPA_INTERRUPT requires LV_USE_OS == LV_OS_FREERTOS && LV_USE_DRAW_IPA (Kconfig depends on)"
-#endif
-
-#if (LV_SDL_BACKEND == LV_SDL_BACKEND_TEXTURE) && !LV_USE_DRAW_SDL
-    #error "LV_USE_DRAW_SDL must be enabled: Kconfig selects it from LV_SDL_BACKEND == LV_SDL_BACKEND_TEXTURE"
 #endif
 
 #if (LV_USE_MATRIX || LV_USE_GESTURE_RECOGNITION) && !LV_USE_FLOAT
@@ -5265,14 +5239,6 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_LIBINPUT_XKB && !(LV_USE_LIBINPUT)
     #error "LV_LIBINPUT_XKB requires LV_USE_LIBINPUT (Kconfig depends on)"
-#endif
-
-#if LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP && !(LV_USE_NUTTX)
-    #error "LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP requires LV_USE_NUTTX (Kconfig depends on)"
-#endif
-
-#if LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP && !(LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP && LV_USE_NUTTX)
-    #error "LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP requires LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP && LV_USE_NUTTX (Kconfig depends on)"
 #endif
 
 #if LV_USE_NUTTX_LIBUV && !(LV_USE_NUTTX)

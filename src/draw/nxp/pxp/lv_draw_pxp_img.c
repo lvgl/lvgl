@@ -14,6 +14,7 @@
  *********************/
 
 #include "lv_draw_pxp.h"
+#include "../../lv_draw_buf_private.h"
 
 #if LV_USE_DRAW_PXP
 #include "lv_pxp_cfg.h"
@@ -99,7 +100,7 @@ static void _pxp_draw_core_cb(lv_layer_t * layer, const lv_draw_image_dsc_t * dr
     rel_img_coords = *img_coords;
     lv_area_move(&rel_img_coords, -img_coords->x1, -img_coords->y1);
 
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
 
     lv_area_t src_area;
     if(!lv_area_intersect(&src_area, &rel_clip_area, &rel_img_coords))
@@ -111,7 +112,7 @@ static void _pxp_draw_core_cb(lv_layer_t * layer, const lv_draw_image_dsc_t * dr
     lv_area_t rel_dest_area = *clipped_img_area;
     lv_area_move(&rel_dest_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    uint8_t * dest_buf = draw_buf->data;
+    uint8_t * dest_buf = lv_draw_buf_cpu_get(draw_buf)->data;
     int32_t dest_stride = draw_buf->header.stride;
     lv_color_format_t dest_cf = draw_buf->header.cf;
     bool has_recolor = (draw_dsc->recolor_opa > LV_OPA_MIN);
