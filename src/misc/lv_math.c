@@ -435,7 +435,12 @@ int32_t lv_map(int32_t x, int32_t min_in, int32_t max_in, int32_t min_out, int32
     /* Clamping above makes offset / delta_in nonnegative. The product of two
      * full-range int32_t differences can exceed INT64_MAX, but fits uint64_t. */
     uint64_t numerator = (uint64_t)LV_ABS(offset) * (uint64_t)LV_ABS(delta_out);
-    int64_t mapped = (int64_t)(numerator / (uint64_t)LV_ABS(delta_in));
+    uint32_t divisor = (uint32_t)LV_ABS(delta_in);
+
+    /* Use the much faster 32-bit division when the product fits */
+    int64_t mapped;
+    if(numerator <= UINT32_MAX) mapped = (uint32_t)numerator / divisor;
+    else mapped = (int64_t)(numerator / divisor);
     if(delta_out < 0) mapped = -mapped;
 
     return (int32_t)(mapped + min_out);
