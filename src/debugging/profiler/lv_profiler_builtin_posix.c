@@ -122,7 +122,7 @@ static int cpu_get_cb(void)
     unsigned cpu;
     int result = syscall(SYS_getcpu, &cpu, NULL, NULL);
     if(result < 0) {
-        fprintf(stderr, "getcpu failed\n");
+        (void)fprintf(stderr, "getcpu failed\n");
         return -1;
     }
     return (int)cpu;
