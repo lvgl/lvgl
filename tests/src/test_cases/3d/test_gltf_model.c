@@ -79,6 +79,16 @@ static void assert_first_pixel(const char * path, uint32_t image_index, const ui
     TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(expected, pixel, 4, name);
 }
 
+/* Counts the textures that exist in the OpenGL context */
+static uint32_t count_textures(void)
+{
+    uint32_t count = 0;
+    for(GLuint id = 1; id < 1024; id++) {
+        if(glIsTexture(id)) count++;
+    }
+    return count;
+}
+
 void test_gltf_model_load_from_file(void)
 {
     lv_gltf_model_t * model = load(ASSET("minimal_triangle.gltf"));
@@ -276,6 +286,36 @@ void test_gltf_model_shared_loader(void)
     lv_gltf_model_loader_delete(loader);
 }
 
+/* Models loaded from bytes share the textures only if they have the same content */
+void test_gltf_model_shared_loader_from_bytes(void)
+{
+    size_t pbr_size = 0;
+    size_t compressed_size = 0;
+    uint8_t * pbr = read_asset(RAW_ASSET_PATH("pbr_textures.gltf"), &pbr_size);
+    uint8_t * compressed = read_asset(RAW_ASSET_PATH("compressed_textures.gltf"), &compressed_size);
+    lv_gltf_model_loader_t * loader = lv_gltf_model_loader_create();
+    const uint32_t count = count_textures();
+
+    lv_gltf_model_t * first = lv_gltf_data_load_from_bytes(pbr, pbr_size, loader);
+    const uint32_t first_count = count_textures() - count;
+    lv_gltf_model_t * other = lv_gltf_data_load_from_bytes(compressed, compressed_size, loader);
+    const uint32_t other_count = count_textures() - count;
+    lv_gltf_model_t * same = lv_gltf_data_load_from_bytes(pbr, pbr_size, loader);
+    const uint32_t same_count = count_textures() - count;
+
+    lv_gltf_model_delete(same);
+    lv_gltf_model_delete(other);
+    lv_gltf_model_delete(first);
+    lv_gltf_model_loader_delete(loader);
+    lv_free(compressed);
+    lv_free(pbr);
+
+    TEST_ASSERT_EQUAL_UINT32(5, first_count);
+    TEST_ASSERT_EQUAL_UINT32(7, other_count);
+    TEST_ASSERT_EQUAL_UINT32(7, same_count);
+    TEST_ASSERT_EQUAL_UINT32(count, count_textures());
+}
+
 void test_gltf_model_loader_texture_store(void)
 {
     lv_gltf_model_loader_t * loader = lv_gltf_model_loader_create();
@@ -390,6 +430,10 @@ void test_gltf_model_counts_skin_asset(void)
 }
 
 void test_gltf_model_shared_loader(void)
+{
+}
+
+void test_gltf_model_shared_loader_from_bytes(void)
 {
 }
 
