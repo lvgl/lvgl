@@ -100,6 +100,7 @@ struct _lv_gltf_model_node_t {
 
 struct _lv_gltf_model_t {
     const char * filename;
+    lv_gltf_model_loader_t * owned_loader; /**< Owns the textures if the user gave no loader, else NULL*/
     fastgltf::Asset asset;
     lv_array_t nodes;
     NodeVector node_by_light_index;

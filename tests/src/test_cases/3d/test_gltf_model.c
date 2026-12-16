@@ -316,6 +316,18 @@ void test_gltf_model_shared_loader_from_bytes(void)
     TEST_ASSERT_EQUAL_UINT32(count, count_textures());
 }
 
+/* Without a loader the textures belong to the model */
+void test_gltf_model_without_loader_keeps_its_textures(void)
+{
+    const uint32_t count = count_textures();
+    lv_gltf_model_t * model = load(ASSET("pbr_textures.gltf"));
+    const uint32_t loaded_count = count_textures() - count;
+    lv_gltf_model_delete(model);
+
+    TEST_ASSERT_EQUAL_UINT32(5, loaded_count);
+    TEST_ASSERT_EQUAL_UINT32(count, count_textures());
+}
+
 void test_gltf_model_loader_texture_store(void)
 {
     lv_gltf_model_loader_t * loader = lv_gltf_model_loader_create();
@@ -434,6 +446,10 @@ void test_gltf_model_shared_loader(void)
 }
 
 void test_gltf_model_shared_loader_from_bytes(void)
+{
+}
+
+void test_gltf_model_without_loader_keeps_its_textures(void)
 {
 }
 

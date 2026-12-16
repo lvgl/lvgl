@@ -229,7 +229,6 @@ lv_gltf_model_t * lv_gltf_data_load_internal(const void * data_source, size_t da
     });
 
     {
-        bool owns_loader = loader == NULL;
         if(!loader) {
             loader = lv_gltf_model_loader_create();
             if(!loader) {
@@ -237,6 +236,7 @@ lv_gltf_model_t * lv_gltf_data_load_internal(const void * data_source, size_t da
                 lv_gltf_model_delete(model);
                 return NULL;
             }
+            model->owned_loader = loader;
         }
         /* The loader finds the textures by this name. Models loaded from bytes have no path, so
          * identify them by their content */
@@ -249,9 +249,6 @@ lv_gltf_model_t * lv_gltf_data_load_internal(const void * data_source, size_t da
         for(auto & image : model->asset.images) {
             injest_image(loader, model, image, i, source_name);
             i++;
-        }
-        if(owns_loader) {
-            lv_gltf_model_loader_delete(loader);
         }
     }
     uint16_t lightnum = 0;
