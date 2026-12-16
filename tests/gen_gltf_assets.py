@@ -958,6 +958,48 @@ def gen_environment():
     print("wrote environment.jpg (%d bytes)" % os.path.getsize(path))
 
 
+def gen_broken_images():
+    """Images that can't be decoded, and a valid one after them.
+
+    A file cut in half still has a valid header, so it fails later than garbage.
+    """
+    buf = Buffer()
+    prim = add_triangle(buf)
+
+    def noise(x, y):
+        return ((x * 37 + y * 91) % 256, (x * 53 ^ y * 17) % 256, x * y % 256, 255)
+
+    garbage = b"this is not an image" * 4
+    png = png_bytes(32, 32, noise)
+    webp = pil_image_bytes(32, 32, noise, "WEBP", lossless=True)
+    broken = [
+        ("garbage", garbage, "image/png"),
+        ("cut_png", png[: len(png) // 2], "image/png"),
+        ("cut_webp", webp[: len(webp) // 2], "image/webp"),
+    ]
+
+    images = [{"name": n, "uri": data_uri(p, m)} for n, p, m in broken]
+    images += [
+        {"name": n + "_view", "bufferView": buf._add_view(p), "mimeType": m}
+        for n, p, m in broken
+    ]
+    images.append(
+        {"name": "valid", "uri": data_uri(png_bytes(4, 4, checker), "image/png")}
+    )
+
+    gltf = base_gltf(
+        images=images,
+        textures=[{"source": i} for i in range(len(images))],
+        materials=[{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        meshes=[{"name": "triangle", "primitives": [dict(prim, material=0)]}],
+        nodes=[{"name": "triangle", "mesh": 0}],
+        scenes=[{"nodes": [0]}],
+        scene=0,
+    )
+    buf.finish(gltf)
+    write_gltf("broken_images.gltf", gltf)
+
+
 def gen_invalid():
     """Not a glTF file at all, for the failure paths of the loaders."""
     path = os.path.join(OUT_DIR, "invalid.gltf")
@@ -982,6 +1024,7 @@ def main():
     gen_hierarchy()
     gen_multi_scene()
     gen_environment()
+    gen_broken_images()
     gen_invalid()
 
 

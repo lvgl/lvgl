@@ -1,5 +1,5 @@
 #if LV_BUILD_TEST
-#include "../../lvgl.h"
+#include "../../lvgl_private.h"
 
 #if LV_USE_GLTF
 
@@ -10,12 +10,22 @@
 #define ASSET(name) "A:src/test_assets/gltf/generated/" name
 #define RAW_ASSET_PATH(name) "src/test_assets/gltf/generated/" name
 
+static lv_gltf_model_loader_t * image_loader;
+static lv_gltf_model_t * loaded_model;
+
+/* The first pixel of checker() in gen_gltf_assets.py */
+static const uint8_t checker_first_pixel[4] = { 64, 64, 255, 255 };
+
 void setUp(void)
 {
 }
 
 void tearDown(void)
 {
+    lv_gltf_model_delete(loaded_model);
+    loaded_model = NULL;
+    lv_gltf_model_loader_delete(image_loader);
+    image_loader = NULL;
     lv_obj_clean(lv_screen_active());
 }
 
@@ -43,6 +53,30 @@ static uint8_t * read_asset(const char * path, size_t * size_out)
 
     *size_out = (size_t)size;
     return buf;
+}
+
+/* Reads the first pixel of an image of a model, which the loader finds by its file and index */
+static void assert_first_pixel(const char * path, uint32_t image_index, const uint8_t expected[4])
+{
+    char name[256];
+    lv_snprintf(name, sizeof(name), "%s_img_%" LV_PRIu32, path, image_index);
+    GLuint texture = lv_gltf_model_loader_get_texture(image_loader, lv_opengl_shader_hash(name));
+    TEST_ASSERT_NOT_EQUAL(GL_NONE, texture);
+
+    uint8_t pixel[4] = { 0 };
+    GLint prev_framebuffer = 0;
+    GLuint framebuffer = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_framebuffer);
+    glGenFramebuffers(1, &framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_framebuffer);
+    glDeleteFramebuffers(1, &framebuffer);
+
+    TEST_ASSERT_EQUAL_HEX32(GL_FRAMEBUFFER_COMPLETE, status);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(expected, pixel, 4, name);
 }
 
 void test_gltf_model_load_from_file(void)
@@ -139,6 +173,32 @@ void test_gltf_model_counts_compressed_textures(void)
     TEST_ASSERT_EQUAL(2, lv_gltf_model_get_material_count(model));
 
     lv_gltf_model_delete(model);
+}
+
+/* A WebP image embedded as a data URI has to be decoded like one in a buffer view */
+void test_gltf_model_embedded_images_are_decoded(void)
+{
+    image_loader = lv_gltf_model_loader_create();
+    loaded_model = lv_gltf_data_load_from_file(ASSET("compressed_textures.gltf"), image_loader);
+    TEST_ASSERT_NOT_NULL(loaded_model);
+
+    assert_first_pixel(ASSET("compressed_textures.gltf"), 1, checker_first_pixel);
+}
+
+/* An image that can't be decoded is replaced by a magenta pixel, the others still load */
+void test_gltf_model_broken_images_are_replaced(void)
+{
+    const uint8_t magenta[4] = { 255, 0, 255, 255 };
+
+    image_loader = lv_gltf_model_loader_create();
+    loaded_model = lv_gltf_data_load_from_file(ASSET("broken_images.gltf"), image_loader);
+    TEST_ASSERT_NOT_NULL(loaded_model);
+    TEST_ASSERT_EQUAL(7, lv_gltf_model_get_image_count(loaded_model));
+
+    for(uint32_t i = 0; i < 6; i++) {
+        assert_first_pixel(ASSET("broken_images.gltf"), i, magenta);
+    }
+    assert_first_pixel(ASSET("broken_images.gltf"), 6, checker_first_pixel);
 }
 
 /* One material per documented material feature */
@@ -298,6 +358,14 @@ void test_gltf_model_counts_pbr_textures(void)
 }
 
 void test_gltf_model_counts_compressed_textures(void)
+{
+}
+
+void test_gltf_model_embedded_images_are_decoded(void)
+{
+}
+
+void test_gltf_model_broken_images_are_replaced(void)
 {
 }
 
