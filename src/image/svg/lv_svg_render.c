@@ -607,68 +607,68 @@ static void _set_path_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
 #if LV_USE_FREETYPE
 #define SET_FONT_ATTRS(obj, attr) \
     do { \
-        switch(attr->id) { \
+        switch((attr)->id) { \
             case LV_SVG_ATTR_FONT_FAMILY: { \
-                    if(attr->val_type == LV_SVG_ATTR_VALUE_PTR) { \
+                    if((attr)->val_type == LV_SVG_ATTR_VALUE_PTR) { \
                         if((obj)->font) { \
                             lv_freetype_font_delete((obj)->font); \
                             (obj)->font = NULL; \
                         } \
                         lv_vector_path_clear((obj)->path); \
                         if((obj)->family) lv_free((obj)->family); \
-                        (obj)->family = lv_strdup(attr->value.sval); \
+                        (obj)->family = lv_strdup((attr)->value.sval); \
                     } \
                 } \
                 break; \
             case LV_SVG_ATTR_FONT_SIZE: \
-                if(attr->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
-                    if(attr->val_type == LV_SVG_ATTR_VALUE_DATA) { \
+                if((attr)->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
+                    if((attr)->val_type == LV_SVG_ATTR_VALUE_DATA) { \
                         if((obj)->font) { \
                             lv_freetype_font_delete((obj)->font); \
                             (obj)->font = NULL; \
                         } \
-                        (obj)->size = attr->value.fval; \
+                        (obj)->size = (attr)->value.fval; \
                         lv_vector_path_clear((obj)->path); \
                     } \
                 } \
                 break; \
             case LV_SVG_ATTR_FONT_STYLE: \
-                if(attr->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
-                    if(attr->val_type == LV_SVG_ATTR_VALUE_PTR) { \
+                if((attr)->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
+                    if((attr)->val_type == LV_SVG_ATTR_VALUE_PTR) { \
                         if((obj)->font) { \
                             lv_freetype_font_delete((obj)->font); \
                             (obj)->font = NULL; \
                         } \
                         lv_vector_path_clear((obj)->path); \
-                        if(strncmp(attr->value.sval, "italic", 6) == 0) { \
+                        if(strncmp((attr)->value.sval, "italic", 6) == 0) { \
                             (obj)->style = LV_FREETYPE_FONT_STYLE_ITALIC; \
                         } \
                     } \
                 } \
                 break; \
             case LV_SVG_ATTR_FONT_WEIGHT: \
-                if(attr->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
-                    if(attr->val_type == LV_SVG_ATTR_VALUE_PTR) { \
+                if((attr)->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
+                    if((attr)->val_type == LV_SVG_ATTR_VALUE_PTR) { \
                         if((obj)->font) { \
                             lv_freetype_font_delete((obj)->font); \
                             (obj)->font = NULL; \
                         } \
                         lv_vector_path_clear((obj)->path); \
-                        if(strncmp(attr->value.sval, "bold", 4) == 0) { \
+                        if(strncmp((attr)->value.sval, "bold", 4) == 0) { \
                             (obj)->style = LV_FREETYPE_FONT_STYLE_BOLD; \
                         } \
                     } \
                 } \
                 break; \
             case LV_SVG_ATTR_FONT_VARIANT: \
-                if(attr->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
-                    if(attr->val_type == LV_SVG_ATTR_VALUE_PTR) { \
+                if((attr)->class_type == LV_SVG_ATTR_VALUE_CLASS_INITIAL) { \
+                    if((attr)->val_type == LV_SVG_ATTR_VALUE_PTR) { \
                         if((obj)->font) { \
                             lv_freetype_font_delete((obj)->font); \
                             (obj)->font = NULL; \
                         } \
                         lv_vector_path_clear((obj)->path); \
-                        if(strncmp(attr->value.sval, "small-caps", 10) == 0) { \
+                        if(strncmp((attr)->value.sval, "small-caps", 10) == 0) { \
                             (obj)->size /= 2; \
                         } \
                     } \

@@ -69,7 +69,7 @@ static lv_color_t lv_span_get_style_text_color(lv_obj_t * par, lv_span_t * span)
 static lv_opa_t lv_span_get_style_text_opa(lv_obj_t * par, lv_span_t * span);
 static int32_t lv_span_get_style_text_decor(lv_obj_t * par, lv_span_t * span);
 
-#define SPAN_TEXT_CHECK(text) LV_ASSERT_MSG(*text != NULL, "Error caused span text to be NULL")
+#define SPAN_TEXT_CHECK(text) LV_ASSERT_MSG(*(text) != NULL, "Error caused span text to be NULL")
 
 static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer);
 static bool lv_text_get_snippet(const char * txt, const lv_font_t * font, int32_t letter_space,

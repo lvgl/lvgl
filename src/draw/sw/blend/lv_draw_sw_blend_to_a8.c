@@ -58,7 +58,7 @@ static inline void * /* LV_ATTRIBUTE_FAST_MEM */ drawbuf_next_row(const void * b
  *      MACROS
  **********************/
 
-#define BLEND_A8(dest_a, src_a) if(dest_a < src_a) dest_a = src_a
+#define BLEND_A8(dest_a, src_a) if((dest_a) < (src_a)) (dest_a) = (src_a)
 
 #ifndef LV_DRAW_SW_COLOR_BLEND_TO_A8
     #define LV_DRAW_SW_COLOR_BLEND_TO_A8(...)                         LV_RESULT_INVALID

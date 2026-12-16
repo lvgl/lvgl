@@ -544,9 +544,9 @@ extern "C" {
 
 
 /* Memory buffer sizes */
-#define EVE_RAM_G_SIZE      1024*1024L
-#define EVE_CMDFIFO_SIZE    4*1024L
-#define EVE_RAM_DL_SIZE     8*1024L
+#define EVE_RAM_G_SIZE      (1024*1024L)
+#define EVE_CMDFIFO_SIZE    (4*1024L)
+#define EVE_RAM_DL_SIZE     (8*1024L)
 
 
 /* various additional defines for FT81x */
@@ -710,8 +710,8 @@ extern "C" {
 /* FT81x graphics engine specific macros useful for static display list generation */
 
 /* beware, these are different to FTDIs implementation as these take the original values as parameters and not only the upper bits */
-#define BITMAP_LAYOUT_H(linestride,height) ((40UL<<24)|((((linestride&0xC00)>>10)&3UL)<<2)|((((height&0x600)>>9)&3UL)<<0))
-#define BITMAP_SIZE_H(width,height) ((41UL<<24)|((((width&0x600)>>9)&3UL)<<2)|((((height&0x600)>>9)&3UL)<<0))
+#define BITMAP_LAYOUT_H(linestride,height) ((40UL<<24)|(((((linestride)&0xC00)>>10)&3UL)<<2)|(((((height)&0x600)>>9)&3UL)<<0))
+#define BITMAP_SIZE_H(width,height) ((41UL<<24)|(((((width)&0x600)>>9)&3UL)<<2)|(((((height)&0x600)>>9)&3UL)<<0))
 
 #define BITMAP_SOURCE(addr) ((1UL<<24)|(((addr)&4194303UL)<<0))
 //#define NOP() ((45UL<<24))
@@ -739,10 +739,10 @@ extern "C" {
 
 
 /* Memory buffer sizes */
-#define EVE_RAM_G_SIZE      256*1024L
-#define EVE_CMDFIFO_SIZE    4*1024L
-#define EVE_RAM_DL_SIZE     8*1024L
-#define EVE_RAM_PAL_SIZE    1*1024L
+#define EVE_RAM_G_SIZE      (256*1024L)
+#define EVE_CMDFIFO_SIZE    (4*1024L)
+#define EVE_RAM_DL_SIZE     (8*1024L)
+#define EVE_RAM_PAL_SIZE    (1*1024L)
 
 
 /* Register definitions */

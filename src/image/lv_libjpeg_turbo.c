@@ -29,7 +29,7 @@
 #define JPEG_SIGNATURE 0xFFD8FF
 #define IS_JPEG_SIGNATURE(x) (((x) & 0x00FFFFFF) == JPEG_SIGNATURE)
 #define ORIENTATION_TAG 0x112 /* Exif tag for orientation */
-#define APP1_MARKER JPEG_APP0 + 1  /* APP1 Marker code https://www.media.mit.edu/pia/Research/deepview/exif.html */
+#define APP1_MARKER (JPEG_APP0 + 1) /* APP1 Marker code https://www.media.mit.edu/pia/Research/deepview/exif.html */
 #define MARKER_DATA_LIMIT 0xFFFF /* APP1 Marker limit */
 
 /**********************

@@ -47,8 +47,8 @@
     #define REF_IMG_TOLERANCE 0
 #endif
 
-#define ERR_FILE_NOT_FOUND  -1
-#define ERR_PNG             -2
+#define ERR_FILE_NOT_FOUND  (-1)
+#define ERR_PNG             (-2)
 
 /**********************
  *      TYPEDEFS

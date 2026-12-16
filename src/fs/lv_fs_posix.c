@@ -34,8 +34,8 @@
 /** The reason for 'fd + 1' is because open() may return a legal fd with a value of 0,
   * preventing it from being judged as NULL when converted to a pointer type.
   */
-#define FILEP2FD(file_p) ((lv_uintptr_t)file_p - 1)
-#define FD2FILEP(fd) ((void *)(lv_uintptr_t)(fd + 1))
+#define FILEP2FD(file_p) ((lv_uintptr_t)(file_p) - 1)
+#define FD2FILEP(fd) ((void *)(lv_uintptr_t)((fd) + 1))
 
 /**********************
  *      TYPEDEFS

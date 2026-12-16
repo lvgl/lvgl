@@ -16,7 +16,7 @@
  *      DEFINES
  *********************/
 #define CIRCLE_CACHE_LIFE_MAX           1000
-#define CIRCLE_CACHE_AGING(life, r)     life = LV_MIN(life + (r < 16 ? 1 : (r >> 4)), 1000)
+#define CIRCLE_CACHE_AGING(life, r)     (life) = LV_MIN((life) + ((r) < 16 ? 1 : ((r) >> 4)), 1000)
 #define circle_cache_mutex              LV_GLOBAL_DEFAULT()->draw_info.circle_cache_mutex
 #define _circle_cache                   LV_GLOBAL_DEFAULT()->sw_circle_cache
 
