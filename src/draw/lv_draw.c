@@ -147,6 +147,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
     LV_ASSERT(dsc != NULL);
     LV_ASSERT(layer != NULL);
     LV_ASSERT(coords != NULL);
+    LV_ASSERT(type < LV_DRAW_DSC_TYPE_COUNT);
     dsc->type = type;
     dsc->layer = layer;
     const lv_area_t clip = layer->_clip_area;

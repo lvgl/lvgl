@@ -2438,6 +2438,7 @@ static void _lv_svg_doc_walk_after_cb(const lv_tree_node_t * node, void * data)
 #endif
     if(svg_node->type == LV_SVG_TAG_G) {
         lv_svg_render_group_t * group = (lv_svg_render_group_t *)svg_node->render_obj;
+        LV_ASSERT(group != NULL);
         uint32_t count = LV_TREE_NODE(node)->child_cnt;
         for(uint32_t i = 0; i < count; i++) {
             lv_svg_node_t * child = LV_SVG_NODE_CHILD(node, i);

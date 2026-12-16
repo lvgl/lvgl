@@ -863,6 +863,7 @@ failed:
 static int ffmpeg_image_allocate(struct ffmpeg_context_s * ffmpeg_ctx, int align)
 {
     LV_ASSERT(ffmpeg_ctx != NULL);
+    LV_ASSERT(ffmpeg_ctx->video_dec_ctx != NULL);
     int ret;
 
     /* Allocate video_dst_data as a separate buffer for the destination image.

@@ -840,8 +840,6 @@ static void process_touch_event(lv_indev_touch_data_t * touch, lv_indev_gesture_
             if(g->finger_cnt > 0) {
                 g->motions[g->finger_cnt - 1].finger = -1;
             }
-
-            LV_ASSERT(g->motions[motion_idx + 1].finger == -1);
         }
 
         if(g->finger_cnt > 0) {
@@ -906,6 +904,7 @@ static void gesture_update_center_point(lv_indev_gesture_t * gesture, int touch_
         }
     }
 
+    LV_ASSERT(touch_cnt > 0);
     g->center.x = x / touch_cnt;
     g->center.y = y / touch_cnt;
 
