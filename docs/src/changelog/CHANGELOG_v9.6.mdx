@@ -1,7 +1,154 @@
 ---
-title: v9.6.0 Change Log
-description: Summary of the changes of LVGL v9.6.0
+title: v9.6 Change Log
+description: Summary of the changes of LVGL v9.6
 ---
+
+## v9.6.1 (16 December 2026)
+
+v9.6.1 is a patch release of v9.6. It contains bug and build fixes only, with no new features and no breaking
+API changes. Updating from v9.6.0 is recommended for everyone.
+
+### Highlights
+
+- **File loaders hardened**: malformed binary fonts, `.bin` images (indexed formats with `LV_BIN_DECODER_RAM_LOAD`),
+  GIF files and file system cache reads can no longer make LVGL read or write outside its buffers.
+- **Software renderer**: fixes in the I1, L8, AL88, RGB565_SWAPPED and ARGB8888_PREMULTIPLIED blend paths, overflows in
+  gradients and image transforms, and failed allocations are handled instead of crashing.
+- **Renesas D/AVE 2D**: fixes for blurred and thin text, selected text, arcs, lines, rounded corners, alpha blending,
+  recolored A8 images, and 1 px and partially decoded images. The GPU is also released on deinit.
+- **STM32**: fixes for DMA2D low-power clocks, LTDC cache handling on Cortex-M55 and the NemaGFX memory pool size.
+- **Widgets**: fixes in dropdown, roller, label, bar, canvas, IME pinyin, Lottie and `state_trickle` handling.
+- **Linux**: Wayland window configure handling, and a DRM request pointer left dangling after it was freed.
+- **Builds**: implicit float to double promotions, unused variables and log format specifiers on 32-bit ARM no longer
+  warn. Also fixes for CMake (`DESTDIR`, MSVC UTF-8, shared library links), ESP-IDF, NuttX, GLFW and WebP.
+- **Smaller packages**: the ESP Component Registry and PlatformIO archives no longer include tests, docs sources,
+  the CMSIS pack, demo screenshots or the built-in font sources.
+- **GDB plugin**: no Python dependencies anymore, and attached to each release as a single `lvglgdb.py`.
+  See [GDB plugin](/debugging/gdb_plugin).
+- **Version support**: bug and security fixes are released for the latest minor release.
+  See [Policies](/introduction/policies).
+
+### Upgrade notes
+
+- `lv_font_fmt_txt_dsc_t` has a new last field, `glyph_bitmap_len`. Fonts in C arrays keep working unchanged
+  (0 means "length unknown"), but code compiled against v9.6.0 headers that contains fonts, such as prebuilt
+  libraries, has to be recompiled.
+
+### Fixes
+
+- [cf72990](https://github.com/lvgl/lvgl/commit/cf729900ef9967278cd5a84d39ab2c42c77348f7) - fix(ppa): restore build on ESP-IDF older than 6.0
+- [200ac28](https://github.com/lvgl/lvgl/commit/200ac28a72e4337b56d73e4c48bfd661ea9ec041) - fix(ppa): fall back to the Zephyr cache line size
+- [ea0af0d](https://github.com/lvgl/lvgl/commit/ea0af0deaf054405248f708b02d41cb477c964c2) - fix(arc): use correct root obj class name
+- [d631368](https://github.com/lvgl/lvgl/commit/d631368e81d4a3003af08d568dd76470b67a2fc9) - fix(span): remove extraneous check
+- [5cca3a3](https://github.com/lvgl/lvgl/commit/5cca3a3e6316531914632ba3406aa10f6e671050) - fix(draw_sw): only build the I1 blend when LV_DRAW_SW_SUPPORT_I1 is on
+- [4d4b2da](https://github.com/lvgl/lvgl/commit/4d4b2da423adae73ee27886b7f1c060ee7747069) - fix(dave2d): draw A8 images with the recolor color
+- [53c081d](https://github.com/lvgl/lvgl/commit/53c081d80ed62185ed50fd410f7f137604c41d02) - fix(draw/dma2d): fix unused variable warning
+- [e202472](https://github.com/lvgl/lvgl/commit/e2024726b34ad624e3ac1a2ad313bd1eb5aecf42) - fix(fs): fix use after free when removing a drive
+- [803287f](https://github.com/lvgl/lvgl/commit/803287fefbb06b588b3c49fd6b720805f44791e8) - fix(config): skip custom includes in assembly files
+- [7f277d0](https://github.com/lvgl/lvgl/commit/7f277d032124e0a533ee399656b9ebc022efa055) - fix(config): include custom headers only once
+- [2f697cc](https://github.com/lvgl/lvgl/commit/2f697cc54d720b6ddc7f138e845bce12b0d51649) - fix(draw/sw): define the blend descriptors before the helium blend header
+- [fe25ed2](https://github.com/lvgl/lvgl/commit/fe25ed20d8a965d30e88471f4c3a147a67d89890) - fix(draw): gracefully handle task allocation failures
+- [1e338cc](https://github.com/lvgl/lvgl/commit/1e338cc05c8331b85532c21c99462f2fe2b8a6ec) - fix(draw/sw/image): add missing alloc check for transform buf
+- [6c8402b](https://github.com/lvgl/lvgl/commit/6c8402b8f0a1b1868d986ca5ea64a284bc78c40d) - fix(draw/sw/mask): fix circle NULL deref by setting config radius to 0
+- [21970b4](https://github.com/lvgl/lvgl/commit/21970b41f5e978942cadc153284c16b4d12e1d1c) - fix(draw/sw/border): add missing malloc check to mask buffer
+- [84d482a](https://github.com/lvgl/lvgl/commit/84d482a2ee4480588b55c4591691833eca2ccc51) - fix(draw/sw): fix overflow in linear gradient setup (v9.6 backport)
+- [bb1ff0a](https://github.com/lvgl/lvgl/commit/bb1ff0af416c6aaabe8368f918c93b1dffe8c069) - fix(canvas): drop the canvas buffer from the image cache, not the field's address
+- [d8a4e1d](https://github.com/lvgl/lvgl/commit/d8a4e1dfb7e9ff0d81956fbab601969f682beb28) - fix(image): make lv_image_cache_drop public
+- [9d2ec62](https://github.com/lvgl/lvgl/commit/9d2ec6243b99494e06d61cde236d4b2c5c6eaf3f) - fix(nema_gfx): size the STM32 memory pool by LV_USE_NEMA_VG (#10828)
+- [3c2e4ac](https://github.com/lvgl/lvgl/commit/3c2e4aca87c6093664c259b577903c7888b32bdb) - fix(gif): reject LZW minimum code sizes outside 2..8
+- [cf22a42](https://github.com/lvgl/lvgl/commit/cf22a42f1dc552160a2e48fde738cc8f31821827) - fix(draw/dave2d): release the GPU on deinit and on init failure
+- [cd75ce0](https://github.com/lvgl/lvgl/commit/cd75ce0c46657d4668889048cd43f16ff6e6121c) - fix(fs): fix reading out of bounds in the cache (#10986)
+- [e6a0df5](https://github.com/lvgl/lvgl/commit/e6a0df58de371b0dade6951a13217c0b7126ee4c) - fix(freertos): measure idle time from run time stats on ESP-IDF (#10800, #11054)
+- [2aa6ad4](https://github.com/lvgl/lvgl/commit/2aa6ad4025392c392ed8165240566995abb0d505) - fix(draw/sw): draw RGB565, L8 and AL88 sources into ARGB8888_PREMULTIPLIED
+- [ce66173](https://github.com/lvgl/lvgl/commit/ce661733cc2be82ada0a26c25277e60590972209) - fix(bin_decoder): bound the reads of indexed and malformed .bin images
+- [f29820d](https://github.com/lvgl/lvgl/commit/f29820d42c66e3f0a435a77fcb1162aa30a2e9a4) - fix(themes): return NULL when the theme can't be allocated
+- [caff8ba](https://github.com/lvgl/lvgl/commit/caff8bab6de1673a0c56cc04df36d32f338c3736) - fix(font): fix out of bounds read for last compressed glyph
+- [67f4c7d](https://github.com/lvgl/lvgl/commit/67f4c7df9b9865b1f9c2a19de4305c1a57993cd7) - fix(fs): validate short reads in the binary font loader
+- [e264cd8](https://github.com/lvgl/lvgl/commit/e264cd868794594b939d3c82e2b12427b10967c0) - fix(font): validate and bound the fields read from a binary font
+- [4e3dc7e](https://github.com/lvgl/lvgl/commit/4e3dc7e0740eef710ada70c8f2b7fd7ad86cb222) - fix(font): make the binary-font bit reader well defined
+- [0276e39](https://github.com/lvgl/lvgl/commit/0276e39bda748f6abc81b5ec8a6323b487c92ffe) - fix(font): cross-check the cmap glyph ids against the glyph count
+- [08c37b5](https://github.com/lvgl/lvgl/commit/08c37b503772c96271c35c33575d2aa33258a944) - fix(font): validate kerning classes in the binary font loader
+- [dc1c49e](https://github.com/lvgl/lvgl/commit/dc1c49ed5f7cb94a106af467fb4d31df030fb6c3) - fix(font): bound the glyph bitmap readers by the stored size
+- [b772189](https://github.com/lvgl/lvgl/commit/b7721899537a98cd20f6398017e04112dc6ce91d) - fix(draw/dave2d): draw selected text on top of its selection background
+- [3813667](https://github.com/lvgl/lvgl/commit/38136677798b2a0b3281864a53d01a8dc2c74e88) - fix(draw/dave2d): restore the alpha after drawing an arc
+- [92c980a](https://github.com/lvgl/lvgl/commit/92c980a5f987050281fc90fdd9de518e99fa7141) - fix(draw/dave2d): blend the target alpha as source over
+- [5a1e8a2](https://github.com/lvgl/lvgl/commit/5a1e8a2b0d02511f7958dfce55292f47b72b75a3) - fix(draw/dave2d): fix blurred and thin text
+- [9d66c9e](https://github.com/lvgl/lvgl/commit/9d66c9ebe39e303e8e25ace4262116637f91a2ff) - fix(draw/vg_lite): avoid implicit float to double promotion (#11115)
+- [776f4c4](https://github.com/lvgl/lvgl/commit/776f4c4983aeaffa9cca2895845f7b3f59ad42da) - fix(widgets): make float to double promotions explicit
+- [664bca9](https://github.com/lvgl/lvgl/commit/664bca9f98cfcd68a87a3a244aaddf571a341382) - fix(attributes): remove LV_ATTRIBUTE_FAST_MEM from declarations (v9.6 backport)
+- [4310b1a](https://github.com/lvgl/lvgl/commit/4310b1aa7d8721bb8e2e54e4795c1cc2951e9b46) - fix(nuttx): fix NuttX build error caused by missing unistd.h (v9.6 backport)
+- [e10707b](https://github.com/lvgl/lvgl/commit/e10707bd262bae7827f22b7efee44144fff0fef7) - fix(core): match log format specifiers to argument types on 32-bit ARM (v9.6 backport)
+- [8007b7c](https://github.com/lvgl/lvgl/commit/8007b7c8f1b152173aec4077cb126d05bc8218bf) - fix(wayland): use const for window title (v9.6 backport)
+- [b6a0d29](https://github.com/lvgl/lvgl/commit/b6a0d297614860dfe11522d28d632a883095d87d) - fix(draw/dave2d): read the triangle descriptor in the triangle evaluation (v9.6 backport)
+- [d0b87e5](https://github.com/lvgl/lvgl/commit/d0b87e51544c42c8198128843d5227ca2d64c835) - fix(draw/dave2d): remove unused variables (v9.6 backport)
+- [c7e7445](https://github.com/lvgl/lvgl/commit/c7e7445e7790ba1a06b3d54efabe79aff6784f6f) - fix(glfw): add missing lv_display_private.h include (v9.6 backport)
+- [e8c3568](https://github.com/lvgl/lvgl/commit/e8c3568eb034ae3d97d94392fd3a0cb3a8c10235) - fix(ft81x): wrap defines header with LV_USE_FT81X (v9.6 backport)
+- [b65d33b](https://github.com/lvgl/lvgl/commit/b65d33b1b426fb92d3d7c1fe3a9d736f394c583f) - fix(sdl): remove unused static function (v9.6 backport)
+- [bfee82e](https://github.com/lvgl/lvgl/commit/bfee82e4743cb3f6075741d07ca9b33f2ca6ba76) - fix(arm2d): fix unused variable warning (v9.6 backport)
+- [0ebb671](https://github.com/lvgl/lvgl/commit/0ebb671c75fbbe8e9fdb90f81702d802e712ca72) - fix(obj_tree): resolve unnamed objects safely (v9.6 backport)
+- [93e9c1d](https://github.com/lvgl/lvgl/commit/93e9c1d9495c2329d2159fc01839ccc14f96e326) - fix(drm): null request after freeing request (v9.6 backport)
+- [86647ba](https://github.com/lvgl/lvgl/commit/86647ba58d94456217f4417a5afdad38f2f3a518) - fix(lottie): prevent use-after-free when reusing completed animations (v9.6 backport)
+- [ab49eae](https://github.com/lvgl/lvgl/commit/ab49eae0e9cfa98bf9c779814e4ee8881cace674) - fix(dropdown): keep the list label pointing to the current options (v9.6 backport)
+- [8d9ce07](https://github.com/lvgl/lvgl/commit/8d9ce07245dbac0c10d9814bb6905d7af787e680) - fix(stdlib): handle empty and unsigned byte comparisons in memcmp (v9.6 backport)
+- [c4523c9](https://github.com/lvgl/lvgl/commit/c4523c9c94482d3703a79502fb710220f9d4cc5b) - fix(ime_pinyin): handle NULL keyboard in set_keyboard (v9.6 backport)
+- [644de43](https://github.com/lvgl/lvgl/commit/644de43d53a9cc24021829901b9d76826b0d2123) - fix(bar): don't send LV_EVENT_DRAW_TASK_ADDED with a NULL draw task (v9.6 backport)
+- [b44686d](https://github.com/lvgl/lvgl/commit/b44686d1956fc81d360d402d155a20dcd92cd4b5) - fix(test/display): store a draw buffer per display (v9.6 backport)
+- [06f2fdf](https://github.com/lvgl/lvgl/commit/06f2fdfae84efc67fda8421522234fad811296e3) - fix(wayland): ignore 0x0 toplevel configures (v9.6 backport)
+- [1031728](https://github.com/lvgl/lvgl/commit/1031728c3ca49e42c4970f90e78c8241fc07abeb) - fix(wayland): drop a pending resize when a newer configure is acked (v9.6 backport)
+- [61c5a6f](https://github.com/lvgl/lvgl/commit/61c5a6f5ef70a78c044b21baa5345de214521fb5) - fix(obj_tree): don't null disp-&gt;screens when the shrinking realloc fails (v9.6 backport)
+- [2a29479](https://github.com/lvgl/lvgl/commit/2a29479a37fcc329f1d45e109ace6338d12d53e0) - fix(obj): clear builtin ID storage after destroy (v9.6 backport)
+- [f59f183](https://github.com/lvgl/lvgl/commit/f59f18320171a64ce89093eca0f786de83a0847c) - fix(label): don't hang in lv_label_get_letter_on() with recolor (v9.6 backport)
+- [1ff840b](https://github.com/lvgl/lvgl/commit/1ff840b590da662a8753ecd63d26c9bdfe28c774) - fix(indev): set indev_act to NULL if deleted (v9.6 backport)
+- [de3fcbd](https://github.com/lvgl/lvgl/commit/de3fcbdfc7cf008ae7c666f528048d62f7b6eec3) - fix(draw/sw): fix source pixel loop step in I1, L8 and AL88 blend modes (v9.6 backport)
+- [db2f30f](https://github.com/lvgl/lvgl/commit/db2f30fea46ac023bc8e0e46f2b0f820e08f4b95) - fix(svg): free the dash array of each popped draw state (v9.6 backport)
+- [1594c4f](https://github.com/lvgl/lvgl/commit/1594c4f27d7e1cf460d6d16c13c4ccd258f7e6ef) - fix(roller): reject option indexes outside the public range (v9.6 backport)
+- [594ab59](https://github.com/lvgl/lvgl/commit/594ab593ea6e067d9b21cd7090e2b4e55db92ff3) - fix(dropdown): reset selection when no options exist (v9.6 backport)
+- [088143c](https://github.com/lvgl/lvgl/commit/088143c76998b3d6e05e3c732041423fcf9459fb) - fix(dropdown): find empty options by their recorded index (v9.6 backport)
+- [8f41527](https://github.com/lvgl/lvgl/commit/8f41527b24ab611ec614f0c8c9e8ff4e2adbffaf) - fix(draw/mask): remove extra LV_EVENT_DRAW_TASK_ADDED event (v9.6 backport)
+- [304ba1b](https://github.com/lvgl/lvgl/commit/304ba1b8912caabe65cf273a3855cbbfe0d59fe6) - fix(st_ltdc): clean D-cache on Cortex-M55 (v9.6 backport)
+- [dc47984](https://github.com/lvgl/lvgl/commit/dc479845c01655dc0aa4d7948ed5a22d7ac8bb19) - fix(draw/dave2d): place arcs and even width lines on pixel centers (v9.6 backport)
+- [e821ea8](https://github.com/lvgl/lvgl/commit/e821ea87551e8071018b9419c4878cf2bb4ca087) - fix(draw/dave2d): draw rounded corners with clipped circles (v9.6 backport)
+- [831a3f5](https://github.com/lvgl/lvgl/commit/831a3f5a99aef3ebc6f615bd91fbc54727506739) - fix(draw/dave2d): don't filter transformed images without antialiasing (v9.6 backport)
+- [a0c4681](https://github.com/lvgl/lvgl/commit/a0c4681675f6a775eec8e5cd1c87c050fa242207) - fix(draw/dave2d): draw 1 px images and partially decoded images (v9.6 backport)
+- [71e9885](https://github.com/lvgl/lvgl/commit/71e98859388f55e9cd05b69b051ba98b3462c6f0) - fix(draw/sw): add missing swap for opaque L8 blend mode result in RGB565_SWAPPED (v9.6 backport)
+- [f593a3d](https://github.com/lvgl/lvgl/commit/f593a3d0901ddee24f35f0970c62c26791556f03) - fix(dma2d): fix missing LP clock disable on H7/H7RS and N6 (v9.6 backport)
+- [8fc7872](https://github.com/lvgl/lvgl/commit/8fc7872d1b27ca466d46b049ef27dcfea1c8447d) - fix(draw/sw): avoid int32 overflow in software image transform (v9.6 backport)
+- [2cd35d3](https://github.com/lvgl/lvgl/commit/2cd35d3bfc69a93531b00a76acb235f65d5f9cab) - fix(obj): respect state_trickle on child creation and on parent change
+- [38a0b38](https://github.com/lvgl/lvgl/commit/38a0b38fe8b63007e0662eb03e4c9a722f32b6ff) - fix(obj): refresh ext draw size in lv_obj_set_ext_draw_size (#10901)
+
+### Docs
+
+- [21c8297](https://github.com/lvgl/lvgl/commit/21c8297fbbc7cd49baa9d9f4293dc32a331dc424) - docs(links): fix broken links and renamed examples (v9.6 backport)
+- [50c61a2](https://github.com/lvgl/lvgl/commit/50c61a27338c1a9837d308f9a116bea78d072323) - docs(esp): fix and complete the ESP-IDF getting started page
+- [72bada7](https://github.com/lvgl/lvgl/commit/72bada7c55ed8e413ae842d048269058b10698ab) - docs(policies): support only the latest minor release
+- [6d9101d](https://github.com/lvgl/lvgl/commit/6d9101d8b1df9fda58cefbee141fbc5d378fdaa9) - docs: update XML docs and AGENTS
+- [fdbd409](https://github.com/lvgl/lvgl/commit/fdbd409217d1e0b85984897813f9f0651c5ea1c4) - docs(examples): review, update, and regenerate the XML examples
+
+### Build
+
+- [8df3de9](https://github.com/lvgl/lvgl/commit/8df3de9c4c5e45ad7b0fef5adc2fa6eaa5d21579) - build(cmake): generate proper .so links when installing shared library
+- [4fe3fcc](https://github.com/lvgl/lvgl/commit/4fe3fcced8a9a96a811f13e0f264fedc732d38cf) - build(cmake): remove libevdev dependency
+- [4fa1523](https://github.com/lvgl/lvgl/commit/4fa1523418c480f776b98c4a8926b4ae9eec71f1) - build(cmake): compile LVGL sources as UTF-8 with MSVC (v9.6 backport)
+- [b6a5479](https://github.com/lvgl/lvgl/commit/b6a54792a569fb930816807f71b3e67822996485) - build(webp): use an already existing WebP target if it exists (v9.6 backport)
+- [3d4675d](https://github.com/lvgl/lvgl/commit/3d4675d5f224516d98df93a264b6fdf0410e4938) - build(cmake): respect DESTDIR when rewriting lvgl_public.h (v9.6 backport)
+- [a390fba](https://github.com/lvgl/lvgl/commit/a390fba20cb2b062aa7ae4be5e63c622b5dbcfd6) - build(esp): fix fatfs and PPA linking (v9.6 backport)
+
+### Chores (Scripts & Others)
+
+- [4741561](https://github.com/lvgl/lvgl/commit/4741561b63b3623b5574382432adbcb8d349215b) - chore(gdb): bundle the gdb plugin into a single file for simple usage
+- [80ec183](https://github.com/lvgl/lvgl/commit/80ec1830688e4499691cb1635ada9be0a7914312) - chore(idf): exclude unused folders from the ESP Component Registry archive (#10834)
+- [8783d7a](https://github.com/lvgl/lvgl/commit/8783d7aff835225c1881b7a17f785455b631c9d5) - chore(platformio): exclude unused folders from the generated archive
+
+### CI and tests
+
+- [60b614c](https://github.com/lvgl/lvgl/commit/60b614c23c816ca5edc5f2840c9945eff7da0ad4) - ci(esp_upload): add workflow dispatch trigger event
+- [c0d51e5](https://github.com/lvgl/lvgl/commit/c0d51e589f7109f8f83c9a6f316e82b26b996d7b) - test(config): enable obj checks in tests
+- [fc84373](https://github.com/lvgl/lvgl/commit/fc84373ee39f53700627c5257db27504616bb0fb) - test(font): fix the font loader tests mangled by a merge
+- [64c6916](https://github.com/lvgl/lvgl/commit/64c69162232a705ff83d229962c6e8eb192beb3a) - ci(docs): run the npm tools on a current Node (#11098)
+- [b0173ba](https://github.com/lvgl/lvgl/commit/b0173ba25f58836d685e228d9ceb5c7d6cf3a6a4) - ci(tests): run the tests on release/v9.* branches
+- [2fb2f55](https://github.com/lvgl/lvgl/commit/2fb2f55d1575dc0ed9f84a3ddbe36aebf76818d3) - ci(release): fix changelog url when creating the release (#10725)
+
+<sub>Full changes [here](https://github.com/lvgl/lvgl/compare/v9.6.0...v9.6.1)</sub>
 
 ## v9.6.0 (16 September 2026)
 
