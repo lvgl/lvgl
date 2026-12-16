@@ -3,14 +3,14 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_BUTTON && LV_USE_LABEL && LV_BUILD_EXAMPLES
 
 /**
  * @title Backdrop blur
  * @brief Frost the text sitting behind a translucent card.
  *
  * A paragraph fills the screen and the glass card is centered over its
- * middle. The card's `blur_backdrop="true"` with `blur_radius="14"` blurs
+ * middle. The card's `blur_backdrop="true"` with `blur_radius="18"` blurs
  * only what is behind it, and `bg_opa="40%"` keeps the card translucent so
  * the blurred text shows through — sharp text around it, soft text under it.
  */
@@ -48,7 +48,7 @@ void lv_example_style_blur(void)
     lv_obj_set_width(label_1, lv_pct(100));
     lv_obj_set_style_text_align(label_1, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(label_1,
-                      "Hey there, I'm a little text in the background which is blurred. You might seem that some of parts are sharp, but other under the glass cannot be read. ");
+                      "This text is in the background. The parts next to the card stay sharp, but the parts under the glass are blurred and cannot be read.");
 
     lv_obj_t * button = lv_button_create(screen);
     lv_obj_set_align(button, LV_ALIGN_CENTER);

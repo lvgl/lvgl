@@ -19,11 +19,11 @@ void lv_example_spinbox_value(void)
 {
     lv_obj_t * screen = lv_screen_active();
 
-    /* 💡 Edit `step` to 5 or 10; each press now changes by that delta until a bound is hit. */
-    lv_obj_t * lv_label_0 = lv_label_create(screen);
-    lv_label_set_text(lv_label_0, "Use the arrows to change the value");
-    lv_obj_set_align(lv_label_0, LV_ALIGN_CENTER);
-    lv_obj_set_y(lv_label_0, -50);
+    /* 💡 Edit `step` to 5 or 10; each press changes the value by that much until a bound is hit. */
+    lv_obj_t * label = lv_label_create(screen);
+    lv_label_set_text(label, "Use the arrow keys to change the value");
+    lv_obj_set_align(label, LV_ALIGN_CENTER);
+    lv_obj_set_y(label, -50);
 
     lv_obj_t * spinbox = lv_spinbox_create(screen);
     lv_obj_set_width(spinbox, 160);

@@ -31,7 +31,7 @@ void lv_example_table_rows_columns(void)
     lv_table_set_cell_value(table, 0, 0, "A");
     lv_table_set_cell_value(table, 0, 1, "B");
     lv_table_set_cell_value(table, 2, 1, "middle");
-    lv_table_set_cell_value(table, 8, 0, "8th");
+    lv_table_set_cell_value(table, 8, 0, "row 8");
     lv_table_set_cell_value(table, 9, 0, "last row");
 }
 #endif

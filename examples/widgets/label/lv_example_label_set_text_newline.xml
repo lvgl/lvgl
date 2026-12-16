@@ -3,8 +3,7 @@
  @brief Insert explicit line breaks into a label's text.
 
  In XML attributes the &#10; entity produces a newline; using two of them in a row leaves
- a blank line between paragraphs. The second label demonstrates that the text attribute
- also accepts plain text with no escaping for normal characters.
+ a blank line between paragraphs. The second label is a plain single-line text for comparison.
 -->
 <screen>
 	<view

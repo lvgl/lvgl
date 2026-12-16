@@ -6,19 +6,19 @@
 #if LV_USE_SCALE && LV_BUILD_EXAMPLES
 
 /**
- * @title Scale linear modes
- * @brief Horizontal and vertical scales, ticks on either side of the rail.
+ * @title Scale modes
+ * @brief Compare the horizontal, vertical, and round scale modes.
  *
  * Linear scales come in four flavours: `horizontal_top` / `horizontal_bottom`
  * lay the rail across and put ticks above or below it; `vertical_left` /
- * `vertical_right` rotate the same idea 90°. The four scales below share the
- * same tick count and value range so the only visible difference is layout.
+ * `vertical_right` rotate the same idea 90°. `round_inner` / `round_outer`
+ * draw the ticks inside or outside of an arc. All six scales share the same tick count and value range so the only visible difference is layout.
  */
 void lv_example_scale_modes(void)
 {
     lv_obj_t * screen = lv_screen_active();
 
-    /* 💡 Swap `mode` between the four `horizontal_*`/`vertical_*` values to compare layouts. */
+    /* 💡 Swap `mode` between the `horizontal_*`, `vertical_*`, and `round_*` values to compare layouts. */
     lv_obj_t * scale_1 = lv_scale_create(screen);
     lv_obj_set_size(scale_1, 120, 30);
     lv_scale_set_mode(scale_1, LV_SCALE_MODE_HORIZONTAL_TOP);

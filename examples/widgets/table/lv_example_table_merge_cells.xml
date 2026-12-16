@@ -11,7 +11,7 @@
  overflow the merged cell.
 -->
 <screen>
-	<view >
+	<view>
 		<!-- 💡 Add a third column plus another `merge_right` on the header to span it; without the chain the title stops at column 1. -->
 		<lv_table name="table" align="center">
 			<!-- 2-column table; the header spans both columns via a single merge_right -->

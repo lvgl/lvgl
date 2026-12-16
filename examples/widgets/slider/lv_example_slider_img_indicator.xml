@@ -14,7 +14,7 @@
 		<style name="style_slider_track" bg_image_src="img_bar_bg" bg_opa="0" radius="0" />
 		<!-- Indicator: colour-coded segmented bitmap revealed left-to-right -->
 		<style name="style_slider_indicator" bg_image_src="img_bar_indicator" bg_opa="0" radius="0" />
-		<!-- Knob: simple dark circle -->
+		<!-- Knob: dark rounded rectangle with a cyan border -->
 		<style
 			name="style_slider_knob"
 			bg_opa="100%"

@@ -27,16 +27,14 @@ void lv_example_scale_bind_section(void)
 
     if(!inited) {
         lv_style_init(&style_section_main);
+        lv_style_init(&style_section_items);
+        lv_style_init(&style_section_indicator);
         lv_style_set_line_color(&style_section_main, lv_color_hex(0xef4444));
         lv_style_set_line_width(&style_section_main, 4);
         lv_style_set_text_color(&style_section_main, lv_color_hex(0xef4444));
-
-        lv_style_init(&style_section_items);
         lv_style_set_line_color(&style_section_items, lv_color_hex(0xef4444));
         lv_style_set_line_width(&style_section_items, 2);
         lv_style_set_text_color(&style_section_items, lv_color_hex(0xef4444));
-
-        lv_style_init(&style_section_indicator);
         lv_style_set_line_color(&style_section_indicator, lv_color_hex(0xef4444));
         lv_style_set_line_width(&style_section_indicator, 4);
         lv_style_set_text_color(&style_section_indicator, lv_color_hex(0xef4444));
@@ -45,7 +43,6 @@ void lv_example_scale_bind_section(void)
         lv_subject_set_min_value_int(subject_value, 0);
         lv_subject_set_max_value_int(subject_value, 100);
         lv_subject_set_int(subject_value, 50);
-
         subject_value2 = lv_subject_create(LV_SUBJECT_TYPE_INT);
         lv_subject_set_min_value_int(subject_value2, 0);
         lv_subject_set_max_value_int(subject_value2, 100);

@@ -5,19 +5,25 @@
 #include "../../lv_examples.h"
 #if LV_USE_ROLLER && LV_BUILD_EXAMPLES
 
+static lv_subject_t * subject_index;
+
+static void set_subject_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_index, 2);
+}
+
 /**
  * @title Roller bind value
  * @brief Roller bound to a subject; a button jumps it programmatically.
  *
- * The roller's `bind_value` is wired to `subject_index`. A "Wednesday" button uses
- * `subject_set_int_event` to write `3` into the subject on click — the roller
+ * The roller's `bind_value` is wired to `subject_index`. A "Jump to Wed" button uses
+ * `<set_subject_event>` to write `2` into the subject on click — the roller
  * picks up the change and animates to that option without any direct call into
  * the roller widget.
  */
 void lv_example_roller_bind_value(void)
 {
-    static lv_subject_t * subject_index;
-
     static bool inited = false;
 
     if(!inited) {
@@ -45,6 +51,6 @@ void lv_example_roller_bind_value(void)
     lv_obj_set_align(label, LV_ALIGN_CENTER);
     lv_label_set_text(label, "Jump to Wed");
 
-    lv_obj_add_subject_set_int_event(button, subject_index, LV_EVENT_CLICKED, 2);
+    lv_obj_add_event_cb(button, set_subject_cb, LV_EVENT_CLICKED, NULL);
 }
 #endif

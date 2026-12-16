@@ -8,9 +8,6 @@
  while being dragged, demonstrating combined part+state selectors.
 -->
 <screen>
-	<consts>
-		<color name="text_color" value="0x013992" />
-	</consts>
 	<styles>
 		<!-- Track: rounded, inset, dark fill -->
 		<style

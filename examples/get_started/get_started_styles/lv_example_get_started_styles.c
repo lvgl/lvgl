@@ -3,7 +3,7 @@
  */
 
 #include "../../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_BUTTON && LV_USE_LABEL && LV_BUILD_EXAMPLES
 
 /**
  * @title Styles from scratch for buttons
@@ -26,6 +26,8 @@ void lv_example_get_started_styles(void)
 
     if(!inited) {
         lv_style_init(&style_button);
+        lv_style_init(&style_button_pressed);
+        lv_style_init(&style_button_red);
         lv_style_set_radius(&style_button, 10);
         lv_style_set_bg_opa(&style_button, (255 * 100 / 100));
         lv_style_set_bg_color(&style_button, lv_color_hex(0xeeeeee));
@@ -35,12 +37,8 @@ void lv_example_get_started_styles(void)
         lv_style_set_border_opa(&style_button, (255 * 20 / 100));
         lv_style_set_border_width(&style_button, 2);
         lv_style_set_text_color(&style_button, lv_color_hex(0x000000));
-
-        lv_style_init(&style_button_pressed);
         lv_style_set_bg_color(&style_button_pressed, lv_color_hex(0xbdbdbd));
         lv_style_set_bg_grad_color(&style_button_pressed, lv_color_hex(0x757575));
-
-        lv_style_init(&style_button_red);
         lv_style_set_bg_color(&style_button_red, lv_color_hex(0xf44336));
         lv_style_set_bg_grad_color(&style_button_red, lv_color_hex(0xffcdd2));
 
