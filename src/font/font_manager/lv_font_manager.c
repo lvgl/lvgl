@@ -614,7 +614,7 @@ static const lv_font_refer_node_t * lv_font_manager_get_font(lv_font_manager_t *
 
     /* copy font data */
     refer_node->font_p = font;
-    refer_node->ft_info = *ft_info;
+    lv_memcpy(&refer_node->ft_info, ft_info, sizeof(refer_node->ft_info));
     refer_node->ft_info.name = refer_node->name;
     refer_node->ft_info.class_p = font_src->class_p;
     refer_node->ref_cnt = 1;
