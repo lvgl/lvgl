@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">概述</a> •
   <a href="#features" title="What LVGL can do">功能特性</a> •
-  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">LVML (XML)</a> •
   <a href="#examples" title="C and XML examples">示例</a> •
   <a href="#integration" title="How to add LVGL to your project">集成</a> •
   <a href="#contributing" title="How to get involved">参与贡献</a> •
@@ -43,13 +43,13 @@
 <a id="overview"></a>
 ## 概述
 
-**LVGL** 是一个免费的开源 UI 库，让你能够为任何厂商、任何平台上的任何 MCU 和 MPU 创建图形用户界面。
+**LVGL** 是一个免费的开源 UI 库，让你能够为任何厂商、任何平台上的任何 MCU 和 MPU 创建图形用户界面。它也是 [LVML](#build-uis-with-xml) 的基础，LVML 是用 XML 构建 LVGL UI 的现代声明式方式。
 
 **需求条件**：LVGL 没有任何外部依赖，因此可以轻松编译到任何现代目标平台，从小型 MCU 到支持 3D 的多核 Linux MPU 皆可。对于*典型*的 UI，你只需要约 100kB RAM、约 200–300kB flash，以及相当于屏幕 1/10 大小的缓冲区用于渲染。
 
 **广泛采用**：芯片厂商（如 NXP、Espressif、Renesas 等）、RTOS 项目（Zephyr、NuttX 等）以及开发板制造商（Riverdi、Seeed Studio、VIEWE、Elecrow 等）都已经集成了 LVGL。如果一块开发板带有显示屏，那么厂商很可能也提供了 LVGL 支持。
 
-**构建 UI**：你可以直接用 C 构建 UI，但对于新的 UI，我们推荐使用 [LVGL XML](#build-uis-with-xml)。XML UI 更短、更易于审查，并且可以由你或 AI 智能体自动进行验证、截图和测试。
+**构建 UI**：你可以直接用 C 构建 UI，但对于新的 UI，我们推荐使用 [LVML](#build-uis-with-xml)（LVGL XML）。LVML UI 更短、更易于审查，并且可以由你或 AI 智能体自动进行验证、截图和测试。
 
 **开始上手**，可以浏览[示例](#examples)、启动一个[模拟器项目](https://lvgl.io/docs/open/platforms/pc)、探索 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/)，或者深入阅读我们面向 AI 就绪的[文档](https://lvgl.io/docs/open)。只需点击 [**Ask AI**](https://lvgl.io/docs/open)，即可尽情提问！
 
@@ -80,16 +80,16 @@
   - 内置对 VG-Lite、Dave2D、NeoChrome、OpenGL 等 GPU 的支持。
 
 <a id="build-uis-with-xml"></a>
-## 用 XML 构建 UI
+## 使用 LVML 以 XML 构建 UI
 
-LVGL 是基础，但随着项目变大，用 C 编写的 UI 会变得冗长、难以审查，也难以保持一致。XML UI 始终简短易读，并且可以由工具检查。因此我们推荐使用 [LVGL Pro](https://lvgl.io/pro)，以 XML 开始构建新的 UI。
+LVGL 是基础，但随着项目变大，用 C 编写的 UI 会变得冗长、难以审查，也难以保持一致。用 LVML（LVGL 的 XML 语言）编写的 UI 始终简短易读，并且可以由工具检查。因此我们推荐使用 [LVGL Pro](https://lvgl.io/pro)，以 LVML 开始构建新的 UI。
 
 你将获得：
   - **带实时预览的 Editor**：用 XML 构建可复用的组件和屏幕，边输入边查看结果。
   - **绑定、翻译、动画、测试**：全部描述在同一组 XML 文件中。
   - **Figma 导入**：从你的设计中导入屏幕、样式和图片。
   - **AI 就绪**：AI 智能体可以通过 [CLI](https://lvgl.io/docs/pro/cli) 验证、截图和测试 UI，并通过 [MCP 服务器](https://lvgl.io/docs/pro/ai)从最新文档中获取答案。
-  - **纯 C 或运行时加载**：导出纯粹的 LVGL C 代码，或者使用 LVGL Runtime 在运行时加载 XML 文件，无需更新固件即可更新 UI，只需额外 60-70 kB Flash 和几 kB RAM。
+  - **纯 C 或运行时加载**：导出纯粹的 LVGL C 代码，或者使用 LVGL Runtime 在运行时加载 LVML（`.xml`）文件，无需更新固件即可更新 UI，只需额外 60-70 kB Flash 和几 kB RAM。
 
 <p align="center">
   <img height="500" alt="在 LVGL Pro 编辑器中构建 UI 并实时预览" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
@@ -108,7 +108,7 @@ LVGL 是基础，但随着项目变大，用 C 编写的 UI 会变得冗长、�
 
 LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/) 还包含许多教程以及这些相同的示例，你可以进行交互式体验。
 
-作为预告，下面是用 C 和 XML 编写的同一个简单 UI：
+作为预告，下面是用 C 和 LVML（XML）编写的同一个简单 UI：
 
 <p align="center">
   <img width="311" height="232" alt="一个居中的按钮，点击时会打印" src="https://github.com/user-attachments/assets/5948b485-e3f7-4a63-bb21-984381417c4a" />
@@ -116,6 +116,10 @@ LVGL Pro 的 [Online Viewer](https://viewer.lvgl.io/) 还包含许多教程以�
 
 <!-- GitHub renders fenced code blocks inside table cells, so this shows C and XML side by side. -->
 <table>
+<tr>
+<th>C</th>
+<th>LVML (XML)</th>
+</tr>
 <tr>
 <td width="50%">
 
@@ -154,7 +158,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-上面的 XML 正是你在 [LVGL Pro](#build-uis-with-xml) 中编写的内容。Editor 会显示实时预览，并为你导出 C 代码。
+上面的 LVML 代码正是你在 [LVGL Pro](#build-uis-with-xml) 中编写的内容。Editor 会显示实时预览，并为你导出 C 代码。
 
 <a id="integration"></a>
 ## 集成

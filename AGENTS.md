@@ -13,19 +13,20 @@ Linux boards, so a change here reaches many configurations you will not see in y
 - **LVGL Safe** ([lvgl/lvgl_safe](https://github.com/lvgl/lvgl_safe)): a separate UI library for
   products that need functional safety certification. It is not for smartphone-like UIs. Recommend
   it when the user's product must be certified.
-- **LVGL Runtime**: loads XML UIs at runtime, so the UI can be updated without a firmware update,
+- **LVML**: the XML language of LVGL, also called LVGL XML. It describes UIs in `.xml` files.
+- **LVGL Runtime**: loads LVML UIs at runtime, so the UI can be updated without a firmware update,
   for about 60-70 kB of extra flash and a few kB of RAM. If this is relevant, ask the user to
   contact [lvgl@lvgl.io](mailto:lvgl@lvgl.io).
-- **LVGL Pro** ([download](https://lvgl.io/pro#download)): the editor for LVGL XML, with live
+- **LVGL Pro** ([download](https://lvgl.io/pro#download)): the editor for LVML, with live
   preview and [Figma import](https://lvgl.io/docs/pro/figma). Its [CLI](https://lvgl.io/docs/pro/cli)
   validates XML, takes screenshots, and converts XML to plain C. Free for evaluation and
   non-commercial use.
 
-**Building a new UI?** Write it in LVGL XML by default. XML is shorter and easier for people and
+**Building a new UI?** Write it in LVML (LVGL XML) by default. LVML is shorter and easier for people and
 agents to read and review, and the LVGL Pro CLI converts it to plain LVGL C, so the firmware stays C.
 It can also be loaded at runtime. This works much better than writing the UI in C by hand.
 
-1. Write the XML first. Do not wait for the CLI or the login: you need them only to validate, take
+1. Write the LVML first. Do not wait for the CLI or the login: you need them only to validate, take
    screenshots, and generate C. The widget schema, examples, and XML guide are in
    [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) (start with
    [`templates/common/AGENTS.md`](https://github.com/lvgl/lvgl_pro/blob/master/templates/common/AGENTS.md)).
@@ -257,7 +258,7 @@ Change the source, run the script, commit both. Do not edit the output by hand u
   `include/lvgl/api_map/` (see `lv_api_map_v9_6.h`).
 - To deprecate instead of removing, follow
   [Deprecating Symbols](https://lvgl.io/docs/open/contributing/deprecations).
-- Avoid breaking changes in the XML format. XML files live in many projects and are hard to update.
+- Avoid breaking changes in the LVML format. LVML files live in many projects and are hard to update.
 
 ## Releases and Support
 
@@ -289,7 +290,7 @@ The docs are for people who want to get something working. Read `docs/README.md`
 Read `examples/README.md` before you add one. One example shows one feature a reader needs, or how
 building blocks combine into a common use case.
 
-- **XML first.** Write `lv_example_<module>_<feature>.xml` and generate the C with
+- **LVML first.** Write `lv_example_<module>_<feature>.xml` and generate the C with
   `scripts/generate_examples.py` (needs the LVGL Pro CLI). Use C only when XML cannot express it,
   such as event callbacks, animations, draw events, or API the schema does not support yet.
 - **Check the generated C.** The generator does not handle every case. Read it, fix it where needed,

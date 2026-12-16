@@ -1,14 +1,14 @@
 ---
 title: Building UIs with XML
-description: "LVGL is the open C foundation. LVGL XML is the recommended way to build UIs on top of it: shorter, easy for people and AI to read, and it converts to plain LVGL C."
+description: "LVGL is the open C foundation. LVML (LVGL XML) is the recommended way to build UIs on top of it: shorter, easy for people and AI to read, and it converts to plain LVGL C."
 ---
 
 LVGL is a C library, and it stays the foundation. The recommended way to build a new UI
-on top of it is **LVGL XML**. You describe screens and components in XML. The LVGL Pro
-tools convert them to plain LVGL C code, so your firmware stays C. With LVGL Runtime, the
-XML can also be loaded at runtime, without a firmware update.
+on top of it is **LVML**, the XML language of LVGL. You describe screens and components in
+XML. The LVGL Pro tools convert them to plain LVGL C code, so your firmware stays C. With
+LVGL Runtime, the LVML files can also be loaded at runtime, without a firmware update.
 
-The full XML documentation is in the [LVGL Pro Docs](https://lvgl.io/docs/pro/syntax).
+The full LVML documentation is in the [LVGL Pro Docs](https://lvgl.io/docs/pro/syntax).
 
 ## Why XML
 
@@ -24,7 +24,7 @@ The full XML documentation is in the [LVGL Pro Docs](https://lvgl.io/docs/pro/sy
 - **Plain C output.** The XML can also be converted to normal LVGL C code that you can
   read and edit.
 
-Many examples in these docs show the same UI in C and in XML.
+Many examples in these docs show the same UI in C and in LVML.
 
 Already have a UI in C? [Convert it to XML](https://lvgl.io/docs/pro/migration/from-c-code)
 with `lvgl_app2pro`. It needs an LVGL application that runs on your PC.
@@ -34,7 +34,7 @@ You can use LVGL XML files freely in your own projects and products. See the
 
 ## AI Ready
 
-XML is easier for AI assistants to write and review than LVGL C.
+LVML is easier for AI assistants to write and review than LVGL C.
 
 - The [CLI](https://lvgl.io/docs/pro/cli) lets the assistant validate the XML, take
  screenshots to check the result, and generate the C code. It is free for non-commercial use and evaluation with the Community
