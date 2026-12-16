@@ -42,7 +42,7 @@ OUTPUT_DIRECTORY     = {out_dir}
 STRIP_FROM_PATH      = {repo_root}
 INPUT                = {inputs}
 RECURSIVE            = YES
-FILE_PATTERNS        = {file_patterns}
+FILE_PATTERNS        = lv*.h lv*.c lv*.cpp lv*.hpp
 EXTRACT_ALL          = YES
 EXTRACT_STATIC       = YES
 GENERATE_HTML        = NO
@@ -336,8 +336,6 @@ class PublicApi:
         lv_conf_path: Path | None = None,
         doxygen_predefined: tuple[str, ...] | None = None,
         doxygen_include_path: tuple[Path | str, ...] | None = None,
-        doxygen_exclude: tuple[str, ...] | None = None,
-        doxygen_file_patterns: tuple[str, ...] | None = None,
         inherit_doxygen_aliases: bool = False,
     ) -> "PublicApi":
         """Build the model, running Doxygen unless `xml_dir` is supplied."""
@@ -353,8 +351,6 @@ class PublicApi:
                 lv_conf_path=lv_conf_path,
                 doxygen_predefined=doxygen_predefined,
                 doxygen_include_path=doxygen_include_path,
-                doxygen_exclude=doxygen_exclude,
-                doxygen_file_patterns=doxygen_file_patterns,
                 inherit_doxygen_aliases=inherit_doxygen_aliases,
             )
             return cls._from_xml(out_dir / "xml", root)
@@ -757,8 +753,6 @@ def run_doxygen(
     lv_conf_path: Path | None = None,
     doxygen_predefined: tuple[str, ...] | None = None,
     doxygen_include_path: tuple[Path | str, ...] | None = None,
-    doxygen_exclude: tuple[str, ...] | None = None,
-    doxygen_file_patterns: tuple[str, ...] | None = None,
     inherit_doxygen_aliases: bool = False,
 ) -> None:
     """Generate Doxygen XML for `repo_root` into `out_dir`."""
@@ -777,9 +771,6 @@ def run_doxygen(
         out_dir=out_dir,
         repo_root=repo_root,
         inputs=" ".join(str(repo_root / i) for i in inputs),
-        file_patterns=" ".join(doxygen_file_patterns or (
-            "lv*.h", "lv*.c", "lv*.cpp", "lv*.hpp",
-        )),
         aliases=(
             "" if inherit_doxygen_aliases else "ALIASES              ="
         ),
@@ -794,10 +785,6 @@ def run_doxygen(
         config += f"INCLUDE_PATH += {include_paths}\n"
     if doxygen_predefined is not None:
         config += "\nPREDEFINED = " + " ".join(doxygen_predefined) + "\n"
-    if doxygen_exclude:
-        config += "\nEXCLUDE += " + " ".join(
-            f'"{path}"' for path in doxygen_exclude
-        ) + "\n"
     doxyfile.write_text(config)
     proc = subprocess.run(
         ["doxygen", str(doxyfile)],
