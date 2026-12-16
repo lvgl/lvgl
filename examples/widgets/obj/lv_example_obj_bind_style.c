@@ -3,24 +3,36 @@
  */
 
 #include "../../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_BUTTON && LV_USE_LABEL && LV_BUILD_EXAMPLES
+
+static lv_subject_t * subject_flag;
+
+static lv_style_t style_dark;
+
+static void container_style_enabled_cb(lv_observer_t * observer, lv_subject_t * subject)
+{
+    LV_UNUSED(subject);
+    lv_obj_t * obj = lv_observer_get_target_obj(observer);
+    lv_obj_set_style_enabled(obj, &style_dark, 0, lv_subject_get_int(subject_flag) == 1);
+}
+
+static void set_subject_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_flag, !lv_subject_get_int(subject_flag));
+}
 
 /**
  * @title Obj bind style (theme toggle)
- * @brief Apply a named style only when a subject equals a reference value.
+ * @brief Turn a named style on and off from a subject.
  *
- * The "dark" style is attached to the panel via `<bind_style>` with
- * `subject="subject_flag"` and `ref_value="1"`: it's applied whenever
- * `subject_flag` is 1 and removed otherwise. The toggle button flips
- * `subject_flag` through `subject_toggle_event`. This is the canonical
- * "binding-driven theme switch" pattern — no event callback in user code.
+ * The "dark" style is attached to the panel with `enabled="{subject_flag == 1}"`: it's
+ * applied whenever `subject_flag` is 1 and turned off otherwise. The toggle button flips
+ * `subject_flag` with `<set_subject_event>` and the `{!subject_flag}` expression. The
+ * same pattern works for switching a whole theme.
  */
 void lv_example_obj_bind_style(void)
 {
-    static lv_style_t style_dark;
-
-    static lv_subject_t * subject_flag;
-
     static bool inited = false;
 
     if(!inited) {
@@ -41,13 +53,14 @@ void lv_example_obj_bind_style(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 16, 0);
 
-    /* 💡 Click the toggle to flip `subject_flag` between 0 and 1; the panel restyles via `bind_style`. */
+    /* 💡 Click the toggle to flip `subject_flag` between 0 and 1; `style_dark` turns on and off with it. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_size(container, 240, 120);
     lv_obj_set_style_pad_all(container, 16, 0);
     lv_obj_set_style_radius(container, 8, 0);
     lv_obj_set_style_border_width(container, 1, 0);
-    lv_obj_bind_style(container, &style_dark, 0, subject_flag, 1);
+    lv_obj_add_style(container, &style_dark, 0);
+    lv_subject_add_observer_obj(subject_flag, container_style_enabled_cb, container, NULL);
     lv_obj_t * label_1 = lv_label_create(container);
     lv_obj_set_align(label_1, LV_ALIGN_CENTER);
     lv_label_set_text(label_1, "Panel content");
@@ -57,6 +70,6 @@ void lv_example_obj_bind_style(void)
     lv_obj_set_align(label_2, LV_ALIGN_CENTER);
     lv_label_set_text(label_2, "Toggle theme");
 
-    lv_obj_add_subject_toggle_event(button, subject_flag, LV_EVENT_CLICKED);
+    lv_obj_add_event_cb(button, set_subject_cb, LV_EVENT_CLICKED, NULL);
 }
 #endif

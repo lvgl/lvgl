@@ -3,7 +3,7 @@
  */
 
 #include "../../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_LABEL && LV_USE_SLIDER && LV_BUILD_EXAMPLES
 
 /**
  * @title Slider with live value
@@ -22,8 +22,6 @@ void lv_example_get_started_slider(void)
 
     if(!inited) {
         subject_value = lv_subject_create(LV_SUBJECT_TYPE_INT);
-        lv_subject_set_min_value_int(subject_value, 0);
-        lv_subject_set_max_value_int(subject_value, 100);
         lv_subject_set_int(subject_value, 50);
         inited = true;
     }

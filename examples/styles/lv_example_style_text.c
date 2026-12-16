@@ -3,9 +3,9 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_LABEL && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Text styling
@@ -25,12 +25,11 @@ void lv_example_style_text(void)
 
     if(!inited) {
         lv_style_init(&style_card);
+        lv_style_init(&style_heading);
         lv_style_set_radius(&style_card, 16);
         lv_style_set_bg_opa(&style_card, (255 * 100 / 100));
         lv_style_set_bg_color(&style_card, lv_color_hex(0xffffff));
         lv_style_set_pad_all(&style_card, 22);
-
-        lv_style_init(&style_heading);
         lv_style_set_text_color(&style_heading, ACCENT);
         lv_style_set_text_letter_space(&style_heading, 4);
         lv_style_set_text_line_space(&style_heading, 14);

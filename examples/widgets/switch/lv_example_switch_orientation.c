@@ -27,11 +27,11 @@ void lv_example_switch_orientation(void)
     lv_obj_t * sw_1 = lv_switch_create(screen);
     lv_obj_set_size(sw_1, 60, 30);
     lv_switch_set_orientation(sw_1, LV_SWITCH_ORIENTATION_HORIZONTAL);
-    lv_obj_set_state(sw_1, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(sw_1, true);
 
     lv_obj_t * sw_2 = lv_switch_create(screen);
     lv_obj_set_size(sw_2, 30, 60);
     lv_switch_set_orientation(sw_2, LV_SWITCH_ORIENTATION_VERTICAL);
-    lv_obj_set_state(sw_2, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(sw_2, true);
 }
 #endif

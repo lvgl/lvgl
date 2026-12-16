@@ -122,6 +122,49 @@ def remove_brief_line(source: str) -> str:
     return BRIEF_LINE_RE.sub("", source)
 
 
+# The generator wraps the body in a compile-time and a runtime target check, so
+# a project can ship different views per display:
+#
+#     lv_obj_t * the_root = NULL;
+#
+#     #if XML_PROJECT_CHECK_COMPILE_TARGET(XML_PROJECT_TARGET_ALL)
+#     if (xml_project_check_target(XML_PROJECT_TARGET_ALL)) {
+#         <body>
+#         the_root = lv_obj_0;
+#     }
+#     #endif
+#
+# The examples have a single target and the macros live in the project header,
+# so keep only the (dedented) body.
+THE_ROOT_DECL_RE = re.compile(r"[ \t]*lv_obj_t \* the_root = NULL;[ \t]*\n(?:[ \t]*\n)*")
+TARGET_CHECK_RE = re.compile(
+    r"^[ \t]*#if \w+_CHECK_COMPILE_TARGET\([^\n]*\)[ \t]*\n"
+    r"    if ?\(\w+_check_target\([^\n]*\)\) ?\{[ \t]*\n"
+    r"(?P<body>.*?)"
+    r"^    \}[ \t]*\n"
+    r"[ \t]*#endif[ \t]*\n",
+    re.MULTILINE | re.DOTALL,
+)
+THE_ROOT_USE_RE = re.compile(
+    r"(?:[ \t]*\n)?[ \t]*(?:the_root = \w+|return the_root);[ \t]*\n"
+)
+
+
+def unwrap_target_check(source: str) -> str:
+    source = TARGET_CHECK_RE.sub(
+        lambda m: re.sub(r"^    ", "", m.group("body"), flags=re.MULTILINE), source
+    )
+    source = THE_ROOT_DECL_RE.sub("", source)
+    return THE_ROOT_USE_RE.sub("", source)
+
+
+INIT_STYLES_COMMENT_RE = re.compile(r"[ \t]*/\*Init all styles\*/[ \t]*\n")
+
+
+def remove_init_styles_comment(source: str) -> str:
+    return INIT_STYLES_COMMENT_RE.sub("", source)
+
+
 # =============================================================================
 # Code modernization
 # =============================================================================
@@ -455,18 +498,80 @@ def map_xml_comments(source: str, path: Path) -> str:
 
 
 # =============================================================================
+# Static callbacks
+# =============================================================================
+#
+# An expression on a property, a style's `enabled`, or a `<set_subject_event>`
+# becomes a static callback. The generator emits its prototype above the create
+# function and its definition below. In the examples the definitions go above
+# the example function, so no prototypes are needed.
+
+STATIC_FUNC_PROTO_RE = re.compile(r"^static void \w+\([^\n{;]*\);[ \t]*\n", re.MULTILINE)
+STATIC_FUNC_DEF_RE = re.compile(
+    r"^static void \w+\([^\n{;]*\)[ \t]*\n\{\n.*?^\}[ \t]*\n", re.MULTILINE | re.DOTALL
+)
+
+# `static lv_style_t * foo_style_dark_ref; /* ... */` lets a callback reach a
+# style that is local to the create function.
+STYLE_REF_DECL_RE = re.compile(
+    r"^static lv_style_t \* (\w+_ref);[^\n]*\n", re.MULTILINE
+)
+
+
+def _insert_at_file_scope(source: str, lines: list[str]) -> str:
+    """Insert declarations after the includes, above any static function."""
+    m = INCLUDE_BLOCK_RE.search(source)
+    pos = m.end() if m else 0
+    return source[:pos] + "\n" + "\n".join(lines) + "\n" + source[pos:]
+
+
+def hoist_static_callbacks(source: str, path: Path) -> str:
+    """Move the generated callbacks above the create function."""
+    create = CREATE_FUNC_DECL_RE.search(source)
+    if not create:
+        return source  # Already processed
+    callbacks = [m.group(0) for m in STATIC_FUNC_DEF_RE.finditer(source)]
+    if not callbacks:
+        return source
+
+    source = STATIC_FUNC_DEF_RE.sub("", source)
+    source = STATIC_FUNC_PROTO_RE.sub("", source)
+    pos = CREATE_FUNC_DECL_RE.search(source).start()
+    source = source[:pos] + "\n".join(callbacks) + "\n" + source[pos:]
+
+    # The file name is already in every callback's name; drop it.
+    return re.sub(rf"\b{re.escape(path.stem)}_(?=\w+(?:_cb(?:_\d+)?|_ref)\b)", "", source)
+
+
+def inline_style_refs(source: str, path: Path) -> str:
+    """Declare a style used by a callback at file scope, and use it directly."""
+    for ref in STYLE_REF_DECL_RE.findall(source):
+        m = re.search(rf"^[ \t]*{ref} = &(\w+);[ \t]*\n", source, re.MULTILINE)
+        if not m:
+            continue
+        style = m.group(1)
+        source = source.replace(m.group(0), "")
+        source = re.sub(rf"^static lv_style_t \* {ref};[^\n]*\n", "", source, flags=re.MULTILINE)
+        source = re.sub(rf"\b{ref}\b", f"&{style}", source)
+        source = re.sub(
+            rf"^[ \t]+static lv_style_t {style};[ \t]*\n", "", source, flags=re.MULTILINE
+        )
+        source = _insert_at_file_scope(source, [f"static lv_style_t {style};"])
+    return source
+
+
+# =============================================================================
 # Local subject inits
 # =============================================================================
 #
 # Subjects are declared once in `examples/xml_project/globals.xml`. The
-# generator emits `&subject_X` references but assumes those subjects are
-# externs defined by project init code. For standalone example files we
+# generator emits `subject_X` references but assumes those subjects are
+# extern pointers defined by project init code. For standalone example files we
 # inject the decl + init for each referenced subject so a reader can
 # copy-paste the example and have it work.
 #
-# Note the label `style_inited` survives this section because
-# `remove_empty_style_inited` downstream matches that literal name; the
-# rename to `inited` happens after empty-block removal.
+# The guard is still called `style_inited` here; `rename_style_inited` renames
+# it at the end.
 
 
 def _load_globals_subjects() -> dict[str, dict]:
@@ -506,63 +611,37 @@ def _load_globals_subjects() -> dict[str, dict]:
     return subjects
 
 
-# A Subject is allocated by LVGL and handed back as a pointer, so an example
-# holds `static lv_subject_t * name` and passes `name` around unchanged.
-SUBJECT_TYPE_ENUM = {
-    "int": "LV_SUBJECT_TYPE_INT",
-    "float": "LV_SUBJECT_TYPE_FLOAT",
-    "string": "LV_SUBJECT_TYPE_STRING",
-}
-
-
 def _subject_decl_lines(name: str, meta: dict) -> list[str]:
-    """Top-of-function static declarations for a subject (4-space indent).
+    """Static declarations for a subject (no indent).
 
-    `string` subjects need two backing buffers — value and previous-value —
-    next to the subject pointer.
+    `string` subjects also need two backing buffers: value and previous value.
     """
-    out = [f"    static lv_subject_t * {name};"]
+    out = [f"static lv_subject_t * {name};"]
     if meta["type"] == "string":
-        out.append(f"    static char {name}_buf[{SUBJECT_STRING_BUF_SIZE}];")
-        out.append(f"    static char {name}_prev_buf[{SUBJECT_STRING_BUF_SIZE}];")
+        out.append(f"static char {name}_buf[{SUBJECT_STRING_BUF_SIZE}];")
+        out.append(f"static char {name}_prev_buf[{SUBJECT_STRING_BUF_SIZE}];")
     return out
 
 
 def _subject_init_lines(name: str, meta: dict) -> list[str]:
-    """Init-block calls for a subject (8-space indent, inside `if (!inited)`).
-
-    The min/max bounds are set before the first value because
-    `lv_subject_set_int()` clamps to them.
-    """
+    """Init-block calls for a subject (8-space indent, inside `if (!inited)`)."""
     typ = meta["type"]
-    value = meta["value"]
-    subject_type = SUBJECT_TYPE_ENUM.get(typ)
-    if subject_type is None:
-        return []
-
-    out = [f"        {name} = lv_subject_create({subject_type});"]
-    if typ == "int":
-        if meta.get("min_value") is not None:
-            out.append(
-                f"        lv_subject_set_min_value_int({name}, {meta['min_value']});"
-            )
-        if meta.get("max_value") is not None:
-            out.append(
-                f"        lv_subject_set_max_value_int({name}, {meta['max_value']});"
-            )
-        out.append(f"        lv_subject_set_int({name}, {value});")
-    elif typ == "float":
-        out.append(f"        lv_subject_set_float({name}, {value});")
-    elif typ == "string":
-        # Multi-line call to match the canonical formatting of generated
-        # project code; the args are too long to fit comfortably on one line.
+    ind = " " * 8
+    out = [f"{ind}{name} = lv_subject_create(LV_SUBJECT_TYPE_{typ.upper()});"]
+    if typ == "string":
+        pad = ind + " " * len("lv_subject_set_string_buffer_static(")
         out.extend([
-            f"        lv_subject_set_string_buffer_static({name},",
-            f"                                            {name}_buf,",
-            f"                                            {name}_prev_buf,",
-            f"                                            {SUBJECT_STRING_BUF_SIZE});",
-            f'        lv_subject_set_string({name}, "{value}");',
+            f"{ind}lv_subject_set_string_buffer_static({name},",
+            f"{pad}{name}_buf,",
+            f"{pad}{name}_prev_buf,",
+            f"{pad}{SUBJECT_STRING_BUF_SIZE});",
+            f'{ind}lv_subject_set_string({name}, "{meta["value"]}");',
         ])
+        return out
+    for limit in ("min_value", "max_value"):
+        if meta.get(limit) is not None:
+            out.append(f"{ind}lv_subject_set_{limit}_{typ}({name}, {meta[limit]});")
+    out.append(f"{ind}lv_subject_set_{typ}({name}, {meta['value']});")
     return out
 
 
@@ -588,50 +667,50 @@ INITED_BLOCK_RE = re.compile(
 )
 
 
-# Matches C comments and string/char literals, so subject names mentioned
-# only in prose (e.g. the 💡 hint comments) don't count as references.
-C_COMMENT_OR_LITERAL_RE = re.compile(
-    r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""",
-    re.DOTALL,
-)
+# Comments and string literals can mention a subject (or any other identifier)
+# without using it.
+COMMENT_OR_STRING_RE = re.compile(r'/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.DOTALL)
 
 
 def _used_subjects(source: str) -> list[str]:
-    """Return subjects from globals.xml referenced by name in the code of
-    `source` (comments and string literals ignored), keeping `globals.xml`
-    order (for stable output)."""
-    meta = _load_globals_subjects()
-    code = C_COMMENT_OR_LITERAL_RE.sub(" ", source)
-    return [n for n in meta if re.search(rf"\b{re.escape(n)}\b", code)]
+    """Return the subjects from globals.xml referenced in the code of `source`,
+    keeping `globals.xml` order (for stable output)."""
+    code = COMMENT_OR_STRING_RE.sub("", source)
+    return [n for n in _load_globals_subjects() if re.search(rf"\b{re.escape(n)}\b", code)]
 
 
 def init_subjects(source: str, path: Path) -> str:
-    """Add `static lv_subject_t` declarations + init calls for any subject
+    """Add `static lv_subject_t *` declarations + init calls for any subject
     the example references, so the file is self-contained.
 
-    Idempotent: a subject that already has a `static lv_subject_t * <name>`
-    declaration isn't re-declared, and one that already has a
-    `<name> = lv_subject_create(` call isn't re-created.
+    A subject is declared in the example function, unless a static callback
+    reads it: then it goes to file scope.
+
+    Idempotent: subjects that are already declared or created are skipped.
     """
     meta = _load_globals_subjects()
-    if not meta:
-        return source
-
     used = _used_subjects(source)
     if not used:
         return source
 
+    callbacks = "".join(m.group(0) for m in STATIC_FUNC_DEF_RE.finditer(source))
+    in_callbacks = _used_subjects(callbacks)
+
+    file_decls: list[str] = []
     new_decls: list[str] = []
     new_inits: list[str] = []
     for name in used:
-        if not re.search(
-            rf"\bstatic\s+lv_subject_t\s*\*\s*{re.escape(name)}\b", source
-        ):
-            new_decls.extend(_subject_decl_lines(name, meta[name]))
-        if not re.search(
-            rf"\b{re.escape(name)}\s*=\s*lv_subject_create\s*\(", source
-        ):
+        if not re.search(rf"\bstatic\s+lv_subject_t\s*\*\s*{re.escape(name)}\b", source):
+            decls = _subject_decl_lines(name, meta[name])
+            if name in in_callbacks:
+                file_decls.extend(decls)
+            else:
+                new_decls.extend(f"    {d}" for d in decls)
+        if not re.search(rf"\b{re.escape(name)}\s*=\s*lv_subject_create\b", source):
             new_inits.extend(_subject_init_lines(name, meta[name]))
+
+    if file_decls:
+        source = _insert_at_file_scope(source, file_decls)
 
     if not new_decls and not new_inits:
         return source
@@ -996,6 +1075,25 @@ def remove_blank_after_open_brace(source: str) -> str:
     return BLANK_AFTER_OPEN_BRACE_RE.sub(r"\1", source)
 
 
+# Likewise for blank lines right before a closing `}`, left by the removed
+# `return`, and after `lv_style_init()`.
+BLANK_BEFORE_CLOSE_BRACE_RE = re.compile(r"\n(?:[ \t]*\n)+(?=[ \t]*\})")
+BLANK_AFTER_STYLE_INIT_RE = re.compile(r"(lv_style_init\([^\n]*\);[ \t]*\n)(?:[ \t]*\n)+")
+
+
+def remove_stray_blanks(source: str) -> str:
+    source = BLANK_BEFORE_CLOSE_BRACE_RE.sub("\n", source)
+    return BLANK_AFTER_STYLE_INIT_RE.sub(r"\1", source)
+
+
+# The transformations above can leave several blank lines in a row.
+MULTIPLE_BLANKS_RE = re.compile(r"\n{3,}")
+
+
+def collapse_blank_lines(source: str) -> str:
+    return MULTIPLE_BLANKS_RE.sub("\n\n", source)
+
+
 # Strip trailing spaces/tabs on every line. The generator occasionally emits
 # `    ` (a "blank" line that's actually 4 spaces) between blocks, which is
 # both unsightly and tends to upset code-format tools.
@@ -1123,9 +1221,12 @@ def cast_ored_enum_flags(source: str) -> str:
 #   * `remove_blank_after_open_brace` runs last so it can clean up blanks
 #     left by everything else.
 TRANSFORMATIONS = [
-    # Subject decls/inits — must run before the empty-block removal so the
-    # block isn't yet "empty" when we want to fill it.
-    init_subjects,
+    # Unwrap the target checks first: everything below expects the plain body.
+    lambda s, p: unwrap_target_check(s),
+    lambda s, p: remove_init_styles_comment(s),
+    # Must run before `rename_create_function`, whose pattern it relies on.
+    hoist_static_callbacks,
+    inline_style_refs,
     # Generator boilerplate.
     lambda s, p: remove_empty_style_inited(s),
     lambda s, p: remove_lv_trace_obj_create(s),
@@ -1136,6 +1237,9 @@ TRANSFORMATIONS = [
     remove_return_screen,
     # Identity / naming.
     rename_create_function,
+    # Subject decls/inits. Needs the final function signature to find the
+    # function's opening brace, and the callbacks already hoisted.
+    init_subjects,
     # Image/font declarations + `&` prefix. These insert `LV_*_DECLARE`
     # lines at the function's opening brace, which `FUNCTION_OPEN_BRACE_RE`
     # only locates once the signature is the final `void <name>_create(void)`
@@ -1167,7 +1271,9 @@ TRANSFORMATIONS = [
     lambda s, p: cast_ored_enum_flags(s),
     # Whitespace cleanup (always last so it can mop up).
     lambda s, p: remove_blank_after_open_brace(s),
+    lambda s, p: remove_stray_blanks(s),
     lambda s, p: strip_trailing_whitespace(s),
+    lambda s, p: collapse_blank_lines(s),
 ]
 
 

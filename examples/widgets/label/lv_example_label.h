@@ -16,6 +16,7 @@ void lv_example_label_recolor(void);
 void lv_example_label_set_text_newline(void);
 void lv_example_label_styling(void);
 void lv_example_label_text_align(void);
+void lv_example_label_text_selection(void);
 void lv_example_label_translation(void);
 
 #ifdef __cplusplus

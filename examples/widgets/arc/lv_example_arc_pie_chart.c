@@ -34,16 +34,14 @@ void lv_example_arc_pie_chart(void)
 
     if(!inited) {
         lv_style_init(&style_pie_main);
+        lv_style_init(&style_pie_indicator);
+        lv_style_init(&style_pie_knob);
         lv_style_set_width(&style_pie_main, 200);
         lv_style_set_height(&style_pie_main, 200);
         lv_style_set_align(&style_pie_main, LV_ALIGN_CENTER);
         lv_style_set_arc_width(&style_pie_main, 100);
         lv_style_set_arc_rounded(&style_pie_main, false);
-
-        lv_style_init(&style_pie_indicator);
         lv_style_set_arc_opa(&style_pie_indicator, 0);
-
-        lv_style_init(&style_pie_knob);
         lv_style_set_bg_opa(&style_pie_knob, 0);
 
         inited = true;

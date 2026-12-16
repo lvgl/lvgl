@@ -1,5 +1,5 @@
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES && LV_USE_SLIDER && LV_USE_LOG
+#if LV_BUILD_EXAMPLES && LV_USE_SLIDER && LV_USE_LABEL && LV_USE_LOG
 
 /**
  * @title Modal overlay timing

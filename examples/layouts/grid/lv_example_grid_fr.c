@@ -9,7 +9,7 @@
  * @title Grid FR units
  * @brief Share remaining space across tracks with fr() weights.
  *
- * The first column has a fixed 60px size; the next two columns use fr(1) and fr(2) and
+ * The first column has a fixed 80px size; the next two columns use fr(1) and fr(2) and
  * split the remaining width in a 1:2 ratio. The same idea applies to rows: the first row
  * is fixed at 44px and the second uses fr(1) to absorb the leftover height.
  */
@@ -21,12 +21,12 @@ void lv_example_grid_fr(void)
     lv_obj_set_style_flex_cross_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
 
-    /* Main grid container with fixed and FR tracks */
+    /* Columns: 80px, 1fr, 2fr. Rows: 44px, 1fr. */
     lv_obj_t * container_1 = lv_obj_create(screen);
     static const int32_t container_1_style_grid_column_dsc_array_0[] = {80, LV_GRID_FR(1), LV_GRID_FR(2), LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container_1, container_1_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_1_style_grid_row_dsc_array_1[] = {44, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container_1, container_1_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_1_style_grid_row_dsc_array_0[] = {44, LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container_1, container_1_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_layout(container_1, LV_LAYOUT_GRID, 0);
     lv_obj_set_size(container_1, lv_pct(100), 190);
     /* Header row showing column proportions */

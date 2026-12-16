@@ -5,9 +5,8 @@
 #include "../../../lv_examples.h"
 #if LV_USE_QRCODE && LV_BUILD_EXAMPLES
 
-#define QR_DARK lv_color_hex(0x1d4ed8)
-
-#define QR_LIGHT lv_color_hex(0xdbeafe)
+#define QR_DARK (lv_color_hex(0x1d4ed8))
+#define QR_LIGHT (lv_color_hex(0xdbeafe))
 
 /**
  * @title QR code colors and quiet zone

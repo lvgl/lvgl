@@ -3,18 +3,17 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_IMAGE && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x2196f3)
+#define ACCENT (lv_color_hex(0x2196f3))
 
 /**
- * @title Image recolor and rotation
- * @brief Tint and rotate an image purely through style properties.
+ * @title Image recolor
+ * @brief Tint and frame an image purely through style properties.
  *
  * `image_recolor` with `image_recolor_opa="50%"` mixes a blue tint into the
- * bitmap without touching the source, and `transform_rotation="300"` turns
- * the widget 30° (the unit is 0.1°). The `radius`, `bg_color`, and `border_*`
- * on the same style transform together with the image.
+ * bitmap without touching the source, and the `radius`, `bg_color`, and
+ * `border_*` on the same style put a frame around it.
  */
 void lv_example_style_image(void)
 {
@@ -39,7 +38,7 @@ void lv_example_style_image(void)
 
     lv_obj_t * screen = lv_screen_active();
 
-    /* 💡 The bitmap is tinted and rotated by style alone; lower `image_recolor_opa` to fade the tint or change `transform_rotation`. */
+    /* 💡 The bitmap is tinted by style alone; lower `image_recolor_opa` to fade the tint. */
     lv_obj_t * image = lv_image_create(screen);
     lv_image_set_src(image, &img_example_lvgl_logo);
     lv_obj_set_align(image, LV_ALIGN_CENTER);

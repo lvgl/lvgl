@@ -3,7 +3,7 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_SLIDER && LV_BUILD_EXAMPLES
 
 /**
  * @title Parts and states
@@ -23,13 +23,12 @@ void lv_example_style_parts_states(void)
 
     if(!inited) {
         lv_style_init(&style_indicator);
+        lv_style_init(&style_indicator_pressed);
         lv_style_set_bg_opa(&style_indicator, (255 * 100 / 100));
         lv_style_set_bg_color(&style_indicator, lv_color_hex(0x8b5cf6));
         lv_style_set_bg_grad_color(&style_indicator, lv_color_hex(0xec4899));
         lv_style_set_bg_grad_dir(&style_indicator, LV_GRAD_DIR_HOR);
         lv_style_set_radius(&style_indicator, 10);
-
-        lv_style_init(&style_indicator_pressed);
         lv_style_set_shadow_color(&style_indicator_pressed, lv_color_hex(0xec4899));
         lv_style_set_shadow_width(&style_indicator_pressed, 18);
         lv_style_set_shadow_spread(&style_indicator_pressed, 2);

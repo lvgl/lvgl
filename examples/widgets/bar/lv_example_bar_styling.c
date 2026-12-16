@@ -23,13 +23,12 @@ void lv_example_bar_styling(void)
 
     if(!inited) {
         lv_style_init(&style_bar_track);
+        lv_style_init(&style_bar_indicator);
         lv_style_set_bg_opa(&style_bar_track, (255 * 100 / 100));
         lv_style_set_bg_color(&style_bar_track, lv_color_hex(0x1f2937));
         lv_style_set_radius(&style_bar_track, 12);
         lv_style_set_border_color(&style_bar_track, lv_color_hex(0x0f172a));
         lv_style_set_border_width(&style_bar_track, 1);
-
-        lv_style_init(&style_bar_indicator);
         lv_style_set_bg_opa(&style_bar_indicator, (255 * 100 / 100));
         lv_style_set_bg_color(&style_bar_indicator, lv_color_hex(0x10b981));
         lv_style_set_bg_grad_color(&style_bar_indicator, lv_color_hex(0x06b6d4));

@@ -21,7 +21,10 @@ void lv_example_flex_grow(void)
     lv_obj_set_style_flex_cross_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
 
-    /* Demo row for grow behavior */
+    /* A row with 3 items. The first has a fixed width.
+       The middle and the right items grow to fill the remaining space.
+       "A" gets 1 portion, "B" gets 2 portions of the free space.
+       Try changing the flex_grow values to see the effect. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(container, lv_pct(90), LV_SIZE_CONTENT);

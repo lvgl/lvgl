@@ -3,18 +3,18 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_BUTTON && LV_USE_LABEL && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Opacity and transform
  * @brief Fade and geometrically transform a Widget via style properties.
  *
  * Three identical buttons: the first is untouched, the second sets
- * `style_opa="128"` (50%), the third also rotates 15° with
- * `style_transform_rotation="150"` and scales to 1.25× with
- * `style_transform_scale_x/y="320"`. `opa` and the transforms render the
+ * `style_opa="128"` (50%), the third also rotates 11° with
+ * `style_transform_rotation="110"` and stretches to 1.64× horizontally with
+ * `style_transform_scale_x="420"`. `opa` and the transforms render the
  * button to a layer first, so its label fades and transforms with it.
  */
 void lv_example_style_opacity_transform(void)

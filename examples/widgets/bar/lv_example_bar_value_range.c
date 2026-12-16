@@ -5,7 +5,7 @@
 #include "../../lv_examples.h"
 #if LV_USE_BAR && LV_BUILD_EXAMPLES
 
-#define TEXT_COLOR lv_color_hex(0x013992)
+#define TEXT_COLOR (lv_color_hex(0x013992))
 
 /**
  * @title Bar value and custom range

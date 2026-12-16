@@ -4,7 +4,7 @@
 
  Five spans share one group but each carries its own named style: a colored
  title, plain body, a red accent, an underlined run, and a struck-through
- run. The group has a fixed width with `LV_SIZE_CONTENT` height so the text
+ run. The group has a fixed width with `content` height so the text
  wraps, `indent` pushes the first line in, and `overflow="ellipsis"` with
  `max_lines` shows how the tail is truncated.
 -->

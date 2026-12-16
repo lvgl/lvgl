@@ -12,8 +12,8 @@
  * `arc_image_src` replaces the solid `arc_color` with pixels sampled from a bitmap,
  * centred on the arc's centre point. Here the MAIN part uses a dark segmented-ring
  * bitmap so the background track shows individual tiles, and the INDICATOR part uses
- * a glowing-cyan version of the same ring so the filled portion lights up. Both images
- * are 224×224 and match the 180×180 widget with `arc_width="23"`.
+ * a glowing-cyan version of the same ring so the filled portion lights up. The
+ * `arc_width` is large enough to show the full width of the ring.
  */
 void lv_example_arc_img_indicator(void)
 {
@@ -30,21 +30,17 @@ void lv_example_arc_img_indicator(void)
 
     if(!inited) {
         lv_style_init(&style_arc_bg);
+        lv_style_init(&style_arc_indicator);
+        lv_style_init(&style_arc_knob);
         lv_style_set_arc_image_src(&style_arc_bg, &img_arc_bg);
         lv_style_set_arc_width(&style_arc_bg, 40);
         lv_style_set_arc_rounded(&style_arc_bg, false);
-
-        lv_style_init(&style_arc_indicator);
         lv_style_set_arc_image_src(&style_arc_indicator, &img_arc_indicator);
         lv_style_set_arc_width(&style_arc_indicator, 40);
         lv_style_set_arc_rounded(&style_arc_indicator, false);
-
-        lv_style_init(&style_arc_knob);
         lv_style_set_opa(&style_arc_knob, 0);
 
         subject_value2 = lv_subject_create(LV_SUBJECT_TYPE_INT);
-        lv_subject_set_min_value_int(subject_value2, 0);
-        lv_subject_set_max_value_int(subject_value2, 100);
         lv_subject_set_int(subject_value2, 20);
         inited = true;
     }
@@ -56,7 +52,7 @@ void lv_example_arc_img_indicator(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 0, 0);
 
-    /* 💡 Change value to sweep the glowing cyan indicator across the dark segmented background. */
+    /* 💡 Drag the arc to sweep the glowing cyan indicator across the dark segmented background. */
     lv_obj_t * arc = lv_arc_create(screen);
     lv_obj_set_size(arc, 200, 200);
     lv_arc_set_min_value(arc, 0);

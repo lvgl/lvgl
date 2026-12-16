@@ -22,8 +22,6 @@ void lv_example_arc_bind_value(void)
 
     if(!inited) {
         subject_value = lv_subject_create(LV_SUBJECT_TYPE_INT);
-        lv_subject_set_min_value_int(subject_value, 0);
-        lv_subject_set_max_value_int(subject_value, 100);
         lv_subject_set_int(subject_value, 50);
         inited = true;
     }
@@ -41,9 +39,9 @@ void lv_example_arc_bind_value(void)
     lv_arc_bind_value(arc, subject_value);
     lv_obj_set_clickable(arc, false);
     lv_obj_set_style_bg_opa(arc, (255 * 0 / 100), LV_PART_KNOB);
-    lv_obj_t * lv_label_0 = lv_label_create(arc);
-    lv_obj_set_align(lv_label_0, LV_ALIGN_CENTER);
-    lv_label_bind_text(lv_label_0, subject_value, "%d %%");
+    lv_obj_t * label = lv_label_create(arc);
+    lv_obj_set_align(label, LV_ALIGN_CENTER);
+    lv_label_bind_text(label, subject_value, "%d %%");
 
     lv_obj_t * slider = lv_slider_create(screen);
     lv_obj_set_width(slider, 220);

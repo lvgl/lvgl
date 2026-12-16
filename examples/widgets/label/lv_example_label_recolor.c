@@ -17,9 +17,11 @@ void lv_example_label_recolor(void)
 {
     lv_obj_t * screen = lv_screen_active();
 
-    /* Recolor-enabled label using inline #RRGGBB color commands */
+    /* 💡 Adjust inline #RRGGBB segments to recolor different words and ranges in one label. */
     lv_obj_t * label = lv_label_create(screen);
     lv_obj_set_align(label, LV_ALIGN_CENTER);
+    lv_obj_set_width(label, lv_pct(90));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_recolor(label, true);
     lv_label_set_text(label, "Write a #ff0000 red# word, a #00a000 green# word, and a #0000ff blue# word.");
 }
