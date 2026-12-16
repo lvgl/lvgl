@@ -14,7 +14,8 @@ extern "C" {
 
 void lv_test_assert_fail(void);
 
-#define LV_ASSERT_HANDLER lv_test_assert_fail();
+/* The loop is never reached but static analyzers then know the handler doesn't return */
+#define LV_ASSERT_HANDLER lv_test_assert_fail(); while(1);
 
 #ifdef __cplusplus
 } /*extern "C"*/
