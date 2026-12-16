@@ -1183,6 +1183,8 @@ static void lv_subject_notify_if_changed(lv_subject_t * subject)
         case LV_SUBJECT_TYPE_INVALID :
         case LV_SUBJECT_TYPE_NONE :
             LV_UNREACHABLE();
+        default:
+            break;
     }
 }
 
