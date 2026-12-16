@@ -110,7 +110,7 @@ static void setup_cleanup_opengl_output(lv_gltf_renwin_state_t * state);
 static lv_gltf_renwin_state_t setup_primary_output(int32_t texture_width, int32_t texture_height, bool mipmaps_enabled);
 
 static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t camera, lv_gltf_view_desc_t * view_desc,
-                                               lv_gltf_model_t * gltf_data, bool transmission_pass);
+                                               lv_gltf_model_t * gltf_data);
 
 static void setup_view_proj_matrix(lv_gltf_t * viewer, lv_gltf_view_desc_t * view_desc, lv_gltf_model_t * gltf_data,
                                    bool transmission_pass);
@@ -397,7 +397,7 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
         }
 
         if(modeld->model->camera > 0) {
-            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model, true);
+            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model);
         }
         else {
             setup_view_proj_matrix(viewer, view_desc, modeld->model, true);
@@ -432,7 +432,7 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
 
     if(is_first_model) {
         if(modeld->model->camera > 0) {
-            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model, false);
+            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model);
         }
         else {
             setup_view_proj_matrix(viewer, view_desc, modeld->model, false);
@@ -1157,7 +1157,7 @@ static void setup_cleanup_opengl_output(lv_gltf_renwin_state_t * state)
     }
 }
 static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t camera, lv_gltf_view_desc_t * view_desc,
-                                               lv_gltf_model_t * model, bool transmission_pass)
+                                               lv_gltf_model_t * model)
 {
     /* The following matrix math is for the projection matrices as defined by the glTF spec:*/
     /* https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#projection-matrices*/
@@ -1165,16 +1165,9 @@ static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t came
     fastgltf::math::fmat4x4 projection;
     const auto & asset = lv_gltf_data_get_asset(model);
 
-    auto width = view_desc->render_width;
-    auto height = view_desc->render_height;
-    /* It's possible the transmission pass should simply use the regular passes aspect despite having different metrics itself. */
+    /* The transmission pass uses the aspect of the regular pass too, even if its size is different. */
     /* TODO: test both ways to see which has less distortion*/
-
-    float aspect = (float)width / (float)height;
-    if(transmission_pass) {
-        width = LV_GLTF_TRANSMISSION_PASS_SIZE;
-        height = LV_GLTF_TRANSMISSION_PASS_SIZE;
-    }
+    const float aspect = (float)view_desc->render_width / (float)view_desc->render_height;
 
     std::visit(fastgltf::visitor{
         [&](fastgltf::Camera::Perspective & perspective)

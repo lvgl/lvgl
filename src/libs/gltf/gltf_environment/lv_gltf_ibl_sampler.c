@@ -17,7 +17,6 @@
 #include "../../../drivers/opengles/opengl_shader/lv_opengl_shader_internal.h"
 #include "../gltf_view/assets/lv_gltf_view_shader.h"
 
-#define STB_IMAGE_IMPLEMENTATION
 #include "../stb_image/stb_image.h"
 
 /*********************
@@ -589,17 +588,17 @@ static bool ibl_gl_has_extension(const char * extension)
 
     while(*current) {
         /* Find the next space or end of string */
-        next = strchr(current, ' ');
+        next = lv_strchr(current, ' ');
         if(next) {
             size_t length = next - current;
-            if(length == strlen(extension) && strncmp(current, extension, length) == 0) {
+            if(length == lv_strlen(extension) && lv_strncmp(current, extension, length) == 0) {
                 return true;
             }
             current = next + 1;
         }
         else {
             /* Last extension (no space found) */
-            if(strcmp(current, extension) == 0) {
+            if(lv_strcmp(current, extension) == 0) {
                 return true;
             }
             break;

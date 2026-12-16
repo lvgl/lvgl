@@ -448,10 +448,10 @@ static char * replace_word(const char * source, const char * f, const char * r)
 
     while((pos = strstr(src, f)) != NULL) {
         size_t prefix_len = pos - src;
-        memcpy(dest, src, prefix_len);
+        lv_memcpy(dest, src, prefix_len);
         dest += prefix_len;
 
-        memcpy(dest, r, r_len);
+        lv_memcpy(dest, r, r_len);
         dest += r_len;
 
         src = pos + f_len;

@@ -104,8 +104,8 @@ static size_t injest_vec_attribute(uint8_t vec_size, int32_t current_attrib_inde
                                    const fastgltf::Primitive * prim, const char * attrib_id, GLuint primitive_vertex_buffer,
                                    size_t offset, bool normals, Func && functor);
 
-static int32_t injest_get_any_image_index(fastgltf::Optional<fastgltf::Texture> tex);
-static bool injest_check_any_image_index_valid(fastgltf::Optional<fastgltf::Texture> tex);
+static int32_t injest_get_any_image_index(const fastgltf::Texture & tex);
+static bool injest_check_any_image_index_valid(const fastgltf::Texture & tex);
 
 static inline GLsizei get_level_count(int32_t width, int32_t height)
 {
@@ -421,22 +421,22 @@ static void load_mesh_texture(lv_gltf_model_t * data,
     load_mesh_texture_impl(data, material_prop.value(), primitive_tex_prop, primitive_tex_uv_id);
 }
 
-static int32_t injest_get_any_image_index(fastgltf::Optional<fastgltf::Texture> tex)
+static int32_t injest_get_any_image_index(const fastgltf::Texture & tex)
 {
-    if(tex->imageIndex.has_value()) {
-        return tex->imageIndex.value();
+    if(tex.imageIndex.has_value()) {
+        return tex.imageIndex.value();
     }
 
-    if(tex->webpImageIndex.has_value()) {
-        return tex->webpImageIndex.value();
+    if(tex.webpImageIndex.has_value()) {
+        return tex.webpImageIndex.value();
     }
     return 0;
 }
-static bool injest_check_any_image_index_valid(fastgltf::Optional<fastgltf::Texture> tex)
+static bool injest_check_any_image_index_valid(const fastgltf::Texture & tex)
 {
-    if(tex->imageIndex.has_value())
+    if(tex.imageIndex.has_value())
         return true;
-    if(tex->webpImageIndex.has_value())
+    if(tex.webpImageIndex.has_value())
         return true;
     return false;
 }
@@ -542,7 +542,6 @@ static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data
 {
     LV_ASSERT(loader != NULL);
     LV_ASSERT(data != NULL);
-    std::string _tex_id = std::string(lv_gltf_get_filename(data)) + "_IMG" + std::to_string(index);
 
     char tmp[512];
     lv_snprintf(tmp, sizeof(tmp), "%s_img_%u", data->filename, index);
@@ -858,8 +857,8 @@ static bool injest_mesh(lv_gltf_model_t * data, fastgltf::Mesh & mesh)
                 [&](fastgltf::math::fvec2 vec, size_t idx) {
                     vertices[idx].uv = vec;
                 });
-                attr_index = injest_vec_attribute<fastgltf::math::fvec2>(
-                                 2, attr_index, data, &(*it), "TEXCOORD_1", primitive.vertexBuffer, offsetof(vertex_t, uv2), true,
+                injest_vec_attribute<fastgltf::math::fvec2>(
+                    2, attr_index, data, &(*it), "TEXCOORD_1", primitive.vertexBuffer, offsetof(vertex_t, uv2), true,
                 [&](fastgltf::math::fvec2 vec, size_t idx) {
                     vertices[idx].uv2 = vec;
                 });
@@ -904,8 +903,8 @@ static bool injest_mesh(lv_gltf_model_t * data, fastgltf::Mesh & mesh)
                 [&](fastgltf::math::fvec2 vec, size_t idx) {
                     vertices[idx].uv = vec;
                 });
-                attr_index = injest_vec_attribute<fastgltf::math::fvec2>(
-                                 2, attr_index, data, &(*it), "TEXCOORD_1", primitive.vertexBuffer, offsetof(vertex_flat_t, uv2), false,
+                injest_vec_attribute<fastgltf::math::fvec2>(
+                    2, attr_index, data, &(*it), "TEXCOORD_1", primitive.vertexBuffer, offsetof(vertex_flat_t, uv2), false,
                 [&](fastgltf::math::fvec2 vec, size_t idx) {
                     vertices[idx].uv2 = vec;
                 });
