@@ -227,6 +227,7 @@ if __name__ == '__main__':
         MacroReplacer(['include', 'lvgl', 'lv_version.h']),
         CmakeReplacer(['env_support', 'cmake', 'version.cmake']),
         KconfigReplacer(['env_support', 'kconfig', 'Kconfig.build']),
+        PrefixReplacer(['scripts', 'gdb', 'lvglgdb', '_version.py'], '__version__ = "'),
     ]
 
     if version.is_release:
