@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">סקירה כללית</a> •
   <a href="#features" title="What LVGL can do">תכונות</a> •
-  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">LVML (XML)</a> •
   <a href="#examples" title="C and XML examples">דוגמאות</a> •
   <a href="#integration" title="How to add LVGL to your project">שילוב</a> •
   <a href="#contributing" title="How to get involved">תרומה</a> •
@@ -46,7 +46,8 @@
 ## סקירה כללית
 
 **LVGL** היא ספריית ממשק משתמש חופשית וקוד פתוח המאפשרת לכם ליצור ממשקי משתמש גרפיים
-עבור כל MCU ו-MPU מכל יצרן ובכל פלטפורמה.
+עבור כל MCU ו-MPU מכל יצרן ובכל פלטפורמה. היא גם הבסיס של
+[LVML](#build-uis-with-xml), הדרך המודרנית והדקלרטיבית לבנות ממשקי משתמש של LVGL ב-XML.
 
 **דרישות**: ל-LVGL אין תלויות חיצוניות, מה שהופך אותה לקלה להידור עבור כל יעד מודרני,
 מ-MCU קטנים ועד MPU מרובי-ליבות מבוססי Linux עם תמיכה בתלת-ממד. עבור ממשק משתמש *טיפוסי*, דרושים רק כ-100kB RAM,
@@ -56,8 +57,8 @@
 ויצרני לוחות (Riverdi, Seeed Studio, VIEWE, Elecrow וכו') כבר שילבו את LVGL. אם ללוח פיתוח יש תצוגה, סביר מאוד
 שהיצרן מציע גם תמיכה ב-LVGL.
 
-**בניית ממשקי משתמש**: תוכלו לבנות ממשקי משתמש ישירות ב-C, אך עבור ממשקים חדשים אנו ממליצים על [LVGL XML](#build-uis-with-xml).
-ממשקי XML קצרים יותר, קלים יותר לסקירה, וניתן לאמת אותם, לצלם אותם ולבדוק אותם באופן אוטומטי, על ידיכם או
+**בניית ממשקי משתמש**: תוכלו לבנות ממשקי משתמש ישירות ב-C, אך עבור ממשקים חדשים אנו ממליצים על [LVML](#build-uis-with-xml) (LVGL XML).
+ממשקי LVML קצרים יותר, קלים יותר לסקירה, וניתן לאמת אותם, לצלם אותם ולבדוק אותם באופן אוטומטי, על ידיכם או
 על ידי סוכני AI.
 
 **כדי להתחיל**, עיינו ב[דוגמאות](#examples), הפעילו [פרויקט סימולטור](https://lvgl.io/docs/open/platforms/pc),
@@ -91,11 +92,11 @@
   - תמיכה מובנית ב-GPU כמו VG-Lite, Dave2D, NeoChrome, OpenGL וכו'.
 
 <a id="build-uis-with-xml"></a>
-## בניית ממשקי משתמש עם XML
+## בניית ממשקי משתמש ב-XML עם LVML
 
 LVGL היא הבסיס, אך ממשק משתמש שנכתב ב-C הופך לארוך, קשה לסקירה וקשה לשמירה על עקביות ככל
-שהפרויקט גדל. ממשקי XML נשארים קצרים וקריאים, וכלים יכולים לבדוק אותם. לכן אנו ממליצים להתחיל
-ממשקי משתמש חדשים ב-XML, עם [LVGL Pro](https://lvgl.io/pro).
+שהפרויקט גדל. ממשקים שנכתבו ב-LVML, שפת ה-XML של LVGL, נשארים קצרים וקריאים, וכלים יכולים לבדוק אותם.
+לכן אנו ממליצים להתחיל ממשקי משתמש חדשים ב-LVML, עם [LVGL Pro](https://lvgl.io/pro).
 
 מה תקבלו:
   - **עורך עם תצוגה מקדימה חיה**: בנו רכיבים ומסכים לשימוש חוזר ב-XML וראו את התוצאה תוך כדי הקלדה.
@@ -103,7 +104,7 @@ LVGL היא הבסיס, אך ממשק משתמש שנכתב ב-C הופך לאר
   - **ייבוא מ-Figma**: הביאו מסכים, סגנונות ותמונות מהעיצובים שלכם.
   - **מוכן ל-AI**: סוכני AI יכולים לאמת, לצלם ולבדוק את ממשק המשתמש באמצעות ה-[CLI](https://lvgl.io/docs/pro/cli),
     ולקבל תשובות מהתיעוד העדכני דרך [שרת ה-MCP](https://lvgl.io/docs/pro/ai).
-  - **C רגיל או טעינה בזמן ריצה**: ייצאו קוד C רגיל של LVGL, או טענו את קובצי ה-XML בזמן ריצה עם LVGL Runtime
+  - **C רגיל או טעינה בזמן ריצה**: ייצאו קוד C רגיל של LVGL, או טענו את קובצי ה-LVML (`.xml`) בזמן ריצה עם LVGL Runtime
     ועדכנו את ממשק המשתמש ללא עדכון קושחה, תמורת 60-70 kB של flash נוסף וכמה kB של RAM.
 
 <p align="center">
@@ -125,7 +126,7 @@ LVGL היא הבסיס, אך ממשק משתמש שנכתב ב-C הופך לאר
 
 [המציג המקוון](https://viewer.lvgl.io/) של LVGL Pro מכיל גם מדריכים רבים ואת אותן הדוגמאות שתוכלו לשחק בהן באופן אינטראקטיבי.
 
-כטעימה, הנה אותו ממשק משתמש פשוט כתוב ב-C וב-XML:
+כטעימה, הנה אותו ממשק משתמש פשוט כתוב ב-C וב-LVML (XML):
 
 <p align="center">
   <img width="311" height="232" alt="לחצן ממורכז שמדפיס בעת לחיצה" src="https://github.com/user-attachments/assets/5948b485-e3f7-4a63-bb21-984381417c4a" />
@@ -135,6 +136,10 @@ LVGL היא הבסיס, אך ממשק משתמש שנכתב ב-C הופך לאר
 
 <!-- GitHub renders fenced code blocks inside table cells, so this shows C and XML side by side. -->
 <table>
+<tr>
+<th>C</th>
+<th>LVML (XML)</th>
+</tr>
 <tr>
 <td width="50%">
 
@@ -175,7 +180,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 
 <div dir="rtl">
 
-ה-XML שלמעלה הוא מה שאתם כותבים ב-[LVGL Pro](#build-uis-with-xml). העורך מציג תצוגה מקדימה חיה ומייצא עבורכם את קוד ה-C.
+קוד ה-LVML שלמעלה הוא מה שאתם כותבים ב-[LVGL Pro](#build-uis-with-xml). העורך מציג תצוגה מקדימה חיה ומייצא עבורכם את קוד ה-C.
 
 <a id="integration"></a>
 ## שילוב

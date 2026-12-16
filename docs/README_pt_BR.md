@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="O que é o LVGL">Visão geral</a> •
   <a href="#features" title="O que o LVGL pode fazer">Recursos</a> •
-  <a href="#build-uis-with-xml" title="A forma recomendada de construir UIs">XML</a> •
+  <a href="#build-uis-with-xml" title="A forma recomendada de construir UIs">LVML (XML)</a> •
   <a href="#examples" title="Exemplos em C e XML">Exemplos</a> •
   <a href="#integration" title="Como adicionar o LVGL ao seu projeto">Integração</a> •
   <a href="#contributing" title="Como participar">Contribuindo</a> •
@@ -44,7 +44,8 @@
 ## Visão geral
 
 O **LVGL** é uma biblioteca de UI livre e de código aberto que permite criar interfaces gráficas de usuário
-para quaisquer MCUs e MPUs, de qualquer fabricante, em qualquer plataforma.
+para quaisquer MCUs e MPUs, de qualquer fabricante, em qualquer plataforma. Ele também é a base da
+[LVML](#build-uis-with-xml), a forma moderna e declarativa de construir UIs do LVGL em XML.
 
 **Requisitos**: o LVGL não possui dependências externas, o que facilita sua compilação para qualquer alvo moderno,
 de pequenos MCUs a MPUs multi-core baseados em Linux com suporte a 3D. Para uma UI *típica*, você precisa de apenas ~100kB de RAM,
@@ -54,8 +55,8 @@ de pequenos MCUs a MPUs multi-core baseados em Linux com suporte a 3D. Para uma 
 e fabricantes de placas (Riverdi, Seeed Studio, VIEWE, Elecrow, etc.) já integraram o LVGL. Se uma placa de desenvolvimento tem um display, é muito provável
 que o fabricante também ofereça suporte ao LVGL.
 
-**Construindo UIs**: você pode construir UIs diretamente em C, mas para novas UIs recomendamos o [LVGL XML](#build-uis-with-xml).
-UIs em XML são mais curtas, mais fáceis de revisar e podem ser validadas, capturadas em screenshot e testadas automaticamente,
+**Construindo UIs**: você pode construir UIs diretamente em C, mas para novas UIs recomendamos a [LVML](#build-uis-with-xml) (LVGL XML).
+UIs em LVML são mais curtas, mais fáceis de revisar e podem ser validadas, capturadas em screenshot e testadas automaticamente,
 por você ou por agentes de IA.
 
 **Para começar**, navegue pelos [Exemplos](#examples), inicie um [projeto de Simulador](https://lvgl.io/docs/open/platforms/pc),
@@ -89,11 +90,11 @@ Basta clicar em [**Ask AI**](https://lvgl.io/docs/open) e perguntar qualquer coi
   - Suporte integrado a GPUs como VG-Lite, Dave2D, NeoChrome, OpenGL, etc.
 
 <a id="build-uis-with-xml"></a>
-## Construa UIs com XML
+## Construa UIs em XML com LVML
 
 O LVGL é a base, mas uma UI escrita em C fica longa, difícil de revisar e difícil de manter consistente à medida que
-um projeto cresce. UIs em XML continuam curtas e legíveis, e ferramentas podem verificá-las. Por isso recomendamos
-começar novas UIs em XML, com o [LVGL Pro](https://lvgl.io/pro).
+um projeto cresce. UIs escritas em LVML, a linguagem XML do LVGL, continuam curtas e legíveis, e ferramentas podem verificá-las.
+Por isso recomendamos começar novas UIs em LVML, com o [LVGL Pro](https://lvgl.io/pro).
 
 O que você ganha:
   - **Editor com pré-visualização ao vivo**: construa componentes e telas reutilizáveis em XML e veja o resultado enquanto digita.
@@ -101,7 +102,7 @@ O que você ganha:
   - **Importação do Figma**: traga telas, estilos e imagens dos seus designs.
   - **Pronto para IA**: agentes de IA podem validar, capturar screenshots e testar a UI com a [CLI](https://lvgl.io/docs/pro/cli),
     e obter respostas da documentação atual pelo [servidor MCP](https://lvgl.io/docs/pro/ai).
-  - **C puro ou carregamento em tempo de execução**: exporte código C puro do LVGL, ou carregue os arquivos XML em tempo de execução
+  - **C puro ou carregamento em tempo de execução**: exporte código C puro do LVGL, ou carregue os arquivos LVML (`.xml`) em tempo de execução
     com o LVGL Runtime e atualize a UI sem atualizar o firmware, por 60-70 kB de flash extra e alguns kB de RAM.
 
 <p align="center">
@@ -123,7 +124,7 @@ Você pode conferir mais de 100 exemplos em C e XML em https://lvgl.io/docs/open
 
 O [Online Viewer](https://viewer.lvgl.io/) do LVGL Pro também contém muitos tutoriais e os mesmos exemplos, com os quais você pode interagir de forma interativa.
 
-Como prévia, aqui está a mesma UI simples escrita em C e em XML:
+Como prévia, aqui está a mesma UI simples escrita em C e em LVML (XML):
 
 <p align="center">
   <img width="311" height="232" alt="Um botão centralizado que imprime quando clicado" src="https://github.com/user-attachments/assets/5948b485-e3f7-4a63-bb21-984381417c4a" />
@@ -131,6 +132,10 @@ Como prévia, aqui está a mesma UI simples escrita em C e em XML:
 
 <!-- GitHub renders fenced code blocks inside table cells, so this shows C and XML side by side. -->
 <table>
+<tr>
+<th>C</th>
+<th>LVML (XML)</th>
+</tr>
 <tr>
 <td width="50%">
 
@@ -169,7 +174,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-O XML acima é o que você escreve no [LVGL Pro](#build-uis-with-xml). O Editor mostra uma pré-visualização ao vivo e exporta o C para você.
+O código LVML acima é o que você escreve no [LVGL Pro](#build-uis-with-xml). O Editor mostra uma pré-visualização ao vivo e exporta o C para você.
 
 <a id="integration"></a>
 ## Integração

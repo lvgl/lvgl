@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="LVGL이란">개요</a> •
   <a href="#features" title="LVGL로 할 수 있는 것">기능</a> •
-  <a href="#build-uis-with-xml" title="UI를 만드는 권장 방법">XML</a> •
+  <a href="#build-uis-with-xml" title="UI를 만드는 권장 방법">LVML (XML)</a> •
   <a href="#examples" title="C 및 XML 예제">예제</a> •
   <a href="#integration" title="LVGL을 프로젝트에 추가하는 방법">통합</a> •
   <a href="#contributing" title="참여하는 방법">기여</a> •
@@ -44,7 +44,8 @@
 ## 개요
 
 **LVGL**은 어떤 벤더의 어떤 MCU 및 MPU에서든, 어떤 플랫폼에서든 그래픽 사용자 인터페이스를
-만들 수 있게 해주는 무료 오픈소스 UI 라이브러리입니다.
+만들 수 있게 해주는 무료 오픈소스 UI 라이브러리입니다. 또한 LVGL UI를 XML로 만드는
+현대적이고 선언적인 방식인 [LVML](#build-uis-with-xml)의 기반이기도 합니다.
 
 **요구 사항**: LVGL은 외부 의존성이 없어서 소형 MCU부터 3D를 지원하는 멀티코어 리눅스 기반 MPU까지
 어떤 최신 타깃이든 손쉽게 컴파일할 수 있습니다. *일반적인* UI의 경우 약 100kB RAM,
@@ -54,8 +55,8 @@
 그리고 보드 제조사(Riverdi, Seeed Studio, VIEWE, Elecrow 등)가 모두 이미 LVGL을 통합했습니다. 개발 보드에 디스플레이가 있다면
 그 벤더가 LVGL 지원도 제공할 가능성이 매우 높습니다.
 
-**UI 만들기**: UI를 C로 직접 만들 수도 있지만, 새 UI에는 [LVGL XML](#build-uis-with-xml)을 권장합니다.
-XML UI는 더 짧고 리뷰하기 쉬우며, 여러분이나 AI 에이전트가 자동으로 검증하고, 스크린샷을 찍고,
+**UI 만들기**: UI를 C로 직접 만들 수도 있지만, 새 UI에는 [LVML](#build-uis-with-xml)(LVGL XML)을 권장합니다.
+LVML UI는 더 짧고 리뷰하기 쉬우며, 여러분이나 AI 에이전트가 자동으로 검증하고, 스크린샷을 찍고,
 테스트할 수 있습니다.
 
 **시작하려면** [예제](#examples)를 둘러보고, [시뮬레이터 프로젝트](https://lvgl.io/docs/open/platforms/pc)를 실행해 보고,
@@ -89,11 +90,11 @@ LVGL Pro의 [Online Viewer](https://viewer.lvgl.io/)를 탐색하거나, AI 지�
   - VG-Lite, Dave2D, NeoChrome, OpenGL 등 GPU에 대한 내장 지원.
 
 <a id="build-uis-with-xml"></a>
-## XML로 UI 만들기
+## LVML을 사용해 XML로 UI 만들기
 
 LVGL은 기반이지만, C로 작성한 UI는 프로젝트가 커질수록 길어지고, 리뷰하기 어려워지며, 일관성을 유지하기도
-어려워집니다. XML UI는 짧고 읽기 쉬운 상태를 유지하며, 도구로 검사할 수 있습니다. 그래서 새 UI는
-[LVGL Pro](https://lvgl.io/pro)와 함께 XML로 시작하기를 권장합니다.
+어려워집니다. LVGL의 XML 언어인 LVML로 작성한 UI는 짧고 읽기 쉬운 상태를 유지하며, 도구로 검사할 수 있습니다.
+그래서 새 UI는 [LVGL Pro](https://lvgl.io/pro)와 함께 LVML로 시작하기를 권장합니다.
 
 제공되는 것:
   - **실시간 미리 보기가 있는 Editor**: 재사용 가능한 컴포넌트와 화면을 XML로 만들고, 입력하는 동안 결과를 확인하세요.
@@ -101,7 +102,7 @@ LVGL은 기반이지만, C로 작성한 UI는 프로젝트가 커질수록 길�
   - **Figma 가져오기**: 디자인에서 화면, 스타일, 이미지를 가져오세요.
   - **AI 지원**: AI 에이전트는 [CLI](https://lvgl.io/docs/pro/cli)로 UI를 검증하고, 스크린샷을 찍고, 테스트할 수 있으며,
     [MCP 서버](https://lvgl.io/docs/pro/ai)를 통해 최신 문서에서 답을 얻을 수 있습니다.
-  - **일반 C 또는 런타임 로딩**: 일반 LVGL C 코드를 내보내거나, LVGL Runtime으로 XML 파일을 런타임에 로드하여
+  - **일반 C 또는 런타임 로딩**: 일반 LVGL C 코드를 내보내거나, LVGL Runtime으로 LVML(`.xml`) 파일을 런타임에 로드하여
     펌웨어 업데이트 없이 UI를 업데이트하세요. 추가로 60-70 kB의 플래시와 몇 kB의 RAM이 필요합니다.
 
 <p align="center">
@@ -123,7 +124,7 @@ https://lvgl.io/docs/open/examples 에서 100개가 넘는 C 및 XML 예제를 �
 
 LVGL Pro의 [Online Viewer](https://viewer.lvgl.io/)에도 많은 튜토리얼과 함께 인터랙티브하게 다뤄볼 수 있는 동일한 예제들이 포함되어 있습니다.
 
-맛보기로, 동일한 간단한 UI를 C와 XML로 작성한 예를 보여드립니다:
+맛보기로, 동일한 간단한 UI를 C와 LVML(XML)로 작성한 예를 보여드립니다:
 
 <p align="center">
   <img width="311" height="232" alt="클릭하면 출력하는 가운데 정렬된 버튼" src="https://github.com/user-attachments/assets/5948b485-e3f7-4a63-bb21-984381417c4a" />
@@ -131,6 +132,10 @@ LVGL Pro의 [Online Viewer](https://viewer.lvgl.io/)에도 많은 튜토리얼�
 
 <!-- GitHub renders fenced code blocks inside table cells, so this shows C and XML side by side. -->
 <table>
+<tr>
+<th>C</th>
+<th>LVML (XML)</th>
+</tr>
 <tr>
 <td width="50%">
 
@@ -169,7 +174,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-위의 XML은 [LVGL Pro](#build-uis-with-xml)에서 작성하는 것입니다. Editor가 실시간 미리 보기를 보여 주고 C 코드를 내보내 줍니다.
+위의 LVML 코드는 [LVGL Pro](#build-uis-with-xml)에서 작성하는 것입니다. Editor가 실시간 미리 보기를 보여 주고 C 코드를 내보내 줍니다.
 
 <a id="integration"></a>
 ## 통합

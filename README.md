@@ -33,7 +33,7 @@
 <p align="center">
   <a href="#overview" title="What LVGL is">Overview</a> •
   <a href="#features" title="What LVGL can do">Features</a> •
-  <a href="#build-uis-with-xml" title="The recommended way to build UIs">XML</a> •
+  <a href="#build-uis-with-xml" title="The recommended way to build UIs">LVML (XML)</a> •
   <a href="#examples" title="C and XML examples">Examples</a> •
   <a href="#integration" title="How to add LVGL to your project">Integration</a> •
   <a href="#contributing" title="How to get involved">Contributing</a> •
@@ -42,8 +42,9 @@
 
 ## Overview
 
-**LVGL** is a free and open-source UI library that enables you to create graphical user interfaces
-for any MCUs and MPUs from any vendor on any platform.
+**LVGL** is a free and open-source UI library to create graphical user interfaces
+for any MCUs and MPUs from any vendor on any platform. It is also the foundation of
+[LVML](#build-uis-with-xml), the modern, declarative way to build LVGL UIs in XML.
 
 **Requirements**: LVGL has no external dependencies, which makes it easy to compile for any modern target,
 from small MCUs to multi-core Linux-based MPUs with 3D support. For a *typical* UI, you need only ~100kB RAM,
@@ -53,8 +54,8 @@ from small MCUs to multi-core Linux-based MPUs with 3D support. For a *typical* 
 and board manufacturers (Riverdi, Seeed Studio, VIEWE, Elecrow, etc.) have all integrated LVGL already. If a development board has a display, it's very likely
 the vendor offers LVGL support too.
 
-**Building UIs**: You can build UIs directly in C, however for new UIs we recommend [LVGL XML](#build-uis-with-xml).
-XML UIs are shorter, easier to review, and can be validated, screenshotted, and tested automatically, by you or
+**Building UIs**: You can build UIs directly in C, however for new UIs we recommend [LVML](#build-uis-with-xml) (LVGL XML).
+LVML UIs are shorter, easier to review, and can be validated, screenshotted, and tested automatically, by you or
 by AI agents.
 
 **To get started**, browse the [Examples](#examples), spin up a [Simulator project](https://lvgl.io/docs/open/platforms/pc),
@@ -86,11 +87,12 @@ Just click [**Ask AI**](https://lvgl.io/docs/open) and ask anything!
   - Text is rendered with UTF-8 encoding, supporting CJK, Thai, Hindi, Arabic, and Persian writing systems.
   - Built-in support for GPUs like VG-Lite, Dave2D, NeoChrome, OpenGL, etc.
 
-## Build UIs with XML
+<a id="build-uis-with-xml"></a>
+## Build UIs in XML with LVML
 
 LVGL is the foundation, but a UI written in C gets long, hard to review, and hard to keep consistent as
-a project grows. XML UIs stay short and readable, and tools can check them. That is why we recommend starting
-new UIs in XML, with [LVGL Pro](https://lvgl.io/pro).
+a project grows. UIs written in LVML, the XML language of LVGL, stay short and readable, and tools can check them.
+That is why we recommend starting new UIs in LVML, with [LVGL Pro](https://lvgl.io/pro).
 
 What you get:
   - **Editor with live preview**: build reusable components and screens in XML and see the result as you type.
@@ -98,7 +100,7 @@ What you get:
   - **Figma import**: bring screens, styles, and images from your designs.
   - **AI ready**: AI agents can validate, screenshot, and test the UI with the [CLI](https://lvgl.io/docs/pro/cli),
     and get answers from the current docs through the [MCP server](https://lvgl.io/docs/pro/ai).
-  - **Plain C or runtime loading**: export plain LVGL C code, or load the XML files at runtime with LVGL Runtime
+  - **Plain C or runtime loading**: export plain LVGL C code, or load the LVML (`.xml`) files at runtime with LVGL Runtime
     and update the UI without a firmware update, for 60-70 kB of extra flash and a few kB of RAM.
 
 <p align="center">
@@ -119,7 +121,7 @@ You can check out more than 100 C and XML examples at https://lvgl.io/docs/open/
 
 The [Online Viewer](https://viewer.lvgl.io/) of LVGL Pro also contains many tutorials and the same examples that you can play with interactively.
 
-As a teaser, here is the same simple UI written in C and in XML:
+As a teaser, here is the same simple UI written in C and in LVML (XML):
 
 <p align="center">
   <img width="311" height="232" alt="A centered button that prints when clicked" src="https://github.com/user-attachments/assets/5948b485-e3f7-4a63-bb21-984381417c4a" />
@@ -127,6 +129,10 @@ As a teaser, here is the same simple UI written in C and in XML:
 
 <!-- GitHub renders fenced code blocks inside table cells, so this shows C and XML side by side. -->
 <table>
+<tr>
+<th>C</th>
+<th>LVML (XML)</th>
+</tr>
 <tr>
 <td width="50%">
 
@@ -165,7 +171,7 @@ lv_label_set_text(label, "Hello from LVGL!");
 </tr>
 </table>
 
-The XML above is what you write in [LVGL Pro](#build-uis-with-xml). The Editor shows a live preview and exports the C for you.
+The LVML code above is what you write in [LVGL Pro](#build-uis-with-xml). The Editor shows a live preview and exports the C for you.
 
 ## Integration
 
