@@ -3,14 +3,37 @@ name: Build .deb packages
 on:
   push:
     branches: [ master ]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
   pull_request: 
     branches: [ master ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to package, e.g. v9.6.1"
+        required: true
+      revision:
+        description: "Package revision. Increase it to upload the same LVGL version again"
+        default: "1"
+      packaging_branch:
+        description: "Take env_support/debian from this branch instead of the tag"
+        default: ""
+      upload:
+        description: "Upload to the PPA after the build"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency
 # Ensure that only one commit will be running tests at a time on each PR
 concurrency:
-  group: ${{ github.ref }}-${{ github.workflow }} 
+  group: ${{ github.ref }}-${{ github.workflow }}-${{ github.event_name }}
   cancel-in-progress: true
+
+env:
+  SERIES: noble
 
 # We use Docker here because launchpad builders run offline, using Docker makes it easy 
 # to block networking requests and making sure things continue to build properly without
@@ -22,37 +45,99 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Install the packaging tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends devscripts debhelper
+
+      - name: Build source package
+        env:
+          TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          REVISION: ${{ inputs.revision || '1' }}
+          PACKAGING_BRANCH: ${{ inputs.packaging_branch }}
+        run: |
+          REF=HEAD
+          PACKAGING_REF=HEAD
+          VERSION="$(scripts/find_version.sh).0~git$(git rev-parse --short HEAD)"
+
+          if [ -n "$TAG" ]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid tag: $TAG"; exit 1; }
+            [[ "$REVISION" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid revision: $REVISION"; exit 1; }
+            git fetch --depth 1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+            REF=refs/tags/$TAG
+            PACKAGING_REF=$REF
+            VERSION=${TAG#v}
+          fi
+
+          if [ -n "$PACKAGING_BRANCH" ]; then
+            git fetch --depth 1 origin "+refs/heads/$PACKAGING_BRANCH:refs/packaging"
+            PACKAGING_REF=refs/packaging
+          fi
+
+          env_support/debian/build_source_package.sh \
+              "$REF" "$VERSION" "$SERIES" "$REVISION" source-package "$PACKAGING_REF"
+
+          # Unpack it the way launchpad does
+          mkdir -p build/env_support
+          dpkg-source -x source-package/lvgl_*.dsc build/lvgl
+          cp -r build/lvgl/debian build/env_support/debian
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
       - name: Build builder image
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: env_support/debian/Dockerfile
+          context: build
+          file: build/env_support/debian/Dockerfile
           push: false
           load: true
           tags: deb-builder:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Prepare folder
-        run: |
-          # Debian folder needs to sit directly in the top directory
-          mv env_support/debian .
-          rm -rf .devcontainer .git .github demos/* docs examples/* tests zephyr
-          touch {demos,examples}/Kconfig
-
       - name: Build packages (offline)
         run: |
           docker run --rm --network none \
-              -v $(pwd):/workspace \
-              -w /workspace \
+              -v $(pwd)/build:/workspace \
+              -w /workspace/lvgl \
               deb-builder:latest \
-              bash -c "dpkg-buildpackage -b -d -uc -us && mkdir debian-result-packages && mv ../*.deb debian-result-packages"
+              dpkg-buildpackage -b -d -uc -us
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: lvgl-deb-packages-${{ github.sha }}
-          path: debian-result-packages/*
+          path: build/*.deb
+          if-no-files-found: error
+
+      - name: Upload source package
+        uses: actions/upload-artifact@v7
+        with:
+          name: lvgl-source-package
+          path: source-package/lvgl_*
+          retention-days: 7
+          if-no-files-found: error
+
+  upload:
+    needs: build
+    if: github.repository == 'lvgl/lvgl' && ((github.event_name == 'push' && github.ref_type == 'tag') || inputs.upload)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: lvgl-source-package
+          path: source-package
+
+      - name: Install the upload tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends devscripts dput gpg
+
+      - name: Sign and upload to the PPA
+        env:
+          PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+        run: |
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          gpg --batch --import <<< "$PPA_GPG_PRIVATE_KEY"
+          KEY=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+
+          debsign -k"$KEY" source-package/lvgl_*_source.changes
+          dput ppa:lvgl/lvgl source-package/lvgl_*_source.changes
