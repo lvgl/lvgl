@@ -66,8 +66,8 @@ void lv_indev_scroll_handler(lv_indev_t * indev)
 
     /*Set new position or scroll if the vector is not zero*/
     int16_t angle = 0;
-    int16_t scale_x = 256;
-    int16_t scale_y = 256;
+    int32_t scale_x = 256;
+    int32_t scale_y = 256;
     lv_obj_t * parent = scroll_obj;
     while(parent) {
         angle += lv_obj_get_style_transform_rotation_internal(parent, LV_PART_MAIN);
