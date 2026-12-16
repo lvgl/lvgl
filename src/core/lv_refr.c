@@ -921,7 +921,6 @@ static void refr_invalid_areas(void)
                 sub_area.y2 = inv_a.y2;
                 disp_refr->last_part = 1;
                 refr_area(&sub_area, y_off);
-                y_off += lv_area_get_height(&sub_area);
                 draw_buf_flush(disp_refr);
             }
         }
