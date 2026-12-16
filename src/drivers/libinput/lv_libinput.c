@@ -478,9 +478,13 @@ static void _read_pointer(lv_libinput_t * dsc, struct libinput_event * event)
      * for any rotation inside of LVGL */
     lv_display_t * disp = lv_display_get_default();
 
-    /* ignore more than 2 fingers as it will only confuse LVGL */
-    if(touch_event && (slot = libinput_event_touch_get_slot(touch_event)) > 1)
-        return;
+    if(touch_event) {
+        slot = libinput_event_touch_get_slot(touch_event);
+        /* ignore more than 2 fingers as it will only confuse LVGL */
+        if(slot > 1) return;
+        /* single touch devices report -1, handle them as the first finger */
+        if(slot < 0) slot = 0;
+    }
 
     evt = _create_event(dsc);
 
