@@ -1017,8 +1017,8 @@ static void draw_div_lines(lv_obj_t * obj, lv_layer_t * layer)
         }
 
         for(i = i_start; i < i_end; i++) {
-            line_dsc.p1.y = (int32_t)((int32_t)h * i) / (chart->hdiv_cnt - 1);
-            line_dsc.p1.y += y_ofs;
+            const int32_t y = (h * i) / (chart->hdiv_cnt - 1) + y_ofs;
+            line_dsc.p1.y = y;
             line_dsc.p2.y = line_dsc.p1.y;
             line_dsc.base.id1 = i;
 
@@ -1038,8 +1038,8 @@ static void draw_div_lines(lv_obj_t * obj, lv_layer_t * layer)
         }
 
         for(i = i_start; i < i_end; i++) {
-            line_dsc.p1.x = (int32_t)((int32_t)w * i) / (chart->vdiv_cnt - 1);
-            line_dsc.p1.x += x_ofs;
+            const int32_t x = (w * i) / (chart->vdiv_cnt - 1) + x_ofs;
+            line_dsc.p1.x = x;
             line_dsc.p2.x = line_dsc.p1.x;
             line_dsc.base.id1 = i;
 
@@ -1054,6 +1054,7 @@ static void draw_series_line(lv_obj_t * obj, lv_layer_t * layer)
     LV_ASSERT(layer != NULL);
     lv_chart_t * chart  = (lv_chart_t *)obj;
     if(chart->point_cnt < 2) return;
+    const uint32_t gap_cnt = chart->point_cnt - 1; /*Between the points*/
 
     uint32_t ser_cnt = lv_ll_get_len(&chart->series_ll);
     if(ser_cnt == 0) return;
@@ -1128,7 +1129,7 @@ static void draw_series_line(lv_obj_t * obj, lv_layer_t * layer)
 
         uint32_t i;
         for(i = 0; i < chart->point_cnt; i++) {
-            lv_value_precise_t p_x = (int32_t)((w * i) / (chart->point_cnt - 1)) + x_ofs;
+            lv_value_precise_t p_x = (int32_t)((w * i) / gap_cnt) + x_ofs;
             if(p_x > layer->_clip_area.x2 + extra_space_x + 1) break;
             if(p_x < layer->_clip_area.x1 - extra_space_x - 1) {
                 p_prev = p_act;
@@ -1281,7 +1282,7 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
          *Just a rough calculation to know the extra area of interest around the chart*/
         int32_t max_dx = w / (chart->point_cnt - 1) + 1;
 
-        lv_fpoint_t scaled_points[3];
+        lv_fpoint_t scaled_points[3] = {0};
         int32_t raw_points[3] = { LV_CHART_POINT_NONE };
         int32_t s_prev = 0; /*Previous steepness around N-1 (y_diff of N-2 and N) */
         int32_t s_act = 0; /*Steepness around N (y_diff of N-1 and N+1)*/
@@ -1343,10 +1344,12 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
                     dsc->base.id2 = i;
 
                     /*Average slope*/
-                    int32_t dx = (int32_t)(scaled_points[1].x - scaled_points[0].x);
+                    const int32_t dx = (int32_t)(scaled_points[1].x - scaled_points[0].x) / 3;
+                    const int32_t dy_prev = s_prev / 3;
+                    const int32_t dy_act = s_act / 3;
 
-                    lv_fpoint_t c1 = {scaled_points[0].x + dx / 3, scaled_points[0].y + s_prev / 3};
-                    lv_fpoint_t c2 = {scaled_points[1].x - dx / 3, scaled_points[1].y - s_act / 3};
+                    lv_fpoint_t c1 = {scaled_points[0].x + dx, scaled_points[0].y + dy_prev};
+                    lv_fpoint_t c2 = {scaled_points[1].x - dx, scaled_points[1].y - dy_act};
                     lv_vector_path_cubic_to(path, &c1, &c2, &scaled_points[1]);
                 }
                 else {

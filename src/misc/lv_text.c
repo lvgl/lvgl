@@ -739,7 +739,7 @@ static uint32_t lv_text_utf8_next(const char * txt, uint32_t * i)
 
     /*Normal ASCII*/
     if(LV_IS_ASCII(txt[*i])) {
-        result = txt[*i];
+        result = (uint8_t)txt[*i];
         (*i)++;
     }
     /*Real UTF-8 decode*/
