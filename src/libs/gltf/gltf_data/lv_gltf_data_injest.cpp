@@ -90,8 +90,9 @@ static void injest_set_initial_bounds(lv_gltf_model_t * data, const fastgltf::ma
 static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data, fastgltf::Image & image,
                          uint32_t index);
 
-static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sources::BufferView & view,
-                                          GLuint texture_id);
+static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sources::BufferView & view);
+static bool injest_image_from_memory(const uint8_t * bytes, size_t size);
+static bool upload_pixels(const uint8_t * pixels, int32_t width, int32_t height, bool has_alpha);
 static void injest_light(lv_gltf_model_t * data, size_t light_index, fastgltf::Light & light, size_t scene_index);
 static bool injest_mesh(lv_gltf_model_t * data, fastgltf::Mesh & mesh);
 
@@ -563,7 +564,7 @@ static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data
     GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 20));
 
     GL_CALL(glPixelStorei(GL_UNPACK_ALIGNMENT, 1));
-    bool image_invalidated = false;
+    bool loaded = false;
     std::visit(fastgltf::visitor{
         [](auto & arg)
         {
@@ -575,38 +576,33 @@ static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data
             LV_ASSERT_MSG(file_path.fileByteOffset == 0, "Offsets aren't supported with stbi");
             LV_ASSERT_MSG(file_path.uri.isLocalPath(), "We're only capable of loading local files.");
 
-            int32_t width, height, nrChannels;
+            int32_t width = 0;
+            int32_t height = 0;
+            int32_t nrChannels = 0;
             LV_LOG_TRACE("Loading image: %s", image.name.c_str());
             const std::string path(file_path.uri.path().begin(), file_path.uri.path().end());
-            unsigned char * data = stbi_load(path.c_str(), &width, &height, &nrChannels, 4);
-            tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), GL_RGBA8, width, height);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-            stbi_image_free(data);
+            unsigned char * pixels = stbi_load(path.c_str(), &width, &height, &nrChannels, 4);
+            loaded = upload_pixels(pixels, width, height, true);
+            stbi_image_free(pixels);
         },
         [&](fastgltf::sources::Array & vector)
         {
-            int32_t width, height, nrChannels;
             LV_LOG_TRACE("Unpacking image data: %s", image.name.c_str());
-
-            unsigned char * data = stbi_load_from_memory(
-                reinterpret_cast<const stbi_uc *>(vector.bytes.data()),
-                static_cast<int32_t>(vector.bytes.size()), &width, &height, &nrChannels, 4);
-            tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), GL_RGBA8, width, height);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-            stbi_image_free(data);
+            loaded = injest_image_from_memory(reinterpret_cast<const uint8_t *>(vector.bytes.data()), vector.bytes.size());
         },
         [&](fastgltf::sources::BufferView & view)
         {
             LV_LOG_TRACE("Injesting image from bufferview: %s", image.name.c_str());
-            image_invalidated |= injest_image_from_buffer_view(data, view, texture_id);
+            loaded = injest_image_from_buffer_view(data, view);
         },
     }, image.data);
 
-    if(!image_invalidated) {
+    if(loaded) {
         glGenerateMipmap(GL_TEXTURE_2D);
     }
     else {
         LV_LOG_ERROR("Failed to load image %s", image.name.c_str());
+        make_small_magenta_texture(texture_id);
     }
     LV_LOG_TRACE("Storing texture with hash: %u %u", hash, texture_id);
     lv_gltf_model_loader_store_texture(loader, hash, texture_id);
@@ -615,8 +611,7 @@ static bool injest_image(lv_gltf_model_loader_t * loader, lv_gltf_model_t * data
     return true;
 }
 
-static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sources::BufferView & view,
-                                          GLuint texture_id)
+static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sources::BufferView & view)
 {
     LV_ASSERT(data != NULL);
     /* Yes, we've already loaded every buffer into some GL buffer. However, with GL it's simpler
@@ -636,58 +631,58 @@ static bool injest_image_from_buffer_view(lv_gltf_model_t * data, fastgltf::sour
         },
         [&](fastgltf::sources::Array & vector)
         {
-            int32_t width, height, nrChannels;
-            int32_t webpRes = WebPGetInfo(
-                reinterpret_cast<const uint8_t *>(vector.bytes.data() + buffer_view.byteOffset),
-                static_cast<std::size_t>(buffer_view.byteLength), &width, &height);
-
-            LV_LOG_TRACE("[WEBP] width: %d height: %d", width, height);
-            if(!webpRes) {
-                unsigned char * data = stbi_load_from_memory(
-                    reinterpret_cast<const stbi_uc *>(vector.bytes.data() + buffer_view.byteOffset),
-                    static_cast<int32_t>(buffer_view.byteLength), &width, &height, &nrChannels, 4);
-                if((width <= 0) || (height <= 0)) {
-                    LV_LOG_ERROR("Failed to load image from memory");
-                    make_small_magenta_texture(texture_id);
-                    return true;
-                }
-                LV_LOG_TRACE("[WEBP] width: %d height: %d", width, height);
-                tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), GL_RGBA8, width, height);
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-                stbi_image_free(data);
-                return false;
-            }
-            WebPBitstreamFeatures features = WebPBitstreamFeatures();
-            auto status_code = WebPGetFeatures(
-                                   reinterpret_cast<const uint8_t *>(vector.bytes.data() + buffer_view.byteOffset),
-                                   static_cast<std::size_t>(buffer_view.byteLength), &features);
-            if(status_code != VP8_STATUS_OK) {
-                LV_LOG_ERROR("Failed to load webp image %d", status_code);
-                make_small_magenta_texture(texture_id);
-                return true;
-            }
-            if(features.has_alpha) {
-                uint8_t * unpacked = WebPDecodeRGBA(
-                                         reinterpret_cast<const uint8_t *>(vector.bytes.data() + buffer_view.byteOffset),
-                                         static_cast<std::size_t>(buffer_view.byteLength), &width, &height);
-                tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), GL_RGBA8, width, height);
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE,
-                                unpacked);
-                WebPFree(unpacked);
-            }
-            else {
-                uint8_t * unpacked = WebPDecodeRGB(
-                                         reinterpret_cast<const uint8_t *>(vector.bytes.data() + buffer_view.byteOffset),
-                                         static_cast<std::size_t>(buffer_view.byteLength), &width, &height);
-                tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), GL_RGB8, width, height);
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE,
-                                unpacked);
-                WebPFree(unpacked);
-            }
-            return false;
+            return injest_image_from_memory(
+                reinterpret_cast<const uint8_t *>(vector.bytes.data() + buffer_view.byteOffset), buffer_view.byteLength);
         } },
     buffer.data);
 }
+
+/**
+ * Decode an image file into the bound texture
+ * @return  true: the texture was filled; false: the image can't be decoded
+ */
+static bool injest_image_from_memory(const uint8_t * bytes, size_t size)
+{
+    if(size == 0) return false;
+
+    int32_t width = 0;
+    int32_t height = 0;
+    if(!WebPGetInfo(bytes, size, &width, &height)) {
+        int32_t nrChannels = 0;
+        unsigned char * pixels = stbi_load_from_memory(bytes, static_cast<int32_t>(size), &width, &height, &nrChannels, 4);
+        const bool loaded = upload_pixels(pixels, width, height, true);
+        stbi_image_free(pixels);
+        return loaded;
+    }
+
+    WebPBitstreamFeatures features = WebPBitstreamFeatures();
+    auto status_code = WebPGetFeatures(bytes, size, &features);
+    if(status_code != VP8_STATUS_OK) {
+        LV_LOG_ERROR("Failed to load webp image %d", status_code);
+        return false;
+    }
+
+    uint8_t * pixels = features.has_alpha ? WebPDecodeRGBA(bytes, size, &width, &height)
+                       : WebPDecodeRGB(bytes, size, &width, &height);
+    const bool loaded = upload_pixels(pixels, width, height, features.has_alpha);
+    WebPFree(pixels);
+    return loaded;
+}
+
+/**
+ * Fill the bound texture
+ * @param pixels    RGBA pixels, or RGB without alpha. NULL if the image couldn't be decoded
+ * @return          true: the texture was filled; false: there are no pixels
+ */
+static bool upload_pixels(const uint8_t * pixels, int32_t width, int32_t height, bool has_alpha)
+{
+    if(pixels == NULL) return false;
+
+    tex_storage_2d_compat(GL_TEXTURE_2D, get_level_count(width, height), has_alpha ? GL_RGBA8 : GL_RGB8, width, height);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, has_alpha ? GL_RGBA : GL_RGB, GL_UNSIGNED_BYTE, pixels);
+    return true;
+}
+
 static void injest_light(lv_gltf_model_t * data, size_t light_index, fastgltf::Light & light, size_t scene_index)
 {
     LV_ASSERT(data != NULL);
