@@ -12,6 +12,7 @@
 
 static lv_obj_t * active_screen = NULL;
 static lv_obj_t * chart = NULL;
+static lv_draw_buf_t * snapshot = NULL;
 
 static lv_color_t red_color;
 
@@ -27,6 +28,8 @@ void tearDown(void)
 {
     /* Is there a way to destroy a chart without having to call remove_series for each of it series? */
     lv_obj_clean(active_screen);
+    lv_draw_buf_destroy(snapshot);
+    snapshot = NULL;
 }
 
 /* NOTE: Default chart type is LV_CHART_TYPE_LINE */
@@ -415,6 +418,82 @@ void test_chart_curve_does_not_draw_a_clipped_point(void)
     lv_obj_invalidate(chart);
     lv_refr_now(NULL);
     TEST_ASSERT_EQUAL_UINT32(0, point_draw_cnt);
+}
+
+static int32_t col_cnt;
+static int32_t col_max_w;
+
+/*Draw 2 series of 20 points in 200 px and measure the columns in a row of pixels*/
+static void measure_columns(lv_chart_type_t type, int32_t block_gap, int32_t ser_gap)
+{
+    lv_obj_remove_style_all(chart);
+    lv_obj_set_size(chart, 200, 100);
+    lv_obj_set_style_bg_opa(chart, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(chart, lv_color_white(), 0);
+    lv_obj_set_style_pad_column(chart, block_gap, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(chart, ser_gap, LV_PART_ITEMS);
+    lv_chart_set_type(chart, type);
+    lv_chart_set_div_line_count(chart, 0, 0);
+    lv_chart_set_point_count(chart, 20);
+    for(uint32_t i = 0; i < 2; i++) {
+        lv_chart_series_t * ser = lv_chart_add_series(chart, lv_color_black(), LV_CHART_AXIS_PRIMARY_Y);
+        lv_chart_set_all_values(chart, ser, 40);
+    }
+
+    col_cnt = 0;
+    col_max_w = 0;
+    snapshot = lv_snapshot_take(chart, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(snapshot);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(snapshot, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    const lv_color32_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, 80);
+    int32_t w = 0;
+    for(int32_t x = 0; x < 200; x++) {
+        if(row[x].red < 128) {
+            if(w == 0) col_cnt++;
+            w++;
+            col_max_w = LV_MAX(col_max_w, w);
+        }
+        else {
+            w = 0;
+        }
+    }
+    lv_draw_buf_unmap(&mapping);
+}
+
+void test_chart_bar_gaps_larger_than_the_chart(void)
+{
+    measure_columns(LV_CHART_TYPE_BAR, 15, 0);
+    TEST_ASSERT_EQUAL_INT32(20, col_cnt);
+    /*The columns of the 2 series are next to each other*/
+    TEST_ASSERT_EQUAL_INT32(2, col_max_w);
+
+    /*The reported positions match the drawn columns: the first is at the left edge, the last at the right*/
+    lv_chart_series_t * ser = lv_chart_get_series_next(chart, NULL);
+    lv_point_t p;
+    lv_chart_get_point_pos_by_id(chart, ser, 0, &p);
+    TEST_ASSERT_EQUAL_INT32(0, p.x);
+    lv_chart_get_point_pos_by_id(chart, ser, 19, &p);
+    TEST_ASSERT_EQUAL_INT32(199, p.x);
+    TEST_ASSERT_EQUAL_INT32(0, lv_chart_get_first_point_center_offset(chart));
+}
+
+void test_chart_bar_series_gaps_larger_than_the_block(void)
+{
+    measure_columns(LV_CHART_TYPE_BAR, 0, 15);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT32(20, col_cnt);
+    TEST_ASSERT_EQUAL_INT32(1, col_max_w);
+
+    lv_point_t p;
+    lv_chart_get_point_pos_by_id(chart, lv_chart_get_series_next(chart, NULL), 0, &p);
+    TEST_ASSERT_EQUAL_INT32(0, p.x);
+}
+
+void test_chart_stacked_gaps_larger_than_the_chart(void)
+{
+    measure_columns(LV_CHART_TYPE_STACKED, 15, 0);
+    TEST_ASSERT_EQUAL_INT32(20, col_cnt);
+    TEST_ASSERT_EQUAL_INT32(1, col_max_w);
 }
 
 #endif

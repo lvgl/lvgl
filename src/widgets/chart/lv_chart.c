@@ -51,6 +51,8 @@ static void draw_cursors(lv_obj_t * obj, lv_layer_t * layer);
 static uint32_t get_index_from_x(lv_obj_t * obj, int32_t x);
 static void invalidate_point(lv_obj_t * obj, uint32_t i);
 static void new_points_alloc(lv_obj_t * obj, lv_chart_series_t * ser, uint32_t cnt, int32_t ** a);
+static int32_t get_block_width(const lv_chart_t * chart, int32_t w, int32_t block_gap);
+static int32_t get_column_width(int32_t block_w, uint32_t ser_cnt, int32_t ser_gap);
 static int32_t value_to_y(lv_obj_t * obj, lv_chart_series_t * ser, int32_t v, int32_t h);
 static int32_t value_to_y_unclamped(int32_t v, int32_t min_v, int32_t max_v, int32_t y_ofs, int32_t h);
 
@@ -370,7 +372,7 @@ void lv_chart_get_point_pos_by_id(lv_obj_t * obj, lv_chart_series_t * ser, uint3
         /*Gap between the columns on adjacent X ticks*/
         int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
 
-        int32_t block_w = (w - ((chart->point_cnt - 1) * block_gap)) / chart->point_cnt;
+        int32_t block_w = get_block_width(chart, w, block_gap);
 
         if(chart->point_cnt > 1) {
             p_out->x = (int32_t)((int32_t)(w - block_w) * id) / (chart->point_cnt - 1);
@@ -386,11 +388,10 @@ void lv_chart_get_point_pos_by_id(lv_obj_t * obj, lv_chart_series_t * ser, uint3
             ser_idx++;
         }
 
-        p_out->x = (int32_t)((int32_t)(w + block_gap) * id) / chart->point_cnt;
         if(ser_cnt > 0) {
             p_out->x += block_w * ser_idx / ser_cnt;
 
-            int32_t col_w = (block_w - (ser_gap * (ser_cnt - 1))) / ser_cnt;
+            int32_t col_w = get_column_width(block_w, ser_cnt, ser_gap);
             p_out->x += col_w / 2;
         }
         else {
@@ -404,7 +405,7 @@ void lv_chart_get_point_pos_by_id(lv_obj_t * obj, lv_chart_series_t * ser, uint3
         /*Gap between the columns on adjacent X ticks*/
         int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
 
-        int32_t block_w = (w - ((chart->point_cnt - 1) * block_gap)) / chart->point_cnt;
+        int32_t block_w = get_block_width(chart, w, block_gap);
 
         if(chart->point_cnt > 1) {
             p_out->x = (int32_t)((int32_t)(w - block_w) * id) / (chart->point_cnt - 1);
@@ -846,9 +847,7 @@ int32_t lv_chart_get_first_point_center_offset(lv_obj_t * obj)
         /*Gap between the columns on ~adjacent X*/
         int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
         int32_t w = lv_obj_get_content_width(obj);
-        int32_t block_w = (w + block_gap) / (chart->point_cnt);
-
-        x_ofs += (block_w - block_gap) / 2;
+        x_ofs += get_block_width(chart, w, block_gap) / 2;
     }
 
     return x_ofs;
@@ -1525,10 +1524,9 @@ static void draw_series_bar(lv_obj_t * obj, lv_layer_t * layer)
         return;
     }
     int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);  /*Gap between the column on ~adjacent X*/
-    int32_t block_w = (w - ((chart->point_cnt - 1) * block_gap)) / chart->point_cnt;
+    int32_t block_w = get_block_width(chart, w, block_gap);
     int32_t ser_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_ITEMS); /*Gap between the columns on the ~same X*/
-    int32_t col_w = (block_w - (ser_cnt - 1) * ser_gap) / ser_cnt;
-    if(col_w < 1) col_w  = 1;
+    int32_t col_w = get_column_width(block_w, ser_cnt, ser_gap);
 
     int32_t border_w = lv_obj_get_style_border_width_internal(obj, LV_PART_MAIN);
     int32_t x_ofs = pad_left - lv_obj_get_scroll_left(obj) + border_w;
@@ -1607,7 +1605,7 @@ static void draw_series_stacked(lv_obj_t * obj, lv_layer_t * layer)
 
     int32_t block_gap = lv_obj_get_style_pad_column_internal(obj,
                                                              LV_PART_MAIN);  /*Gap between the columns on adjacent X ticks*/
-    int32_t block_w = (w - ((chart->point_cnt - 1) * block_gap)) / chart->point_cnt;
+    int32_t block_w = get_block_width(chart, w, block_gap);
 
     int32_t border_w = lv_obj_get_style_border_width_internal(obj, LV_PART_MAIN);
     int32_t x_ofs = pad_left - lv_obj_get_scroll_left(obj) + border_w;
@@ -1879,7 +1877,7 @@ static void invalidate_point(lv_obj_t * obj, uint32_t i)
         lv_area_t col_a;
         /*Gap between the column on ~adjacent X*/
         int32_t block_gap = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
-        int32_t block_w = (w - ((chart->point_cnt - 1) * block_gap)) / chart->point_cnt;
+        int32_t block_w = get_block_width(chart, w, block_gap);
 
         int32_t x_act;
         if(chart->point_cnt > 1) {
@@ -1984,6 +1982,24 @@ static int32_t value_to_y_unclamped(int32_t v, int32_t min_v, int32_t max_v, int
 
     int64_t y = ((((int64_t)v - min_v) * -(int64_t)h) / ((int64_t)max_v - min_v)) + y_ofs + h;
     return (int32_t)LV_CLAMP(LV_COORD_MIN, y, LV_COORD_MAX);
+}
+
+/**
+ * Get the width of the columns of all series at a point in a bar or stacked chart. It's at least 1.
+ */
+static int32_t get_block_width(const lv_chart_t * chart, int32_t w, int32_t block_gap)
+{
+    int32_t point_cnt = (int32_t)chart->point_cnt;
+    return LV_MAX((w - (point_cnt - 1) * block_gap) / point_cnt, 1);
+}
+
+/**
+ * Get the width of the column of one series in a bar chart. It's at least 1.
+ */
+static int32_t get_column_width(int32_t block_w, uint32_t ser_cnt, int32_t ser_gap)
+{
+    int32_t cnt = (int32_t)ser_cnt;
+    return LV_MAX((block_w - (cnt - 1) * ser_gap) / cnt, 1);
 }
 
 #endif
