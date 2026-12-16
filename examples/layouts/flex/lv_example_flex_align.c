@@ -22,7 +22,9 @@ void lv_example_flex_align(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_column(screen, 24, 0);
 
-    /* Tall item: a label with a large font */
+    /* Items of different heights are centered on both the main axis
+       (horizontal in case of row flow) and the cross axis (vertical). Try other
+       style_flex_main_place values: "start", "end", "space_between", "space_around" */
     lv_obj_t * button = lv_button_create(screen);
     lv_obj_set_height(button, 64);
     lv_obj_set_width(button, 64);
@@ -33,7 +35,7 @@ void lv_example_flex_align(void)
     /* Medium item: a toggle switch */
     lv_switch_create(screen);
 
-    /* Another medium item: a checkbox */
+    /* Short item: a checkbox */
     lv_obj_t * checkbox = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox, "Check Me!");
 }

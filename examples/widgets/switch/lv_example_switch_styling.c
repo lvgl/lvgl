@@ -35,17 +35,15 @@ void lv_example_switch_styling(void)
 
     if(!inited) {
         lv_style_init(&style_switch_main);
+        lv_style_init(&style_switch_indicator_checked);
+        lv_style_init(&style_switch_knob);
         lv_style_set_bg_color(&style_switch_main, lv_color_hex(0xc4d8cb));
         lv_style_set_bg_opa(&style_switch_main, (255 * 100 / 100));
         lv_style_set_radius(&style_switch_main, 999);
         lv_style_set_pad_all(&style_switch_main, 6);
         lv_style_set_border_width(&style_switch_main, 0);
-
-        lv_style_init(&style_switch_indicator_checked);
         lv_style_set_bg_color(&style_switch_indicator_checked, lv_color_hex(0x22c55e));
         lv_style_set_bg_opa(&style_switch_indicator_checked, (255 * 100 / 100));
-
-        lv_style_init(&style_switch_knob);
         lv_style_set_bg_color(&style_switch_knob, lv_color_hex(0xffffff));
         lv_style_set_bg_opa(&style_switch_knob, (255 * 100 / 100));
         lv_style_set_pad_all(&style_switch_knob, 2);
@@ -75,7 +73,7 @@ void lv_example_switch_styling(void)
 
     lv_obj_t * sw_2 = lv_switch_create(screen);
     lv_obj_set_size(sw_2, 60, 30);
-    lv_obj_set_state(sw_2, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(sw_2, true);
     lv_obj_add_style(sw_2, &style_switch_main, LV_PART_MAIN);
     lv_obj_add_style(sw_2, &style_switch_indicator_checked, LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_add_style(sw_2, &style_switch_knob, LV_PART_KNOB);

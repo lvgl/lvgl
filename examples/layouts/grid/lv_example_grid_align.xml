@@ -10,7 +10,6 @@
 	<view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="8">
 		<!-- 💡 Adjust style_grid_column_align and style_grid_row_align to compare how tracks are placed in free space. -->
 		<!-- Track sizes are smaller than container, so alignment is visible. -->
-		<!-- Grid container with explicit track alignment settings -->
 		<lv_obj name="container"
 			style_grid_column_dsc_array="56 56 56"
 			style_grid_row_dsc_array="36 36"

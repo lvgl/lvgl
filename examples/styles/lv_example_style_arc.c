@@ -3,17 +3,17 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_ARC && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Arc stroke
  * @brief Style the arc's ring and indicator into a modern progress dial.
  *
  * `arc_width` and `arc_rounded="true"` give both parts a thick, round-capped
- * stroke. On `selector="main"` `arc_color` is a light neutral track; on
- * `selector="indicator"` it is the accent, so the same three properties
+ * stroke. Both parts use the same accent `arc_color`, but `arc_opa="20%"` on
+ * `selector="main"` fades the track, so a few properties
  * produce a clean circular-progress look.
  */
 void lv_example_style_arc(void)
@@ -25,12 +25,11 @@ void lv_example_style_arc(void)
 
     if(!inited) {
         lv_style_init(&style_bg);
+        lv_style_init(&style_indicator);
         lv_style_set_arc_color(&style_bg, ACCENT);
         lv_style_set_arc_width(&style_bg, 14);
         lv_style_set_arc_opa(&style_bg, (255 * 20 / 100));
         lv_style_set_arc_rounded(&style_bg, true);
-
-        lv_style_init(&style_indicator);
         lv_style_set_arc_color(&style_indicator, ACCENT);
         lv_style_set_arc_width(&style_indicator, 14);
         lv_style_set_arc_rounded(&style_indicator, true);

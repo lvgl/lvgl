@@ -3,7 +3,7 @@
  @brief Rotate and scale a single image source by setting widget attributes.
 
  `rotation` is in *tenths of a degree*, so `450` means 45°. `scale_x`/
- `scale_y` use 100 = original (so `160` is 1.6×). `pivot_x`/`pivot_y` move
+ `scale_y` use 256 = original (so `160` is about 0.63×). `pivot_x`/`pivot_y` move
  the rotation/scale anchor; defaults centre on the image. All three copies
  share the same registered `img_example_lvgl_logo` source — the transforms happen
  at render time, no extra image variants needed.

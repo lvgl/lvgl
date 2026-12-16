@@ -30,16 +30,14 @@ void lv_example_slider_img_indicator(void)
 
     if(!inited) {
         lv_style_init(&style_slider_track);
+        lv_style_init(&style_slider_indicator);
+        lv_style_init(&style_slider_knob);
         lv_style_set_bg_image_src(&style_slider_track, &img_bar_bg);
         lv_style_set_bg_opa(&style_slider_track, 0);
         lv_style_set_radius(&style_slider_track, 0);
-
-        lv_style_init(&style_slider_indicator);
         lv_style_set_bg_image_src(&style_slider_indicator, &img_bar_indicator);
         lv_style_set_bg_opa(&style_slider_indicator, 0);
         lv_style_set_radius(&style_slider_indicator, 0);
-
-        lv_style_init(&style_slider_knob);
         lv_style_set_bg_opa(&style_slider_knob, (255 * 100 / 100));
         lv_style_set_bg_color(&style_slider_knob, lv_color_hex(0x101820));
         lv_style_set_radius(&style_slider_knob, 4);

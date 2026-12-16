@@ -5,7 +5,7 @@
 #include "../../lv_examples.h"
 #if LV_USE_SLIDER && LV_BUILD_EXAMPLES
 
-#define TEXT_COLOR lv_color_hex(0x013992)
+#define TEXT_COLOR (lv_color_hex(0x013992))
 
 /**
  * @title Slider modes
@@ -13,7 +13,7 @@
  *
  * Normal fills from min_value to value. Symmetrical needs a range that crosses zero and
  * fills outward from the middle, so positive and negative values pull the indicator in
- * opposite directions. Range mode draws a band between left_value and value, useful for
+ * opposite directions. Range mode draws a band between start_value and value, useful for
  * picking an interval rather than a single number.
  */
 void lv_example_slider_modes(void)
@@ -49,7 +49,7 @@ void lv_example_slider_modes(void)
     lv_label_set_text(label_2, "Symmetrical");
     lv_obj_set_style_text_color(label_2, TEXT_COLOR, 0);
 
-    /* Range mode with left and right values */
+    /* Range mode with start and end values */
     lv_obj_t * slider_3 = lv_slider_create(screen);
     lv_obj_set_size(slider_3, lv_pct(90), 20);
     lv_slider_set_mode(slider_3, LV_SLIDER_MODE_RANGE);

@@ -12,7 +12,7 @@
  * `visible_row_count` determines the height of the roller in *items*, not
  * pixels — the widget computes its own pixel height from the current font and
  * line spacing. A short roller (3 rows) feels compact for a yes/no pick;
- * a tall one (7 rows) shows more context but takes more screen real estate.
+ * a taller one (5 rows) shows more context but takes more screen real estate.
  */
 void lv_example_roller_visible_rows(void)
 {

@@ -36,12 +36,13 @@ void lv_example_grid_ignore_layout(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 8, 0);
 
-    /* Main grid container */
+    /* The red item has ignore_layout="true", so grid ignores it.
+       The other items keep normal grid placement. */
     lv_obj_t * container = lv_obj_create(screen);
     static const int32_t container_style_grid_column_dsc_array_0[] = {54, 54, 54, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container, container_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_style_grid_row_dsc_array_1[] = {42, 42, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_style_grid_row_dsc_array_0[] = {42, 42, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_layout(container, LV_LAYOUT_GRID, 0);
     lv_obj_set_size(container, 280, 120);
     lv_obj_t * label_1 = lv_label_create(container);

@@ -18,7 +18,7 @@
  * major/minor visually distinguishable.
  *
  * The major-tick labels can also be rotated by the indicator's
- * `transform_rotation` style — `style_transform_rotation-indicator="300"`
+ * `transform_rotation` style — `transform_rotation="300"`
  * (units of 0.1°, so 300 = 30°) tilts every label by 30°. Use this when
  * dense labels would otherwise overlap.
  */
@@ -32,14 +32,12 @@ void lv_example_scale_styling(void)
 
     if(!inited) {
         lv_style_init(&style_scale_main);
+        lv_style_init(&style_scale_items);
+        lv_style_init(&style_scale_indicator);
         lv_style_set_line_color(&style_scale_main, lv_color_hex(0x6b7280));
         lv_style_set_line_width(&style_scale_main, 2);
-
-        lv_style_init(&style_scale_items);
         lv_style_set_line_color(&style_scale_items, lv_color_hex(0x9ca3af));
         lv_style_set_line_width(&style_scale_items, 1);
-
-        lv_style_init(&style_scale_indicator);
         lv_style_set_line_color(&style_scale_indicator, lv_color_hex(0x6366f1));
         lv_style_set_line_width(&style_scale_indicator, 3);
         lv_style_set_text_color(&style_scale_indicator, lv_color_hex(0x6366f1));
@@ -56,7 +54,7 @@ void lv_example_scale_styling(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 16, 0);
 
-    /* 💡 Recolour the three named styles to see exactly which part each selector targets; bump `transform_rotation-indicator` to tilt labels further. */
+    /* 💡 Recolour the three named styles to see exactly which part each selector targets; raise `transform_rotation` in `style_scale_indicator` to tilt labels further. */
     lv_obj_t * scale = lv_scale_create(screen);
     lv_obj_set_size(scale, 280, 80);
     lv_scale_set_mode(scale, LV_SCALE_MODE_HORIZONTAL_BOTTOM);

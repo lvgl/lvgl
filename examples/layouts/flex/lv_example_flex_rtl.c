@@ -57,7 +57,7 @@ void lv_example_flex_rtl(void)
     lv_label_set_text(label_4, "Third");
     lv_obj_add_style(label_4, &style_label, 0);
 
-    /* Right-to-left row with the same children */
+    /* RTL row: style_base_dir="rtl" reverses the main axis direction */
     lv_obj_t * label_5 = lv_label_create(screen);
     lv_label_set_text(label_5, "RTL:");
 

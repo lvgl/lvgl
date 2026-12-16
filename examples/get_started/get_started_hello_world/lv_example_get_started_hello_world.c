@@ -3,7 +3,7 @@
  */
 
 #include "../../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_LABEL && LV_BUILD_EXAMPLES
 
 /**
  * @title Hello world label

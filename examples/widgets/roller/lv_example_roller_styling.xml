@@ -26,7 +26,7 @@
 			text_color="0x6b7280"
 			text_line_space="20"
 		/>
-		<!-- Selected: accent fill, bold white text -->
+		<!-- Selected: accent fill, larger white text -->
 		<style
 			name="style_roller_selected"
 			bg_color="0x6366f1"

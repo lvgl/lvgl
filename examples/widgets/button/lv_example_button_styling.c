@@ -24,6 +24,8 @@ void lv_example_button_styling(void)
 
     if(!inited) {
         lv_style_init(&style_button);
+        lv_style_init(&style_button_pressed);
+        lv_style_init(&style_button_checked);
         lv_style_set_bg_opa(&style_button, (255 * 100 / 100));
         lv_style_set_bg_color(&style_button, lv_color_hex(0x3b82f6));
         lv_style_set_radius(&style_button, 12);
@@ -33,8 +35,6 @@ void lv_example_button_styling(void)
         lv_style_set_shadow_opa(&style_button, 120);
         lv_style_set_text_color(&style_button, lv_color_hex(0xffffff));
         lv_style_set_pad_all(&style_button, 10);
-
-        lv_style_init(&style_button_pressed);
         lv_style_set_bg_color(&style_button_pressed, lv_color_hex(0x1d4ed8));
         lv_style_set_shadow_offset_y(&style_button_pressed, 1);
         lv_style_set_shadow_width(&style_button_pressed, 6);
@@ -42,8 +42,6 @@ void lv_example_button_styling(void)
         lv_style_set_outline_width(&style_button_pressed, 3);
         lv_style_set_outline_pad(&style_button_pressed, 2);
         lv_style_set_outline_opa(&style_button_pressed, (255 * 100 / 100));
-
-        lv_style_init(&style_button_checked);
         lv_style_set_bg_color(&style_button_checked, lv_color_hex(0x16a34a));
         lv_style_set_shadow_color(&style_button_checked, lv_color_hex(0x14532d));
         lv_style_set_shadow_width(&style_button_checked, 20);
@@ -59,7 +57,7 @@ void lv_example_button_styling(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 20, 0);
 
-    /* Default button (resting style only) */
+    /* Default button: resting and pressed styles */
     lv_obj_t * button_1 = lv_button_create(screen);
     lv_obj_set_size(button_1, 180, 48);
     lv_obj_add_style(button_1, &style_button, 0);
@@ -79,7 +77,7 @@ void lv_example_button_styling(void)
     lv_obj_set_align(label_2, LV_ALIGN_CENTER);
     lv_label_set_text(label_2, "Toggle me");
 
-    /* Local style_* overrides: pure-CSS-style attribute styling, no named block needed */
+    /* Local style_* properties only, no named style needed */
     lv_obj_t * button_3 = lv_button_create(screen);
     lv_obj_set_size(button_3, 180, 48);
     lv_obj_set_style_bg_color(button_3, lv_color_hex(0xf59e0b), 0);

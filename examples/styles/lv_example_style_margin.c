@@ -3,16 +3,16 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_LABEL && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Margin
  * @brief Reserve space around one item on top of the layout's own gaps.
  *
  * The row sets `style_pad_column="8"` between chips. The middle chip adds
- * `style_margin_left="24"` and `style_margin_right="24"`, so it sits
+ * `style_margin_left="48"` and `style_margin_right="24"`, so it sits
  * visibly further from its neighbors than the 8 px flex gap — margin
  * reserves space around a Widget without changing the Widget's size.
  */
@@ -25,12 +25,11 @@ void lv_example_style_margin(void)
 
     if(!inited) {
         lv_style_init(&style_chip);
+        lv_style_init(&style_chip_accent);
         lv_style_set_radius(&style_chip, 10);
         lv_style_set_bg_opa(&style_chip, (255 * 100 / 100));
         lv_style_set_bg_color(&style_chip, lv_color_hex(0xe2e8f0));
         lv_style_set_pad_all(&style_chip, 14);
-
-        lv_style_init(&style_chip_accent);
         lv_style_set_radius(&style_chip_accent, 10);
         lv_style_set_bg_opa(&style_chip_accent, (255 * 100 / 100));
         lv_style_set_bg_color(&style_chip_accent, ACCENT);

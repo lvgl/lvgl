@@ -39,12 +39,12 @@ with some CSS and JS, can become almost anything.
 ## Data binding
 
 Every widget inherits the Base Widget's binding helpers, which let a Subject
-drive styles, flags, or states declaratively. The most common one is
-`bind_style`: attach a named style to a widget only while a Subject equals a
-reference value — perfect for theme switches and "mode" toggles. See the
+drive styles, flags, or states declaratively. The most common use is
+turning a named style on and off from a Subject — perfect for theme switches and "mode" toggles. See the
 [Observer](/main-modules/data_binding/observers) page for an introduction to the
 underlying mechanism.
 
+- <ApiLink name="lv_obj_set_style_enabled" display="lv_obj_set_style_enabled(obj, &style, selector, en)" /> — turn an added style on or off, for example from an Observer
 - <ApiLink name="lv_obj_bind_style" display="lv_obj_bind_style(obj, &style, selector, subject, ref_value)" />
 - <ApiLink name="lv_obj_bind_bool" display="lv_obj_bind_bool(obj, subject, set_flag_cb)" /> — drive a flag from a boolean Subject; a per-flag setter such as `lv_obj_set_hidden` can be passed directly
 - <ApiLink name="lv_subject_add_observer_obj" display="lv_subject_add_observer_obj(subject, observer_cb, obj, user_data)" /> — for a state, or when the Subject must be compared against a reference value
