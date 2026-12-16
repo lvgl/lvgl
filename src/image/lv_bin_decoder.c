@@ -25,6 +25,7 @@
  *********************/
 
 #define DECODER_NAME    "BIN"
+#define COMPRESSED_HEADER_SIZE 12
 
 
 /**********************
@@ -1029,15 +1030,15 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
             return LV_RESULT_INVALID;
         }
 
-        if(compressed_len < sizeof(lv_image_header_t) + 12) {
+        if(compressed_len < sizeof(lv_image_header_t) + COMPRESSED_HEADER_SIZE) {
             LV_LOG_WARN("File too small to hold the compress header: %" LV_PRIu32, compressed_len);
             return LV_RESULT_INVALID;
         }
         compressed_len -= sizeof(lv_image_header_t);
-        compressed_len -= 12;
+        compressed_len -= COMPRESSED_HEADER_SIZE;
 
         /*Read compress header*/
-        len = 12;
+        len = COMPRESSED_HEADER_SIZE;
         fs_res = fs_read_file_at(f, sizeof(lv_image_header_t), compressed, len, &rn);
         if(fs_res != LV_FS_RES_OK || rn != len) {
             LV_LOG_WARN("Read compressed header failed: %d, with len: %" LV_PRIu32 ", expected: %" LV_PRIu32, fs_res, rn, len);
@@ -1073,13 +1074,13 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
         if(data == NULL) {
             return LV_RESULT_INVALID;
         }
-        if(compressed_len < 12) {
+        if(compressed_len < COMPRESSED_HEADER_SIZE) {
             LV_LOG_WARN("Data too small to hold the compress header: %" LV_PRIu32, compressed_len);
             return LV_RESULT_INVALID;
         }
 
         /*Read compress header*/
-        len = 12;
+        len = COMPRESSED_HEADER_SIZE;
         compressed_len -= len;
         lv_memcpy(compressed, data, len);
         compressed->data = data + len;
