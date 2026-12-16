@@ -71,8 +71,9 @@ void lv_gltf_model_delete(lv_gltf_model_t * model)
 
     lv_gltf_data_delete_textures(model);
 
-    /* The geometry buffers belong to the model. The material textures do not, they are
-     * owned and reused by the loader cache. */
+    /* The material textures belong to the loader. Delete them only if the loader belongs to the model */
+    lv_gltf_model_loader_delete(model->owned_loader);
+
     for(auto & mesh : model->meshes) {
         for(auto & primitive : mesh.primitives) {
             GL_CALL(glDeleteVertexArrays(1, &primitive.vertexArray));
@@ -217,6 +218,7 @@ lv_gltf_model_t * lv_gltf_data_create_internal(const char * gltf_path,
     new(data) lv_gltf_model_t;
     new(&data->asset) fastgltf::Asset(std::move(asset));
     data->filename = gltf_path;
+    data->owned_loader = NULL;
     data->last_anim_num = -5;
     data->current_animation_max_time = 0;
     data->local_timestamp = 0.0f;
