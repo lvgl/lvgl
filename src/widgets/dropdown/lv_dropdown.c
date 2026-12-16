@@ -58,6 +58,7 @@ static uint32_t get_id_on_point(lv_obj_t * dropdown_obj, int32_t y);
 static void position_to_selected(lv_obj_t * dropdown_obj, lv_anim_enable_t anim_en);
 static lv_obj_t * get_label(const lv_obj_t * obj);
 static void refresh_list_label(lv_obj_t * obj);
+static void refresh_list_layout(lv_obj_t * dropdown_obj);
 static void dropdown_list_align_bidi(lv_dropdown_t * dropdown, lv_dir_t dir);
 static void remove_options_translation_tag(lv_obj_t * obj);
 static lv_result_t update_text(lv_obj_t * obj, const char * text);
@@ -615,101 +616,6 @@ void lv_dropdown_open(lv_obj_t * dropdown_obj)
     lv_obj_send_event(dropdown_obj, LV_EVENT_READY, NULL);
 
     refresh_list_label(dropdown_obj);
-}
-
-static void refresh_list_layout(lv_obj_t * dropdown_obj)
-{
-    lv_dropdown_t * dropdown = (lv_dropdown_t *)dropdown_obj;
-    lv_obj_t * label = get_label(dropdown_obj);
-    if(label == NULL) return;
-
-    lv_obj_set_width(dropdown->list, LV_SIZE_CONTENT);
-
-    /*Fails inside a layout update, but the sizes are already final there*/
-    lv_obj_update_layout(dropdown->list);
-    /*Set smaller width to the width of the button*/
-    if(lv_obj_get_width(dropdown->list) <= lv_obj_get_width(dropdown_obj) &&
-       (dropdown->dir == LV_DIR_TOP || dropdown->dir == LV_DIR_BOTTOM)) {
-        lv_obj_set_width(dropdown->list, lv_obj_get_width(dropdown_obj));
-    }
-
-    int32_t label_h = lv_obj_get_height(label);
-    int32_t border_width = lv_obj_get_style_border_width_internal(dropdown->list, LV_PART_MAIN);
-    int32_t top = lv_obj_get_style_pad_top_internal(dropdown->list, LV_PART_MAIN) + border_width;
-    int32_t bottom = lv_obj_get_style_pad_bottom_internal(dropdown->list, LV_PART_MAIN) + border_width;
-
-    int32_t list_fit_h = label_h + top + bottom;
-    int32_t list_h = list_fit_h;
-
-    lv_dir_t dir = dropdown->dir;
-    /*No space on the bottom? See if top is better.*/
-    if(dropdown->dir == LV_DIR_BOTTOM) {
-        if(dropdown_obj->coords.y2 + list_h > LV_VER_RES) {
-            if(dropdown_obj->coords.y1 > LV_VER_RES - dropdown_obj->coords.y2) {
-                /*There is more space on the top, so make it drop up*/
-                dir = LV_DIR_TOP;
-                list_h = dropdown_obj->coords.y1 - 1;
-            }
-            else {
-                list_h = LV_VER_RES - dropdown_obj->coords.y2 - 1 ;
-            }
-        }
-    }
-    /*No space on the top? See if bottom is better.*/
-    else if(dropdown->dir == LV_DIR_TOP) {
-        if(dropdown_obj->coords.y1 - list_h < 0) {
-            if(dropdown_obj->coords.y1 < LV_VER_RES - dropdown_obj->coords.y2) {
-                /*There is more space on the top, so make it drop up*/
-                dir = LV_DIR_BOTTOM;
-                list_h = LV_VER_RES - dropdown_obj->coords.y2;
-            }
-            else {
-                list_h = dropdown_obj->coords.y1;
-            }
-        }
-    }
-
-    if(list_h > list_fit_h) list_h = list_fit_h;
-    lv_obj_set_height(dropdown->list, list_h);
-
-    /*Update the layout to know the real size of the list. It can be smaller than `list_h`
-     *e.g. if a `max_height` style is applied on it.*/
-    /*Fails inside a layout update, but the sizes are already final there*/
-    lv_obj_update_layout(dropdown->list);
-
-    position_to_selected(dropdown_obj, LV_ANIM_OFF);
-
-    if(dir == LV_DIR_BOTTOM)     dropdown_list_align_bidi(dropdown, LV_DIR_BOTTOM);
-    else if(dir == LV_DIR_TOP)   dropdown_list_align_bidi(dropdown, LV_DIR_TOP);
-    else if(dir == LV_DIR_LEFT)  lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_LEFT_TOP, 0, 0);
-    else if(dir == LV_DIR_RIGHT) lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_RIGHT_TOP, 0, 0);
-
-    /*Fails inside a layout update, but the sizes are already final there*/
-    lv_obj_update_layout(dropdown->list);
-
-    if(dropdown->dir == LV_DIR_LEFT || dropdown->dir == LV_DIR_RIGHT) {
-        int32_t y1 = lv_obj_get_y(dropdown->list);
-        int32_t y2 = lv_obj_get_y2(dropdown->list);
-        if(y2 >= LV_VER_RES) {
-            lv_obj_set_y(dropdown->list, y1 - (y2 - LV_VER_RES) - 1);
-        }
-    }
-
-    lv_text_align_t align = lv_obj_calculate_style_text_align(label, LV_PART_MAIN, lv_label_get_text(label));
-
-    switch(align) {
-        default:
-        case LV_TEXT_ALIGN_LEFT:
-            lv_obj_align(label, LV_ALIGN_TOP_LEFT, 0, 0);
-            break;
-        case LV_TEXT_ALIGN_RIGHT:
-            lv_obj_align(label, LV_ALIGN_TOP_RIGHT, 0, 0);
-            break;
-        case LV_TEXT_ALIGN_CENTER:
-            lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 0);
-            break;
-
-    }
 }
 
 void lv_dropdown_close(lv_obj_t * obj)
@@ -1534,6 +1440,101 @@ static void refresh_list_label(lv_obj_t * obj)
     dropdown->pr_opt_id = LV_DROPDOWN_PR_NONE;
     lv_obj_invalidate(dropdown->list);
     if(!lv_obj_is_hidden(dropdown->list)) refresh_list_layout(obj);
+}
+
+static void refresh_list_layout(lv_obj_t * dropdown_obj)
+{
+    lv_dropdown_t * dropdown = (lv_dropdown_t *)dropdown_obj;
+    lv_obj_t * label = get_label(dropdown_obj);
+    if(label == NULL) return;
+
+    lv_obj_set_width(dropdown->list, LV_SIZE_CONTENT);
+
+    /*Fails inside a layout update, but the sizes are already final there*/
+    lv_obj_update_layout(dropdown->list);
+    /*Set smaller width to the width of the button*/
+    if(lv_obj_get_width(dropdown->list) <= lv_obj_get_width(dropdown_obj) &&
+       (dropdown->dir == LV_DIR_TOP || dropdown->dir == LV_DIR_BOTTOM)) {
+        lv_obj_set_width(dropdown->list, lv_obj_get_width(dropdown_obj));
+    }
+
+    int32_t label_h = lv_obj_get_height(label);
+    int32_t border_width = lv_obj_get_style_border_width_internal(dropdown->list, LV_PART_MAIN);
+    int32_t top = lv_obj_get_style_pad_top_internal(dropdown->list, LV_PART_MAIN) + border_width;
+    int32_t bottom = lv_obj_get_style_pad_bottom_internal(dropdown->list, LV_PART_MAIN) + border_width;
+
+    int32_t list_fit_h = label_h + top + bottom;
+    int32_t list_h = list_fit_h;
+
+    lv_dir_t dir = dropdown->dir;
+    /*No space on the bottom? See if top is better.*/
+    if(dropdown->dir == LV_DIR_BOTTOM) {
+        if(dropdown_obj->coords.y2 + list_h > LV_VER_RES) {
+            if(dropdown_obj->coords.y1 > LV_VER_RES - dropdown_obj->coords.y2) {
+                /*There is more space on the top, so make it drop up*/
+                dir = LV_DIR_TOP;
+                list_h = dropdown_obj->coords.y1 - 1;
+            }
+            else {
+                list_h = LV_VER_RES - dropdown_obj->coords.y2 - 1 ;
+            }
+        }
+    }
+    /*No space on the top? See if bottom is better.*/
+    else if(dropdown->dir == LV_DIR_TOP) {
+        if(dropdown_obj->coords.y1 - list_h < 0) {
+            if(dropdown_obj->coords.y1 < LV_VER_RES - dropdown_obj->coords.y2) {
+                /*There is more space on the top, so make it drop up*/
+                dir = LV_DIR_BOTTOM;
+                list_h = LV_VER_RES - dropdown_obj->coords.y2;
+            }
+            else {
+                list_h = dropdown_obj->coords.y1;
+            }
+        }
+    }
+
+    if(list_h > list_fit_h) list_h = list_fit_h;
+    lv_obj_set_height(dropdown->list, list_h);
+
+    /*Update the layout to know the real size of the list. It can be smaller than `list_h`
+     *e.g. if a `max_height` style is applied on it.*/
+    /*Fails inside a layout update, but the sizes are already final there*/
+    lv_obj_update_layout(dropdown->list);
+
+    position_to_selected(dropdown_obj, LV_ANIM_OFF);
+
+    if(dir == LV_DIR_BOTTOM)     dropdown_list_align_bidi(dropdown, LV_DIR_BOTTOM);
+    else if(dir == LV_DIR_TOP)   dropdown_list_align_bidi(dropdown, LV_DIR_TOP);
+    else if(dir == LV_DIR_LEFT)  lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_LEFT_TOP, 0, 0);
+    else if(dir == LV_DIR_RIGHT) lv_obj_align_to(dropdown->list, dropdown_obj, LV_ALIGN_OUT_RIGHT_TOP, 0, 0);
+
+    /*Fails inside a layout update, but the sizes are already final there*/
+    lv_obj_update_layout(dropdown->list);
+
+    if(dropdown->dir == LV_DIR_LEFT || dropdown->dir == LV_DIR_RIGHT) {
+        int32_t y1 = lv_obj_get_y(dropdown->list);
+        int32_t y2 = lv_obj_get_y2(dropdown->list);
+        if(y2 >= LV_VER_RES) {
+            lv_obj_set_y(dropdown->list, y1 - (y2 - LV_VER_RES) - 1);
+        }
+    }
+
+    lv_text_align_t align = lv_obj_calculate_style_text_align(label, LV_PART_MAIN, lv_label_get_text(label));
+
+    switch(align) {
+        default:
+        case LV_TEXT_ALIGN_LEFT:
+            lv_obj_align(label, LV_ALIGN_TOP_LEFT, 0, 0);
+            break;
+        case LV_TEXT_ALIGN_RIGHT:
+            lv_obj_align(label, LV_ALIGN_TOP_RIGHT, 0, 0);
+            break;
+        case LV_TEXT_ALIGN_CENTER:
+            lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 0);
+            break;
+
+    }
 }
 
 static void dropdown_list_align_bidi(lv_dropdown_t * dropdown, lv_dir_t dir)
