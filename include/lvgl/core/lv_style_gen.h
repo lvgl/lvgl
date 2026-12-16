@@ -1509,11 +1509,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set background color of Widget.
  * Default: `0xffffff`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_COLOR(val) \
+#define LV_STYLE_CONST_BG_COLOR(...) \
     { \
-        .prop = LV_STYLE_BG_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1531,11 +1531,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set gradient color of the background. Used only if `grad_dir` is not `LV_GRAD_DIR_NONE`.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_GRAD_COLOR(val) \
+#define LV_STYLE_CONST_BG_GRAD_COLOR(...) \
     { \
-        .prop = LV_STYLE_BG_GRAD_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_GRAD_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1630,11 +1630,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set a color to mix to the background image.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BG_IMAGE_RECOLOR(val) \
+#define LV_STYLE_CONST_BG_IMAGE_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_BG_IMAGE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BG_IMAGE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1663,11 +1663,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color of the border.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_BORDER_COLOR(val) \
+#define LV_STYLE_CONST_BORDER_COLOR(...) \
     { \
-        .prop = LV_STYLE_BORDER_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_BORDER_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1728,11 +1728,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color of outline.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_OUTLINE_COLOR(val) \
+#define LV_STYLE_CONST_OUTLINE_COLOR(...) \
     { \
-        .prop = LV_STYLE_OUTLINE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_OUTLINE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1801,11 +1801,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color of shadow.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_SHADOW_COLOR(val) \
+#define LV_STYLE_CONST_SHADOW_COLOR(...) \
     { \
-        .prop = LV_STYLE_SHADOW_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_SHADOW_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1835,11 +1835,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color to mix with the image.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_IMAGE_RECOLOR(val) \
+#define LV_STYLE_CONST_IMAGE_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_IMAGE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_IMAGE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1910,11 +1910,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color of lines.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_LINE_COLOR(val) \
+#define LV_STYLE_CONST_LINE_COLOR(...) \
     { \
-        .prop = LV_STYLE_LINE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_LINE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1950,11 +1950,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set color of arc.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_ARC_COLOR(val) \
+#define LV_STYLE_CONST_ARC_COLOR(...) \
     { \
-        .prop = LV_STYLE_ARC_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_ARC_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -1981,11 +1981,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Sets color of text.
  * Default: `0x000000`, inherited: Yes, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_TEXT_COLOR(val) \
+#define LV_STYLE_CONST_TEXT_COLOR(...) \
     { \
-        .prop = LV_STYLE_TEXT_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_TEXT_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2057,11 +2057,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Sets the color of letter outline stroke.
  * Default: `0x000000`, inherited: Yes, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_COLOR(val) \
+#define LV_STYLE_CONST_TEXT_OUTLINE_STROKE_COLOR(...) \
     { \
-        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_TEXT_OUTLINE_STROKE_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2167,11 +2167,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set the color of the shadow.
  * Default: `0`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_DROP_SHADOW_COLOR(val) \
+#define LV_STYLE_CONST_DROP_SHADOW_COLOR(...) \
     { \
-        .prop = LV_STYLE_DROP_SHADOW_COLOR, .value = { .color = val } \
+        .prop = LV_STYLE_DROP_SHADOW_COLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
@@ -2276,11 +2276,11 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
 /**
  * Set a color to mix to the obj.
  * Default: `0x000000`, inherited: No, layout: No, ext. draw: No.
- * @param  val   Color to submit
+ * @param  ...   Color to submit
  */
-#define LV_STYLE_CONST_RECOLOR(val) \
+#define LV_STYLE_CONST_RECOLOR(...) \
     { \
-        .prop = LV_STYLE_RECOLOR, .value = { .color = val } \
+        .prop = LV_STYLE_RECOLOR, .value = { .color = __VA_ARGS__ } \
     }
 
 /**
