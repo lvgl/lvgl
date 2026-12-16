@@ -15,7 +15,7 @@
 		style_flex_cross_place="center"
 		style_flex_track_place="center"
 	>
-		<!-- 💡 Switch one of the rollers to `options-mode="normal"` to compare its end-of-list behaviour. -->
+		<!-- 💡 Scroll both rollers past the last entry to compare its end-of-list behaviour. -->
 
 		<!-- Normal: bounded scrolling -->
 		<lv_roller

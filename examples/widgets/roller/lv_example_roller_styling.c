@@ -30,6 +30,7 @@ void lv_example_roller_styling(void)
 
     if(!inited) {
         lv_style_init(&style_roller_main);
+        lv_style_init(&style_roller_selected);
         lv_style_set_bg_color(&style_roller_main, lv_color_hex(0xf3f4f6));
         lv_style_set_bg_opa(&style_roller_main, (255 * 100 / 100));
         lv_style_set_radius(&style_roller_main, 12);
@@ -37,8 +38,6 @@ void lv_example_roller_styling(void)
         lv_style_set_border_width(&style_roller_main, 1);
         lv_style_set_text_color(&style_roller_main, lv_color_hex(0x6b7280));
         lv_style_set_text_line_space(&style_roller_main, 20);
-
-        lv_style_init(&style_roller_selected);
         lv_style_set_bg_color(&style_roller_selected, lv_color_hex(0x6366f1));
         lv_style_set_bg_opa(&style_roller_selected, (255 * 100 / 100));
         lv_style_set_text_color(&style_roller_selected, lv_color_hex(0xffffff));

@@ -9,7 +9,7 @@
 -->
 <screen>
 	<styles>
-		<!-- Background ring: thick, light, semi-transparent -->
+		<!-- Background: thick, semi-transparent ring on a white card -->
 		<style
 			name="style_arc_bg"
 			arc_color="0xced8e4"
@@ -24,7 +24,7 @@
 			shadow_offset_y="10"
 			shadow_width="21"
 		/>
-		<!-- Indicator ring: same thickness, accent color, rounded ends -->
+		<!-- Indicator ring: thinner, accent color, rounded ends -->
 		<style name="style_arc_indicator" arc_color="0x6366f1" arc_width="14" arc_rounded="true" pad_all="4" />
 		<!-- Knob: filled circle with halo -->
 		<style

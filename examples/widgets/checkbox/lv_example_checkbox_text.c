@@ -11,8 +11,7 @@
  *
  * Three checkboxes share a layout but each carries a different text: a short word, a
  * longer single-line sentence, and a multi-line label using `&#10;` for the line break.
- * The text attribute is what `lv_checkbox_set_text` would set in code, and the gap
- * between tick box and label is controlled by `pad_column` on the main part.
+ * The gap between tick box and label is controlled by `pad_column` on the main part.
  */
 void lv_example_checkbox_text(void)
 {
@@ -31,7 +30,7 @@ void lv_example_checkbox_text(void)
     lv_obj_t * checkbox_2 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_2, "Send anonymous usage data");
 
-    /* Multi-line label via &amp;#10; */
+    /* Multi-line label */
     lv_obj_t * checkbox_3 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_3, "I agree to the terms\nand the privacy policy");
 }

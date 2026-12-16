@@ -11,7 +11,7 @@
  major/minor visually distinguishable.
 
  The major-tick labels can also be rotated by the indicator's
- `transform_rotation` style — `style_transform_rotation-indicator="300"`
+ `transform_rotation` style — `transform_rotation="300"`
  (units of 0.1°, so 300 = 30°) tilts every label by 30°. Use this when
  dense labels would otherwise overlap.
 -->
@@ -36,7 +36,7 @@
 		style_flex_track_place="center"
 		style_pad_row="16"
 	>
-		<!-- 💡 Recolour the three named styles to see exactly which part each selector targets; bump `transform_rotation-indicator` to tilt labels further. -->
+		<!-- 💡 Recolour the three named styles to see exactly which part each selector targets; raise `transform_rotation` in `style_scale_indicator` to tilt labels further. -->
 		<lv_scale
 			name="scale"
 			width="280"

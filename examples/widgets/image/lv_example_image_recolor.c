@@ -5,23 +5,27 @@
 #include "../../lv_examples.h"
 #if LV_USE_IMAGE && LV_BUILD_EXAMPLES
 
+static lv_subject_t * subject_opa;
+
+static void image_style_image_recolor_opa_binding_cb(lv_observer_t * observer, lv_subject_t * subject)
+{
+    LV_UNUSED(subject);
+    lv_obj_t * obj = lv_observer_get_target_obj(observer);
+    lv_obj_set_style_image_recolor_opa(obj, lv_subject_get_int(subject_opa), 0);
+}
+
 /**
  * @title Image recolor
- * @brief Mix a tint into an image; a slider drives the recolor intensity live via `bind_style_prop`.
+ * @brief Mix a tint into an image; a slider drives the recolor intensity.
  *
  * The image's MAIN part exposes `image_recolor` (the colour to mix in) and
  * `image_recolor_opa` (the intensity, 0..255). Here `image_recolor` is set
- * statically and `image_recolor_opa` is bound to `subject_opa` through
- * `<bind_style_prop>`. Dragging the slider — which is also bound to
- * `subject_opa` — rewrites the subject and the binding pushes the new
- * intensity into the style, so the image retints in real time without any
- * event callback.
+ * statically and `image_recolor_opa` follows the `{subject_opa}` expression. The slider
+ * writes the same subject, so dragging it retints the image in real time.
  */
 void lv_example_image_recolor(void)
 {
     LV_IMAGE_DECLARE(img_example_lvgl_logo);
-
-    static lv_subject_t * subject_opa;
 
     static bool inited = false;
 
@@ -43,8 +47,8 @@ void lv_example_image_recolor(void)
     /* 💡 Drag the slider; the logo's tint fades in and out as `subject_opa` (0..255) moves. */
     lv_obj_t * image = lv_image_create(screen);
     lv_image_set_src(image, &img_example_lvgl_logo);
-    lv_obj_set_style_image_recolor(image, lv_color_hex(0x6366f1), LV_PART_MAIN);
-    lv_obj_bind_style_prop(image, LV_STYLE_IMAGE_RECOLOR_OPA, LV_PART_MAIN, subject_opa);
+    lv_obj_set_style_image_recolor(image, lv_color_hex(0x6366f1), 0);
+    lv_subject_add_observer_obj(subject_opa, image_style_image_recolor_opa_binding_cb, image, NULL);
 
     lv_obj_t * slider = lv_slider_create(screen);
     lv_obj_set_width(slider, 240);

@@ -24,6 +24,8 @@ void lv_example_arc_styling(void)
 
     if(!inited) {
         lv_style_init(&style_arc_bg);
+        lv_style_init(&style_arc_indicator);
+        lv_style_init(&style_arc_knob);
         lv_style_set_arc_color(&style_arc_bg, lv_color_hex(0xced8e4));
         lv_style_set_arc_width(&style_arc_bg, 22);
         lv_style_set_arc_rounded(&style_arc_bg, true);
@@ -35,14 +37,10 @@ void lv_example_arc_styling(void)
         lv_style_set_shadow_color(&style_arc_bg, lv_color_hex(0xcacaca));
         lv_style_set_shadow_offset_y(&style_arc_bg, 10);
         lv_style_set_shadow_width(&style_arc_bg, 21);
-
-        lv_style_init(&style_arc_indicator);
         lv_style_set_arc_color(&style_arc_indicator, lv_color_hex(0x6366f1));
         lv_style_set_arc_width(&style_arc_indicator, 14);
         lv_style_set_arc_rounded(&style_arc_indicator, true);
         lv_style_set_pad_all(&style_arc_indicator, 4);
-
-        lv_style_init(&style_arc_knob);
         lv_style_set_bg_opa(&style_arc_knob, (255 * 100 / 100));
         lv_style_set_bg_color(&style_arc_knob, lv_color_hex(0x6366f1));
         lv_style_set_border_color(&style_arc_knob, lv_color_hex(0xffffff));

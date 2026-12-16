@@ -34,7 +34,8 @@ void lv_example_flex_new_track(void)
     lv_obj_set_style_flex_cross_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
 
-    /* Demo container showing explicit new-track start */
+    /* A row-wrap container holds 7 items grouped into 2 tracks.
+       The sixth item is forced to start a new track. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_size(container, lv_pct(90), LV_SIZE_CONTENT);

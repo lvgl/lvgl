@@ -22,12 +22,12 @@ void lv_example_grid_align(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 8, 0);
 
-    /* Grid container with explicit track alignment settings */
+    /* Track sizes are smaller than container, so alignment is visible. */
     lv_obj_t * container = lv_obj_create(screen);
     static const int32_t container_style_grid_column_dsc_array_0[] = {56, 56, 56, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container, container_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_style_grid_row_dsc_array_1[] = {36, 36, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_style_grid_row_dsc_array_0[] = {36, 36, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_grid_column_align(container, LV_GRID_ALIGN_SPACE_BETWEEN, 0);
     lv_obj_set_style_grid_row_align(container, LV_GRID_ALIGN_END, 0);
     lv_obj_set_style_layout(container, LV_LAYOUT_GRID, 0);

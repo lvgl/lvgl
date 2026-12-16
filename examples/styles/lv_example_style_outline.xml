@@ -20,7 +20,7 @@
 			bg_color="0xffffff"
 			border_width="1"
 			border_color="0xe2e8f0"
-			outline_color="#accent"
+			outline_color="{accent}"
 			outline_width="3"
 			outline_pad="6"
 		/>

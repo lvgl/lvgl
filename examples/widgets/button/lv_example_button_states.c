@@ -7,9 +7,9 @@
 
 /**
  * @title Button states
- * @brief Show normal, checked, and disabled buttons side by side.
+ * @brief Show normal, checked, and disabled buttons in a column.
  *
- * Three buttons share the same shape but advertise different states via flags. The
+ * Three buttons share the same shape but advertise different states via attributes. The
  * second one is checkable and starts in the checked state, picking up the checked-style
  * colors. The third uses the disabled state so it ignores input and renders faded.
  */
@@ -33,7 +33,7 @@ void lv_example_button_states(void)
     lv_obj_t * button_2 = lv_button_create(screen);
     lv_obj_set_size(button_2, 160, 40);
     lv_obj_set_checkable(button_2, true);
-    lv_obj_set_state(button_2, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(button_2, true);
     lv_obj_t * label_2 = lv_label_create(button_2);
     lv_obj_set_align(label_2, LV_ALIGN_CENTER);
     lv_label_set_text(label_2, "Checked");
@@ -41,7 +41,7 @@ void lv_example_button_states(void)
     /* Disabled */
     lv_obj_t * button_3 = lv_button_create(screen);
     lv_obj_set_size(button_3, 160, 40);
-    lv_obj_set_state(button_3, LV_STATE_DISABLED, true);
+    lv_obj_set_disabled(button_3, true);
     lv_obj_t * label_3 = lv_label_create(button_3);
     lv_obj_set_align(label_3, LV_ALIGN_CENTER);
     lv_label_set_text(label_3, "Disabled");

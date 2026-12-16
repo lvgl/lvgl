@@ -11,7 +11,7 @@
  *
  * Five spans share one group but each carries its own named style: a colored
  * title, plain body, a red accent, an underlined run, and a struck-through
- * run. The group has a fixed width with `LV_SIZE_CONTENT` height so the text
+ * run. The group has a fixed width with `content` height so the text
  * wraps, `indent` pushes the first line in, and `overflow="ellipsis"` with
  * `max_lines` shows how the tail is truncated.
  */
@@ -27,20 +27,16 @@ void lv_example_span_styling(void)
 
     if(!inited) {
         lv_style_init(&style_span_title);
+        lv_style_init(&style_span_body);
+        lv_style_init(&style_span_accent);
+        lv_style_init(&style_span_underline);
+        lv_style_init(&style_span_strike);
         lv_style_set_text_color(&style_span_title, lv_color_hex(0x1d4ed8));
         lv_style_set_text_decor(&style_span_title, LV_TEXT_DECOR_UNDERLINE);
-
-        lv_style_init(&style_span_body);
         lv_style_set_text_color(&style_span_body, lv_color_hex(0x111827));
-
-        lv_style_init(&style_span_accent);
         lv_style_set_text_color(&style_span_accent, lv_color_hex(0xdc2626));
-
-        lv_style_init(&style_span_underline);
         lv_style_set_text_color(&style_span_underline, lv_color_hex(0x059669));
         lv_style_set_text_decor(&style_span_underline, LV_TEXT_DECOR_UNDERLINE);
-
-        lv_style_init(&style_span_strike);
         lv_style_set_text_color(&style_span_strike, lv_color_hex(0x6b7280));
         lv_style_set_text_decor(&style_span_strike, LV_TEXT_DECOR_STRIKETHROUGH);
 

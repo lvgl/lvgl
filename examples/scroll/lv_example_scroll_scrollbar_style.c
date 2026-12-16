@@ -3,9 +3,9 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_BUTTON && LV_USE_LABEL && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x9429ff)
+#define ACCENT (lv_color_hex(0x9429ff))
 
 /**
  * @title Styling the scrollbar
@@ -42,7 +42,7 @@ void lv_example_scroll_scrollbar_style(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 12, 0);
 
-    /* 💡 Drag the panel — the wide blue rounded bar is the styled `scrollbar` part. */
+    /* 💡 Drag the panel — the wide purple rounded bar is the styled `scrollbar` part. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_size(container, 240, 160);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);

@@ -36,7 +36,9 @@ void lv_example_flex_internal_padding(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 10, 0);
 
-    /* Demo container with row/column gaps */
+    /* style_pad_column controls horizontal gap between items in a row.
+       style_pad_row controls the vertical gap between the wrapped rows.
+       Try changing style_pad_column to 0 or 20 to see the effect. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_column(container, 10, 0);

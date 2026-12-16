@@ -5,20 +5,43 @@
 #include "../../lv_examples.h"
 #if LV_USE_BAR && LV_BUILD_EXAMPLES
 
+static lv_subject_t * subject_value;
+
+static void set_subject_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_value, lv_subject_get_int(subject_value) <= 0 ? 100 : lv_subject_get_int(subject_value) - 5);
+}
+
+static void set_subject_cb_2(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_value, lv_subject_get_int(subject_value) <= 0 ? 100 : lv_subject_get_int(subject_value) - 5);
+}
+
+static void set_subject_cb_3(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_value, lv_subject_get_int(subject_value) >= 100 ? 0 : lv_subject_get_int(subject_value) + 5);
+}
+
+static void set_subject_cb_4(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_value, lv_subject_get_int(subject_value) >= 100 ? 0 : lv_subject_get_int(subject_value) + 5);
+}
+
 /**
  * @title Bar bind value with increment buttons
- * @brief Mutate a bound int subject via `subject_increment_event` instead of dragging.
+ * @brief Step a bound int subject with +/- buttons and wrap around at the limits.
  *
- * The bar listens to `subject_value`. Each +/- button carries two
- * `<subject_increment_event>` children — one on `clicked` and one on
- * `long_pressed_repeat` — so a tap nudges by `step` and a hold keeps repeating.
- * `min_value`/`max_value` clamp the result and `rollover="true"` wraps around
- * once the bound is hit; hold past 100 to see it wrap back to 0.
+ * The bar listens to `subject_value`. Each +/- button carries two `<set_subject_event>`
+ * children — one on `clicked` and one on `long_pressed_repeat` — so a tap steps by 5 and
+ * a hold keeps repeating. The `value` expression adds or subtracts the step, and wraps
+ * around once the limit is reached: hold + at 100 to see it jump back to 0.
  */
 void lv_example_bar_bind_value(void)
 {
-    static lv_subject_t * subject_value;
-
     static bool inited = false;
 
     if(!inited) {
@@ -36,7 +59,7 @@ void lv_example_bar_bind_value(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 16, 0);
 
-    /* 💡 Tap +/- to step; hold to repeat. Reach the limit to see rollover. */
+    /* 💡 Tap +/- to step; hold to repeat. At the limit the value wraps around. */
     lv_obj_t * bar = lv_bar_create(screen);
     lv_obj_set_size(bar, lv_pct(90), 20);
     lv_bar_bind_value(bar, subject_value);
@@ -54,16 +77,8 @@ void lv_example_bar_bind_value(void)
     lv_obj_set_align(label_2, LV_ALIGN_CENTER);
     lv_label_set_text(label_2, "-");
 
-    lv_subject_increment_dsc_t * subject_increment_event_0 = lv_obj_add_subject_increment_event(button_1, subject_value,
-                                                                                                LV_EVENT_CLICKED, -5);
-    lv_obj_set_subject_increment_event_min_value(button_1, subject_increment_event_0, 0);
-    lv_obj_set_subject_increment_event_max_value(button_1, subject_increment_event_0, 100);
-    lv_obj_set_subject_increment_event_rollover(button_1, subject_increment_event_0, true);
-    lv_subject_increment_dsc_t * subject_increment_event_1 = lv_obj_add_subject_increment_event(button_1, subject_value,
-                                                                                                LV_EVENT_LONG_PRESSED_REPEAT, -5);
-    lv_obj_set_subject_increment_event_min_value(button_1, subject_increment_event_1, 0);
-    lv_obj_set_subject_increment_event_max_value(button_1, subject_increment_event_1, 100);
-    lv_obj_set_subject_increment_event_rollover(button_1, subject_increment_event_1, true);
+    lv_obj_add_event_cb(button_1, set_subject_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(button_1, set_subject_cb_2, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
 
     lv_obj_t * label_1 = lv_label_create(container);
     lv_label_bind_text(label_1, subject_value, "%d%%");
@@ -73,15 +88,7 @@ void lv_example_bar_bind_value(void)
     lv_obj_set_align(label_3, LV_ALIGN_CENTER);
     lv_label_set_text(label_3, "+");
 
-    lv_subject_increment_dsc_t * subject_increment_event_2 = lv_obj_add_subject_increment_event(button_2, subject_value,
-                                                                                                LV_EVENT_CLICKED, 5);
-    lv_obj_set_subject_increment_event_min_value(button_2, subject_increment_event_2, 0);
-    lv_obj_set_subject_increment_event_max_value(button_2, subject_increment_event_2, 100);
-    lv_obj_set_subject_increment_event_rollover(button_2, subject_increment_event_2, true);
-    lv_subject_increment_dsc_t * subject_increment_event_3 = lv_obj_add_subject_increment_event(button_2, subject_value,
-                                                                                                LV_EVENT_LONG_PRESSED_REPEAT, 5);
-    lv_obj_set_subject_increment_event_min_value(button_2, subject_increment_event_3, 0);
-    lv_obj_set_subject_increment_event_max_value(button_2, subject_increment_event_3, 100);
-    lv_obj_set_subject_increment_event_rollover(button_2, subject_increment_event_3, true);
+    lv_obj_add_event_cb(button_2, set_subject_cb_3, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(button_2, set_subject_cb_4, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
 }
 #endif

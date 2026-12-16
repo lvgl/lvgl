@@ -32,17 +32,21 @@ python scripts/generate_examples.py [path ...]   # all examples if no path
 ```
 
 Run it after every new or edited XML, then build to confirm it compiles.
-The script auto-runs `scripts/code-format.py examples` at the end so every
-generated `.c` ships astyle-formatted, and then wipes all `.c`/`.h` files
-from `examples/xml_project/` (the CLI's project scaffolding) so they can't
-collide with the host project's source globbing.
+The script formats the generated `.c` files with `scripts/code-format.py`, and
+removes the project files the CLI generates in `examples/xml_project/`.
 
-The generator drives the **LVGL Pro editor CLI** (`lved-cli.js`), which
-ships with the LVGL Pro editor — see <https://lvgl.io/docs/pro>. The script
-picks it up from your `PATH`, or point at it explicitly:
+The generator uses the [LVGL Pro CLI](https://lvgl.io/docs/pro/cli). Install
+(or update) it and sign in once:
 
 ```bash
-python scripts/generate_examples.py --cli /path/to/lved-cli.js [path ...]
+npm install --global @lvgl/lvglpro
+lvglpro login
+```
+
+The script picks up `lvglpro` from your `PATH`, or point at it explicitly:
+
+```bash
+python scripts/generate_examples.py --cli /path/to/lvglpro [path ...]
 ```
 
 ## Hard rules
@@ -70,6 +74,17 @@ plus one in-view hint. Keep the layers distinct — never repeat a sentence:
   behind"), not a vague "Adjust the arc".
 
 ## XML syntax
+
+Use the current syntax, not the legacy one:
+
+| Legacy | Current |
+| --- | --- |
+| `$prop`, `#const` | `{prop}`, `{const}` |
+| `<bind_flag_if_eq subject="x" flag="hidden" ref_value="0"/>` | `hidden="{x == 0}"` |
+| `<bind_state_if_gt subject="x" state="disabled" ref_value="80"/>` | `disabled="{x GT 80}"` |
+| `<bind_style name="s" subject="x" ref_value="1"/>` | `<style name="s" enabled="{x == 1}"/>` |
+| `<bind_style_prop prop="bg_opa" subject="x"/>` | `style_bg_opa="{x}"` |
+| `<subject_set_int_event>`, `<subject_toggle_event>`, `<subject_increment_event>` | `<set_subject_event subject="x" value="{x + 1}"/>` |
 
 The XML format and the editor are documented at
 <https://lvgl.io/docs/pro>. For the in-tree conventions, the best reference

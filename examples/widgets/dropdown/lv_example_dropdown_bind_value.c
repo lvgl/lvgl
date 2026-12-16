@@ -5,19 +5,25 @@
 #include "../../lv_examples.h"
 #if LV_USE_DROPDOWN && LV_BUILD_EXAMPLES
 
+static lv_subject_t * subject_index;
+
+static void set_subject_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_subject_set_int(subject_index, 2);
+}
+
 /**
  * @title Dropdown bind value
  * @brief Dropdown bound to a subject; a button jumps it programmatically.
  *
  * The dropdown's `bind_value` is wired to `subject_index`. A "Pick Cherry" button uses
- * `subject_set_int_event` to write `2` into the subject on click — the dropdown
+ * `<set_subject_event>` to write `2` into the subject on click — the dropdown
  * picks up the change and updates the selection without any direct call into
  * the dropdown widget.
  */
 void lv_example_dropdown_bind_value(void)
 {
-    static lv_subject_t * subject_index;
-
     static bool inited = false;
 
     if(!inited) {
@@ -47,6 +53,6 @@ void lv_example_dropdown_bind_value(void)
     lv_obj_set_align(label_2, LV_ALIGN_CENTER);
     lv_label_set_text(label_2, "Pick Cherry");
 
-    lv_obj_add_subject_set_int_event(button, subject_index, LV_EVENT_CLICKED, 2);
+    lv_obj_add_event_cb(button, set_subject_cb, LV_EVENT_CLICKED, NULL);
 }
 #endif

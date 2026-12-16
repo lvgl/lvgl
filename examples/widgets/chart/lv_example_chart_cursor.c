@@ -7,15 +7,13 @@
 
 /**
  * @title Chart cursor
- * @brief A cross-hair cursor pinned to a specific (X, Y) location on the chart.
+ * @brief A horizontal guide line pinned to a specific position on the chart.
  *
- * `<lv_chart-cursor>` adds a cursor overlay to a chart. `dir` chooses which
- * lines extend from the cursor point (`all` draws a full cross-hair; `hor`,
- * `ver`, `left`, `right`, `top`, `bottom` for partial guides). `pos_x`/`pos_y`
- * place it in chart value coordinates, so a position of `60, 70` lines up
- * with the 60th X step and the 70-on-the-Y-axis grid line. A typical use is
- * highlighting "today" on a time-series, or marking a threshold without
- * baking the line into the series.
+ * `<lv_chart-cursor>` adds a cursor overlay to a chart. `dir` chooses which lines extend
+ * from the cursor point: `hor` draws the horizontal guide used here, `all` a full
+ * cross-hair, and `ver`, `left`, `right`, `top`, `bottom` the other partial guides.
+ * `pos_x`/`pos_y` place the point in pixels, relative to the chart. A typical use is
+ * marking a threshold without adding it to the series.
  */
 void lv_example_chart_cursor(void)
 {
@@ -26,7 +24,7 @@ void lv_example_chart_cursor(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 16, 0);
 
-    /* 💡 Tweak `pos_x`/`pos_y` or `dir` to see how the cross-hair lines hug the cursor point. */
+    /* 💡 Tweak `pos_x`/`pos_y` or `dir` to see how the guide lines follow the cursor point. */
     lv_obj_t * chart = lv_chart_create(screen);
     lv_obj_set_size(chart, lv_pct(90), 180);
     lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
