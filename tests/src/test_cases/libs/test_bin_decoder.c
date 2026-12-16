@@ -406,8 +406,16 @@ static lv_result_t open_and_check_a8(const void * src, const uint8_t * ref, uint
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_A8, dsc.header.cf);
     TEST_ASSERT_NOT_NULL(dsc.decoded);
     if(ref) {
-        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(ref_size, dsc.decoded->data_size);
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(ref, dsc.decoded->data, ref_size);
+        uint32_t ref_stride = ref_size / dsc.header.h;
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT32(dsc.header.w, ref_stride);
+
+        lv_draw_buf_mapping_t mapping;
+        TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map((lv_draw_buf_t *)dsc.decoded, NULL, LV_DRAW_BUF_ACCESS_READ,
+                                                        &mapping));
+        for(uint32_t y = 0; y < dsc.header.h; y++) {
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(ref + y * ref_stride, mapping.data + y * mapping.stride, dsc.header.w);
+        }
+        lv_draw_buf_unmap(&mapping);
     }
     lv_image_decoder_close(&dsc);
     return LV_RESULT_OK;
