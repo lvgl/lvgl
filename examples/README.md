@@ -75,17 +75,5 @@ plus one in-view hint. Keep the layers distinct — never repeat a sentence:
 
 ## XML syntax
 
-Use the current syntax, not the legacy one:
-
-| Legacy | Current |
-| --- | --- |
-| `$prop`, `#const` | `{prop}`, `{const}` |
-| `<bind_flag_if_eq subject="x" flag="hidden" ref_value="0"/>` | `hidden="{x == 0}"` |
-| `<bind_state_if_gt subject="x" state="disabled" ref_value="80"/>` | `disabled="{x GT 80}"` |
-| `<bind_style name="s" subject="x" ref_value="1"/>` | `<style name="s" enabled="{x == 1}"/>` |
-| `<bind_style_prop prop="bg_opa" subject="x"/>` | `style_bg_opa="{x}"` |
-| `<subject_set_int_event>`, `<subject_toggle_event>`, `<subject_increment_event>` | `<set_subject_event subject="x" value="{x + 1}"/>` |
-
 The XML format and the editor are documented at
-<https://lvgl.io/docs/pro>. For the in-tree conventions, the best reference
-is the existing examples — match the file you copied.
+[https://github.com/lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
