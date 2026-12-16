@@ -801,11 +801,11 @@ static void lv_scale_event(const lv_obj_class_t * class_p, lv_event_t * event)
                                     : lv_obj_get_style_pad_top_internal(obj, LV_PART_INDICATOR);
                 int32_t label_translate = lv_obj_get_style_translate_y_internal(obj, LV_PART_INDICATOR);
 
-                /*Don't change the self size if moved inwards*/
-                if(scale->mode == LV_SCALE_MODE_HORIZONTAL_BOTTOM && label_translate < 0) label_translate = 0;
-                else if(scale->mode == LV_SCALE_MODE_HORIZONTAL_TOP && label_translate > 0) label_translate = 0;
+                /*Flip the sign in top mode so that a positive value always means outwards*/
+                if(scale->mode == LV_SCALE_MODE_HORIZONTAL_TOP) label_translate = -label_translate;
 
-                self_h += label_pad + max_label_h + label_translate;
+                /*Don't change the self size if moved inwards*/
+                self_h += label_pad + max_label_h + LV_MAX(label_translate, 0);
             }
 
             p->y = LV_MAX(p->y, self_h);
@@ -818,12 +818,11 @@ static void lv_scale_event(const lv_obj_class_t * class_p, lv_event_t * event)
                                     ? lv_obj_get_style_pad_left_internal(obj, LV_PART_INDICATOR)
                                     : lv_obj_get_style_pad_right_internal(obj, LV_PART_INDICATOR);
                 int32_t label_translate = lv_obj_get_style_translate_x_internal(obj, LV_PART_INDICATOR);
-                self_w += label_pad + max_label_w + label_translate;
+                /*Flip the sign in left mode so that a positive value always means outwards*/
+                if(scale->mode == LV_SCALE_MODE_VERTICAL_LEFT) label_translate = -label_translate;
 
                 /*Don't change the self size if moved inwards*/
-                if(scale->mode == LV_SCALE_MODE_VERTICAL_LEFT && label_translate < 0) label_translate = 0;
-                else if(scale->mode == LV_SCALE_MODE_VERTICAL_RIGHT && label_translate > 0) label_translate = 0;
-
+                self_w += label_pad + max_label_w + LV_MAX(label_translate, 0);
             }
 
             p->x = LV_MAX(p->x, self_w);

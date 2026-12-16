@@ -785,4 +785,33 @@ void test_scale_self_size(void)
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_self_size.png");
 }
 
+/*Set the label translation and tell how much the size of the scale has grown*/
+static int32_t self_size_growth(lv_scale_mode_t mode, int32_t translate)
+{
+    bool hor = mode == LV_SCALE_MODE_HORIZONTAL_TOP || mode == LV_SCALE_MODE_HORIZONTAL_BOTTOM;
+    lv_obj_t * scale = create_self_size_scale(lv_screen_active(), mode);
+    int32_t size_before = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+
+    if(hor) lv_obj_set_style_translate_y(scale, translate, LV_PART_INDICATOR);
+    else lv_obj_set_style_translate_x(scale, translate, LV_PART_INDICATOR);
+
+    int32_t size_after = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+    return size_after - size_before;
+}
+
+void test_scale_self_size_with_translated_labels(void)
+{
+    /*Labels moved away from the line need more space*/
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, 10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, 10));
+
+    /*Labels moved inwards don't change the size*/
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, -10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, -10));
+}
+
 #endif
