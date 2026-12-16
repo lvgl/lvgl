@@ -539,7 +539,7 @@ void test_math_sqr(void)
     }
 }
 
-void test_math_sqrt32_large_values(void)
+void test_math_sqrt32_near_2_pow_31(void)
 {
     /* The final rounding check used to overflow int32_t just below 2^31 */
     TEST_ASSERT_EQUAL_INT32(46340, lv_sqrt32(2147441940U));
