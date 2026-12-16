@@ -16,7 +16,7 @@
 
 	<view>
 		<!-- 💡 Change `arc_width` or `arc_color` in either style; the ring and the moving segment restyle independently. -->
-		<lv_spinner name="spinner" width="120" height="120" align="center" anim_duration="1200" arc_sweep="90">
+		<lv_spinner name="spinner" width="120" height="120" align="center" anim_duration="1200" arc_sweep="180">
 			<style name="style_spinner_main" selector="main" />
 			<style name="style_spinner_indicator" selector="indicator" />
 		</lv_spinner>

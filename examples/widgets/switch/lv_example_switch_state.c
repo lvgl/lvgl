@@ -27,6 +27,7 @@ void lv_example_switch_state(void)
     /* 💡 Toggle either of the first two switches by clicking; the disabled ones won't respond. */
     lv_switch_create(screen);
 
+    /* 💡 Toggle either of the first two switches by clicking; the disabled ones won't respond. */
     lv_obj_t * sw_2 = lv_switch_create(screen);
     lv_obj_set_checked(sw_2, true);
 

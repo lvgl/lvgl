@@ -40,7 +40,7 @@ void lv_example_spinner_styling(void)
     lv_obj_set_size(spinner, 120, 120);
     lv_obj_set_align(spinner, LV_ALIGN_CENTER);
     lv_spinner_set_anim_duration(spinner, 1200);
-    lv_spinner_set_arc_sweep(spinner, 90);
+    lv_spinner_set_arc_sweep(spinner, 180);
     lv_obj_add_style(spinner, &style_spinner_main, LV_PART_MAIN);
     lv_obj_add_style(spinner, &style_spinner_indicator, LV_PART_INDICATOR);
 }
