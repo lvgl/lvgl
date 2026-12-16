@@ -192,6 +192,7 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
         LV_PROFILER_DRAW_END;
         return -1;
     }
+    LV_ASSERT(decoded != NULL);
 
     if(header) {
         *header = decoded->header;
