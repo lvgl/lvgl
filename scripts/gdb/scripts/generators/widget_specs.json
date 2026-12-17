@@ -226,6 +226,10 @@
       "update_mode": [
         "SHIFT",
         "CIRCULAR"
+      ],
+      "curve_mode": [
+        "SMOOTH",
+        "MONOTONE"
       ]
     }
   },

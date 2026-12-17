@@ -467,6 +467,38 @@ void test_chart_curve_mode_monotone_does_not_overshoot(void)
     TEST_ASSERT_INT32_WITHIN(2, 160, curve_get_lowest_row(LV_CHART_CURVE_MODE_MONOTONE));
 }
 
+static void curve_mode_example_create(lv_chart_curve_mode_t mode, const char * text, int32_t x_ofs)
+{
+    lv_obj_t * cont = lv_obj_create(active_screen);
+    lv_obj_set_size(cont, 380, 360);
+    lv_obj_align(cont, LV_ALIGN_CENTER, x_ofs, 0);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t * curve_chart = lv_chart_create(cont);
+    lv_obj_set_width(curve_chart, lv_pct(100));
+    lv_obj_set_flex_grow(curve_chart, 1);
+    lv_chart_set_type(curve_chart, LV_CHART_TYPE_CURVE);
+    lv_chart_set_curve_mode(curve_chart, mode);
+
+    static const int32_t values[] = {20, 20, 90, 90, 90, 20, 20, 50, 60};
+    lv_chart_set_point_count(curve_chart, LV_ARRAYLEN(values));
+    lv_chart_series_t * ser = lv_chart_add_series(curve_chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_series_values(curve_chart, ser, values, LV_ARRAYLEN(values));
+
+    lv_obj_t * label = lv_label_create(cont);
+    lv_label_set_text(label, text);
+}
+
+void test_chart_curve_mode(void)
+{
+    lv_obj_set_hidden(chart, true);
+    curve_mode_example_create(LV_CHART_CURVE_MODE_SMOOTH, "SMOOTH: can go beyond the points", -200);
+    curve_mode_example_create(LV_CHART_CURVE_MODE_MONOTONE, "MONOTONE: stays between the points", 200);
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/chart_curve_mode" EXT_NAME);
+}
+
 static int32_t col_cnt;
 static int32_t col_max_w;
 
