@@ -22,8 +22,8 @@ extern "C" {
  *      DEFINES
  *********************/
 
-#define LV_VG_LITE_PATH_SET_OP_CODE(PTR, TYPE, OP_CODE) (*((TYPE*)PTR) = (OP_CODE))
-#define LV_VG_LITE_PATH_GET_OP_CODE(PTR) (*((uint8_t*)PTR))
+#define LV_VG_LITE_PATH_SET_OP_CODE(PTR, TYPE, OP_CODE) (*((TYPE *)(PTR)) = (OP_CODE))
+#define LV_VG_LITE_PATH_GET_OP_CODE(PTR) (*((uint8_t *)(PTR)))
 
 /**********************
  *      TYPEDEFS

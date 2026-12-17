@@ -500,10 +500,7 @@ static bool linear_grad_create(grad_item_t * item)
     vg_lite_uint32_t stops[VLC_MAX_GRADIENT_STOPS];
 
     /* Gradient setup */
-    if(item->lv.stops_count > VLC_MAX_GRADIENT_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_GRADIENT_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     for(uint16_t i = 0; i < item->lv.stops_count; i++) {
         stops[i] = item->lv.stops[i].frac;
@@ -535,10 +532,7 @@ static bool linear_ext_grad_create(grad_item_t * item, vg_lite_color_ramp_t * co
 {
     LV_PROFILER_DRAW_BEGIN;
 
-    if(item->lv.stops_count > VLC_MAX_COLOR_RAMP_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_COLOR_RAMP_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     const vg_lite_linear_gradient_parameter_t grad_param = {
         .X0 = item->lv.x1,
@@ -580,10 +574,7 @@ static bool radial_grad_create(grad_item_t * item, vg_lite_color_ramp_t * color_
 {
     LV_PROFILER_DRAW_BEGIN;
 
-    if(item->lv.stops_count > VLC_MAX_COLOR_RAMP_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_COLOR_RAMP_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     convert_color_ramp(color_ramp, &item->lv);
 
