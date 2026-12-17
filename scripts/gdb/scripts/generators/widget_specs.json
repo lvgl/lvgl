@@ -205,7 +205,8 @@
         "vdiv_cnt": "int",
         "point_cnt": "int",
         "type": "enum:4",
-        "update_mode": "enum:2"
+        "update_mode": "enum:2",
+        "curve_mode": "enum:2"
       }
     },
     "summary_tpl": "{point_cnt}pts",

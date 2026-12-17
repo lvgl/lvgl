@@ -51,6 +51,14 @@ typedef enum {
 } lv_chart_update_mode_t;
 
 /**
+ * How `LV_CHART_TYPE_CURVE` connects the points
+ */
+typedef enum {
+    LV_CHART_CURVE_MODE_SMOOTH,     /**< Round curves. They can go beyond the values of the points*/
+    LV_CHART_CURVE_MODE_MONOTONE,   /**< The curve always stays between the values of the 2 points it connects*/
+} lv_chart_curve_mode_t;
+
+/**
  * Enumeration of the axis'
  */
 typedef enum {
@@ -70,6 +78,7 @@ enum _lv_property_chart_id_t {
     LV_PROPERTY_ID(CHART, UPDATE_MODE,        LV_PROPERTY_TYPE_INT,   2),
     LV_PROPERTY_ID(CHART, HOR_DIV_LINE_COUNT, LV_PROPERTY_TYPE_INT,   3),
     LV_PROPERTY_ID(CHART, VER_DIV_LINE_COUNT, LV_PROPERTY_TYPE_INT,   4),
+    LV_PROPERTY_ID(CHART, CURVE_MODE,         LV_PROPERTY_TYPE_INT,   5),
     LV_PROPERTY_CHART_END,
 };
 #endif
@@ -133,6 +142,13 @@ void lv_chart_set_axis_max_value(lv_obj_t * obj, lv_chart_axis_t axis, int32_t m
 void lv_chart_set_update_mode(lv_obj_t * obj, lv_chart_update_mode_t update_mode);
 
 /**
+ * Set how the points are connected if the chart's type is `LV_CHART_TYPE_CURVE`
+ * @param obj       pointer to a chart object
+ * @param mode      the curve mode (`LV_CHART_CURVE_MODE_SMOOTH` by default)
+ */
+void lv_chart_set_curve_mode(lv_obj_t * obj, lv_chart_curve_mode_t mode);
+
+/**
  * Set the number of horizontal and vertical division lines
  * @param obj       pointer to a chart object
  * @param hdiv      number of horizontal division lines
@@ -174,6 +190,13 @@ uint32_t lv_chart_get_point_count(const lv_obj_t * obj);
  * @return          the update mode
  */
 lv_chart_update_mode_t lv_chart_get_update_mode(const lv_obj_t * obj);
+
+/**
+ * Get the curve mode of a chart
+ * @param obj       pointer to a chart object
+ * @return          the curve mode
+ */
+lv_chart_curve_mode_t lv_chart_get_curve_mode(const lv_obj_t * obj);
 
 /**
  * Get the number of horizontal division lines

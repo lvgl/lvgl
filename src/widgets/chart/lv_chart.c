@@ -87,6 +87,11 @@ static const lv_property_ops_t lv_chart_properties[] = {
         .setter = lv_chart_set_ver_div_line_count,
         .getter = lv_chart_get_ver_div_line_count,
     },
+    {
+        .id = LV_PROPERTY_CHART_CURVE_MODE,
+        .setter = lv_chart_set_curve_mode,
+        .getter = lv_chart_get_curve_mode,
+    },
 };
 #endif
 
@@ -251,6 +256,17 @@ void lv_chart_set_update_mode(lv_obj_t * obj, lv_chart_update_mode_t update_mode
     lv_obj_invalidate(obj);
 }
 
+void lv_chart_set_curve_mode(lv_obj_t * obj, lv_chart_curve_mode_t mode)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return);
+
+    lv_chart_t * chart  = (lv_chart_t *)obj;
+    if(chart->curve_mode == mode) return;
+
+    chart->curve_mode = mode;
+    lv_obj_invalidate(obj);
+}
+
 void lv_chart_set_div_line_count(lv_obj_t * obj, uint32_t hdiv, uint32_t vdiv)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
@@ -306,6 +322,14 @@ lv_chart_update_mode_t lv_chart_get_update_mode(const lv_obj_t * obj)
 
     lv_chart_t * chart  = (lv_chart_t *)obj;
     return chart->update_mode;
+}
+
+lv_chart_curve_mode_t lv_chart_get_curve_mode(const lv_obj_t * obj)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return 0);
+
+    lv_chart_t * chart  = (lv_chart_t *)obj;
+    return chart->curve_mode;
 }
 
 uint32_t lv_chart_get_hor_div_line_count(const lv_obj_t * obj)
@@ -880,6 +904,7 @@ static void lv_chart_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     chart->pressed_point_id  = LV_CHART_POINT_NONE;
     chart->type        = LV_CHART_TYPE_LINE;
     chart->update_mode = LV_CHART_UPDATE_MODE_SHIFT;
+    chart->curve_mode  = LV_CHART_CURVE_MODE_SMOOTH;
 
     LV_TRACE_OBJ_CREATE("finished");
 }
@@ -1331,6 +1356,13 @@ static void draw_series_curve(lv_obj_t * obj, lv_layer_t * layer)
                     if((scaled_points[2].y >= scaled_points[1].y && scaled_points[1].y >= scaled_points[0].y) ||
                        (scaled_points[2].y <= scaled_points[1].y && scaled_points[1].y <= scaled_points[0].y)) {
                         s_act = (int32_t)(scaled_points[2].y - scaled_points[0].y) / 2;
+                        if(chart->curve_mode == LV_CHART_CURVE_MODE_MONOTONE) {
+                            /*Above 3 times the slope of a segment its curve would overshoot (Fritsch-Carlson)*/
+                            const int32_t dy_before = (int32_t)(scaled_points[1].y - scaled_points[0].y);
+                            const int32_t dy_after = (int32_t)(scaled_points[2].y - scaled_points[1].y);
+                            const int32_t s_max = 3 * LV_MIN(LV_ABS(dy_before), LV_ABS(dy_after));
+                            s_act = LV_CLAMP(-s_max, s_act, s_max);
+                        }
                     }
                     else {
                         s_act = 0;

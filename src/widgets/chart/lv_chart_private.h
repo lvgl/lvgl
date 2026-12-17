@@ -65,6 +65,7 @@ struct _lv_chart_t {
     uint32_t point_cnt;         /**< Number of points in all series */
     lv_chart_type_t type  : 4;  /**< Chart type */
     lv_chart_update_mode_t update_mode : 2;
+    lv_chart_curve_mode_t curve_mode : 2;
 };
 
 
