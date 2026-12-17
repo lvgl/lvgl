@@ -337,9 +337,8 @@ static inline void lv_vg_lite_path_append_point(lv_vg_lite_path_t * path, float 
 
 #define PATH_APPEND_POINT_DATA(X, Y, TYPE)       \
     do {                                         \
-        TYPE * data = ptr;                       \
-        *data++ = (TYPE)(X);                     \
-        *data++ = (TYPE)(Y);                     \
+        ((TYPE *)ptr)[0] = (TYPE)(X);            \
+        ((TYPE *)ptr)[1] = (TYPE)(Y);            \
         PATH_LENGTH_INC(path, sizeof(TYPE) * 2); \
     } while(0)
 
