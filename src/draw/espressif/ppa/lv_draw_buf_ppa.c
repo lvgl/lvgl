@@ -40,7 +40,7 @@
 /*
  * Shared memory model (see `lv_draw_buf_shared_map()`).
  * Every operation is blocking, so there is no `finish_cb`. The start of a buffer is aligned to
- * `LV_DRAW_PPA_CACHE_LINE_SIZE` (`align`) and the data cache line.
+ * the data cache line (`align`).
  */
 void lv_draw_buf_ppa_init_interface(lv_draw_ppa_unit_t * u)
 {
@@ -55,7 +55,7 @@ void lv_draw_buf_ppa_init_interface(lv_draw_ppa_unit_t * u)
         .import_cb = lv_draw_buf_cpu_import,
         .import_unaligned_cb = lv_draw_buf_import_copy,
         /*Start buffers on a cache line, so that the driver accepts them as output*/
-        .align = LV_DRAW_PPA_CACHE_LINE_SIZE,
+        .align = lv_dcache_get_line_size(),
         .ctx = u,
     };
 }

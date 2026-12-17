@@ -32,19 +32,9 @@ extern "C" {
 /* The ppa driver depends heavily on the esp-idf headers*/
 #include <sdkconfig.h>
 
-#if defined(CONFIG_CACHE_L2_CACHE_LINE_SIZE)
-#define LV_DRAW_PPA_CACHE_LINE_SIZE CONFIG_CACHE_L2_CACHE_LINE_SIZE
-#elif defined(CONFIG_CACHE_L1_DCACHE_LINE_SIZE)
-#define LV_DRAW_PPA_CACHE_LINE_SIZE CONFIG_CACHE_L1_DCACHE_LINE_SIZE
-#elif defined(CONFIG_ESP32_CACHE_L2_LINE_SIZE)
-#define LV_DRAW_PPA_CACHE_LINE_SIZE CONFIG_ESP32_CACHE_L2_LINE_SIZE
-#else
-#error "Cannot determine the data cache line size for the PPA draw unit"
-#endif
-
 /*The driver invalidates the output without cleaning it first: the CPU's writes must be cleaned when they are unmapped*/
 #if LV_DCACHE_PROVIDER == LV_DCACHE_NONE
-#error "The PPA draw unit needs a data cache provider: LV_DCACHE_ESP_IDF with ESP-IDF, LV_DCACHE_ZEPHYR on Zephyr"
+#error "The PPA draw unit needs a data cache provider, set LV_DCACHE_PROVIDER"
 #endif
 
 
