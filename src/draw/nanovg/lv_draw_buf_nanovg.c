@@ -281,12 +281,17 @@ static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * da
  */
 static void buf_finish(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf, lv_draw_buf_access_t access)
 {
-    LV_UNUSED(access);
     LV_PROFILER_DRAW_BEGIN;
     if(buf->is_cpu_buf) {
         LV_PROFILER_DRAW_END;
         return;
     }
+
+    if(access == LV_DRAW_BUF_ACCESS_WRITE) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+
     lv_draw_nanovg_buf_t * nanovg_buf = (lv_draw_nanovg_buf_t *)buf;
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
 
