@@ -45,6 +45,7 @@ ICONS = {
 # Anything listed but missing renders as "Pending"
 EXPECTED_SECTIONS = [
     ("Static Checks", 10),
+    ("clang-tidy", 12),
     ("Coverage", 20),
     ("Render Performance", 31),
     ("Memory Usage", 40),

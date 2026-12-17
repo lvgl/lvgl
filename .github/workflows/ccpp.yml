@@ -102,6 +102,39 @@ jobs:
     - name: Build
       run: . /opt/esp/idf/export.sh && idf.py build
 
+  clang-tidy:
+    name: clang-tidy
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+    - uses: ammaraskar/gcc-problem-matcher@master
+    - name: Setup Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.12'
+    - name: Install prerequisites
+      run: scripts/install-prerequisites.sh
+    - name: Run clang-tidy
+      run: |
+        python scripts/static_checks/check_clang_tidy.py \
+          --clang-tidy-version 22 \
+          --report reports/clang_tidy.json
+    - name: Note a missing clang-tidy report
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      run: |
+        [ -f reports/clang_tidy.json ] || \
+          python3 scripts/pr_report/pr_report.py emit \
+            --output reports/clang_tidy.json \
+            --section "clang-tidy" --icon warn \
+            --summary "not available, the scan did not run"
+    - name: Upload the PR report
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: pr-report-clang-tidy
+        path: reports/
+        if-no-files-found: ignore
+
   test-native:
     runs-on: ubuntu-24.04
     permissions:

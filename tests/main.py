@@ -240,6 +240,39 @@ def get_build_dir(options_name):
     return os.path.join(lvgl_test_dir, get_base_build_dir(options_name))
 
 
+def configure_tests(options_name, build_type, build_dir):
+    """Configure the tests for the specified options name in the build directory."""
+    global lvgl_test_dir
+
+    os.chdir(lvgl_test_dir)
+
+    # The tests are built as part of the LVGL project, which pulls in
+    # tests/CMakeLists.txt when LV_BUILD_TESTS is set.
+    cmake_args = [
+        "cmake",
+        "-GNinja",
+        "-S",
+        lvgl_dir,
+        "-B",
+        build_dir,
+        "-DCMAKE_BUILD_TYPE=%s" % build_type,
+        "-DLV_BUILD_TESTS=ON",
+        "-DLV_BUILD_DEFCONFIG_PATH=%s" % ";".join(get_defconfig_paths(options_name)),
+        "-DLVGL_TEST_ENABLE=%s" % ("ON" if options_name in test_options else "OFF"),
+        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+    ]
+    cmake_args += target_cmake_args()
+    # Use ccache as a compiler launcher when available. This dramatically
+    # speeds up rebuilds across the build matrix and repeated invocations
+    # (notably under emulation), and is a no-op when ccache is absent.
+    if shutil.which("ccache"):
+        cmake_args += [
+            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+        ]
+    subprocess.check_call(cmake_args)
+
+
 def build_tests(options_name, build_type, clean):
     """Build all tests for the specified options name."""
     global lvgl_test_dir
@@ -259,32 +292,7 @@ def build_tests(options_name, build_type, clean):
     if clean:
         delete_dir_ignore_missing(build_dir)
 
-    os.chdir(lvgl_test_dir)
-
-    # The tests are built as part of the LVGL project, which pulls in
-    # tests/CMakeLists.txt when LV_BUILD_TESTS is set.
-    cmake_args = [
-        "cmake",
-        "-GNinja",
-        "-S",
-        lvgl_dir,
-        "-B",
-        build_dir,
-        "-DCMAKE_BUILD_TYPE=%s" % build_type,
-        "-DLV_BUILD_TESTS=ON",
-        "-DLV_BUILD_DEFCONFIG_PATH=%s" % ";".join(get_defconfig_paths(options_name)),
-        "-DLVGL_TEST_ENABLE=%s" % ("ON" if options_name in test_options else "OFF"),
-    ]
-    cmake_args += target_cmake_args()
-    # Use ccache as a compiler launcher when available. This dramatically
-    # speeds up rebuilds across the build matrix and repeated invocations
-    # (notably under emulation), and is a no-op when ccache is absent.
-    if shutil.which("ccache"):
-        cmake_args += [
-            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
-        ]
-    subprocess.check_call(cmake_args)
+    configure_tests(options_name, build_type, build_dir)
     subprocess.check_call(["cmake", "--build", build_dir])
 
 
