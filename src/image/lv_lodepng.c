@@ -32,10 +32,12 @@
  *  STATIC PROTOTYPES
  **********************/
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void convert_color_depth(uint8_t * img_p, uint32_t stride, uint32_t w, uint32_t h);
-static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_size);
+static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_size,
+                                       const lv_draw_buf_interface_t * ifc);
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -143,9 +145,11 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
  * Open a PNG image and decode it into dsc.decoded
  * @param decoder   pointer to the decoder where this function belongs
  * @param dsc       decoded image descriptor
+ * @param ifc       the interface to create the decoded image with
  * @return          LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(decoder);
     LV_PROFILER_DECODER_BEGIN_TAG("lv_lodepng_decoder_open");
@@ -176,7 +180,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         return LV_RESULT_INVALID;
     }
 
-    lv_draw_buf_t * decoded = decode_png_data(png_data, png_data_size);
+    lv_draw_buf_t * decoded = decode_png_data(png_data, png_data_size, ifc);
 
     if(dsc->src_type == LV_IMAGE_SRC_FILE) lv_free((void *)png_data);
 
@@ -219,7 +223,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
                                                       decoded->header.stride);
 
-    lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
+    lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, decoded, NULL);
 
     if(entry == NULL) {
         lv_draw_buf_destroy(decoded);
@@ -247,14 +251,26 @@ static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t *
        !lv_image_cache_is_enabled()) lv_draw_buf_destroy((lv_draw_buf_t *)dsc->decoded);
 }
 
-static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_size)
+static lv_draw_buf_t * decode_png_data(const void * png_data, size_t png_data_size,
+                                       const lv_draw_buf_interface_t * ifc)
 {
     unsigned png_width;             /*Not used, just required by the decoder*/
     unsigned png_height;            /*Not used, just required by the decoder*/
     lv_draw_buf_t * decoded = NULL;
 
-    /*Decode the image in RGBA8888 */
-    unsigned error = lodepng_decode32((unsigned char **)&decoded, &png_width, &png_height, png_data, png_data_size);
+    /*Decode the image in RGBA8888, like `lodepng_decode32()`, into a buffer of `ifc`*/
+    LodePNGState state;
+    lodepng_state_init(&state);
+    state.info_raw.colortype = LCT_RGBA;
+    state.info_raw.bitdepth = 8;
+    state.draw_buf_ifc = ifc;
+#ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
+    state.decoder.read_text_chunks = 0;
+    state.decoder.remember_unknown_chunks = 0;
+#endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
+    unsigned error = lodepng_decode((unsigned char **)&decoded, &png_width, &png_height, &state, png_data,
+                                    png_data_size);
+    lodepng_state_cleanup(&state);
     if(error) {
         LV_LOG_WARN("error %u: %s", error, lodepng_error_text(error));
         if(decoded != NULL)  lv_draw_buf_destroy(decoded);

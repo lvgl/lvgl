@@ -26,13 +26,11 @@ extern "C" {
  *      TYPEDEFS
  **********************/
 
-struct _lv_draw_vg_lite_unit_t;
-
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
 
-void lv_vg_lite_decoder_init(struct _lv_draw_vg_lite_unit_t * unit);
+void lv_vg_lite_decoder_init(void);
 
 void lv_vg_lite_decoder_deinit(void);
 

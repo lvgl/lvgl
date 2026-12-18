@@ -104,9 +104,9 @@ as an example.  In `lv_libpng.c`, see the following functions as examples to fol
 | Free any allocated resources | decoder_close() |
 | Partially decode based on specified area (Optional: use if `decoder_open()` does not decode whole image.) | decoder_get_area() [^2] |
 
-[^1]: In `decoder_open()`, you should try to open the image source pointed by `dsc->src`.  Its type is already in `dsc->src_type == LV_IMG_SRC_FILE/VARIABLE`. If this format/type is not supported by the decoder, return <ApiLink name="LV_RESULT_INVALID" />. However, if you can open the image, a pointer to the decoded image should be set in `dsc->decoded`.  If the format is known, but you don't want to decode the entire image (e.g. no memory for it), set `dsc->decoded = NULL` and use `decoder_get_area()` to get the image area pixels.
+[^1]: In `decoder_open()`, you should try to open the image source pointed by `dsc->src`.  Its type is already in `dsc->src_type == LV_IMG_SRC_FILE/VARIABLE`. If this format/type is not supported by the decoder, return <ApiLink name="LV_RESULT_INVALID" />. However, if you can open the image, a pointer to the decoded image should be set in `dsc->decoded`. Create the decoded buffers with the interface in the `ifc` argument, so that they are in the memory of the draw unit that draws the image. When you add the image to the cache, give the same interface to `lv_image_decoder_add_to_cache()`.  If the format is known, but you don't want to decode the entire image (e.g. no memory for it), set `dsc->decoded = NULL` and use `decoder_get_area()` to get the image area pixels.
 
-[^2]: `lv_bmp.c` has an example of `decoder_get_area()`.
+[^2]: `lv_bmp.c` has an example of `decoder_get_area()`. It gets the same `ifc` argument as `decoder_open()`.
 
 ### Manually Using an Image Decoder
 
@@ -115,15 +115,19 @@ draw a raw image (i.e. using the `lv_image` Widget) but you can use them
 manually as well. Create an <ApiLink name="lv_image_decoder_dsc_t" /> variable to describe
 the decoding session and call <ApiLink name="lv_image_decoder_open" />.
 
+The interface argument tells where the decoded image goes. If a display draws the image, use the interface of
+that display: <ApiLink name="lv_display_get_draw_buf_interface" />. If only the CPU reads the pixels, use
+<ApiLink name="lv_draw_buf_get_cpu_interface" />.
+
 ```c
 lv_result_t res;
 lv_image_decoder_dsc_t dsc;
 lv_image_decoder_args_t args = { 0 }; /* Custom decoder behavior via args */
-res = lv_image_decoder_open(&dsc, &my_img_dsc, &args);
+res = lv_image_decoder_open(&dsc, &my_img_dsc, lv_draw_buf_get_cpu_interface(), &args);
 
 if(res == LV_RESULT_OK) {
     /* Do something with `dsc.decoded`. To keep the image after closing, create a buffer with
-     * `lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, cf)` and `lv_draw_buf_copy()` `dsc.decoded` into it. */
+     * `lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), w, h, cf)` and `lv_draw_buf_copy()` `dsc.decoded` into it. */
     lv_image_decoder_close(&dsc);
 ```
 
@@ -207,7 +211,8 @@ void gpu_draw_image(lv_draw_unit_t * draw_unit, const lv_draw_image_dsc_t * draw
     lv_memzero(&args, sizeof(args));
     args.premultiply = true;
     args.stride_align = true;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, &args);
+    /* Decode into the memory of this draw unit */
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, draw_unit->buf_ifc, &args);
 
     if (res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");

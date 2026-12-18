@@ -134,7 +134,7 @@ int lv_nanovg_image_cache_get_handle(struct _lv_draw_nanovg_unit_t * u,
     lv_memzero(&args, sizeof(lv_image_decoder_args_t));
 
     lv_image_decoder_dsc_t decoder_dsc;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, src, &args);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, src, &u->buf_ifc, &args);
     if(res != LV_RESULT_OK) {
         lv_image_src_t type = lv_image_src_get_type(src);
         LV_UNUSED(type);

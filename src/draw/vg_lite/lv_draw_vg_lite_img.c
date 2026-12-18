@@ -65,7 +65,7 @@ void lv_draw_vg_lite_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
 
     /* the GPU premultiplies the image itself if it can */
     bool premultiply = !lv_vg_lite_hw_premultiply() && !lv_vg_lite_support_blend_normal();
-    if(!lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->src, no_cache, premultiply)) {
+    if(!lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->src, &u->buf_ifc, no_cache, premultiply)) {
         LV_PROFILER_DRAW_END;
         return;
     }

@@ -198,7 +198,8 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
             input_layers[input_layer_cnt].total_width = header->stride;
             input_layer_cnt++;
         }
-        else if(lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src, NULL) == LV_RESULT_OK &&
+        else if(lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src,
+                                      lv_display_get_draw_buf_interface(layer->display), NULL) == LV_RESULT_OK &&
                 mask_decoder_dsc.decoded != NULL) {
             const lv_draw_buf_t * mask_img = mask_decoder_dsc.decoded;
             mask_decoder_opened = true;

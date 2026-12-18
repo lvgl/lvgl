@@ -60,6 +60,10 @@ struct _lv_image_cache_data_t {
     const void * src;
     lv_image_src_t src_type;
 
+    /**The interface the image was opened with. Each interface has its own entry for the same source.
+     * `lv_image_decoder_add_to_cache()` sets it.*/
+    const lv_draw_buf_interface_t * ifc;
+
     const lv_draw_buf_t * decoded;
     const lv_image_decoder_t * decoder;
     void * user_data;
@@ -91,6 +95,9 @@ struct _lv_image_decoder_dsc_t {
     lv_image_src_t src_type;
 
     lv_fs_file_t file;
+
+    /**The interface to create the decoded buffers with. Set by `lv_image_decoder_open()`*/
+    const lv_draw_buf_interface_t * draw_buf_ifc;
 
     /**Info about the opened image: color format, size, etc. MUST be set in `open` function*/
     lv_image_header_t header;
@@ -136,8 +143,19 @@ void lv_image_decoder_init(uint32_t image_cache_size, uint32_t image_header_coun
  */
 void lv_image_decoder_deinit(void);
 
+/**
+ * Add a decoded image to the image cache.
+ * Later opens of the same source with the same interface find the entry.
+ * @param decoder       the decoder that decoded the image
+ * @param search_key    the key: `src`, `src_type` and `slot.size` must be set
+ * @param ifc           the interface the image was opened with (the `ifc` of the open callback)
+ * @param decoded       the decoded image. The cache frees it.
+ * @param user_data     the decoder's data, kept in the entry
+ * @return              the cache entry, or NULL on error
+ */
 lv_cache_entry_t * lv_image_decoder_add_to_cache(lv_image_decoder_t * decoder,
                                                  lv_image_cache_data_t * search_key,
+                                                 const lv_draw_buf_interface_t * ifc,
                                                  const lv_draw_buf_t * decoded, void * user_data);
 
 /**********************

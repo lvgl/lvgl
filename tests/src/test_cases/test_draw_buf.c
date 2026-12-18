@@ -412,7 +412,7 @@ void test_draw_buf_stride_adjust(void)
         lv_image_cache_drop(img_src); /* Image could be added to cache during lv_image_set_src*/
 
         lv_image_decoder_dsc_t decoder_dsc;
-        lv_result_t res = lv_image_decoder_open(&decoder_dsc, img_src, &args);
+        lv_result_t res = lv_image_decoder_open(&decoder_dsc, img_src, lv_draw_buf_get_default_interface(), &args);
         TEST_ASSERT_EQUAL(LV_RESULT_OK, res);
         const lv_draw_buf_t * src = decoder_dsc.decoded;
         lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), src->header.w,

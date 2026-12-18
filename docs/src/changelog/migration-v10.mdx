@@ -642,6 +642,37 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
    - A custom image decoder that handles `LV_IMAGE_SRC_VARIABLE` no longer gets draw buffers. A draw buffer is already decoded, so the built-in decoder uses it as it is.
    - Don't cast a draw buffer to `lv_image_dsc_t`. Read its pixels with <ApiLink name="lv_draw_buf_map"/>.
 
+- <ApiLink name="lv_image_decoder_open"/> takes the draw buffer interface of the decoded image. The decoded image goes
+  into the memory of that interface. If a display draws the image, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads the pixels, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   lv_image_decoder_open(&dsc, src, &args);
+
+   /* After */
+   lv_image_decoder_open(&dsc, src, lv_display_get_draw_buf_interface(display), &args);
+   ```
+
+- The `open_cb` and `get_area_cb` of an image decoder get the interface as a new `ifc` parameter. Create the decoded
+  buffers with it, and give it to `lv_image_decoder_add_to_cache()`. The image cache keeps one entry for each
+  interface of the same image.
+
+   ```c
+   /* Before */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+
+   /* After */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                       const lv_draw_buf_interface_t * ifc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_draw_buf_interface_t * ifc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+   ```
+
 ### Line
 
 - `lv_draw_line_iterate()` no longer takes a `lv_draw_task_t *`, instead it takes the target layer and the clip area.
