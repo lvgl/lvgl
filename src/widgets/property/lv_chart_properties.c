@@ -14,7 +14,8 @@
  * Generated code from properties.py
  */
 /* *INDENT-OFF* */
-const lv_property_name_t lv_chart_property_names[5] = {
+const lv_property_name_t lv_chart_property_names[6] = {
+    {"curve_mode",             LV_PROPERTY_CHART_CURVE_MODE,},
     {"hor_div_line_count",     LV_PROPERTY_CHART_HOR_DIV_LINE_COUNT,},
     {"point_count",            LV_PROPERTY_CHART_POINT_COUNT,},
     {"type",                   LV_PROPERTY_CHART_TYPE,},

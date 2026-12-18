@@ -357,6 +357,12 @@ void test_chart_properties(void)
     prop.num = 7;
     TEST_ASSERT_TRUE(lv_obj_set_property(chart, &prop) == LV_RESULT_OK);
     TEST_ASSERT_EQUAL_INT(7, lv_obj_get_property(chart, LV_PROPERTY_CHART_VER_DIV_LINE_COUNT).num);
+
+    /* Test CURVE_MODE property */
+    prop.id = LV_PROPERTY_CHART_CURVE_MODE;
+    prop.num = LV_CHART_CURVE_MODE_MONOTONE;
+    TEST_ASSERT_TRUE(lv_obj_set_property(chart, &prop) == LV_RESULT_OK);
+    TEST_ASSERT_EQUAL_INT(LV_CHART_CURVE_MODE_MONOTONE, lv_obj_get_property(chart, LV_PROPERTY_CHART_CURVE_MODE).num);
 #endif
 }
 
@@ -418,6 +424,79 @@ void test_chart_curve_does_not_draw_a_clipped_point(void)
     lv_obj_invalidate(chart);
     lv_refr_now(NULL);
     TEST_ASSERT_EQUAL_UINT32(0, point_draw_cnt);
+}
+
+/*Draw a flat section at 20% between two steep ones and get the lowest row with a pixel of the curve*/
+static int32_t curve_get_lowest_row(lv_chart_curve_mode_t mode)
+{
+    lv_chart_set_curve_mode(chart, mode);
+    lv_draw_buf_destroy(snapshot);
+    snapshot = lv_snapshot_take(chart, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(snapshot);
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(snapshot, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    int32_t lowest = -1;
+    for(int32_t y = 0; y < 200; y++) {
+        const lv_color32_t * row = lv_draw_buf_mapping_goto_xy(&mapping, 0, y);
+        for(int32_t x = 0; x < 200; x++) {
+            if(row[x].red < 128) lowest = y;
+        }
+    }
+    lv_draw_buf_unmap(&mapping);
+    return lowest;
+}
+
+void test_chart_curve_mode_monotone_does_not_overshoot(void)
+{
+    lv_obj_remove_style_all(chart);
+    lv_obj_set_size(chart, 200, 200);
+    lv_obj_set_style_bg_opa(chart, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(chart, lv_color_white(), 0);
+    lv_obj_set_style_line_width(chart, 2, LV_PART_ITEMS);
+    lv_chart_set_type(chart, LV_CHART_TYPE_CURVE);
+    lv_chart_set_div_line_count(chart, 0, 0);
+
+    static const int32_t values[] = {100, 20, 20, 100};
+    lv_chart_set_point_count(chart, 4);
+    lv_chart_series_t * ser = lv_chart_add_series(chart, lv_color_black(), LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_series_values(chart, ser, values, 4);
+
+    /*The value 20 is at y = 160*/
+    TEST_ASSERT_EQUAL(LV_CHART_CURVE_MODE_SMOOTH, lv_chart_get_curve_mode(chart));
+    TEST_ASSERT_GREATER_THAN_INT32(170, curve_get_lowest_row(LV_CHART_CURVE_MODE_SMOOTH));
+    TEST_ASSERT_INT32_WITHIN(2, 160, curve_get_lowest_row(LV_CHART_CURVE_MODE_MONOTONE));
+}
+
+static void curve_mode_example_create(lv_chart_curve_mode_t mode, const char * text, int32_t x_ofs)
+{
+    lv_obj_t * cont = lv_obj_create(active_screen);
+    lv_obj_set_size(cont, 380, 360);
+    lv_obj_align(cont, LV_ALIGN_CENTER, x_ofs, 0);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t * curve_chart = lv_chart_create(cont);
+    lv_obj_set_width(curve_chart, lv_pct(100));
+    lv_obj_set_flex_grow(curve_chart, 1);
+    lv_chart_set_type(curve_chart, LV_CHART_TYPE_CURVE);
+    lv_chart_set_curve_mode(curve_chart, mode);
+
+    static const int32_t values[] = {20, 20, 90, 90, 90, 20, 20, 50, 60};
+    lv_chart_set_point_count(curve_chart, LV_ARRAYLEN(values));
+    lv_chart_series_t * ser = lv_chart_add_series(curve_chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_series_values(curve_chart, ser, values, LV_ARRAYLEN(values));
+
+    lv_obj_t * label = lv_label_create(cont);
+    lv_label_set_text(label, text);
+}
+
+void test_chart_curve_mode(void)
+{
+    lv_obj_set_hidden(chart, true);
+    curve_mode_example_create(LV_CHART_CURVE_MODE_SMOOTH, "SMOOTH: can go beyond the points", -200);
+    curve_mode_example_create(LV_CHART_CURVE_MODE_MONOTONE, "MONOTONE: stays between the points", 200);
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/chart_curve_mode" EXT_NAME);
 }
 
 static int32_t col_cnt;

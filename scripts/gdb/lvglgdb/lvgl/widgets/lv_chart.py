@@ -55,6 +55,10 @@ class LVChart(LVObject):
     def update_mode(self):
         return int(self._wv_lv_chart_t.safe_field("update_mode", 0))
 
+    @property
+    def curve_mode(self):
+        return int(self._wv_lv_chart_t.safe_field("curve_mode", 0))
+
     def snapshot(self, include_children=False, include_styles=False):
         """Snapshot with widget-specific fields in widget_data."""
         s = super().snapshot(include_children=include_children, include_styles=include_styles)
@@ -67,5 +71,6 @@ class LVChart(LVObject):
         d["point_cnt"] = self.point_cnt
         d["type"] = self.type
         d["update_mode"] = self.update_mode
+        d["curve_mode"] = self.curve_mode
         s['widget_data'] = d
         return s

@@ -77,7 +77,9 @@ A chart can be one of the following types:
 - <ApiLink name="LV_CHART_TYPE_CURVE" />: Similar to the LINE type, but it draws Bezier curves
   between data points.  <ApiLink name="LV_USE_VECTOR_GRAPHICS" /> and a draw unit (e.g. VGLite, or ThorVG for
   software rendering) need to be enabled. It also supports the `line_dash_gap/width` style
-  properties.
+  properties. By default the curve can go a little above or below the points next to a flat section.
+  Use <ApiLink name="lv_chart_set_curve_mode" display="lv_chart_set_curve_mode(chart, LV_CHART_CURVE_MODE_MONOTONE)" />
+  to keep it between the points.
 - <ApiLink name="LV_CHART_TYPE_BAR" />: Draw individual vertical bars for each point in each series.
 - <ApiLink name="LV_CHART_TYPE_STACKED" />: Draw vertical stacked bars where multiple data series
   are displayed as segments within a single bar for each data point. Supports only positive values.
