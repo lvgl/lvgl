@@ -98,6 +98,8 @@ struct _lv_indev_t {
         lv_point_t scroll_throw_vect_ori;
         lv_obj_t * act_obj;      /*The object being pressed*/
         lv_obj_t * scroll_obj;   /*The object being scrolled*/
+        lv_obj_t *
+        snap_child;   /*The child last reported in `LV_EVENT_SCROLL_SNAP_CHANGED` while scrolling. Only compared, never dereferenced.*/
         lv_obj_t * last_pressed; /*The lastly pressed object*/
         lv_obj_t * last_hovered; /*The lastly hovered object*/
         lv_area_t scroll_area;

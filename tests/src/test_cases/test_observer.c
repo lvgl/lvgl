@@ -865,6 +865,203 @@ void test_observer_slider_value(void)
     TEST_ASSERT_EQUAL(29, lv_subject_get_int(subject));
 }
 
+static lv_obj_t * snap_carousel_create(lv_obj_t * parent)
+{
+    lv_obj_t * cont = lv_obj_create(parent);
+    lv_obj_set_size(cont, 400, 200);
+    lv_obj_set_style_pad_all(cont, 0, 0);
+    lv_obj_set_style_pad_column(cont, 0, 0);
+    lv_obj_set_style_border_width(cont, 0, 0);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_scroll_snap_x(cont, LV_SCROLL_SNAP_CENTER);
+    return cont;
+}
+
+static void snap_carousel_add_items(lv_obj_t * cont, uint32_t cnt)
+{
+    for(uint32_t i = 0; i < cnt; i++) {
+        lv_obj_t * item = lv_obj_create(cont);
+        lv_obj_set_size(item, 400, 200);
+    }
+}
+
+void test_observer_snap_children_created_later(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(subject, 2);
+    TEST_ASSERT_NOT_NULL(lv_obj_bind_snap(cont, subject));
+
+    /*As in XML, the children are created after the binding*/
+    snap_carousel_add_items(cont, 5);
+    lv_refr_now(NULL);
+
+    TEST_ASSERT_EQUAL(800, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(2, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_set_subject(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+    snap_carousel_add_items(cont, 5);
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_obj_bind_snap(cont, subject);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL(0, lv_obj_get_scroll_x(cont));
+
+    /*Animates to the 4th child without reporting the children passed on the way*/
+    lv_subject_set_int(subject, 3);
+    lv_test_wait(50);
+    TEST_ASSERT_GREATER_THAN(0, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_LESS_THAN(1200, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(3, lv_subject_get_int(subject));
+
+    lv_test_wait(1000);
+    TEST_ASSERT_EQUAL(1200, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(3, lv_subject_get_int(subject));
+
+    /*There is no such child, nothing happens*/
+    lv_subject_set_int(subject, 10);
+    lv_test_wait(1000);
+    TEST_ASSERT_EQUAL(1200, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(10, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_children_created_later_last(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(subject, 4);
+    lv_obj_bind_snap(cont, subject);
+
+    /*The size of the last child is set after its creation*/
+    snap_carousel_add_items(cont, 5);
+    lv_refr_now(NULL);
+
+    TEST_ASSERT_EQUAL(1600, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(4, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_retarget(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+    snap_carousel_add_items(cont, 5);
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_obj_bind_snap(cont, subject);
+    lv_refr_now(NULL);
+
+    /*Change the target while animating*/
+    lv_subject_set_int(subject, 2);
+    lv_test_wait(30);
+    lv_subject_set_int(subject, 4);
+    TEST_ASSERT_EQUAL(4, lv_subject_get_int(subject));
+
+    lv_test_wait(1000);
+    TEST_ASSERT_EQUAL(1600, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(4, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_drag(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+    snap_carousel_add_items(cont, 5);
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(subject, 1);
+    lv_obj_bind_snap(cont, subject);
+    lv_refr_now(NULL);
+    TEST_ASSERT_EQUAL(400, lv_obj_get_scroll_x(cont));
+
+    lv_test_mouse_release();
+    lv_test_wait(50);
+    lv_test_mouse_move_to(300, 100);
+    lv_test_mouse_press();
+    lv_test_wait(50);
+
+    /*Updated live while dragging over the half of the next child*/
+    for(uint32_t i = 0; i < 15; i++) {
+        lv_test_mouse_move_by(-10, 0);
+        lv_test_wait(10);
+    }
+    TEST_ASSERT_EQUAL(1, lv_subject_get_int(subject));
+    for(uint32_t i = 0; i < 10; i++) {
+        lv_test_mouse_move_by(-10, 0);
+        lv_test_wait(10);
+    }
+    TEST_ASSERT_EQUAL(2, lv_subject_get_int(subject));
+
+    /*Stop moving to have no throw, then release and snap*/
+    lv_test_wait(300);
+    lv_test_mouse_release();
+    lv_test_wait(1000);
+
+    TEST_ASSERT_EQUAL(800, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(2, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_skip_non_snappable(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+    snap_carousel_add_items(cont, 5);
+    lv_obj_set_floating(lv_obj_get_child(cont, 0), true);
+    lv_obj_set_hidden(lv_obj_get_child(cont, 1), true);
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(subject, 1);
+    lv_obj_bind_snap(cont, subject);
+    lv_refr_now(NULL);
+
+    /*Index 1 is the 4th child, the 2nd in the flex layout*/
+    TEST_ASSERT_EQUAL(400, lv_obj_get_scroll_x(cont));
+
+    /*Index 2 is the last child*/
+    lv_obj_scroll_to_view(lv_obj_get_child(cont, 4), LV_ANIM_OFF);
+    TEST_ASSERT_EQUAL(800, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(2, lv_subject_get_int(subject));
+
+    /*Report the snapped child after a programmatic scroll*/
+    lv_obj_scroll_to_x(cont, 350, LV_ANIM_OFF);
+    lv_obj_update_snap(cont, LV_ANIM_OFF);
+    TEST_ASSERT_EQUAL(400, lv_obj_get_scroll_x(cont));
+    TEST_ASSERT_EQUAL(1, lv_subject_get_int(subject));
+}
+
+void test_observer_snap_shared_subject(void)
+{
+    lv_obj_t * cont1 = snap_carousel_create(lv_screen_active());
+    snap_carousel_add_items(cont1, 5);
+    lv_obj_t * cont2 = snap_carousel_create(lv_screen_active());
+    lv_obj_set_y(cont2, 250);
+    snap_carousel_add_items(cont2, 5);
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_obj_bind_snap(cont1, subject);
+    lv_obj_bind_snap(cont2, subject);
+    lv_refr_now(NULL);
+
+    lv_obj_scroll_to_view(lv_obj_get_child(cont1, 3), LV_ANIM_OFF);
+    TEST_ASSERT_EQUAL(3, lv_subject_get_int(subject));
+    lv_test_wait(1000);
+    TEST_ASSERT_EQUAL(1200, lv_obj_get_scroll_x(cont2));
+}
+
+void test_observer_snap_delete(void)
+{
+    lv_obj_t * cont = snap_carousel_create(lv_screen_active());
+
+    lv_subject_t * subject = subject_create(LV_SUBJECT_TYPE_INT);
+    lv_obj_bind_snap(cont, subject);
+
+    /*Deleted while the sync is still scheduled*/
+    lv_obj_delete(cont);
+    lv_refr_now(NULL);
+    lv_subject_set_int(subject, 2);
+}
+
 void test_observer_roller_value(void)
 {
     lv_obj_t * obj = lv_roller_create(lv_screen_active());
