@@ -3,6 +3,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 void setUp(void)
 {
 }
@@ -18,7 +24,7 @@ void test_snapshot_reshape_draw_buf_invalid_params(void)
     lv_obj_set_size(obj, 50, 40);
 
     /* Create initial draw buffer */
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 40,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 50, 40,
                                                         LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 

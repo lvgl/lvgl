@@ -8,6 +8,12 @@
 
 #include <unistd.h>
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /* Generated with:
  * gst-launch-1.0 videotestsrc num-buffers=45 pattern=solid-color \
  *     foreground-color=0xff20a040 ! video/x-raw,width=64,height=64,framerate=15/1 \
@@ -244,7 +250,7 @@ void test_gstreamer_follows_display_color_format(void)
     const lv_image_dsc_t * frame = lv_image_get_src(player);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB565, frame->header.cf);
-    TEST_ASSERT_EQUAL(lv_draw_buf_get_stride(lv_draw_buf_get_default_interface(), TEST_VIDEO_SIZE,
+    TEST_ASSERT_EQUAL(lv_draw_buf_get_stride(display_ifc(), TEST_VIDEO_SIZE,
                                              LV_COLOR_FORMAT_RGB565), frame->header.stride);
     /* The pipeline really produced RGB16, the frame is not just labelled as such */
     assert_frame_is_video_color(frame);

@@ -5,6 +5,12 @@
 #include "unity/unity.h"
 #include "refr/lv_test_refr.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 #define LV_ARRAY_GET(array, index, type) ((type*)lv_array_at((array), (index)))
 
 static const char * svg_str_1 = \
@@ -301,7 +307,7 @@ void test_stretched_svg_is_drawn_in_partial_render_mode(void)
     refr_frame();
 
     /*Keep the frame that was assembled from the flushed bands, then drop the display*/
-    lv_draw_buf_t * frame = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 400, 400,
+    lv_draw_buf_t * frame = lv_draw_buf_create_image(display_ifc(), 400, 400,
                                                      LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(frame);
     lv_draw_buf_mapping_t mapping;
@@ -405,7 +411,7 @@ void test_svg_is_drawn_in_a_layer(void)
 void test_svg_is_drawn_without_a_widget(void)
 {
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 120, 120,
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), 120, 120,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
     lv_canvas_set_draw_buf(canvas, buf);

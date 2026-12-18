@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 #ifndef NON_AMD64_BUILD
     #define TEST_ASSERT_EQUAL_LETTER_SCREENSHOT(path) TEST_ASSERT_EQUAL_SCREENSHOT(path)
 #else
@@ -36,7 +42,7 @@ static lv_obj_t * canvas_create(uint32_t w, uint32_t h)
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
     lv_obj_set_size(canvas, w, h);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), w, h,
                                                         LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_clear(draw_buf, NULL);
     lv_canvas_set_draw_buf(canvas, draw_buf);
@@ -210,7 +216,7 @@ void test_draw_letter_image_format_pivot(void)
      * Use screenshot comparison to detect pivot regression.
      */
     /* Create a properly aligned 20x20 red draw buf */
-    lv_draw_buf_t * dbuf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 20,
+    lv_draw_buf_t * dbuf = lv_draw_buf_create_image(display_ifc(), 20, 20,
                                                     LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(dbuf);
     lv_draw_buf_mapping_t mapping;

@@ -5,6 +5,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /*Bypassing resolution check*/
 #define TEST_DISPLAY_ROTATION_ASSERT_EQUAL_SCREENSHOT(path) TEST_ASSERT_MESSAGE(lv_test_screenshot_compare(path), path);
 
@@ -304,7 +310,7 @@ static void canvas_draw(const char * name, draw_cb_t draw_cb)
 {
     LV_UNUSED(name);
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 640, 480,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 640, 480,
                                                         LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
@@ -339,7 +345,7 @@ static lv_obj_t * draw_blended_square(lv_color_t bg, lv_opa_t bg_opa, lv_color_t
     TEST_IGNORE_MESSAGE("Tests the software renderer's ThorVG path");
 #endif
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 40,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 40, 40,
                                                         LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
     lv_canvas_set_draw_buf(canvas, draw_buf);
