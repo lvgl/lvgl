@@ -573,7 +573,10 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
         return true;
     }
 
-    streamer->frame = lv_draw_buf_import(lv_draw_buf_get_default_interface(), map->data, map->size, w, h,
+    lv_display_t * display = lv_obj_get_display((lv_obj_t *)streamer);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    streamer->frame = lv_draw_buf_import(ifc, map->data, map->size, w, h,
                                          streamer->color_format, src_stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
     if(streamer->frame == NULL) {
         LV_LOG_ERROR("Failed to import the %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
@@ -605,7 +608,10 @@ static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const Gst
     }
 
     if(!dest) {
-        dest = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, streamer->color_format);
+        lv_display_t * display = lv_obj_get_display((lv_obj_t *)streamer);
+        LV_ASSERT(display != NULL);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+        dest = lv_draw_buf_create_image(ifc, w, h, streamer->color_format);
         if(!dest) {
             LV_LOG_ERROR("Failed to allocate an aligned %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
             return false;

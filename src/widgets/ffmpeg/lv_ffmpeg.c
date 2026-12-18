@@ -205,7 +205,10 @@ lv_result_t lv_ffmpeg_player_set_src(lv_obj_t * obj, const char * path)
     lv_color_format_t cf = has_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_DEFAULT;
     lv_image_set_src(&player->img.obj, NULL);
     lv_draw_buf_destroy(player->draw_buf);
-    player->draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height, cf);
+    lv_display_t * display = lv_obj_get_display((lv_obj_t *)player);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    player->draw_buf = lv_draw_buf_create_image(ifc, width, height, cf);
     if(player->draw_buf == NULL) {
         LV_LOG_ERROR("No memory for the video frame");
         res = LV_RESULT_INVALID;

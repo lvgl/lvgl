@@ -463,7 +463,7 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t coun
     uint32_t h = lv_display_get_original_vertical_resolution(display);
     LV_CHECK_ARG_MSG(w != 0 && h != 0, return LV_RESULT_INVALID, "display resolution is 0");
 
-    uint32_t stride = lv_draw_buf_width_to_stride(w, cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), w, cf);
     /*0: size the buffers for the whole screen*/
     if(buf_size == 0) buf_size = stride * h;
 
@@ -472,7 +472,7 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t coun
 
     lv_draw_buf_t * bufs[3] = {NULL};
     for(uint32_t i = 0; i < count; i++) {
-        bufs[i] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), w, rows, cf);
+        bufs[i] = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(display), w, rows, cf);
         if(!bufs[i]) {
             for(uint32_t j = 0; j < i; j++) {
                 lv_draw_buf_destroy(bufs[j]);
@@ -536,7 +536,7 @@ lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1,
                      return LV_RESULT_INVALID,
                      "display resolution is 0");
 
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
     const bool is_auto_stride = stride == LV_STRIDE_AUTO;
     if(is_auto_stride) {
         stride = lv_draw_buf_get_stride(ifc, w, cf);
@@ -1347,7 +1347,7 @@ uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t 
     }
 
     lv_color_format_t cf = lv_display_get_color_format(disp);
-    uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), width, cf);
     uint32_t buf_size = stride * height;
 
     LV_ASSERT(disp->buf_1 == NULL || disp->buf_size >= buf_size);

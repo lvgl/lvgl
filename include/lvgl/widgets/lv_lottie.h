@@ -42,6 +42,7 @@ lv_obj_t  * lv_lottie_create(lv_obj_t * parent);
  * Set a buffer for the animation. It also defines the size of the animation.
  * The memory stays the caller's: the widget never frees it. A buffer that doesn't start on
  * `LV_DRAW_BUF_ALIGN` is used from the next aligned address; the bytes skipped don't count.
+ * The widget uses the memory through the interface of the draw unit of its display.
  * If the buffer can't be used, the widget keeps its previous buffer.
  * @param obj       pointer to a lottie widget
  * @param buf       the memory. Size it with `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)`, which
@@ -61,7 +62,9 @@ lv_result_t lv_lottie_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
 void lv_lottie_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
 
 /**
- * Create a draw buffer for the animation. It also defines the size of the animation.
+ * Create a draw buffer for the animation.
+ * The buffer comes from the interface of the draw unit of the widget's display.
+ * It also defines the size of the animation.
  * The widget owns the buffer: it's freed when the widget is deleted or gets another buffer.
  * @param obj       pointer to a lottie widget
  * @param w         width of the animation and buffer

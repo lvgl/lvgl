@@ -47,7 +47,8 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent);
 /**
  * Set a buffer for the canvas. The memory stays the caller's: the canvas never frees it.
  * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
- * the bytes skipped don't count. If the buffer can't be used, the canvas keeps its previous buffer.
+ * the bytes skipped don't count. The canvas uses the memory through the interface of the draw unit of
+ * its display. If the buffer can't be used, the canvas keeps its previous buffer.
  *
  * @param obj       pointer to a canvas object
  * @param buf       buffer where content of canvas will be: a static array, allocated memory or
@@ -72,8 +73,8 @@ lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
 
 /**
- * Create a draw buffer for the canvas. The canvas owns it: it's freed when the canvas is deleted
- * or gets another buffer.
+ * Create a draw buffer for the canvas. The buffer comes from the interface of the draw unit of the canvas's
+ * display. The canvas owns it: it's freed when the canvas is deleted or gets another buffer.
  * @param obj       pointer to a canvas object
  * @param w         width in pixels
  * @param h         height in pixels

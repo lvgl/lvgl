@@ -439,7 +439,10 @@ static void barcode_update(lv_obj_t * obj)
     const int32_t w = hor ? len : 1;
     const int32_t h = hor ? 1 : len;
 
-    lv_draw_buf_t * new_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, LV_COLOR_FORMAT_I1);
+    lv_display_t * display = lv_obj_get_display(obj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    lv_draw_buf_t * new_buf = lv_draw_buf_create_image(ifc, w, h, LV_COLOR_FORMAT_I1);
     if(new_buf == NULL) {
         LV_LOG_ERROR("couldn't allocate the canvas buffer");
         lv_free(pattern);

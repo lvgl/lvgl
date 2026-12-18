@@ -219,7 +219,8 @@ void lv_layer_reset(lv_layer_t * layer);
 /**
  * Create (allocate) a new layer on a parent layer
  * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
- *                          The layer gets its display, and so its draw unit, from it.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
  * @return                  the new target_layer or NULL on error
@@ -240,7 +241,8 @@ lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer);
  * Free the buffer with `lv_draw_layer_deinit()`.
  * @param layer             pointer the layer to initialize (its lifetime needs to be managed by the user)
  * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
- *                          The layer gets its display, and so its draw unit, from it.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
  * @return                  LV_RESULT_OK or LV_RESULT_INVALID on error

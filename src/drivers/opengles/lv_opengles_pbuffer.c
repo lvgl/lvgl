@@ -95,8 +95,8 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
         return NULL;
     }
 
-    ctx->draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res,
-                                               LV_COLOR_FORMAT_XRGB8888);
+    ctx->draw_buf = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp),
+                                               hor_res, ver_res, LV_COLOR_FORMAT_XRGB8888);
     if(!ctx->draw_buf) {
         LV_LOG_ERROR("Failed to create the pbuffer draw buffer");
         lv_display_delete(disp);
