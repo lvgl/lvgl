@@ -39,6 +39,12 @@ For many `lv_display_...()` functions, passing NULL for the `disp` argument will
 cause the function to target the Default Display.  Check the API documentation for
 the function you are calling to be sure.
 
+## Draw Unit
+
+The main draw unit draws a display by default. To use a different draw unit, call
+<ApiLink name="lv_display_set_draw_unit" /> before you set the buffers of the display. Refer to
+[Display Draw Unit](/main-modules/draw/draw_pipeline#display-draw-unit).
+
 ## Draw Buffer(s)
 
 During system initialization, you must set drawing buffers for LVGL to use for each
