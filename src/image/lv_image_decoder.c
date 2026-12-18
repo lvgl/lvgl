@@ -109,9 +109,11 @@ lv_result_t lv_image_decoder_get_info(const void * src, lv_image_header_t * head
     return decoder ? LV_RESULT_OK : LV_RESULT_INVALID;
 }
 
-lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src, const lv_image_decoder_args_t * args)
+lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src, const lv_draw_buf_interface_t * ifc,
+                                  const lv_image_decoder_args_t * args)
 {
     LV_CHECK_ARG(dsc != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(ifc != NULL, return LV_RESULT_INVALID);
 
     LV_PROFILER_DECODER_BEGIN;
     lv_memzero(dsc, sizeof(lv_image_decoder_dsc_t));
@@ -122,6 +124,7 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
     }
     dsc->src = src;
     dsc->src_type = lv_image_src_get_type(src);
+    dsc->draw_buf_ifc = ifc;
 
     lv_mutex_lock(img_decoder_open_lock_p);
 
@@ -164,7 +167,7 @@ lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src
      * */
     LV_ASSERT(dsc->decoder->open_cb != NULL);
     LV_PROFILER_DECODER_BEGIN_TAG(dsc->decoder->name);
-    lv_result_t res = dsc->decoder->open_cb(dsc->decoder, dsc);
+    lv_result_t res = dsc->decoder->open_cb(dsc->decoder, dsc, ifc);
     LV_PROFILER_DECODER_END_TAG(dsc->decoder->name);
 
     if(res == LV_RESULT_OK && dsc->cache_entry != NULL) {
@@ -203,7 +206,7 @@ lv_result_t lv_image_decoder_get_area(lv_image_decoder_dsc_t * dsc, const lv_are
     lv_result_t res = LV_RESULT_INVALID;
     if(dsc->decoder->get_area_cb) {
         LV_PROFILER_DECODER_BEGIN_TAG(dsc->decoder->name);
-        res = dsc->decoder->get_area_cb(dsc->decoder, dsc, full_area, decoded_area);
+        res = dsc->decoder->get_area_cb(dsc->decoder, dsc, dsc->draw_buf_ifc, full_area, decoded_area);
         LV_PROFILER_DECODER_END_TAG(dsc->decoder->name);
     }
 
@@ -300,9 +303,14 @@ void lv_image_decoder_set_close_cb(lv_image_decoder_t * decoder, lv_image_decode
 
 lv_cache_entry_t * lv_image_decoder_add_to_cache(lv_image_decoder_t * decoder,
                                                  lv_image_cache_data_t * search_key,
+                                                 const lv_draw_buf_interface_t * ifc,
                                                  const lv_draw_buf_t * decoded, void * user_data)
 {
+    LV_ASSERT(search_key != NULL);
+    LV_ASSERT(ifc != NULL);
+    LV_ASSERT(decoded != NULL);
     LV_PROFILER_DECODER_BEGIN;
+    search_key->ifc = ifc;
     lv_cache_entry_t * cache_entry = lv_cache_add(img_cache_p, search_key, NULL);
     if(cache_entry == NULL) {
         LV_PROFILER_DECODER_END;
@@ -327,6 +335,7 @@ lv_cache_entry_t * lv_image_decoder_add_to_cache(lv_image_decoder_t * decoder,
 lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_draw_buf_t * decoded)
 {
     LV_CHECK_ARG(dsc != NULL, return decoded);
+    LV_ASSERT(dsc->draw_buf_ifc != NULL);
 
     LV_PROFILER_DECODER_BEGIN;
     if(decoded == NULL) {
@@ -336,14 +345,13 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
 
     lv_image_decoder_args_t * args = &dsc->args;
     if(args->stride_align && decoded->header.cf != LV_COLOR_FORMAT_RGB565A8) {
-        const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
-        uint32_t stride_expect = lv_draw_buf_get_stride(ifc, decoded->header.w, decoded->header.cf);
+        uint32_t stride_expect = lv_draw_buf_get_stride(dsc->draw_buf_ifc, decoded->header.w, decoded->header.cf);
         if(decoded->header.stride != stride_expect) {
             LV_LOG_TRACE("Stride mismatch");
             lv_result_t res = lv_draw_buf_adjust_stride(decoded, stride_expect);
             if(res != LV_RESULT_OK) {
-                lv_draw_buf_t * aligned = lv_draw_buf_create_image(ifc, decoded->header.w, decoded->header.h,
-                                                                   decoded->header.cf);
+                lv_draw_buf_t * aligned = lv_draw_buf_create_image(dsc->draw_buf_ifc, decoded->header.w,
+                                                                   decoded->header.h, decoded->header.cf);
                 if(aligned == NULL) {
                     LV_LOG_ERROR("No memory for Stride adjust.");
                     LV_PROFILER_DECODER_END;
@@ -372,7 +380,7 @@ lv_draw_buf_t * lv_image_decoder_post_process(lv_image_decoder_dsc_t * dsc, lv_d
             lv_draw_buf_premultiply(decoded);
         }
         else {
-            lv_draw_buf_t * premultiplied = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
+            lv_draw_buf_t * premultiplied = lv_draw_buf_create_image(dsc->draw_buf_ifc,
                                                                      decoded->header.w, decoded->header.h,
                                                                      decoded->header.cf);
             if(premultiplied == NULL) {
@@ -517,6 +525,7 @@ static lv_result_t try_cache(lv_image_decoder_dsc_t * dsc)
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
+    search_key.ifc = dsc->draw_buf_ifc;
 
     lv_cache_entry_t * entry = lv_cache_acquire(cache, &search_key, NULL);
 

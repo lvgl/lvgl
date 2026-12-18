@@ -78,7 +78,8 @@ struct _lv_image_pixel_color_s {
  **********************/
 
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * src, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 static void decoder_close(lv_image_decoder_t * dec, lv_image_decoder_dsc_t * dsc);
 
 static int ffmpeg_lvfs_read(void * ptr, uint8_t * buf, int buf_size);
@@ -321,9 +322,11 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
  * Decode an image using ffmpeg library
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     LV_ASSERT(dsc != NULL);
     LV_UNUSED(decoder);
@@ -343,7 +346,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
             return LV_RESULT_INVALID;
         }
 
-        lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+        lv_draw_buf_t * decoded = lv_draw_buf_create_image(ifc, dsc->header.w,
                                                            dsc->header.h, dsc->header.cf);
         if(decoded == NULL) {
             LV_LOG_ERROR("No memory for the decoded image");

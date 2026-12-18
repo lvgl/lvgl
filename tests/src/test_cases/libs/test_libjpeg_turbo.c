@@ -110,7 +110,7 @@ void test_jpg_decode_failed(void)
     const char * image_path = "A:src/test_assets/test_img_lvgl_logo_with_decode_failed.jpg";
 
     /* Try to decode the image */
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, NULL);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, lv_draw_buf_get_default_interface(), NULL);
 
     /* Should fail when decoder is removed */
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);

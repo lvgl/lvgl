@@ -147,7 +147,8 @@ void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv
     else {
 
         lv_image_decoder_dsc_t decoder_dsc;
-        res = lv_image_decoder_open(&decoder_dsc, new_image_dsc.src, NULL);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+        res = lv_image_decoder_open(&decoder_dsc, new_image_dsc.src, ifc, NULL);
         if(res != LV_RESULT_OK) {
             LV_LOG_ERROR("Failed to open image");
             LV_PROFILER_DRAW_END;
@@ -240,7 +241,8 @@ void lv_draw_image_normal_helper(lv_layer_t * layer, const lv_area_t * clip_area
     }
 
     lv_image_decoder_dsc_t decoder_dsc;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, decoder_args);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, ifc, decoder_args);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");
         return;
@@ -261,7 +263,8 @@ void lv_draw_image_tiled_helper(lv_layer_t * layer, const lv_area_t * clip_area,
     }
 
     lv_image_decoder_dsc_t decoder_dsc;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, decoder_args);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, ifc, decoder_args);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");
         return;

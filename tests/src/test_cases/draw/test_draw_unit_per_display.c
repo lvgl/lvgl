@@ -440,7 +440,7 @@ void test_draw_unit_per_display_snapshot_buffer(void)
 
 void test_draw_unit_per_display_images_keep_default_interface(void)
 {
-    /* Images and glyphs are shared between displays: they keep the main unit's interface */
+    /* Buffers that are not for one display, e.g. glyphs, use the main unit's interface */
     TEST_ASSERT_EQUAL_PTR(&ifc_b, lv_draw_buf_get_default_interface());
 }
 

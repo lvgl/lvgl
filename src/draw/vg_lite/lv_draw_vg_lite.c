@@ -158,7 +158,7 @@ void lv_draw_vg_lite_init(void)
     lv_vg_lite_stroke_init(unit, LV_VG_LITE_STROKE_CACHE_CNT);
 #endif
     lv_vg_lite_path_init(unit);
-    lv_vg_lite_decoder_init(unit);
+    lv_vg_lite_decoder_init();
     lv_draw_vg_lite_label_init(unit);
 }
 

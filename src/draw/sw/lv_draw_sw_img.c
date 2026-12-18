@@ -946,7 +946,8 @@ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
     lv_area_t mask_area;
     uint32_t mask_stride;
 
-    lv_result_t decoder_res = lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src, NULL);
+    lv_result_t decoder_res = lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src,
+                                                    lv_draw_buf_get_cpu_interface(), NULL);
     if(decoder_res != LV_RESULT_OK || mask_decoder_dsc.decoded == NULL) {
         if(decoder_res == LV_RESULT_OK) lv_image_decoder_close(&mask_decoder_dsc);
         LV_LOG_WARN("Could open the mask. The mask is not applied.");
