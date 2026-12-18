@@ -162,6 +162,14 @@ typedef struct {
  **********************/
 
 /**
+ * Get the unit that draws on a display.
+ * @param display   the display, not NULL
+ * @return          the display's draw unit, or the main draw unit if the display has none.
+ *                  NULL if no draw unit is registered.
+ */
+lv_draw_unit_t * lv_draw_get_main_draw_unit(const lv_display_t * display);
+
+/**
  * Draw a descriptor on a layer with the draw units, sending the draw events around it.
  * Used by the `lv_draw_<type>()` functions after they've prepared the descriptor.
  *
