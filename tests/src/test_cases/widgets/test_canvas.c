@@ -8,6 +8,12 @@
 
 #include <string.h>
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 static lv_obj_t * g_screen_active;
 static lv_draw_buf_t * g_draw_buf;
 
@@ -26,10 +32,10 @@ void tearDown(void)
     }
 }
 
-/*The first address at or after `p` that the default interface imports from*/
+/*The first address at or after `p` that the default display's interface imports from*/
 static uint8_t * aligned_start(void * p)
 {
-    lv_uintptr_t align = lv_draw_buf_get_align(lv_draw_buf_get_default_interface());
+    lv_uintptr_t align = lv_draw_buf_get_align(display_ifc());
     return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
 }
 
@@ -777,7 +783,7 @@ static void free_draw_buf_on_delete(lv_event_t * e)
 void test_canvas_draw_buf_freed_on_delete_event(void)
 {
     /*The canvas must not touch its buffer after the user's LV_EVENT_DELETE handler freed it*/
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 32, 32,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 32, 32,
                                                         LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_clear(draw_buf, NULL);
 
@@ -815,8 +821,12 @@ void test_canvas_al88_opa(void)
 
 void test_canvas_finish_layer_waits_for_the_draw_units(void)
 {
+    if(lv_display_get_default()->draw_unit != NULL) {
+        TEST_IGNORE_MESSAGE("The default display has its own draw unit, so a new main unit does not draw it");
+    }
+
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
-    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 20, LV_COLOR_FORMAT_ARGB8888);
+    g_draw_buf = lv_draw_buf_create_image(display_ifc(), 20, 20, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_canvas_set_draw_buf(canvas, g_draw_buf);
 
@@ -890,7 +900,7 @@ void test_canvas_set_draw_buf_frees_the_created_one_but_not_the_users(void)
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 40, 30, LV_COLOR_FORMAT_ARGB8888));
-    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_draw_buf = lv_draw_buf_create_image(display_ifc(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_canvas_set_draw_buf(canvas, g_draw_buf);
     TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
@@ -923,7 +933,7 @@ void test_canvas_set_buffer_imports_the_memory(void)
 {
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
     uint8_t * buf = aligned_start(user_buf);
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10,
@@ -985,7 +995,7 @@ void test_canvas_set_draw_buf_frees_the_import_but_not_the_users(void)
 
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);
     lv_canvas_set_buffer(canvas, user_buf, sizeof(user_buf), 20, 10, LV_COLOR_FORMAT_ARGB8888);
-    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
+    g_draw_buf = lv_draw_buf_create_image(display_ifc(), 20, 10, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_canvas_set_draw_buf(canvas, g_draw_buf);
     TEST_ASSERT_EQUAL_PTR(g_draw_buf, lv_canvas_get_draw_buf(canvas));
@@ -1003,7 +1013,7 @@ void test_canvas_set_buffer_uses_an_unaligned_buffer_from_the_next_aligned_addre
 {
     /*Room to skip up to the first aligned address, then one byte, then to the next one*/
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN) + LV_DRAW_BUF_ALIGN];
-    if(lv_draw_buf_get_align(lv_draw_buf_get_default_interface()) <= 1) {
+    if(lv_draw_buf_get_align(display_ifc()) <= 1) {
         TEST_IGNORE_MESSAGE("every address is aligned");
     }
 
@@ -1019,7 +1029,7 @@ void test_canvas_set_buffer_uses_an_unaligned_buffer_from_the_next_aligned_addre
 void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
 {
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     uint8_t * buf = aligned_start(user_buf);
     uint32_t size = lv_draw_buf_get_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
 
@@ -1031,7 +1041,7 @@ void test_canvas_set_buffer_accepts_an_aligned_buffer_of_the_exact_size(void)
 void test_canvas_set_buffer_accepts_an_indexed_buffer_with_its_palette(void)
 {
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(32, 32, 1, LV_DRAW_BUF_STRIDE_ALIGN) + 2 * sizeof(lv_color32_t)];
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     uint8_t * buf = aligned_start(user_buf);
     uint32_t size = lv_draw_buf_get_stride(ifc, 32, LV_COLOR_FORMAT_I1) * 32 + 2 * sizeof(lv_color32_t);
 
@@ -1043,7 +1053,7 @@ void test_canvas_set_buffer_accepts_an_indexed_buffer_with_its_palette(void)
 void test_canvas_set_buffer_refuses_a_buffer_too_small(void)
 {
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     uint8_t * buf = aligned_start(user_buf);
     uint32_t size = lv_draw_buf_get_stride(ifc, 20, LV_COLOR_FORMAT_ARGB8888) * 10;
     size_t allocs_before = lv_test_get_allocation_count();
@@ -1065,7 +1075,7 @@ void test_canvas_set_buffer_refuses_a_buffer_too_small(void)
 void test_canvas_set_buffer_refuses_an_unaligned_buffer_without_room_to_align(void)
 {
     static uint8_t user_buf[LV_CANVAS_BUF_SIZE(20, 10, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     if(lv_draw_buf_get_align(ifc) <= 1) {
         TEST_IGNORE_MESSAGE("every address is aligned");
     }

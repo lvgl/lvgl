@@ -152,15 +152,6 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
     LV_PROFILER_DRAW_END;
 }
 
-const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void)
-{
-    const lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
-    if(main_unit && main_unit->buf_ifc) {
-        return main_unit->buf_ifc;
-    }
-    return &lv_draw_buf_cpu_interface;
-}
-
 const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void)
 {
     return &lv_draw_buf_cpu_interface;

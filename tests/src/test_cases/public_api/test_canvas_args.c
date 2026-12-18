@@ -5,6 +5,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 static lv_obj_t * g_screen_active;
 
 void setUp(void)
@@ -24,7 +30,7 @@ void test_canvas_empty_draw_buf(void)
     TEST_ASSERT_NULL(lv_canvas_get_draw_buf(canvas));
     lv_layer_t layer;
 
-    lv_draw_buf_t * src_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * src_buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                        LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(src_buf);
 

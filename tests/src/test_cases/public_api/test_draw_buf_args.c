@@ -3,6 +3,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 static lv_draw_buf_t * g_buf;
 
 void setUp(void)
@@ -38,7 +44,7 @@ static uint32_t read_argb8888(lv_draw_buf_t * buf, int32_t x, int32_t y)
 /*An area that doesn't lie inside the buffer can't be mapped, and the mapping stays empty*/
 void test_draw_buf_args_map_area_out_of_range(void)
 {
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_draw_buf_mapping_t mapping;
 
@@ -66,7 +72,7 @@ void test_draw_buf_args_map_null(void)
 /*A pixel outside the mapped area has no address in the mapping*/
 void test_draw_buf_args_mapping_goto_xy_out_of_range(void)
 {
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 40, 30, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_area_t area = {5, 7, 14, 20};
     lv_draw_buf_mapping_t mapping;

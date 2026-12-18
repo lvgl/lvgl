@@ -5952,7 +5952,7 @@ void lodepng_state_init(LodePNGState * state)
     lodepng_color_mode_init(&state->info_raw);
     lodepng_info_init(&state->info_png);
     state->error = 1;
-    state->draw_buf_ifc = lv_draw_buf_get_default_interface();
+    state->draw_buf_ifc = lv_draw_buf_get_cpu_interface(); /*LVGL: callers of the decode functions read with the CPU*/
 }
 
 void lodepng_state_cleanup(LodePNGState * state)

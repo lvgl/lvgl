@@ -137,6 +137,9 @@ static void fake_unit_delete(void)
 
 void setUp(void)
 {
+    if(lv_display_get_default()->draw_unit != NULL) {
+        TEST_IGNORE_MESSAGE("The default display has its own draw unit, so a new main unit does not draw it");
+    }
     call_cnt = 0;
     wait_cnt = 0;
 
@@ -153,6 +156,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    if(!fake_unit) return;
     fake_unit_delete();
     lv_obj_clean(lv_screen_active());
     canvas = NULL;

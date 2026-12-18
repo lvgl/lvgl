@@ -84,11 +84,10 @@ static void dummy_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t 
 void test_display_args_set_buffers_too_small_keeps_the_previous_buffers(void)
 {
     static uint8_t user_buf[LV_DRAW_BUF_SIZE(80, 10, LV_COLOR_FORMAT_RGB565)];
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
-    const uint32_t stride = lv_draw_buf_get_stride(ifc, 80, LV_COLOR_FORMAT_RGB565);
-
     g_disp = lv_display_create(80, 60);
     lv_display_set_color_format(g_disp, LV_COLOR_FORMAT_RGB565);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(g_disp);
+    const uint32_t stride = lv_draw_buf_get_stride(ifc, 80, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(g_disp, dummy_flush_cb);
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(g_disp, 1, 0, LV_DISPLAY_RENDER_MODE_DIRECT));
     lv_draw_buf_t * buf_1 = g_disp->buf_1;

@@ -5,6 +5,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 static lv_draw_buf_t * g_img;
 
 void setUp(void)
@@ -103,7 +109,7 @@ static void canvas_blend_test(lv_obj_t  * canvas_large, uint8_t * small_buf, uin
 
     /*Draw what was rendered into the memory as an image of the same format*/
     /*With the stride the canvas imported the memory with*/
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     g_img = lv_draw_buf_import(ifc, small_buf, small_buf_size, 180, 180, small_render_cf,
                                lv_draw_buf_get_stride(ifc, 180, small_render_cf),
                                LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
@@ -149,7 +155,7 @@ static void canvas_draw(const char * name, lv_color_format_t large_render_cf)
     lv_canvas_fill_bg(canvas2, lv_palette_lighten(LV_PALETTE_BLUE_GREY, 2), LV_OPA_COVER);
 
     /*The canvas wraps the memory from its first aligned address, so the image is imported from there too*/
-    const lv_uintptr_t align = lv_draw_buf_get_align(lv_draw_buf_get_default_interface());
+    const lv_uintptr_t align = lv_draw_buf_get_align(display_ifc());
     uint8_t * small_buf = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)canvas_buf, align);
     const uint32_t small_buf_size = sizeof(canvas_buf) - (uint32_t)(small_buf - canvas_buf);
 

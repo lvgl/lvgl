@@ -3,6 +3,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 
 static uint32_t buf[LV_TEST_WIDTH_TO_STRIDE(100, 4) * 100 + LV_DRAW_BUF_ALIGN];
 static const char lottie_30_fps[] =
@@ -131,7 +137,7 @@ void test_lottie_change_buffers_after_completion(void)
     lv_lottie_set_buffer(lottie, buf, sizeof(buf), 50, 50);
     TEST_ASSERT_NULL(lv_lottie_get_anim(lottie));
 
-    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 50, 50,
+    g_draw_buf = lv_draw_buf_create_image(display_ifc(), 50, 50,
                                           LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_lottie_set_draw_buf(lottie, g_draw_buf);
@@ -360,7 +366,7 @@ void test_lottie_set_draw_buf_frees_the_created_one_but_not_the_users(void)
 
     lv_obj_t * lottie = lv_lottie_create(lv_screen_active());
     TEST_ASSERT_NOT_NULL(lv_lottie_create_draw_buf(lottie, 64, 48));
-    g_draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 32, 40,
+    g_draw_buf = lv_draw_buf_create_image(display_ifc(), 32, 40,
                                           LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     TEST_ASSERT_NOT_NULL(g_draw_buf);
     lv_lottie_set_draw_buf(lottie, g_draw_buf);
@@ -399,16 +405,16 @@ static void * first_px(lv_obj_t * lottie)
     return px;
 }
 
-/*The first address at or after `p` that the default interface imports from*/
+/*The first address at or after `p` that the default display's interface imports from*/
 static uint8_t * aligned_start(void * p)
 {
-    lv_uintptr_t align = lv_draw_buf_get_align(lv_draw_buf_get_default_interface());
+    lv_uintptr_t align = lv_draw_buf_get_align(display_ifc());
     return (uint8_t *)LV_ROUND_UP((lv_uintptr_t)p, align);
 }
 
 void test_lottie_set_buffer_renders_into_an_unaligned_buffer(void)
 {
-    if(lv_draw_buf_get_align(lv_draw_buf_get_default_interface()) <= 1) {
+    if(lv_draw_buf_get_align(display_ifc()) <= 1) {
         TEST_IGNORE_MESSAGE("every address is aligned");
     }
 
@@ -427,7 +433,7 @@ void test_lottie_set_buffer_renders_into_an_unaligned_buffer(void)
 
 void test_lottie_set_buffer_refuses_a_buffer_too_small(void)
 {
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     uint8_t * start = aligned_start(buf);
     uint32_t size = lv_draw_buf_get_stride(ifc, 100, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED) * 100;
     size_t allocs_before = lv_test_get_allocation_count();

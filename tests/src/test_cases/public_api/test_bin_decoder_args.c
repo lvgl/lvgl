@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 void setUp(void)
 {
 }
@@ -142,12 +148,12 @@ void test_bin_decoder_decoder_dsc_error_handling(void)
     /* Test open invalid file extension */
     decoder_dsc = get_image_decoder_dsc();
     decoder_dsc->src = "test_image.png";
-    result = lv_bin_decoder_open(NULL, decoder_dsc, lv_draw_buf_get_default_interface());
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, result);
 
     /* Test open file failure */
     decoder_dsc->src = "non_existing.bin";
-    result = lv_bin_decoder_open(NULL, decoder_dsc, lv_draw_buf_get_default_interface());
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, result);
 
     /* Test open variable image with NULL data */
@@ -156,7 +162,7 @@ void test_bin_decoder_decoder_dsc_error_handling(void)
     decoder_dsc = get_image_decoder_dsc();
     decoder_dsc->src = image_dsc;
     decoder_dsc->src_type = LV_IMAGE_SRC_VARIABLE;
-    result = lv_bin_decoder_open(NULL, decoder_dsc, lv_draw_buf_get_default_interface());
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, result);
 
     /* Test open decompress image with LV_BIN_DECODER_RAM_LOAD == 0 */
@@ -166,7 +172,7 @@ void test_bin_decoder_decoder_dsc_error_handling(void)
     decoder_dsc->src = image_dsc;
     decoder_dsc->src_type = LV_IMAGE_SRC_VARIABLE;
     decoder_dsc->header.flags = LV_IMAGE_FLAGS_COMPRESSED;
-    result = lv_bin_decoder_open(NULL, decoder_dsc, lv_draw_buf_get_default_interface());
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, result);
 #endif
 
@@ -176,7 +182,7 @@ void test_bin_decoder_decoder_dsc_error_handling(void)
     decoder_dsc->src = image_dsc;
     decoder_dsc->src_type = LV_IMAGE_SRC_VARIABLE;
     decoder_dsc->header.flags = LV_IMAGE_FLAGS_USER_MASK;
-    result = lv_bin_decoder_open(NULL, decoder_dsc, lv_draw_buf_get_default_interface());
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_OK, result);
 
     lv_bin_decoder_close(decoder_dsc->decoder, decoder_dsc);
@@ -200,7 +206,7 @@ void test_bin_decoder_get_area_outside_image(void)
 
     const lv_image_decoder_args_t args = { .no_cache = true };
     lv_image_decoder_dsc_t dsc;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, lv_draw_buf_get_default_interface(), &args));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, display_ifc(), &args));
 
     int32_t w = dsc.header.w;
     int32_t h = dsc.header.h;
