@@ -808,6 +808,8 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
         return;
     }
 
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+
     if(g.resolved_font) {
         lv_draw_buf_t * draw_buf = NULL;
         if(LV_FONT_GLYPH_FORMAT_NONE < g.format && g.format < LV_FONT_GLYPH_FORMAT_IMAGE) {
@@ -817,8 +819,7 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
                 if(dsc->_draw_buf) lv_draw_buf_destroy(dsc->_draw_buf);
 
                 uint32_t h = LV_ROUND_UP(g.box_h, 32); /*Assume a larger size to avoid many reallocations*/
-                draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), g.box_w, h,
-                                                    LV_COLOR_FORMAT_A8);
+                draw_buf = lv_draw_buf_create_glyph(ifc, g.box_w, h, LV_COLOR_FORMAT_A8);
                 LV_ASSERT_MALLOC(draw_buf);
                 draw_buf->header.h = g.box_h;
                 dsc->_draw_buf = draw_buf;
