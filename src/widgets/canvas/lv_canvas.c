@@ -78,7 +78,9 @@ lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
     LV_CHECK_ARG(buf != NULL, return LV_RESULT_INVALID);
 
     lv_canvas_t * canvas = (lv_canvas_t *)obj;
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    lv_display_t * display = lv_obj_get_display(obj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     lv_draw_buf_t * draw_buf = lv_draw_buf_import(ifc, buf, buf_size, w, h, cf, stride, 0);
     if(!draw_buf) {
@@ -108,7 +110,10 @@ lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
 lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, cf);
+    lv_display_t * display = lv_obj_get_display(obj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(ifc, w, h, cf);
     if(!draw_buf) {
         return NULL;
     }

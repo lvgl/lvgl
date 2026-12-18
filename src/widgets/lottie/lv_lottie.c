@@ -109,8 +109,10 @@ lv_result_t lv_lottie_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, 
 lv_draw_buf_t * lv_lottie_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
-                                                        LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
+    lv_display_t * display = lv_obj_get_display(obj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(ifc, w, h, LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED);
     if(!draw_buf) {
         return NULL;
     }

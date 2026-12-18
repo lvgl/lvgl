@@ -349,8 +349,8 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
         return LV_RESULT_INVALID;
     }
 
-    /*Use global stride*/
-    if(stride == 0) stride = lv_draw_buf_width_to_stride(w, header->cf);
+    /*Use the stride of the buffer's interface*/
+    if(stride == 0) stride = lv_draw_buf_get_stride(src->ifc, w, header->cf);
 
     /*Check if stride already match*/
     if(header->stride == stride) {

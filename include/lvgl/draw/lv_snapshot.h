@@ -42,6 +42,7 @@ lv_draw_buf_t * lv_snapshot_take(lv_obj_t * obj, lv_color_format_t cf);
 
 /**
  * Create a draw buffer to store the snapshot image for object.
+ * The buffer comes from the interface of the draw unit of the object's display.
  * @param obj   the object to generate snapshot.
  * @param cf    color format for generated image.
  * @return      a pointer to an draw buffer ready for taking snapshot, or NULL if failed.

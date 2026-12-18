@@ -321,6 +321,129 @@ void test_draw_unit_per_display_refresh(void)
     TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
 }
 
+/* Buffers follow the display's unit */
+
+static lv_layer_t * child_layer_create(lv_layer_t * parent)
+{
+    const lv_area_t area = {2, 2, CANVAS_SIZE - 3, CANVAS_SIZE - 3};
+    lv_layer_t * child = lv_draw_layer_create(parent, LV_COLOR_FORMAT_ARGB8888, &area);
+    TEST_ASSERT_NOT_NULL(child);
+    return child;
+}
+
+static void child_layer_delete(lv_layer_t * parent, lv_layer_t * child)
+{
+    /* Drawing the child into its parent frees it */
+    const lv_area_t area = child->buf_area;
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = child;
+    lv_draw_layer(parent, &dsc, &area);
+}
+
+void test_draw_unit_per_display_layer_buffer_from_display_unit(void)
+{
+    lv_layer_t layer_a;
+    lv_canvas_init_layer(canvas_a, &layer_a);
+    lv_layer_t * child_a = child_layer_create(&layer_a);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, child_a->draw_buf->ifc);
+    child_layer_delete(&layer_a, child_a);
+    lv_canvas_finish_layer(canvas_a, &layer_a);
+
+    lv_layer_t layer_main;
+    lv_canvas_init_layer(canvas_main, &layer_main);
+    lv_layer_t * child_main = child_layer_create(&layer_main);
+    TEST_ASSERT_EQUAL_PTR(&ifc_b, child_main->draw_buf->ifc);
+    child_layer_delete(&layer_main, child_main);
+    lv_canvas_finish_layer(canvas_main, &layer_main);
+}
+
+void test_draw_unit_per_display_layer_buffer_cpu_without_interface(void)
+{
+    /* A display unit without an interface draws into CPU memory, even if the main unit has an interface */
+    unit_a->base.buf_ifc = NULL;
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+    lv_layer_t * child = child_layer_create(&layer);
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_cpu_interface(), child->draw_buf->ifc);
+    child_layer_delete(&layer, child);
+    lv_canvas_finish_layer(canvas_a, &layer);
+}
+
+void test_draw_unit_per_display_imported_display_buffers(void)
+{
+    /* setUp gave disp_a its memory with lv_display_set_buffers() */
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, disp_a->buf_1->ifc);
+}
+
+void test_draw_unit_per_display_created_display_buffers(void)
+{
+    lv_display_t * disp = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_default(disp_main);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_draw_unit(disp, &unit_a->base));
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(disp, 2, 0, LV_DISPLAY_RENDER_MODE_FULL));
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, disp->buf_1->ifc);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, disp->buf_2->ifc);
+
+    lv_display_delete(disp);
+}
+
+void test_draw_unit_per_display_created_display_buffers_default(void)
+{
+    lv_display_t * disp = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_default(disp_main);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(disp, 1, 0, LV_DISPLAY_RENDER_MODE_FULL));
+    TEST_ASSERT_EQUAL_PTR(&ifc_b, disp->buf_1->ifc);
+
+    lv_display_delete(disp);
+}
+
+void test_draw_unit_per_display_canvas_buffer(void)
+{
+    lv_obj_t * canvas = lv_canvas_create(lv_display_get_screen_active(disp_a));
+    lv_draw_buf_t * buf = lv_canvas_create_draw_buf(canvas, CANVAS_SIZE, CANVAS_SIZE, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, buf->ifc);
+    /* The canvas owns the buffer: tearDown deletes the display with the canvas */
+}
+
+#if LV_USE_LOTTIE
+void test_draw_unit_per_display_lottie_buffer(void)
+{
+    lv_obj_t * lottie = lv_lottie_create(lv_display_get_screen_active(disp_a));
+    lv_draw_buf_t * buf = lv_lottie_create_draw_buf(lottie, CANVAS_SIZE, CANVAS_SIZE);
+    TEST_ASSERT_NOT_NULL(buf);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, buf->ifc);
+}
+#endif
+
+#if LV_USE_SNAPSHOT
+void test_draw_unit_per_display_snapshot_buffer(void)
+{
+    lv_obj_t * obj = lv_obj_create(lv_display_get_screen_active(disp_a));
+    lv_obj_set_size(obj, CANVAS_SIZE / 2, CANVAS_SIZE / 2);
+
+    lv_draw_buf_t * created = lv_snapshot_create_draw_buf(obj, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(created);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, created->ifc);
+    lv_draw_buf_destroy(created);
+
+    lv_draw_buf_t * taken = lv_snapshot_take(obj, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(taken);
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, taken->ifc);
+    lv_draw_buf_destroy(taken);
+}
+#endif
+
+void test_draw_unit_per_display_images_keep_default_interface(void)
+{
+    /* Images and glyphs are shared between displays: they keep the main unit's interface */
+    TEST_ASSERT_EQUAL_PTR(&ifc_b, lv_draw_buf_get_default_interface());
+}
+
 /* The display's draw unit API */
 
 static lv_display_t * display_without_buffers_create(void)

@@ -477,7 +477,10 @@ static void gif_initialize(lv_gif_t * gifobj)
     uint32_t height = GIF_getCanvasHeight(gif);
     gif->ucDrawType = GIF_DRAW_RAW;
 
-    gifobj->draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height,
+    lv_display_t * display = lv_obj_get_display((lv_obj_t *)gifobj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    gifobj->draw_buf = lv_draw_buf_create_image(ifc, width, height,
                                                 gifobj->color_format);
 
     if(gifobj->draw_buf == NULL) {

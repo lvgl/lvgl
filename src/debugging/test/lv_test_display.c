@@ -85,7 +85,7 @@ lv_display_t * lv_test_display_create(int32_t hor_res, int32_t ver_res)
 static lv_result_t set_new_buffer(lv_display_t * disp, lv_color_format_t cf, int32_t hor_res, int32_t ver_res)
 {
     test_display_ctx_t * ctx = lv_display_get_driver_data(disp);
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
     uint32_t buf_size = lv_draw_buf_get_import_size(ifc, hor_res, ver_res, cf);
     void * mem = malloc(buf_size);
     LV_ASSERT_MALLOC(mem);
