@@ -218,8 +218,10 @@ static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void
         return false;
     }
 
+    /*FreeType can pad its rows: copy only the pixels, so a stride smaller than the pitch is not overrun*/
+    const uint32_t row_size = LV_MIN(pitch, (uint32_t)box_w * lv_color_format_get_size(col_format));
     for(int y = 0; y < box_h; ++y) {
-        lv_memcpy(mapping.data + y * mapping.stride, glyph_bitmap->bitmap.buffer + y * pitch, pitch);
+        lv_memcpy(mapping.data + y * mapping.stride, glyph_bitmap->bitmap.buffer + y * pitch, row_size);
     }
 
     lv_draw_buf_unmap(&mapping);
