@@ -1,5 +1,7 @@
 config LV_USE_CALENDAR
 	bool "Calendar"
+	select LV_USE_BUTTONMATRIX
+	select LV_USE_FLEX
 	default y
 
 if LV_USE_CALENDAR
@@ -75,10 +77,15 @@ endmenu
 
 config LV_USE_CALENDAR_HEADER_ARROW
 	bool "Header with arrow buttons"
+	select LV_USE_BUTTON
+	select LV_USE_LABEL
+	select LV_USE_FLEX
 	default y
 
 config LV_USE_CALENDAR_HEADER_DROPDOWN
 	bool "Header with dropdowns"
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
 	default y
 
 config LV_USE_CALENDAR_CHINESE
