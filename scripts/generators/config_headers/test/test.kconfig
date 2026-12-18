@@ -289,3 +289,9 @@ config LV_TEST_FORMAT_BPP
 	default 1 if LV_TEST_FORMAT_I1
 	default 16 if LV_TEST_FORMAT_RGB565 || LV_TEST_FORMAT_RGB565_SWAPPED
 	default 32
+
+# --- An `if` over two members of an enum choice -----------------------------
+if LV_OS_PTHREAD || LV_OS_CUSTOM
+config LV_TEST_THREADED
+	bool "Threaded option"
+endif
