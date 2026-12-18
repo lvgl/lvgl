@@ -263,6 +263,7 @@ lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer)
 lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t color_format, const lv_area_t * area)
 {
     LV_CHECK_ARG(area != NULL, return NULL);
+    LV_CHECK_ARG(parent_layer != NULL, return NULL);
 
     LV_PROFILER_DRAW_BEGIN;
     lv_layer_t * new_layer = lv_malloc_zeroed(sizeof(lv_layer_t));
@@ -294,6 +295,7 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
 {
     LV_CHECK_ARG(layer != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(area != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(parent_layer != NULL, return LV_RESULT_INVALID);
 
     LV_PROFILER_DRAW_BEGIN;
     int32_t w = lv_area_get_width(area);
