@@ -129,8 +129,9 @@ void * (*open_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 <ApiLink name="LV_FS_MODE_WR" /> (`lv_fs_open` rejects them otherwise). With
 <ApiLink name="LV_FS_MODE_CREATE" /> the driver must create the file if it doesn't exist. With
 <ApiLink name="LV_FS_MODE_TRUNC" /> it must truncate the file to 0 bytes if it exists. If both are
-given, it must do both. Without <ApiLink name="LV_FS_MODE_TRUNC" /> it must keep the content of an
-existing file.
+given, it must do both. With <ApiLink name="LV_FS_MODE_CREATE" /> but without
+<ApiLink name="LV_FS_MODE_TRUNC" /> it must keep the content of an existing file. Plain
+<ApiLink name="LV_FS_MODE_WR" /> is up to the driver.
 The return value is a pointer to a *file object* that describes the
 opened file or `NULL` if there were any issues (e.g. the file wasn't
 found). The returned file object will be passed to other file system

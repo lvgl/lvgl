@@ -119,7 +119,7 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
         /*Open a file for write.
          *If `create` is true create the file if it doesn't exist.
          *If `trunc` is true truncate the file to 0 bytes if it exists.
-         *Otherwise keep the content of an existing file.*/
+         *If `create` is true and `trunc` is false keep the content of an existing file.*/
         f = ...         /*Add your code here*/
     }
     else if(rw_mode == LV_FS_MODE_RD) {
@@ -130,7 +130,7 @@ static void * fs_open(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode)
         /*Open a file for read and write.
          *If `create` is true create the file if it doesn't exist.
          *If `trunc` is true truncate the file to 0 bytes if it exists.
-         *Otherwise keep the content of an existing file.*/
+         *If `create` is true and `trunc` is false keep the content of an existing file.*/
         f = ...         /*Add your code here*/
     }
 
