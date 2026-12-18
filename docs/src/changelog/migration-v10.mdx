@@ -732,6 +732,8 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
   <ApiLink name="lv_draw_layer_deinit"/>; don't replace `draw_buf` afterwards.
 - When <ApiLink name="LV_DRAW_LAYER_MAX_MEMORY"/> is reached, the layer isn't created and that part of the widget
   isn't drawn (a warning is logged). Before, the draw waited until other layers had freed their memory.
+- <ApiLink name="lv_draw_layer_create"/> and <ApiLink name="lv_draw_layer_init"/> must have a parent layer. Without
+  a parent layer, they return `NULL` and `LV_RESULT_INVALID`. The draw unit of the parent's display draws the new layer.
 
 
 ---
