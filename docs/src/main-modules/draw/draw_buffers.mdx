@@ -19,9 +19,13 @@ Every [draw unit](/main-modules/draw/draw_units) has a draw buffer interface
 from, so it can use them without copying. A buffer is always created from an interface, and the
 interface frees it again.
 
+- <ApiLink name="lv_display_get_draw_buf_interface" /> returns the interface of the draw unit
+  that draws a display. Use this interface for the buffers that the display draws into or reads.
+  Then the buffers are in the memory of the draw unit.
 - <ApiLink name="lv_draw_buf_get_default_interface" /> returns the interface of the main draw
-  unit: the draw unit that draws first. Use it unless there is a reason not to, so the buffers
-  are where the draw unit draws.
+  unit: the GPU if one is enabled, if not the software renderer. Use this interface for buffers
+  that are not for one display only. For example, use it for decoded images that more than one
+  display shows.
 - <ApiLink name="lv_draw_buf_get_cpu_interface" /> returns the interface of plain CPU memory.
   Use it for data that only the CPU reads and writes. Draw units that need their own memory
   don't draw into these buffers.

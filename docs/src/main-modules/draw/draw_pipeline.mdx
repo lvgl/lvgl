@@ -67,6 +67,7 @@ enabled, it will be automatically initialized and used for rendering. The same a
 You can also add your own Draw Unit(s) after <ApiLink name="lv_init" /> by calling
 <ApiLink name="lv_draw_create_unit" display="lv_draw_create_unit(sizeof(your_draw_unit_t))" />. You also need to
 set its `draw_cbs` table (optionally with `can_draw_*_cb` callbacks) and its `fallback`.
+A Draw Unit that you create becomes the main Draw Unit.
 
 A Draw Unit draws into [draw buffers](/main-modules/draw/draw_buffers).
 
@@ -91,12 +92,13 @@ can be used to increase the widget's clip area, allowing the children to overflo
 
 ## Choosing the Draw Unit
 
-The last created Draw Unit is the default. The built-in Draw Units are created in
-<ApiLink name="lv_init" /> from the lowest to the highest priority, so with several GPU
-Draw Units enabled, the one with the highest priority draws and the others draw nothing.
+The main Draw Unit draws each display that has no Draw Unit of its own. If a GPU Draw Unit is enabled,
+it is the main Draw Unit. If not, the software renderer is the main Draw Unit. Each display can use a
+different Draw Unit.
+Refer to [Display Draw Unit](#display-draw-unit).
 Each Draw Unit sets its own `fallback` when it's created: the built-in GPU Draw Units set it to
 the software renderer, never to another GPU Draw Unit. Without <ApiLink name="LV_USE_DRAW_SW" />
-it's `NULL`, so what the default Draw Unit can't draw isn't drawn.
+it's `NULL`, so what the main Draw Unit can't draw isn't drawn.
 A Draw Unit that leaves `fallback` `NULL` (e.g. EVE, NanoVG, and OpenGL ES) drops what it can't draw.
 
 When a drawing function is called, the default Draw Unit is asked whether it can draw the
@@ -108,6 +110,35 @@ If neither can draw it, nothing is drawn and a warning is logged.
 The `can_draw_*_cb` callbacks must not change anything, so the same Draw Unit is selected
 consistently, depending on the type (and nature) of the drawing, avoiding any possible
 screen jitter.
+
+### Display Draw Unit
+
+Each display can have its own Draw Unit. For example, a GPU can draw the main display and the
+software renderer can draw a small second display.
+
+To set the Draw Unit of a display, call <ApiLink name="lv_display_set_draw_unit" />. Call it
+after you create the display and before you set its buffers:
+
+```c
+lv_display_t * disp2 = lv_display_create(320, 240);
+lv_display_set_draw_unit(disp2, lv_draw_sw_get_draw_unit());
+lv_display_create_draw_buffers(disp2, 1, 0, LV_DISPLAY_RENDER_MODE_PARTIAL);
+```
+
+- The Draw Unit of the display draws all items on the display. Its fallback draws the items that
+  the Draw Unit cannot draw.
+- The buffers of the display, its layers and the buffers of its widgets (for example Canvas,
+  Lottie and GIF) come from the interface of that Draw Unit. To get this interface, call
+  <ApiLink name="lv_display_get_draw_buf_interface" />.
+- When the display has buffers, you cannot change its Draw Unit.
+- If you do not set a Draw Unit, or if you set `NULL`, the main Draw Unit draws the display.
+- <ApiLink name="lv_display_get_draw_unit" /> returns the Draw Unit that draws the display.
+- Decoded images and glyphs come from the interface of the display that draws them. If two
+  displays use different interfaces, each display gets its own copy.
+
+The `lv_draw_<unit>_get_draw_unit()` functions return the built-in Draw Units. For example:
+<ApiLink name="lv_draw_sw_get_draw_unit" />. If a Draw Unit is disabled, its function
+returns `NULL`.
 
 ## Draw Counters
 
@@ -121,7 +152,7 @@ areas (e.g. partial rendering) counts each area.
 lv_draw_reset_counters();
 /* ... draw or refresh ... */
 
-lv_draw_unit_t * unit = lv_draw_unit_get_next(NULL);   /* the default Draw Unit */
+lv_draw_unit_t * unit = lv_draw_unit_get_next(NULL);   /* the main Draw Unit */
 while(unit) {
     LV_LOG_USER("%s: %" LV_PRIu32 " images", lv_draw_unit_get_name(unit),
                 lv_draw_unit_get_draw_count(unit, LV_DRAW_DSC_TYPE_IMAGE));
