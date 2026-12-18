@@ -4,6 +4,7 @@
     "overview",
     "configuration",
     "data_cache",
+    "irqal",
     "building"
   ]
 }

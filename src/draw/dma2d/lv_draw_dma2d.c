@@ -15,15 +15,6 @@
 #include "../../misc/lv_area_private.h"
 #include "../lv_draw_buf_private.h"
 
-#if defined(__ZEPHYR__) && LV_USE_DRAW_DMA2D_INTERRUPT
-    #include <zephyr/kernel.h>
-    #include <zephyr/irq.h>
-#endif
-
-#if !LV_DRAW_DMA2D_ASYNC && LV_USE_DRAW_DMA2D_INTERRUPT
-    #warning LV_USE_DRAW_DMA2D_INTERRUPT is 1 but has no effect because LV_USE_OS is LV_OS_NONE
-#endif
-
 /*********************
  *      DEFINES
  *********************/
@@ -41,6 +32,8 @@ static bool is_dest_cf_supported(lv_color_format_t cf);
 static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
 static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
 static int32_t delete_cb(lv_draw_unit_t * draw_unit);
+static void clock_enable(void);
+static void clock_disable(void);
 #if LV_DRAW_DMA2D_ASYNC
     static int32_t wait_finish_cb(lv_draw_unit_t * u);
 #endif
@@ -50,8 +43,8 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
-#if defined(__ZEPHYR__) && LV_USE_DRAW_DMA2D_INTERRUPT
-    static void zephyr_dma2d_irq_handler(void *);
+#if LV_DRAW_DMA2D_ASYNC
+    static void dma2d_irq_cb(void * arg);
 #endif
 
 /**********************
@@ -66,7 +59,8 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
 };
 
 #if LV_DRAW_DMA2D_ASYNC
-    static lv_draw_dma2d_unit_t * g_unit;
+    static lv_thread_sync_t interrupt_signal;
+    static bool attached;
 #endif
 
 /**********************
@@ -78,6 +72,29 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
  **********************/
 void lv_draw_dma2d_init(void)
 {
+    clock_enable();
+
+    /* disable dead time */
+    DMA2D->AMTCR = 0;
+
+#if LV_DRAW_DMA2D_ASYNC
+    /* Whatever ran before (e.g. a bootloader) may have left a completion
+     * requesting the interrupt: it would wake the first wait too early */
+    DMA2D->CR &= ~DMA2D_CR_TCIE;
+    DMA2D->IFCR = DMA2D_IFCR_CTCIF;
+
+    lv_thread_sync_init(&interrupt_signal);
+    /* Without its interrupt the unit would wait forever, so it isn't created */
+    if(lv_irq_attach_dma2d(dma2d_irq_cb, NULL) != LV_RESULT_OK) {
+        LV_LOG_ERROR("could not attach the DMA2D interrupt");
+        LV_ASSERT_MSG(false, "could not attach the DMA2D interrupt");
+        lv_thread_sync_delete(&interrupt_signal);
+        clock_disable();
+        return;
+    }
+    attached = true;
+#endif
+
     lv_draw_dma2d_unit_t * draw_dma2d_unit = lv_draw_create_unit(sizeof(lv_draw_dma2d_unit_t));
     lv_draw_buf_dma2d_init_interface(draw_dma2d_unit);
     draw_dma2d_unit->base_unit.buf_ifc = &draw_dma2d_unit->buf_ifc;
@@ -88,76 +105,29 @@ void lv_draw_dma2d_init(void)
     draw_dma2d_unit->base_unit.name = "DMA2D";
     draw_dma2d_unit->base_unit.draw_cbs = &draw_cbs;
     draw_dma2d_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
-
-#if LV_DRAW_DMA2D_ASYNC
-    g_unit = draw_dma2d_unit;
-    lv_thread_sync_init(&draw_dma2d_unit->interrupt_signal);
-#endif
-
-    /* enable the DMA2D clock */
-#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
-    RCC->AHB1ENR |= RCC_AHB1ENR_DMA2DEN;
-#if defined(STM32F4) || defined(STM32F7)
-    RCC->AHB1LPENR |= RCC_AHB1LPENR_DMA2DLPEN;
-#endif
-#elif defined(STM32H7)
-    RCC->AHB3ENR |= RCC_AHB3ENR_DMA2DEN;
-    RCC->AHB3LPENR |= RCC_AHB3LPENR_DMA2DLPEN;
-#elif defined(STM32H7RS) || defined(STM32N6)
-    RCC->AHB5ENR |= RCC_AHB5ENR_DMA2DEN;
-    RCC->AHB5LPENR |= RCC_AHB5LPENR_DMA2DLPEN;
-#else
-#warning "LVGL can't enable the clock for DMA2D"
-#endif
-
-    /* disable dead time */
-    DMA2D->AMTCR = 0;
-
-#if defined(__ZEPHYR__) && LV_USE_DRAW_DMA2D_INTERRUPT
-    IRQ_CONNECT(DT_IRQN(DT_NODELABEL(dma2d)), DT_IRQ(DT_NODELABEL(dma2d), priority), zephyr_dma2d_irq_handler, NULL, 0);
-    irq_enable(DT_IRQN(DT_NODELABEL(dma2d)));
-#else
-    /* enable the interrupt */
-    NVIC_EnableIRQ(DMA2D_IRQn);
-#endif
 }
 
 void lv_draw_dma2d_deinit(void)
 {
-    /* disable the interrupt */
-    NVIC_DisableIRQ(DMA2D_IRQn);
+#if LV_DRAW_DMA2D_ASYNC
+    if(!attached) return;
+    attached = false;
 
-    /* disable the DMA2D clock */
-#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
-    RCC->AHB1ENR &= ~RCC_AHB1ENR_DMA2DEN;
-#if defined(STM32F4) || defined(STM32F7)
-    RCC->AHB1LPENR &= ~RCC_AHB1LPENR_DMA2DLPEN;
+    /* A failed detach leaves the callback attached: the peripheral must not call it any more */
+    DMA2D->CR &= ~DMA2D_CR_TCIE;
+    if(lv_irq_detach_dma2d() != LV_RESULT_OK) {
+        LV_LOG_ERROR("could not detach the DMA2D interrupt");
+    }
 #endif
-#elif defined(STM32H7)
-    RCC->AHB3ENR &= ~RCC_AHB3ENR_DMA2DEN;
-    RCC->AHB3LPENR &= ~RCC_AHB3LPENR_DMA2DLPEN;
-#elif defined(STM32H7RS) || defined(STM32N6)
-    RCC->AHB5ENR &= ~RCC_AHB5ENR_DMA2DEN;
-    RCC->AHB5LPENR &= ~RCC_AHB5LPENR_DMA2DLPEN;
-#endif
+
+    clock_disable();
 
 #if LV_DRAW_DMA2D_ASYNC
-    lv_result_t res = lv_thread_sync_delete(&g_unit->interrupt_signal);
+    lv_result_t res = lv_thread_sync_delete(&interrupt_signal);
     LV_ASSERT(res == LV_RESULT_OK);
     LV_UNUSED(res);
-
-    g_unit = NULL;
 #endif
 }
-
-#if LV_USE_DRAW_DMA2D_INTERRUPT
-void lv_draw_dma2d_transfer_complete_interrupt_handler(void)
-{
-#if LV_DRAW_DMA2D_ASYNC
-    lv_thread_sync_signal_isr(&g_unit->interrupt_signal);
-#endif
-}
-#endif
 
 lv_draw_dma2d_output_cf_t lv_draw_dma2d_cf_to_dma2d_output_cf(lv_color_format_t cf)
 {
@@ -270,7 +240,7 @@ void lv_draw_dma2d_configure_and_start_transfer(const lv_draw_dma2d_configuratio
 
     /* start the transfer (also set mode and enable transfer complete interrupt) */
     DMA2D->CR = DMA2D_CR_START | (((uint32_t) conf->mode) << DMA2D_CR_MODE_Pos)
-#if LV_USE_DRAW_DMA2D_INTERRUPT
+#if LV_DRAW_DMA2D_ASYNC
                 | DMA2D_CR_TCIE
 #endif
                 ;
@@ -281,13 +251,50 @@ void lv_draw_dma2d_configure_and_start_transfer(const lv_draw_dma2d_configuratio
 /**********************
  *   STATIC FUNCTIONS
  **********************/
-#if defined(__ZEPHYR__) && LV_USE_DRAW_DMA2D_INTERRUPT
-static void zephyr_dma2d_irq_handler(void *)
+
+static void clock_enable(void)
 {
+#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
+    RCC->AHB1ENR |= RCC_AHB1ENR_DMA2DEN;
+#if defined(STM32F4) || defined(STM32F7)
+    RCC->AHB1LPENR |= RCC_AHB1LPENR_DMA2DLPEN;
+#endif
+#elif defined(STM32H7)
+    RCC->AHB3ENR |= RCC_AHB3ENR_DMA2DEN;
+    RCC->AHB3LPENR |= RCC_AHB3LPENR_DMA2DLPEN;
+#elif defined(STM32H7RS) || defined(STM32N6)
+    RCC->AHB5ENR |= RCC_AHB5ENR_DMA2DEN;
+    RCC->AHB5LPENR |= RCC_AHB5LPENR_DMA2DLPEN;
+#else
+#warning "LVGL can't enable the clock for DMA2D"
+#endif
+}
+
+static void clock_disable(void)
+{
+#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
+    RCC->AHB1ENR &= ~RCC_AHB1ENR_DMA2DEN;
+#if defined(STM32F4) || defined(STM32F7)
+    RCC->AHB1LPENR &= ~RCC_AHB1LPENR_DMA2DLPEN;
+#endif
+#elif defined(STM32H7)
+    RCC->AHB3ENR &= ~RCC_AHB3ENR_DMA2DEN;
+    RCC->AHB3LPENR &= ~RCC_AHB3LPENR_DMA2DLPEN;
+#elif defined(STM32H7RS) || defined(STM32N6)
+    RCC->AHB5ENR &= ~RCC_AHB5ENR_DMA2DEN;
+    RCC->AHB5LPENR &= ~RCC_AHB5LPENR_DMA2DLPEN;
+#endif
+}
+#if LV_DRAW_DMA2D_ASYNC
+/* Called by the DMA2D IRQ provider when the transfer-complete interrupt fires */
+static void dma2d_irq_cb(void * arg)
+{
+    LV_UNUSED(arg);
+
     /* Clear Transfer Complete flag */
     DMA2D->IFCR = DMA2D_IFCR_CTCIF;
 
-    lv_draw_dma2d_transfer_complete_interrupt_handler();
+    lv_thread_sync_signal_isr(&interrupt_signal);
 }
 #endif
 
@@ -346,7 +353,7 @@ static int32_t wait_finish_cb(lv_draw_unit_t * draw_unit)
     if(u->pending_buf == NULL) return 0;
 
     /* Wait for the transfer complete interrupt */
-    lv_thread_sync_wait(&u->interrupt_signal);
+    lv_thread_sync_wait(&interrupt_signal);
     u->pending_buf = NULL;
     return 0;
 }
