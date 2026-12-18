@@ -3,6 +3,7 @@
 
 #include "../core/lv_global.h"
 #include <LittleFS.h>
+#include <new>
 
 #if !LV_FS_IS_VALID_LETTER(LV_FS_ARDUINO_ESP_LITTLEFS_LETTER)
     #error "Invalid drive letter"
@@ -22,6 +23,8 @@ static lv_fs_res_t fs_read(lv_fs_drv_t * drv, void * file_p, void * buf, uint32_
 static lv_fs_res_t fs_write(lv_fs_drv_t * drv, void * file_p, const void * buf, uint32_t btw, uint32_t * bw);
 static lv_fs_res_t fs_seek(lv_fs_drv_t * drv, void * file_p, uint32_t pos, lv_fs_whence_t whence);
 static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p);
+static void * fs_dir_open(lv_fs_drv_t * drv, const char * path);
+static lv_fs_res_t fs_dir_read(lv_fs_drv_t * drv, void * dir_p, char * fn, uint32_t fn_len);
 
 /**
  * Register a driver for the LittleFS File System interface
@@ -41,9 +44,9 @@ extern "C" void lv_fs_arduino_esp_littlefs_init(void)
     fs_drv->seek_cb = fs_seek;
     fs_drv->tell_cb = fs_tell;
 
-    fs_drv->dir_close_cb = NULL;
-    fs_drv->dir_open_cb = NULL;
-    fs_drv->dir_read_cb = NULL;
+    fs_drv->dir_close_cb = fs_close;
+    fs_drv->dir_open_cb = fs_dir_open;
+    fs_drv->dir_read_cb = fs_dir_read;
 
     lv_fs_drv_register(fs_drv);
 }
@@ -202,6 +205,57 @@ static lv_fs_res_t fs_tell(lv_fs_drv_t * drv, void * file_p, uint32_t * pos_p)
     *pos_p = lf->file.position();
 
     return (int32_t)(*pos_p) < 0 ? LV_FS_RES_UNKNOWN : LV_FS_RES_OK;
+}
+
+/**
+ * Open a directory
+ * @param drv       pointer to a driver where this function belongs
+ * @param path      path to the directory with the driver letter removed
+ * @return          a directory descriptor or NULL on error
+ */
+static void * fs_dir_open(lv_fs_drv_t * drv, const char * path)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(path != NULL);
+
+    char buf[LV_FS_MAX_PATH_LEN];
+    int len = lv_snprintf(buf, sizeof(buf), LV_FS_ARDUINO_ESP_LITTLEFS_PATH "%s", path);
+    if(len < 0 || (size_t)len >= sizeof(buf)) return NULL;
+
+    File dir = LittleFS.open(buf[0] == '\0' ? "/" : buf, "r");
+    if(!dir || !dir.isDirectory()) return NULL;
+
+    return new(std::nothrow) ArduinoEspLittleFile{dir};
+}
+
+/**
+ * Read data from an opened directory
+ * @param drv      pointer to a driver where this function belongs
+ * @param dir_p    directory descriptor returned by fs_dir_open
+ * @param fn       pointer to a buffer to store the filename
+ * @param fn_len   length of the buffer to store the filename
+ * @return         LV_FS_RES_OK: no error or any error from @lv_fs_res_t enum
+ */
+static lv_fs_res_t fs_dir_read(lv_fs_drv_t * drv, void * dir_p, char * fn, uint32_t fn_len)
+{
+    LV_UNUSED(drv);
+    LV_ASSERT(dir_p != NULL);
+    LV_ASSERT(fn != NULL);
+    LV_ASSERT(fn_len > 0);
+
+    ArduinoEspLittleFile * dir = static_cast<ArduinoEspLittleFile *>(dir_p);
+
+    fn[0] = '\0';
+    for(File entry = dir->file.openNextFile(); entry; entry = dir->file.openNextFile()) {
+        const char * name = entry.name();
+        if(lv_strcmp(name, ".") == 0 || lv_strcmp(name, "..") == 0) continue;
+
+        if(entry.isDirectory()) lv_snprintf(fn, fn_len, "/%s", name);
+        else lv_strlcpy(fn, name, fn_len);
+        break;
+    }
+
+    return LV_FS_RES_OK;
 }
 
 #else /*LV_USE_FS_ARDUINO_ESP_LITTLEFS == 0*/
