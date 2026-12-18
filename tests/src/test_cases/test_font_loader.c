@@ -219,7 +219,7 @@ static void request_glyph_bitmap(lv_font_t * font, uint32_t letter)
     TEST_ASSERT_NOT_NULL(buf);
 
     /*Must return without reading past the glyph's stored data.*/
-    TEST_ASSERT_NOT_NULL(lv_font_get_glyph_bitmap(&g_dsc, buf));
+    TEST_ASSERT_NOT_NULL(lv_font_get_glyph_bitmap(&g_dsc, buf, lv_draw_buf_get_cpu_interface()));
 
     lv_font_glyph_release_draw_data(&g_dsc);
     lv_draw_buf_destroy(buf);

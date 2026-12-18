@@ -368,7 +368,7 @@ void test_freetype_colr_glyph_rendered_once(void)
     lv_font_glyph_dsc_t g_dsc;
     TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &g_dsc, 'A', '\0'));
     /*Mapping counts live mappings in the buffer, so it takes a non-const one*/
-    lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(&g_dsc, NULL);
+    lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(&g_dsc, NULL, lv_draw_buf_get_cpu_interface());
     TEST_ASSERT_NOT_NULL(draw_buf);
     const lv_draw_buf_header_t * header = lv_draw_buf_get_header(draw_buf);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);

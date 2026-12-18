@@ -124,6 +124,8 @@ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_layer_t * layer, const lv_ar
                                                  lv_draw_fill_dsc_t * fill_draw_dsc, const lv_area_t * fill_area,
                                                  void * user_data)
 {
+    /*The software unit reads the glyph with the CPU*/
+    const lv_draw_buf_interface_t * cpu_ifc = lv_draw_buf_get_cpu_interface();
     LV_UNUSED(user_data);
 
     if(glyph_draw_dsc) {
@@ -166,7 +168,9 @@ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_layer_t * layer, const lv_ar
                             lv_draw_sw_blend(layer, clip_area, &blend_dsc);
                         }
                         else {
-                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
+                                                                                           glyph_draw_dsc->_draw_buf,
+                                                                                           cpu_ifc);
                             if(glyph_draw_dsc->glyph_data == NULL) {
                                 LV_LOG_WARN("Couldn't get the bitmap of a glyph");
                                 break;
@@ -193,7 +197,9 @@ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_layer_t * layer, const lv_ar
                         }
                     }
                     else {
-                        glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+                        glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
+                                                                                       glyph_draw_dsc->_draw_buf,
+                                                                                       cpu_ifc);
                         lv_draw_image_dsc_t img_dsc;
                         lv_draw_image_dsc_init(&img_dsc);
                         img_dsc.rotation = glyph_draw_dsc->rotation;

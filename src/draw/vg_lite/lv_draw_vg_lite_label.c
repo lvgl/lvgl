@@ -166,7 +166,9 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
                     else {
                         if(resolved_font->release_glyph) {
                             /* For dynamic fonts, its internal implementation already supports cache management. */
-                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
+                                                                                           glyph_draw_dsc->_draw_buf,
+                                                                                           &u->buf_ifc);
                         }
                         else {
                             /* For non-cached unaligned fonts, we need to manage the cache manually. */
@@ -190,7 +192,9 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
                 break;
 
             case LV_FONT_GLYPH_FORMAT_IMAGE: {
-                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
+                                                                                   glyph_draw_dsc->_draw_buf,
+                                                                                   &u->buf_ifc);
                     if(!glyph_draw_dsc->glyph_data) {
                         return;
                     }

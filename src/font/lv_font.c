@@ -43,24 +43,28 @@
  *   GLOBAL FUNCTIONS
  **********************/
 
-const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
+const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                      const lv_draw_buf_interface_t * ifc)
 {
     LV_CHECK_ARG(g_dsc != NULL, return NULL);
     LV_CHECK_ARG(g_dsc->resolved_font != NULL, return NULL);
+    LV_CHECK_ARG(ifc != NULL, return NULL);
 
-    return lv_font_get_glyph_bitmap_internal(g_dsc, draw_buf);
+    return lv_font_get_glyph_bitmap_internal(g_dsc, draw_buf, ifc);
 }
 
-const void * lv_font_get_glyph_bitmap_internal(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
+const void * lv_font_get_glyph_bitmap_internal(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                               const lv_draw_buf_interface_t * ifc)
 {
     LV_ASSERT(g_dsc != NULL);
     LV_ASSERT(g_dsc->resolved_font != NULL);
+    LV_ASSERT(ifc != NULL);
 
     const lv_font_t * font_p = g_dsc->resolved_font;
 
     const uint8_t save_req = g_dsc->req_raw_bitmap;
     g_dsc->req_raw_bitmap = 0;
-    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, draw_buf);
+    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, draw_buf, ifc);
     g_dsc->req_raw_bitmap = save_req;
 
     return bitmap;
@@ -86,7 +90,8 @@ const void * lv_font_get_glyph_static_bitmap_internal(lv_font_glyph_dsc_t * g_ds
 
     const uint8_t save_req = g_dsc->req_raw_bitmap;
     g_dsc->req_raw_bitmap = 1;
-    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, NULL);
+    /*A static bitmap is not copied to a draw buffer*/
+    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, NULL, lv_draw_buf_get_cpu_interface());
     g_dsc->req_raw_bitmap = save_req;
 
     return bitmap;
