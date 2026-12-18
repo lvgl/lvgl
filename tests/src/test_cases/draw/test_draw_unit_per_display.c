@@ -1,0 +1,307 @@
+#if LV_BUILD_TEST
+#include "../lvgl.h"
+#include "../../lvgl_private.h"
+
+#include "unity/unity.h"
+
+/* Two fake draw units count the fills they get. `unit_a` is created first, `unit_b` last, so `unit_b` is the main
+ * unit. A second display gets `unit_a`; the test display keeps the default (NULL: the main unit).
+ * Both refuse the fills of `REFUSED_COLOR` and fall back to the software unit. */
+
+#define CANVAS_SIZE     20
+
+#define DRAWN_COLOR     lv_color_hex(0xff0000)
+#define REFUSED_COLOR   lv_color_hex(0x00ff00)
+
+typedef struct {
+    lv_draw_unit_t base;
+    uint32_t fill_cnt;
+    uint32_t layer_cnt;
+    lv_layer_t * last_layer;
+} fake_unit_t;
+
+static fake_unit_t * unit_a;
+static fake_unit_t * unit_b;
+
+static lv_display_t * disp_a;
+static lv_display_t * disp_main;
+static uint8_t disp_a_buf[CANVAS_SIZE * CANVAS_SIZE * 4];
+
+static lv_obj_t * canvas_a;
+static lv_obj_t * canvas_main;
+static lv_draw_buf_t * canvas_a_buf;
+static lv_draw_buf_t * canvas_main_buf;
+
+static void fake_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_UNUSED(clip_area);
+    LV_UNUSED(dsc);
+    LV_UNUSED(coords);
+    fake_unit_t * u = (fake_unit_t *)draw_unit;
+    u->fill_cnt++;
+    u->last_layer = layer;
+}
+
+static bool fake_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(layer);
+    return !lv_color_eq(dsc->color, REFUSED_COLOR);
+}
+
+static void fake_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_UNUSED(clip_area);
+    LV_UNUSED(dsc);
+    LV_UNUSED(coords);
+    fake_unit_t * u = (fake_unit_t *)draw_unit;
+    u->layer_cnt++;
+    u->last_layer = layer;
+}
+
+static const lv_draw_unit_draw_cbs_t fake_draw_cbs = {
+    .draw_fill_cb = fake_draw_fill,
+    .can_draw_fill_cb = fake_can_draw_fill,
+    .draw_layer_cb = fake_draw_layer,
+};
+
+static fake_unit_t * fake_unit_create(const char * name, lv_color_format_t layer_alpha_cf)
+{
+    fake_unit_t * u = lv_draw_create_unit(sizeof(fake_unit_t));
+    u->base.name = name;
+    u->base.draw_cbs = &fake_draw_cbs;
+    u->base.fallback = lv_draw_sw_get_draw_unit();
+    u->base.layer_alpha_cf = layer_alpha_cf;
+    return u;
+}
+
+static void fake_unit_delete(fake_unit_t * fake)
+{
+    lv_draw_global_info_t * info = &LV_GLOBAL_DEFAULT()->draw_info;
+    lv_draw_unit_t ** u = &info->unit_head;
+    while(*u && *u != &fake->base) u = &(*u)->next;
+    TEST_ASSERT_NOT_NULL(*u);
+    *u = fake->base.next;
+    info->unit_cnt--;
+    lv_free(fake);
+}
+
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+{
+    LV_UNUSED(area);
+    LV_UNUSED(px_map);
+    lv_display_flush_ready(disp);
+}
+
+static lv_obj_t * canvas_create(lv_display_t * disp, lv_draw_buf_t ** buf)
+{
+    *buf = lv_draw_buf_create_image(lv_draw_buf_get_cpu_interface(), CANVAS_SIZE, CANVAS_SIZE,
+                                    LV_COLOR_FORMAT_ARGB8888);
+    lv_obj_t * canvas = lv_canvas_create(lv_display_get_screen_active(disp));
+    lv_canvas_set_draw_buf(canvas, *buf);
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
+    return canvas;
+}
+
+void setUp(void)
+{
+    disp_main = lv_display_get_default();
+
+    unit_a = fake_unit_create("FAKE_A", LV_COLOR_FORMAT_ARGB8565);
+    unit_b = fake_unit_create("FAKE_B", LV_COLOR_FORMAT_ARGB8888);
+
+    disp_a = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_buffers(disp_a, disp_a_buf, NULL, sizeof(disp_a_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(disp_a, flush_cb);
+    lv_display_set_default(disp_main);
+    disp_a->draw_unit = &unit_a->base;
+
+    canvas_a = canvas_create(disp_a, &canvas_a_buf);
+    canvas_main = canvas_create(disp_main, &canvas_main_buf);
+
+    unit_a->fill_cnt = unit_a->layer_cnt = 0;
+    unit_b->fill_cnt = unit_b->layer_cnt = 0;
+}
+
+void tearDown(void)
+{
+    lv_display_delete(disp_a);
+    disp_a = NULL;
+    canvas_a = NULL;
+    lv_obj_clean(lv_display_get_screen_active(disp_main));
+    canvas_main = NULL;
+
+    lv_draw_buf_destroy(canvas_a_buf);
+    canvas_a_buf = NULL;
+    lv_draw_buf_destroy(canvas_main_buf);
+    canvas_main_buf = NULL;
+
+    fake_unit_delete(unit_b);
+    unit_b = NULL;
+    fake_unit_delete(unit_a);
+    unit_a = NULL;
+}
+
+static void fill(lv_layer_t * layer, lv_color_t color)
+{
+    const lv_area_t area = {0, 0, CANVAS_SIZE - 1, CANVAS_SIZE - 1};
+    lv_draw_fill_dsc_t dsc;
+    lv_draw_fill_dsc_init(&dsc);
+    dsc.color = color;
+    lv_draw_fill(layer, &dsc, &area);
+}
+
+static void assert_center_px(lv_obj_t * canvas, lv_color_t expected)
+{
+    lv_color32_t px = lv_canvas_get_px(canvas, CANVAS_SIZE / 2, CANVAS_SIZE / 2);
+    TEST_ASSERT_EQUAL_HEX8(expected.red, px.red);
+    TEST_ASSERT_EQUAL_HEX8(expected.green, px.green);
+    TEST_ASSERT_EQUAL_HEX8(expected.blue, px.blue);
+}
+
+void test_draw_unit_per_display_default_is_main_unit(void)
+{
+    TEST_ASSERT_NULL(disp_main->draw_unit);
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_main, &layer);
+    fill(&layer, DRAWN_COLOR);
+    lv_canvas_finish_layer(canvas_main, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(1, unit_b->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_a->fill_cnt);
+}
+
+void test_draw_unit_per_display_default_follows_new_main_unit(void)
+{
+    /* A unit created after the display becomes the main unit and draws for it (e.g. NanoVG from the driver) */
+    fake_unit_t * unit_c = fake_unit_create("FAKE_C", LV_COLOR_FORMAT_ARGB8888);
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_main, &layer);
+    fill(&layer, DRAWN_COLOR);
+    lv_canvas_finish_layer(canvas_main, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(1, unit_c->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+
+    fake_unit_delete(unit_c);
+}
+
+void test_draw_unit_per_display_draws_with_display_unit(void)
+{
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+    fill(&layer, DRAWN_COLOR);
+    lv_canvas_finish_layer(canvas_a, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(1, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_PTR(&layer, unit_a->last_layer);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+}
+
+void test_draw_unit_per_display_software_unit(void)
+{
+#if !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("needs the software unit");
+#endif
+    /* The software unit can be a display's unit while a GPU is the main unit */
+    disp_a->draw_unit = lv_draw_sw_get_draw_unit();
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+    fill(&layer, DRAWN_COLOR);
+    lv_canvas_finish_layer(canvas_a, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(0, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+    assert_center_px(canvas_a, DRAWN_COLOR);
+}
+
+void test_draw_unit_per_display_fallback_of_display_unit(void)
+{
+#if !LV_USE_DRAW_SW
+    TEST_IGNORE_MESSAGE("needs the software unit");
+#endif
+    /* unit_a refuses the fill: its fallback draws it, the main unit isn't asked */
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+    fill(&layer, REFUSED_COLOR);
+    lv_canvas_finish_layer(canvas_a, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(0, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+    assert_center_px(canvas_a, REFUSED_COLOR);
+}
+
+void test_draw_unit_per_display_no_fallback_drops(void)
+{
+    /* Without a fallback the refused fill is dropped, not handed to the main unit */
+    unit_a->base.fallback = NULL;
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+    fill(&layer, REFUSED_COLOR);
+    lv_canvas_finish_layer(canvas_a, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(0, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+    assert_center_px(canvas_a, lv_color_black());
+}
+
+void test_draw_unit_per_display_child_layer(void)
+{
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_a, &layer);
+
+    const lv_area_t area = {2, 2, CANVAS_SIZE - 3, CANVAS_SIZE - 3};
+    lv_layer_t * child = lv_draw_layer_create(&layer, lv_draw_layer_get_alpha_cf(&layer), &area);
+    TEST_ASSERT_NOT_NULL(child);
+    TEST_ASSERT_EQUAL_PTR(disp_a, child->display);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8565, child->color_format);
+
+    fill(child, DRAWN_COLOR);
+    TEST_ASSERT_EQUAL_PTR(child, unit_a->last_layer);
+
+    lv_draw_image_dsc_t dsc;
+    lv_draw_image_dsc_init(&dsc);
+    dsc.src = child;
+    lv_draw_layer(&layer, &dsc, &area);
+    lv_canvas_finish_layer(canvas_a, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(1, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, unit_a->layer_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->layer_cnt);
+}
+
+void test_draw_unit_per_display_alpha_cf(void)
+{
+    lv_layer_t layer_a;
+    lv_canvas_init_layer(canvas_a, &layer_a);
+    lv_layer_t layer_main;
+    lv_canvas_init_layer(canvas_main, &layer_main);
+
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8565, lv_draw_layer_get_alpha_cf(&layer_a));
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, lv_draw_layer_get_alpha_cf(&layer_main));
+
+    lv_canvas_finish_layer(canvas_a, &layer_a);
+    lv_canvas_finish_layer(canvas_main, &layer_main);
+}
+
+void test_draw_unit_per_display_refresh(void)
+{
+    lv_obj_t * obj = lv_obj_create(lv_display_get_screen_active(disp_a));
+    lv_obj_set_style_bg_color(obj, DRAWN_COLOR, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_size(obj, CANVAS_SIZE, CANVAS_SIZE);
+
+    lv_refr_now(disp_a);
+
+    TEST_ASSERT_GREATER_THAN_UINT32(0, unit_a->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+}
+
+#endif

@@ -227,8 +227,8 @@ lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t c
 
 /**
  * Get the color format for a new layer that needs alpha, drawn on `parent_layer`. It's the format the draw unit
- * drawing into the layer prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` for GPUs
- * that blend in premultiplied alpha.
+ * of `parent_layer`'s display prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED`
+ * for GPUs that blend in premultiplied alpha.
  * @param parent_layer  the layer the new layer will be drawn on
  * @return              the color format to pass to `lv_draw_layer_create()`
  */
