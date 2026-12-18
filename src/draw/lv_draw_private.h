@@ -162,6 +162,12 @@ typedef struct {
  **********************/
 
 /**
+ * Get the main draw unit: the unit created last.
+ * @return          the main draw unit, NULL if no draw unit is registered
+ */
+lv_draw_unit_t * lv_draw_get_main_unit(void);
+
+/**
  * Get the unit that draws on a display.
  * @param display   the display, not NULL
  * @return          the display's draw unit, or the main draw unit if the display has none.

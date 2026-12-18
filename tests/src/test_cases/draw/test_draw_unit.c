@@ -155,4 +155,21 @@ void test_draw_unit_get_name(void)
     TEST_ASSERT_EQUAL_STRING(other->name, lv_draw_unit_get_name(other));
 }
 
+void test_draw_unit_sw_get_draw_unit(void)
+{
+    lv_draw_unit_t * sw = lv_draw_sw_get_draw_unit();
+#if LV_USE_DRAW_SW
+    /* Found in the list although it isn't the main unit */
+    TEST_ASSERT_NOT_NULL(sw);
+    TEST_ASSERT_NOT_EQUAL(fake_unit, sw);
+    TEST_ASSERT_EQUAL_STRING_LEN("SW", lv_draw_unit_get_name(sw), 2);
+
+    lv_draw_unit_t * u = lv_draw_unit_get_next(NULL);
+    while(u && u != sw) u = lv_draw_unit_get_next(u);
+    TEST_ASSERT_EQUAL_PTR(sw, u);
+#else
+    TEST_ASSERT_NULL(sw);
+#endif
+}
+
 #endif
