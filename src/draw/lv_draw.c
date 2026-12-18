@@ -103,15 +103,6 @@ void lv_draw_wait_for_finish(void)
     LV_PROFILER_DRAW_END;
 }
 
-lv_draw_unit_t * lv_draw_get_main_draw_unit(const lv_display_t * display)
-{
-    LV_ASSERT(display != NULL);
-    if(display->draw_unit) {
-        return display->draw_unit;
-    }
-    return _draw_info.unit_head;
-}
-
 lv_draw_unit_t * lv_draw_get_main_unit(void)
 {
     return _draw_info.unit_head;
@@ -151,6 +142,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
     LV_ASSERT(layer != NULL);
     LV_ASSERT(coords != NULL);
     LV_ASSERT(type < LV_DRAW_DSC_TYPE_COUNT);
+    LV_ASSERT(layer->display != NULL);
     dsc->type = type;
     dsc->layer = layer;
     const lv_area_t clip = layer->_clip_area;
@@ -177,7 +169,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
         draw_coords = dsc_coords;
     }
 
-    lv_draw_unit_t * main = lv_draw_get_main_draw_unit(layer->display);
+    lv_draw_unit_t * main = lv_display_get_draw_unit(layer->display);
     if(!main) {
         LV_LOG_ERROR("No draw unit registered");
         return;
@@ -261,7 +253,7 @@ void lv_layer_reset(lv_layer_t * layer)
 lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer)
 {
     LV_CHECK_ARG(parent_layer != NULL, return LV_COLOR_FORMAT_ARGB8888);
-    lv_draw_unit_t * main = lv_draw_get_main_draw_unit(parent_layer->display);
+    lv_draw_unit_t * main = lv_display_get_draw_unit(parent_layer->display);
     if(main == NULL || main->layer_alpha_cf == LV_COLOR_FORMAT_UNKNOWN) {
         return LV_COLOR_FORMAT_ARGB8888;
     }

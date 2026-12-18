@@ -308,6 +308,31 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, 
                                            lv_display_render_mode_t render_mode);
 
 /**
+ * Set the draw unit that draws the display. The display's buffers and layers come from its interface.
+ * Call it before the display gets its buffers. The unit must outlive the display.
+ * @param disp      pointer to a display
+ * @param unit      the draw unit, e.g. `lv_draw_sw_get_draw_unit()` @nullable. NULL: the main draw unit
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the display already has buffers
+ */
+lv_result_t lv_display_set_draw_unit(lv_display_t * disp, lv_draw_unit_t * unit);
+
+/**
+ * Get the draw unit that draws the display.
+ * @param disp      pointer to a display
+ * @return          the draw unit set with `lv_display_set_draw_unit()`. If no draw unit is set, the main
+ *                  draw unit. NULL if no draw unit exists.
+ */
+lv_draw_unit_t * lv_display_get_draw_unit(lv_display_t * disp);
+
+/**
+ * Get the interface for the buffers of the display.
+ * @param disp      pointer to a display
+ * @return          the interface of the draw unit of the display. The CPU interface if that draw unit
+ *                  has no interface.
+ */
+const lv_draw_buf_interface_t * lv_display_get_draw_buf_interface(lv_display_t * disp);
+
+/**
  * Set display render mode
  * @param disp              pointer to a display
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
