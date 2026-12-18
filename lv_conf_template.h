@@ -2240,6 +2240,15 @@
 /** Draw random colored rectangles over the redrawn areas. */
 #define LV_USE_REFR_DEBUG 0
 
+#if LV_USE_REFR_DEBUG
+/** Opacity of redraw rectangle background. 0 is transparent. 255 is opaque. */
+#define LV_REFR_DEBUG_BG_OPA 51
+
+/** Opacity of redraw rectangle border. 0 is transparent. 255 is opaque. */
+#define LV_REFR_DEBUG_BORDER_OPA 76
+
+#endif /*LV_USE_REFR_DEBUG*/
+
 /** Draw a red overlay over ARGB layers and a green overlay over RGB layers. */
 #define LV_USE_LAYER_DEBUG 0
 
