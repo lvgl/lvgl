@@ -291,32 +291,6 @@ void lv_draw_layer_deinit(lv_layer_t * layer);
 void lv_draw_layer_delete(lv_layer_t * layer);
 
 /**
- * Get the next draw unit.
- * @param unit  a draw unit, or NULL to get the first one, which is the main unit   @nullable
- * @return      the draw unit after `unit`, or NULL after the last one
- */
-lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit);
-
-/**
- * Get the name of a draw unit, e.g. "SW".
- * @param unit  pointer to a draw unit
- * @return      the name of the draw unit
- */
-const char * lv_draw_unit_get_name(const lv_draw_unit_t * unit);
-
-/**
- * Get how many descriptors of a type a draw unit has drawn since the last reset,
- * including those it drew as the fallback of another unit.
- *
- * Always 0 if LV_USE_DRAW_COUNTERS is disabled
- *
- * @param unit  pointer to a draw unit
- * @param type  the draw descriptor type
- * @return      the number of descriptors drawn
- */
-uint32_t lv_draw_unit_get_draw_count(const lv_draw_unit_t * unit, lv_draw_dsc_type_t type);
-
-/**
  * Get how many descriptors of a type no draw unit could draw since the last reset.
  *
  * Always 0 if LV_USE_DRAW_COUNTERS is disabled

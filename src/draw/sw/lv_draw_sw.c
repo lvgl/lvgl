@@ -73,7 +73,7 @@ static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
  **********************/
 #define _draw_info LV_GLOBAL_DEFAULT()->draw_info
 
-static const lv_draw_unit_draw_cbs_t draw_cbs = {
+const lv_draw_unit_draw_cbs_t lv_draw_sw_draw_cbs = {
     .draw_fill_cb = draw_fill,
     .draw_border_cb = draw_border,
     .draw_box_shadow_cb = draw_box_shadow,
@@ -101,14 +101,6 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
  *   GLOBAL FUNCTIONS
  **********************/
 
-lv_draw_unit_t * lv_draw_sw_get_draw_unit(void)
-{
-    /*Find the unit by its callback table, so no global has to store it*/
-    lv_draw_unit_t * u = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
-    while(u && u->draw_cbs != &draw_cbs) u = u->next;
-    return u;
-}
-
 void lv_draw_sw_init(void)
 {
 
@@ -117,7 +109,7 @@ void lv_draw_sw_init(void)
 #endif
 
     lv_draw_sw_unit_t * draw_sw_unit = lv_draw_create_unit(sizeof(lv_draw_sw_unit_t));
-    draw_sw_unit->base_unit.draw_cbs = &draw_cbs;
+    draw_sw_unit->base_unit.draw_cbs = &lv_draw_sw_draw_cbs;
 
 #if LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_NEON
     draw_sw_unit->base_unit.name = "SW_NEON";

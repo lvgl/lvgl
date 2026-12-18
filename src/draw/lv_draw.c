@@ -112,20 +112,14 @@ lv_draw_unit_t * lv_draw_get_main_draw_unit(const lv_display_t * display)
     return _draw_info.unit_head;
 }
 
+lv_draw_unit_t * lv_draw_get_main_unit(void)
+{
+    return _draw_info.unit_head;
+}
+
 uint32_t lv_draw_get_unit_count(void)
 {
     return _draw_info.unit_cnt;
-}
-
-uint32_t lv_draw_unit_get_draw_count(const lv_draw_unit_t * unit, lv_draw_dsc_type_t type)
-{
-    LV_CHECK_ARG(unit != NULL, return 0);
-    LV_CHECK_ARG((uint32_t)type < LV_DRAW_DSC_TYPE_COUNT, return 0);
-#if LV_USE_DRAW_COUNTERS
-    return unit->draw_count[type];
-#else
-    return 0;
-#endif
 }
 
 uint32_t lv_draw_get_dropped_count(lv_draw_dsc_type_t type)
@@ -222,20 +216,6 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
         lv_obj_send_event(dsc->obj, LV_EVENT_DRAW_DSC_END, dsc);
         _draw_info.is_sending_event = false;
     }
-}
-
-lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit)
-{
-    if(!unit) {
-        return _draw_info.unit_head;
-    }
-    return unit->next;
-}
-
-const char * lv_draw_unit_get_name(const lv_draw_unit_t * unit)
-{
-    LV_CHECK_ARG(unit != NULL, return NULL);
-    return unit->name;
 }
 
 void lv_draw_unit_send_event(const char * name, lv_event_code_t code, void * param)
