@@ -101,6 +101,9 @@ typedef struct  {
  * GLOBAL PROTOTYPES
  **********************/
 
+/** The NanoVG unit's draw callbacks */
+extern const lv_draw_unit_draw_cbs_t lv_draw_nanovg_draw_cbs;
+
 /**
  * Set up the draw buffer interface of the NanoVG draw unit.
  * Layers, displays and images get an FBO; glyphs, and formats that have no FBO, get CPU memory.

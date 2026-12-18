@@ -141,6 +141,19 @@ lv_result_t lv_opengles_init(void)
     return LV_RESULT_OK;
 }
 
+void lv_opengles_display_set_draw_unit(lv_display_t * disp)
+{
+    LV_ASSERT(disp != NULL);
+    lv_draw_unit_t * unit = lv_draw_nanovg_get_draw_unit();
+    if(unit == NULL) {
+        unit = lv_draw_opengles_get_draw_unit();
+    }
+
+    if(unit != NULL) {
+        lv_display_set_draw_unit(disp, unit);
+    }
+}
+
 void lv_opengles_deinit(void)
 {
     if(!is_init) return;

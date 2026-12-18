@@ -144,6 +144,7 @@ static lv_wl_egl_display_data_t * egl_create_display_data(lv_display_t * display
         LV_LOG_WARN("Failed to create EGL context");
         goto egl_ctx_err;
     }
+    lv_opengles_display_set_draw_unit(display);
 
     /* Let the opengles texture driver handle the texture lifetime */
     ddata->texture.is_texture_owner = true;

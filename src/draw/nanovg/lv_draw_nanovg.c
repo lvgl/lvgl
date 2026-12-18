@@ -124,7 +124,7 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
 
 static lv_draw_nanovg_unit_t * g_unit;
 
-static const lv_draw_unit_draw_cbs_t draw_cbs = {
+const lv_draw_unit_draw_cbs_t lv_draw_nanovg_draw_cbs = {
     .draw_fill_cb = draw_fill,
     .draw_border_cb = draw_border,
     .draw_box_shadow_cb = draw_box_shadow,
@@ -166,7 +166,7 @@ void lv_draw_nanovg_init(void)
     unit->base_unit.wait_for_finish_cb = wait_for_finish;
     unit->base_unit.delete_cb = draw_delete;
     unit->base_unit.event_cb = draw_event_cb;
-    unit->base_unit.draw_cbs = &draw_cbs;
+    unit->base_unit.draw_cbs = &lv_draw_nanovg_draw_cbs;
     /*No software fallback: drop the descriptors NanoVG can't draw*/
     unit->base_unit.fallback = NULL;
     unit->base_unit.name = "NANOVG";

@@ -8,6 +8,8 @@
  *********************/
 #include "lv_draw_private.h"
 #include "sw/lv_draw_sw_private.h"
+#include "nanovg/lv_draw_nanovg_private.h"
+#include "opengles/lv_draw_opengles_private.h"
 
 /*********************
  *      DEFINES
@@ -21,7 +23,7 @@
  *  STATIC PROTOTYPES
  **********************/
 
-#if LV_USE_DRAW_SW
+#if LV_USE_DRAW_SW || LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
     static lv_draw_unit_t * find_unit(const lv_draw_unit_draw_cbs_t * draw_cbs);
 #endif
 
@@ -71,11 +73,29 @@ lv_draw_unit_t * lv_draw_sw_get_draw_unit(void)
 #endif
 }
 
+lv_draw_unit_t * lv_draw_nanovg_get_draw_unit(void)
+{
+#if LV_USE_DRAW_NANOVG
+    return find_unit(&lv_draw_nanovg_draw_cbs);
+#else
+    return NULL;
+#endif
+}
+
+lv_draw_unit_t * lv_draw_opengles_get_draw_unit(void)
+{
+#if LV_USE_DRAW_OPENGLES
+    return find_unit(&lv_draw_opengles_draw_cbs);
+#else
+    return NULL;
+#endif
+}
+
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-#if LV_USE_DRAW_SW
+#if LV_USE_DRAW_SW || LV_USE_DRAW_NANOVG || LV_USE_DRAW_OPENGLES
 /* Find a unit by its callback table, so that no global has to store it */
 static lv_draw_unit_t * find_unit(const lv_draw_unit_draw_cbs_t * draw_cbs)
 {
