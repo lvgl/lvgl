@@ -904,7 +904,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.h,
                                                           dsc->decoded->header.cf, dsc->decoded->header.stride);
 
         lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, dsc->decoded, NULL);

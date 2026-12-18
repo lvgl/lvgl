@@ -300,7 +300,8 @@ static bool is_dest_supported(const lv_layer_t * layer)
 
     uint32_t size = lv_color_format_get_size(layer->color_format);
     uint32_t stride = layer->draw_buf ? layer->draw_buf->header.stride :
-                      lv_draw_buf_width_to_stride(lv_area_get_width(&layer->buf_area), layer->color_format);
+                      lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(layer->display),
+                                             lv_area_get_width(&layer->buf_area), layer->color_format);
     return stride % size == 0;
 }
 
@@ -325,8 +326,9 @@ static bool can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
     if(!is_cf_supported(source_layer->color_format)) return false;
     uint32_t source_size = lv_color_format_get_size(source_layer->color_format);
     uint32_t source_stride = source_layer->draw_buf ? source_layer->draw_buf->header.stride :
-                             lv_draw_buf_width_to_stride(lv_area_get_width(&source_layer->buf_area),
-                                                         source_layer->color_format);
+                             lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(source_layer->display),
+                                                    lv_area_get_width(&source_layer->buf_area),
+                                                    source_layer->color_format);
     if(source_stride % source_size) return false;
 
     return is_dest_supported(layer);
@@ -355,7 +357,8 @@ static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
     uint32_t source_size = lv_color_format_get_size(dsc->header.cf);
     if(dsc->header.stride % source_size) return false;
 #if LV_DRAW_BUF_STRIDE_ALIGN != 1
-    uint32_t decoded_stride = lv_draw_buf_width_to_stride(dsc->header.w, dsc->header.cf);
+    uint32_t decoded_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(layer->display), dsc->header.w,
+                                                     dsc->header.cf);
     if(decoded_stride % source_size) return false;
 #endif
 

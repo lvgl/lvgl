@@ -127,7 +127,7 @@ static lv_draw_buf_t * _alloc_g2d(const lv_draw_buf_interface_t * ifc, uint32_t 
 {
     LV_PROFILER_DRAW_BEGIN;
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
-    const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
+    const uint32_t size = lv_draw_buf_calculate_size(h, cf, stride);
 
     /*Cacheable: the CPU draws what G2D can't, and lv_draw_g2d_buf_access() and map keep the cache in sync*/
     struct g2d_buf * mem = g2d_alloc((int)size, 1);
@@ -158,7 +158,7 @@ static lv_draw_buf_t * _alloc_cpu(const lv_draw_buf_interface_t * ifc, uint32_t 
     LV_PROFILER_DRAW_BEGIN;
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, cf);
     const uint32_t align = lv_draw_buf_get_align(ifc);
-    const uint32_t size = lv_draw_buf_calculate_size(w, h, cf, stride);
+    const uint32_t size = lv_draw_buf_calculate_size(h, cf, stride);
 
     uint8_t * unaligned = lv_malloc(size + align - 1);
     if(unaligned == NULL) {

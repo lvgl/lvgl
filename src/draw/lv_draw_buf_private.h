@@ -365,14 +365,13 @@ lv_draw_buf_t * lv_draw_buf_import_copy(const lv_draw_buf_interface_t * ifc, voi
 /**
  * Calculate the memory size for a draw buffer. The size includes the palette of an indexed format and the
  * alpha plane of RGB565A8.
- * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
- * @param stride    number of bytes between the start of two rows. Use `LV_STRIDE_AUTO` for the stride of the
- *                  default interface
+ * @param stride    number of bytes between the start of two rows, as the buffer's interface gives it
+ *                  (see `lv_draw_buf_get_stride()`)
  * @return          the size in bytes, rounded up to a multiple of `LV_DRAW_BUF_ALIGN`
  */
-uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride);
+uint32_t lv_draw_buf_calculate_size(uint32_t h, lv_color_format_t cf, uint32_t stride);
 
 /**
  * Get the size of the content of a draw buffer. The size includes the palette of an indexed format and the

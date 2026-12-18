@@ -243,7 +243,7 @@ static lv_draw_buf_t * cpu_alloc(const lv_draw_buf_interface_t * ifc, uint32_t w
 
     const uint32_t line_size = lv_dcache_get_line_size();
     const uint32_t align = lcm(lv_draw_buf_get_align(ifc), line_size);
-    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(w, h, cf, stride), line_size);
+    const uint32_t size = LV_ROUND_UP(lv_draw_buf_calculate_size(h, cf, stride), line_size);
 
     void * unaligned = lv_malloc(size + align - 1);
     /*Do not assert here as LVGL or the app might just want to try creating a draw_buf*/

@@ -43,10 +43,12 @@ void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
         /*Calculate the position of the rotated area*/
         rotated_area = *area;
         lv_display_rotate_area(disp, &rotated_area);
-        /*Calculate the source stride (bytes in a line) from the width of the area*/
-        uint32_t src_stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
-        /*Calculate the stride of the destination (rotated) area too*/
-        uint32_t dest_stride = lv_draw_buf_width_to_stride(lv_area_get_width(&rotated_area), cf);
+        /*The source stride (bytes in a line) comes from the interface of the display's buffers*/
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
+        uint32_t src_stride = lv_draw_buf_get_stride(ifc, lv_area_get_width(area), cf);
+        /*The destination is a plain array: use the stride of CPU memory*/
+        uint32_t dest_stride = lv_draw_buf_get_stride(lv_draw_buf_get_cpu_interface(),
+                                                      lv_area_get_width(&rotated_area), cf);
         /*Have a buffer to store the rotated area and perform the rotation*/
         static uint8_t rotated_buf[500*1014];
         int32_t src_w = lv_area_get_width(area);
@@ -77,9 +79,10 @@ void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
     /*Calculate the properties of the source buffer*/
     int32_t src_w = lv_area_get_width(area);
     int32_t src_h = lv_area_get_height(area);
-    uint32_t src_stride = lv_draw_buf_width_to_stride(src_w, cf);
-    /*Calculate the properties of the frame buffer*/
-    int32_t fb_stride = lv_draw_buf_width_to_stride(disp->hor_res, cf);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
+    uint32_t src_stride = lv_draw_buf_get_stride(ifc, src_w, cf);
+    /*The frame buffer is the memory of the LCD: use the stride of the LCD*/
+    int32_t fb_stride = my_fb_stride;
     uint8_t * fb_start = my_fb_address;
     fb_start += rotated_area.y1 * fb_stride + rotated_area.x1 * px_size;
     lv_rotation_t rotation = lv_display_get_rotation(disp);

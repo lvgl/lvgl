@@ -83,13 +83,6 @@ typedef lv_image_header_t lv_draw_buf_header_t;
  * GLOBAL PROTOTYPES
  **********************/
 
-/**
- * Calculate the stride in bytes based on a width and color format
- * @param w                 the width in pixels
- * @param color_format      the color format
- * @return                  the stride in bytes
- */
-uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t color_format);
 
 /**
  * Set an area of the buffer to zero. The part of the area outside the buffer is

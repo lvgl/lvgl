@@ -148,7 +148,8 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area_p,
     lcd->area.row_end = area_p->y2;
     lcd->area.col_start = area_p->x1;
     lcd->area.col_end = area_p->x2;
-    lcd->area.stride = lv_draw_buf_width_to_stride(lcd->area.col_end - lcd->area.col_start + 1, cf);
+    lcd->area.stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp),
+                                              lcd->area.col_end - lcd->area.col_start + 1, cf);
     lcd->area.data = (uint8_t *)color_p + (LV_COLOR_FORMAT_IS_INDEXED(cf) ?
                                            LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4 : 0);
     ioctl(lcd->fd, LCDDEVIO_PUTAREA, (unsigned long) & (lcd->area));

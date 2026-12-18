@@ -194,7 +194,7 @@ static lv_wl_shm_display_data_t * shm_create_display_data(lv_wl_shm_ctx_t * ctx,
     const bool needs_rotation = rotation != LV_ROTATION_0;
     const int32_t phy_width = lv_display_get_original_horizontal_resolution(display);
     const int32_t phy_height = lv_display_get_original_vertical_resolution(display);
-    const uint32_t phy_stride = lv_draw_buf_width_to_stride(phy_width, cf);
+    const uint32_t phy_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), phy_width, cf);
     const size_t phy_buf_size = phy_stride * phy_height;
 
     ddata->mmap_size = phy_buf_size * LV_WL_SHM_BUF_COUNT;
@@ -231,7 +231,7 @@ static lv_wl_shm_display_data_t * shm_create_display_data(lv_wl_shm_ctx_t * ctx,
     }
 
     if(needs_rotation) {
-        const uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
+        const uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), width, cf);
         const size_t buf_size = stride * height;
 
         ddata->rotated_buf = lv_malloc(buf_size);
@@ -426,11 +426,11 @@ static void shm_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * 
     if(rotation != LV_ROTATION_0) {
         const int32_t hor_res = lv_display_get_horizontal_resolution(disp);
         const int32_t ver_res = lv_display_get_vertical_resolution(disp);
-        const uint32_t src_stride = lv_draw_buf_width_to_stride(hor_res, cf);
+        const uint32_t src_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), hor_res, cf);
 
         const int32_t phy_width = lv_display_get_original_horizontal_resolution(disp);
         const int32_t phy_height = lv_display_get_original_vertical_resolution(disp);
-        const uint32_t dest_stride = lv_draw_buf_width_to_stride(phy_width, cf);
+        const uint32_t dest_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), phy_width, cf);
 
         size_t buf_size = dest_stride * phy_height;
         uint8_t * wl_buf = (uint8_t *)ddata->mmap_ptr + (ddata->curr_wl_buffer_idx * buf_size);
