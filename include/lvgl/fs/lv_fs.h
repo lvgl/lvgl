@@ -57,20 +57,19 @@ typedef enum {
     LV_FS_MODE_WR = 0x01,
     LV_FS_MODE_RD = 0x02,
     /**
-     * Open for writing, create the file if it doesn't exist and discard its
-     * content (set the length to 0) if it does, like `fopen(path, "w")`.
+     * Open for writing and discard the content (set the length to 0) if the file exists.
+     * Whether a missing file is created is not defined: add LV_FS_MODE_CREATE if it
+     * must be. `LV_FS_MODE_WR | LV_FS_MODE_CREATE | LV_FS_MODE_TRUNC` is like `fopen(path, "w")`.
      * Use it as `LV_FS_MODE_WR | LV_FS_MODE_TRUNC`, or
      * `LV_FS_MODE_RD | LV_FS_MODE_WR | LV_FS_MODE_TRUNC` to read back too.
      * Without it, the behavior of LV_FS_MODE_WR is up to the driver.
      */
     LV_FS_MODE_TRUNC = 0x04,
     /**
-     * Open for writing, create the file if it doesn't exist and keep its
-     * content if it does, like `open(path, O_WRONLY | O_CREAT)`.
+     * Open for writing and create the file if it doesn't exist. The content of an existing
+     * file is kept, unless LV_FS_MODE_TRUNC is also given. Like `open(path, O_WRONLY | O_CREAT)`.
      * Use it as `LV_FS_MODE_WR | LV_FS_MODE_CREATE`, or
      * `LV_FS_MODE_RD | LV_FS_MODE_WR | LV_FS_MODE_CREATE` to read back too.
-     * Not needed with LV_FS_MODE_TRUNC, which creates the file as well. If both are
-     * given, LV_FS_MODE_TRUNC takes precedence and the content is discarded.
      */
     LV_FS_MODE_CREATE = 0x08,
 } lv_fs_mode_t;
@@ -199,10 +198,9 @@ lv_fs_res_t lv_fs_stat(const char * path, lv_fs_stat_t * stat);
  * @param file_p    pointer to a lv_fs_file_t variable
  * @param path      path to the file beginning with the driver letter (e.g. S:/folder/file.txt)
  * @param mode      read: LV_FS_MODE_RD, write: LV_FS_MODE_WR, both: LV_FS_MODE_RD | LV_FS_MODE_WR.
- *                  Add LV_FS_MODE_TRUNC (only valid together with LV_FS_MODE_WR) to create the
- *                  file if missing and truncate it to 0 bytes if it exists, or LV_FS_MODE_CREATE
- *                  (also only valid together with LV_FS_MODE_WR) to create it if missing and keep
- *                  its content if it exists.
+ *                  Add LV_FS_MODE_TRUNC (only valid together with LV_FS_MODE_WR) to truncate the
+ *                  file to 0 bytes if it exists, and/or LV_FS_MODE_CREATE (also only valid together
+ *                  with LV_FS_MODE_WR) to create it if it is missing.
  * @return          LV_FS_RES_OK or any error from lv_fs_res_t enum
  *                  (LV_FS_RES_INV_PARAM if LV_FS_MODE_TRUNC or LV_FS_MODE_CREATE is used without LV_FS_MODE_WR)
  *                  (LV_FS_RES_UNKNOWN if LV_FS_MODE_TRUNC is used on a memory-mapped file, see `lv_fs_make_path_from_buffer`)

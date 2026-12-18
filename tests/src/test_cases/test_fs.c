@@ -735,8 +735,8 @@ static void test_fs_trunc_drv(char drv_letter)
     uint32_t br = 0;
     lv_fs_file_t f;
 
-    /*A missing file is created*/
-    write_str(path, LV_FS_MODE_WR | LV_FS_MODE_TRUNC, "AAAAAAAAAA");
+    /*A missing file is created with CREATE*/
+    write_str(path, LV_FS_MODE_WR | LV_FS_MODE_CREATE | LV_FS_MODE_TRUNC, "AAAAAAAAAA");
     TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_path_get_size(path, &size));
     TEST_ASSERT_EQUAL_UINT32(10, size);
 
@@ -815,7 +815,7 @@ static void test_fs_create_drv(char drv_letter)
     TEST_ASSERT_EQUAL_MEMORY("xyz", buf, 3);
     TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_close(&f));
 
-    /*TRUNC still wins when both are given*/
+    /*Both together: the file is created if needed and its content is discarded*/
     write_str(path, LV_FS_MODE_WR | LV_FS_MODE_CREATE | LV_FS_MODE_TRUNC, "Q");
     TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_path_get_size(path, &size));
     TEST_ASSERT_EQUAL_UINT32(1, size);
