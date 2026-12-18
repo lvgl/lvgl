@@ -5,8 +5,9 @@
 #include "unity/unity.h"
 
 /* Two fake draw units count the fills they get. `unit_a` is created first, `unit_b` last, so `unit_b` is the main
- * unit. A second display gets `unit_a`; the test display keeps the default (NULL: the main unit).
- * Both refuse the fills of `REFUSED_COLOR` and fall back to the software unit. */
+ * unit. A second display gets `unit_a`; the test display has no unit set, so the main unit draws it.
+ * Both refuse the fills of `REFUSED_COLOR` and fall back to the software unit.
+ * Each unit has its own buffer interface, a copy of the CPU one, so a buffer's `ifc` tells which unit it's for. */
 
 #define CANVAS_SIZE     20
 
@@ -22,6 +23,8 @@ typedef struct {
 
 static fake_unit_t * unit_a;
 static fake_unit_t * unit_b;
+static lv_draw_buf_interface_t ifc_a;
+static lv_draw_buf_interface_t ifc_b;
 
 static lv_display_t * disp_a;
 static lv_display_t * disp_main;
@@ -31,6 +34,8 @@ static lv_obj_t * canvas_a;
 static lv_obj_t * canvas_main;
 static lv_draw_buf_t * canvas_a_buf;
 static lv_draw_buf_t * canvas_main_buf;
+static lv_display_t * disp_sw;
+static lv_draw_buf_t * canvas_sw_buf;
 
 static void fake_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
@@ -109,14 +114,18 @@ void setUp(void)
 {
     disp_main = lv_display_get_default();
 
+    ifc_a = *lv_draw_buf_get_cpu_interface();
+    ifc_b = *lv_draw_buf_get_cpu_interface();
     unit_a = fake_unit_create("FAKE_A", LV_COLOR_FORMAT_ARGB8565);
+    unit_a->base.buf_ifc = &ifc_a;
     unit_b = fake_unit_create("FAKE_B", LV_COLOR_FORMAT_ARGB8888);
+    unit_b->base.buf_ifc = &ifc_b;
 
     disp_a = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_default(disp_main);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_draw_unit(disp_a, &unit_a->base));
     lv_display_set_buffers(disp_a, disp_a_buf, NULL, sizeof(disp_a_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(disp_a, flush_cb);
-    lv_display_set_default(disp_main);
-    disp_a->draw_unit = &unit_a->base;
 
     canvas_a = canvas_create(disp_a, &canvas_a_buf);
     canvas_main = canvas_create(disp_main, &canvas_main_buf);
@@ -127,6 +136,11 @@ void setUp(void)
 
 void tearDown(void)
 {
+    lv_display_delete(disp_sw);
+    disp_sw = NULL;
+    lv_draw_buf_destroy(canvas_sw_buf);
+    canvas_sw_buf = NULL;
+
     lv_display_delete(disp_a);
     disp_a = NULL;
     canvas_a = NULL;
@@ -163,7 +177,7 @@ static void assert_center_px(lv_obj_t * canvas, lv_color_t expected)
 
 void test_draw_unit_per_display_default_is_main_unit(void)
 {
-    TEST_ASSERT_NULL(disp_main->draw_unit);
+    TEST_ASSERT_EQUAL_PTR(&unit_b->base, lv_display_get_draw_unit(disp_main));
 
     lv_layer_t layer;
     lv_canvas_init_layer(canvas_main, &layer);
@@ -208,16 +222,19 @@ void test_draw_unit_per_display_software_unit(void)
     TEST_IGNORE_MESSAGE("needs the software unit");
 #endif
     /* The software unit can be a display's unit while a GPU is the main unit */
-    disp_a->draw_unit = lv_draw_sw_get_draw_unit();
+    disp_sw = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_default(disp_main);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_draw_unit(disp_sw, lv_draw_sw_get_draw_unit()));
 
+    lv_obj_t * canvas = canvas_create(disp_sw, &canvas_sw_buf);
     lv_layer_t layer;
-    lv_canvas_init_layer(canvas_a, &layer);
+    lv_canvas_init_layer(canvas, &layer);
     fill(&layer, DRAWN_COLOR);
-    lv_canvas_finish_layer(canvas_a, &layer);
+    lv_canvas_finish_layer(canvas, &layer);
 
     TEST_ASSERT_EQUAL_UINT32(0, unit_a->fill_cnt);
     TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
-    assert_center_px(canvas_a, DRAWN_COLOR);
+    assert_center_px(canvas, DRAWN_COLOR);
 }
 
 void test_draw_unit_per_display_fallback_of_display_unit(void)
@@ -302,6 +319,91 @@ void test_draw_unit_per_display_refresh(void)
 
     TEST_ASSERT_GREATER_THAN_UINT32(0, unit_a->fill_cnt);
     TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
+}
+
+/* The display's draw unit API */
+
+static lv_display_t * display_without_buffers_create(void)
+{
+    lv_display_t * disp = lv_display_create(CANVAS_SIZE, CANVAS_SIZE);
+    lv_display_set_default(disp_main);
+    return disp;
+}
+
+void test_draw_unit_per_display_get_returns_set_unit(void)
+{
+    TEST_ASSERT_EQUAL_PTR(&unit_a->base, lv_display_get_draw_unit(disp_a));
+}
+
+void test_draw_unit_per_display_get_follows_new_main_unit(void)
+{
+    fake_unit_t * unit_c = fake_unit_create("FAKE_C", LV_COLOR_FORMAT_ARGB8888);
+
+    TEST_ASSERT_EQUAL_PTR(&unit_c->base, lv_display_get_draw_unit(disp_main));
+    TEST_ASSERT_EQUAL_PTR(&unit_a->base, lv_display_get_draw_unit(disp_a));
+
+    fake_unit_delete(unit_c);
+}
+
+void test_draw_unit_per_display_set_null_restores_main_unit(void)
+{
+    lv_display_t * disp = display_without_buffers_create();
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_draw_unit(disp, &unit_a->base));
+    TEST_ASSERT_EQUAL_PTR(&unit_a->base, lv_display_get_draw_unit(disp));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_set_draw_unit(disp, NULL));
+    TEST_ASSERT_EQUAL_PTR(&unit_b->base, lv_display_get_draw_unit(disp));
+
+    lv_display_delete(disp);
+}
+
+void test_draw_unit_per_display_set_refused_after_set_buffers(void)
+{
+    /* disp_a got its buffers with lv_display_set_buffers() in setUp */
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_draw_unit(disp_a, &unit_b->base));
+    TEST_ASSERT_EQUAL_PTR(&unit_a->base, lv_display_get_draw_unit(disp_a));
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_draw_unit(disp_a, NULL));
+    TEST_ASSERT_EQUAL_PTR(&unit_a->base, lv_display_get_draw_unit(disp_a));
+}
+
+void test_draw_unit_per_display_set_refused_after_create_draw_buffers(void)
+{
+    lv_display_t * disp = display_without_buffers_create();
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_display_create_draw_buffers(disp, 1, 0, LV_DISPLAY_RENDER_MODE_FULL));
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_draw_unit(disp, &unit_a->base));
+    TEST_ASSERT_EQUAL_PTR(&unit_b->base, lv_display_get_draw_unit(disp));
+
+    lv_display_delete(disp);
+}
+
+void test_draw_unit_per_display_set_refused_after_set_draw_buffers(void)
+{
+    lv_display_t * disp = display_without_buffers_create();
+    lv_draw_buf_t * buf = lv_draw_buf_create_display(lv_draw_buf_get_cpu_interface(), CANVAS_SIZE, CANVAS_SIZE,
+                                                     lv_display_get_color_format(disp));
+    TEST_ASSERT_NOT_NULL(buf);
+    lv_display_set_draw_buffers(disp, buf, NULL, NULL);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_display_set_draw_unit(disp, &unit_a->base));
+    TEST_ASSERT_EQUAL_PTR(&unit_b->base, lv_display_get_draw_unit(disp));
+
+    lv_display_delete(disp);
+    lv_draw_buf_destroy(buf);
+}
+
+void test_draw_unit_per_display_interface_of_display_unit(void)
+{
+    TEST_ASSERT_EQUAL_PTR(&ifc_a, lv_display_get_draw_buf_interface(disp_a));
+    TEST_ASSERT_EQUAL_PTR(&ifc_b, lv_display_get_draw_buf_interface(disp_main));
+}
+
+void test_draw_unit_per_display_interface_cpu_without_unit_interface(void)
+{
+    /* Without its own interface the display unit draws into CPU memory, whatever the main unit's is */
+    unit_a->base.buf_ifc = NULL;
+    TEST_ASSERT_EQUAL_PTR(lv_draw_buf_get_cpu_interface(), lv_display_get_draw_buf_interface(disp_a));
 }
 
 #endif

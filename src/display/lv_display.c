@@ -492,6 +492,30 @@ lv_result_t lv_display_create_draw_buffers(lv_display_t * display, uint32_t coun
     return LV_RESULT_OK;
 }
 
+lv_result_t lv_display_set_draw_unit(lv_display_t * disp, lv_draw_unit_t * unit)
+{
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    if(disp->buf_1) {
+        LV_LOG_WARN("Can't change a display's draw unit after its buffers have already been created");
+        return LV_RESULT_INVALID;
+    }
+    disp->draw_unit = unit;
+    return LV_RESULT_OK;
+}
+
+lv_draw_unit_t * lv_display_get_draw_unit(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    return disp->draw_unit ? disp->draw_unit : lv_draw_get_main_unit();
+}
+
+const lv_draw_buf_interface_t * lv_display_get_draw_buf_interface(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return NULL);
+    lv_draw_unit_t * unit = lv_display_get_draw_unit(disp);
+    return unit && unit->buf_ifc ? unit->buf_ifc : lv_draw_buf_get_cpu_interface();
+}
+
 lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
                                    lv_display_render_mode_t render_mode)
 {
