@@ -318,7 +318,7 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)ifc->ctx;
     if(buf->is_cpu_buf) {
         const lv_draw_buf_cpu_t * cpu_buf = (const lv_draw_buf_cpu_t *)buf;
-        const bool fits = lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size;
+        const bool fits = lv_draw_buf_calculate_size(h, cf, stride) <= cpu_buf->data_size;
         LV_PROFILER_DRAW_END;
         return fits ? LV_RESULT_OK : LV_RESULT_INVALID;
     }

@@ -266,7 +266,8 @@ lv_result_t lv_opengles_texture_upload_display_buf(unsigned int texture_id, lv_d
     const lv_color_format_t cf = lv_display_get_color_format(display);
     const int32_t w = lv_display_get_horizontal_resolution(display);
     const int32_t h = lv_display_get_vertical_resolution(display);
-    return lv_opengles_texture_upload_buf(texture_id, buf, w, h, lv_draw_buf_width_to_stride(w, cf), cf);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    return lv_opengles_texture_upload_buf(texture_id, buf, w, h, lv_draw_buf_get_stride(ifc, w, cf), cf);
 }
 
 void lv_opengles_render_texture(unsigned int texture, const lv_area_t * texture_area, lv_opa_t opa, int32_t disp_w,

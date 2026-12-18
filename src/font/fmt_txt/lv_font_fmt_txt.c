@@ -37,8 +37,8 @@ static const uint8_t * glyph_bitmap_acquire(lv_font_fmt_txt_dsc_t * fdsc,
 static void glyph_bitmap_release(lv_font_fmt_txt_dsc_t * fdsc);
 
 #if LV_USE_FONT_COMPRESSED
-static void decompress(const uint8_t * in, uint32_t in_len, uint8_t * out, int32_t w, int32_t h, uint8_t bpp,
-                       bool prefilter);
+static void decompress(const uint8_t * in, uint32_t in_len, uint8_t * out, uint32_t stride, int32_t w, int32_t h,
+                       uint8_t bpp, bool prefilter);
 static inline void decompress_line(lv_font_fmt_rle_t * rle, uint8_t * out, int32_t w);
 static inline uint8_t get_bits(const uint8_t * in, uint32_t in_len, uint32_t bit_pos, uint8_t len);
 static inline void rle_init(lv_font_fmt_rle_t * rle, const uint8_t * in, uint32_t in_len, uint8_t bpp);
@@ -229,7 +229,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
             return NULL;
         }
 
-        decompress(bitmap_in, bitmap_len, bitmap_out, gdsc->box_w, gdsc->box_h,
+        decompress(bitmap_in, bitmap_len, bitmap_out, mapping.stride, gdsc->box_w, gdsc->box_h,
                    (uint8_t)fdsc->bpp, prefilter);
         glyph_bitmap_release(fdsc);
 
@@ -512,8 +512,8 @@ static int kern_pair_16_compare(const void * ref, const void * element)
  * @param bpp bit per pixel (bpp = 3 will be converted to bpp = 4)
  * @param prefilter true: the lines are XORed
  */
-static void decompress(const uint8_t * in, uint32_t in_len, uint8_t * out, int32_t w, int32_t h, uint8_t bpp,
-                       bool prefilter)
+static void decompress(const uint8_t * in, uint32_t in_len, uint8_t * out, uint32_t stride, int32_t w, int32_t h,
+                       uint8_t bpp, bool prefilter)
 {
     LV_ASSERT(in != NULL);
     LV_ASSERT(out != NULL);
@@ -548,8 +548,6 @@ static void decompress(const uint8_t * in, uint32_t in_len, uint8_t * out, int32
 
     int32_t y;
     int32_t x;
-    uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_A8);
-
     for(x = 0; x < w; x++) {
         out[x] = opa_table[line_buf1[x]];
     }

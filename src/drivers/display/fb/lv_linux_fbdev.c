@@ -482,7 +482,7 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * colo
             lv_draw_buf_t * draw_buf = lv_display_get_buf_active(disp);
             src_w = lv_display_get_horizontal_resolution(disp);
             src_h = lv_display_get_vertical_resolution(disp);
-            src_stride = lv_draw_buf_width_to_stride(src_w, cf);
+            src_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), src_w, cf);
             color_p = lv_draw_buf_cpu_get(draw_buf)->data;
             rotated_area.x1 = rotated_area.y1 =  0;
             lv_area_set_width(&rotated_area, src_w);
@@ -495,12 +495,13 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * colo
              * For Partial mode we will rotate just the part we're currently displaying*/
             src_w = lv_area_get_width(area);
             src_h = lv_area_get_height(area);
-            src_stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
+            src_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), lv_area_get_width(area), cf);
             rotated_area = *area;
         }
 
         lv_display_rotate_area(disp, &rotated_area);
-        const uint32_t dest_stride = lv_draw_buf_width_to_stride(lv_area_get_width(&rotated_area), cf);
+        const uint32_t dest_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp),
+                                                            lv_area_get_width(&rotated_area), cf);
         const size_t buf_size = dest_stride * lv_area_get_height(&rotated_area);
         if(!dsc->rotated_buf || dsc->rotated_buf_size != buf_size) {
             dsc->rotated_buf = lv_realloc(dsc->rotated_buf, buf_size);
@@ -567,7 +568,8 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * colo
         /* Calculate offset into color_p buffer based on original area */
         const int32_t x_offset = clipped_area.x1 - area->x1;
         const int32_t y_offset = clipped_area.y1 - area->y1;
-        const int32_t stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
+        const int32_t stride = lv_draw_buf_get_stride(ifc, lv_area_get_width(area), cf);
 
         color_p += y_offset * stride + x_offset * px_size;
 

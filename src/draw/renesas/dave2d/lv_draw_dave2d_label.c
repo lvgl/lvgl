@@ -84,8 +84,9 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
                     glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
                                                                                    glyph_draw_dsc->_draw_buf,
                                                                                    &unit->buf_ifc);
+                    const lv_draw_buf_t * glyph_buf = glyph_draw_dsc->glyph_data;
                     lv_area_t mask_area = letter_coords;
-                    mask_area.x2 = mask_area.x1 + lv_draw_buf_width_to_stride(lv_area_get_width(&mask_area), LV_COLOR_FORMAT_A8) - 1;
+                    mask_area.x2 = mask_area.x1 + (int32_t)glyph_buf->header.stride - 1;
                     //            lv_draw_sw_blend_dsc_t blend_dsc;
                     //            lv_memzero(&blend_dsc, sizeof(blend_dsc));
                     //            blend_dsc.color = glyph_draw_dsc->color;
@@ -99,7 +100,7 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
                     const lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
 
                     d2_settexture(unit->d2_handle, (void *)lv_draw_buf_cpu_get(draw_buf)->data,
-                                  (d2_s32)lv_draw_buf_width_to_stride((uint32_t)lv_area_get_width(&letter_coords), LV_COLOR_FORMAT_A8),
+                                  (d2_s32)draw_buf->header.stride,
                                   lv_area_get_width(&letter_coords),  lv_area_get_height(&letter_coords), d2_mode_alpha8);
                     d2_settexopparam(unit->d2_handle, d2_cc_red, glyph_draw_dsc->color.red, 0);
                     d2_settexopparam(unit->d2_handle, d2_cc_green, glyph_draw_dsc->color.green, 0);

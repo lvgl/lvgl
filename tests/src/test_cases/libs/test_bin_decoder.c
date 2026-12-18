@@ -313,7 +313,7 @@ void test_bin_decoder_stride_align_copy_keeps_premultiplied_flag(void)
     image_dsc.header.flags = LV_IMAGE_FLAGS_PREMULTIPLIED;
     image_dsc.header.w = 16;
     image_dsc.header.h = 4;
-    image_dsc.header.stride = lv_draw_buf_width_to_stride(16, LV_COLOR_FORMAT_ARGB8888) + 4;
+    image_dsc.header.stride = lv_draw_buf_get_stride(lv_draw_buf_get_cpu_interface(), 16, LV_COLOR_FORMAT_ARGB8888) + 4;
     image_dsc.data = image_map;
     image_dsc.data_size = image_dsc.header.stride * image_dsc.header.h;
     for(uint32_t i = 0; i < image_dsc.data_size; i++) image_map[i] = (uint8_t)(i * 7);

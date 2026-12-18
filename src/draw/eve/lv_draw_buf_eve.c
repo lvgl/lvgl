@@ -111,7 +111,7 @@ static lv_result_t buf_reshape(const lv_draw_buf_interface_t * ifc, lv_draw_buf_
     /*The display and layers hold no pixels, so any shape fits*/
     if(!buf->is_cpu_buf) return LV_RESULT_OK;
     const lv_draw_buf_cpu_t * cpu_buf = (const lv_draw_buf_cpu_t *)buf;
-    return lv_draw_buf_calculate_size(w, h, cf, stride) <= cpu_buf->data_size ? LV_RESULT_OK : LV_RESULT_INVALID;
+    return lv_draw_buf_calculate_size(h, cf, stride) <= cpu_buf->data_size ? LV_RESULT_OK : LV_RESULT_INVALID;
 }
 
 /*

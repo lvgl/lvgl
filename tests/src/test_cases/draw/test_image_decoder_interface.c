@@ -70,7 +70,7 @@ static lv_result_t fake_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.h, decoded->header.cf,
                                                       decoded->header.stride);
     dsc->cache_entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, decoded, NULL);
     if(dsc->cache_entry == NULL) {

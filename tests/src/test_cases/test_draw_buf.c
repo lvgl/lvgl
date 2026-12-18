@@ -959,13 +959,12 @@ void test_draw_buf_import_wraps_the_memory(void)
     /*tearDown destroys the buffer: freeing the static memory would be an ASan error*/
 }
 
-/*Without a draw unit interface, the default one imports with lv_draw_buf_width_to_stride()*/
+/*Without a draw unit interface, the default one imports with its own stride*/
 void test_draw_buf_default_interface_imports(void)
 {
     const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
     uint8_t * mem = aligned_import_mem(lv_draw_buf_get_align(ifc));
-    uint32_t stride = lv_draw_buf_width_to_stride(10, LV_COLOR_FORMAT_ARGB8888);
-    TEST_ASSERT_EQUAL_UINT32(stride, lv_draw_buf_get_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888));
+    uint32_t stride = lv_draw_buf_get_stride(ifc, 10, LV_COLOR_FORMAT_ARGB8888);
 
     g_buf = lv_draw_buf_import(ifc, mem, stride * 4, 10, 4, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO,
                                LV_DRAW_BUF_IMPORT_FLAG_NONE);
@@ -1687,7 +1686,7 @@ void test_draw_buf_allocation_size_is_the_content_size_rounded_up(void)
     const uint32_t content = lv_draw_buf_get_content_size(g_buf);
     TEST_ASSERT_EQUAL_UINT32(g_buf->header.stride * 3, content);
     TEST_ASSERT_EQUAL_UINT32(LV_ROUND_UP(content, LV_DRAW_BUF_ALIGN),
-                             lv_draw_buf_calculate_size(7, 3, LV_COLOR_FORMAT_RGB888, g_buf->header.stride));
+                             lv_draw_buf_calculate_size(3, LV_COLOR_FORMAT_RGB888, g_buf->header.stride));
 }
 
 void test_draw_buf_import_refuses_a_size_larger_than_32_bits(void)

@@ -222,7 +222,8 @@ static void * wl_dmabuf_init_display(void * backend_ctx, lv_display_t * display,
     }
 
     const lv_color_format_t cf = lv_display_get_color_format(display);
-    const size_t buf_size = (size_t)lv_draw_buf_width_to_stride(width, cf) * height;
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    const size_t buf_size = (size_t)lv_draw_buf_get_stride(ifc, width, cf) * height;
 
 
     ddata->render_buf = lv_malloc(buf_size);
@@ -251,7 +252,8 @@ static void * wl_dmabuf_resize_display(void * backend_ctx, lv_display_t * displa
     const int32_t width = lv_display_get_horizontal_resolution(display);
     const int32_t height = lv_display_get_vertical_resolution(display);
     const lv_color_format_t cf = lv_display_get_color_format(display);
-    const size_t buf_size = (size_t)lv_draw_buf_width_to_stride(width, cf) * height;
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    const size_t buf_size = (size_t)lv_draw_buf_get_stride(ifc, width, cf) * height;
 
     uint8_t * render_buf = lv_malloc(buf_size);
     if(!render_buf) {
@@ -544,7 +546,7 @@ static bool copy_frame_to_buffer(lv_wl_buffer_t * buffer, const uint8_t * px_map
 
     const int32_t src_width = lv_display_get_horizontal_resolution(disp);
     const int32_t src_height = lv_display_get_vertical_resolution(disp);
-    const uint32_t src_stride = lv_draw_buf_width_to_stride(src_width, cf);
+    const uint32_t src_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), src_width, cf);
 
     if(lv_display_get_original_horizontal_resolution(disp) > (int32_t)bo_width ||
        lv_display_get_original_vertical_resolution(disp) > (int32_t)bo_height) {

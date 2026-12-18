@@ -176,7 +176,8 @@ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_layer_t * layer, const lv_ar
                                 break;
                             }
 
-                            mask_area.x2 = mask_area.x1 + lv_draw_buf_width_to_stride(lv_area_get_width(&mask_area), LV_COLOR_FORMAT_A8) - 1;
+                            const lv_draw_buf_t * glyph_buf = glyph_draw_dsc->glyph_data;
+                            mask_area.x2 = mask_area.x1 + (int32_t)glyph_buf->header.stride - 1;
                             lv_draw_sw_blend_dsc_t blend_dsc;
                             lv_memzero(&blend_dsc, sizeof(blend_dsc));
                             blend_dsc.color = glyph_draw_dsc->color;
