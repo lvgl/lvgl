@@ -12,6 +12,7 @@
 #if LV_USE_DRAW_VG_LITE
 
 #include "lv_vg_lite_utils.h"
+#include "lv_draw_vg_lite_type.h"
 #include "../../core/lv_global.h"
 #include "../../image/lv_image_decoder_private.h"
 
@@ -54,14 +55,16 @@ static void image_color32_pre_mul(lv_color32_t * img_data, uint32_t px_size);
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_vg_lite_decoder_init(void)
+void lv_vg_lite_decoder_init(struct _lv_draw_vg_lite_unit_t * unit)
 {
+    LV_ASSERT(unit != NULL);
     lv_image_decoder_t * decoder = lv_image_decoder_create();
     lv_image_decoder_set_info_cb(decoder, decoder_info);
     lv_image_decoder_set_open_cb(decoder, decoder_open);
     lv_image_decoder_set_close_cb(decoder, decoder_close);
 
     decoder->name = DECODER_NAME;
+    decoder->user_data = &unit->buf_ifc;
 }
 
 void lv_vg_lite_decoder_deinit(void)
@@ -680,7 +683,8 @@ failed:
     return res;
 }
 
-static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color_format_t src_cf)
+static lv_draw_buf_t * create_dest_buf(const lv_draw_buf_interface_t * ifc, uint32_t width, uint32_t height,
+                                       lv_color_format_t src_cf)
 {
     lv_color_format_t dest_cf = get_converted_cf(src_cf);
     if(dest_cf == LV_COLOR_FORMAT_UNKNOWN) {
@@ -688,8 +692,7 @@ static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color
         return NULL;
     }
 
-    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
-                                                        width, height, dest_cf);
+    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(ifc, width, height, dest_cf);
     if(!dest_buf) {
         return NULL;
     }
@@ -733,7 +736,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                 const bool src_premultiplied = image->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED;
                 const bool premultiply = src_premultiplied ? false : dsc->args.premultiply;
 
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf->header.cf);
+                lv_draw_buf_t * dest_buf = create_dest_buf(decoder->user_data,
+                                                           dsc->header.w,
+                                                           dsc->header.h,
+                                                           src_buf->header.cf);
                 if(!dest_buf) {
                     lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
@@ -826,7 +832,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
                 src_header.stride = get_image_stride(&src_header);
 
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_header.cf);
+                lv_draw_buf_t * dest_buf = create_dest_buf(decoder->user_data,
+                                                           dsc->header.w,
+                                                           dsc->header.h,
+                                                           src_header.cf);
                 if(!dest_buf) {
                     lv_fs_close(&file);
                     return LV_RESULT_INVALID;
