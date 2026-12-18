@@ -94,6 +94,7 @@ lv_display_t * lv_opengles_pbuffer_create(int32_t hor_res, int32_t ver_res)
         lv_free(ctx);
         return NULL;
     }
+    lv_opengles_display_set_draw_unit(disp);
 
     ctx->draw_buf = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp),
                                                hor_res, ver_res, LV_COLOR_FORMAT_XRGB8888);

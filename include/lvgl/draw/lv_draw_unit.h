@@ -56,9 +56,21 @@ uint32_t lv_draw_unit_get_draw_count(const lv_draw_unit_t * unit, lv_draw_dsc_ty
 
 /**
  * Get the software draw unit.
- * @return  the software draw unit, NULL if it's disabled or not created yet
+ * @return  the software draw unit, or NULL if it is disabled or LVGL did not create it yet
  */
 lv_draw_unit_t * lv_draw_sw_get_draw_unit(void);
+
+/**
+ * Get the NanoVG draw unit.
+ * @return  the NanoVG draw unit, or NULL if it is disabled or LVGL did not create it yet
+ */
+lv_draw_unit_t * lv_draw_nanovg_get_draw_unit(void);
+
+/**
+ * Get the OpenGL ES draw unit.
+ * @return  the OpenGL ES draw unit, or NULL if it is disabled or LVGL did not create it yet
+ */
+lv_draw_unit_t * lv_draw_opengles_get_draw_unit(void);
 
 /**********************
  *      MACROS

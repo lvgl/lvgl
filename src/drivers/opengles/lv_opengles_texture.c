@@ -291,6 +291,8 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h, un
         LV_LOG_ERROR("Failed to create display");
         return NULL;
     }
+    lv_opengles_init();
+    lv_opengles_display_set_draw_unit(disp);
     lv_opengles_texture_t * texture = lv_malloc_zeroed(sizeof(lv_opengles_texture_t));
     LV_ASSERT_MALLOC(texture);
     if(!texture) {
@@ -316,8 +318,6 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h, un
 #endif
     lv_display_set_driver_data(disp, texture);
     lv_display_add_event_cb(disp, release_disp_cb, LV_EVENT_DELETE, disp);
-
-    lv_opengles_init();
     return disp;
 }
 

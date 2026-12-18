@@ -274,6 +274,7 @@ lv_display_t * lv_opengles_window_display_create(lv_opengles_window_t * window, 
     if(disp == NULL) {
         return NULL;
     }
+    lv_opengles_display_set_draw_unit(disp);
 
     lv_opengles_window_texture_t * dsc = lv_ll_ins_tail(&window->textures);
     LV_ASSERT_MALLOC(dsc);

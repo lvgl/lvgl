@@ -123,6 +123,7 @@ lv_result_t lv_linux_drm_set_file(lv_display_t * disp, const char * file, int64_
         LV_LOG_ERROR("Failed to create egl context");
         return LV_RESULT_INVALID;
     }
+    lv_opengles_display_set_draw_unit(disp);
 
     /* Let the opengles texture driver handle the texture lifetime */
     ctx->texture.is_texture_owner = true;
