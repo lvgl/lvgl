@@ -12,35 +12,16 @@
 
 #include LV_IRQ_STM32_HAL_INCLUDE
 
-/* A source is served when it is enabled, the device has it and its HAL module
- * is enabled. */
-#if LV_IRQ_PROVIDES_DMA2D && defined(DMA2D_BASE) && defined(HAL_DMA2D_MODULE_ENABLED)
-    #define STM32_DMA2D 1
-#else
-    #define STM32_DMA2D 0
-#endif
-#if LV_IRQ_PROVIDES_NEMAGFX && defined(GPU2D_BASE) && defined(HAL_GPU2D_MODULE_ENABLED)
-    #define STM32_NEMAGFX 1
-#else
-    #define STM32_NEMAGFX 0
-#endif
-
-/* The DMA2D draw unit itself doesn't need the HAL, so without this the build
- * would only fail at link time. */
-#if LV_USE_DRAW_DMA2D && LV_USE_DRAW_DMA2D_INTERRUPT && defined(DMA2D_BASE) && !defined(HAL_DMA2D_MODULE_ENABLED)
-    #error "The STM32 IRQ provider serves DMA2D through the HAL: enable the DMA2D HAL module and its global interrupt, or use LV_IRQ_PROVIDER_CMSIS"
-#endif
-
-#if STM32_DMA2D || STM32_NEMAGFX
+#if LV_IRQ_PROVIDES_DMA2D || LV_IRQ_PROVIDES_NEMAGFX
 
 /**********************
  *  STATIC PROTOTYPES
  **********************/
 
-#if STM32_DMA2D
+#if LV_IRQ_PROVIDES_DMA2D
     static void dma2d_hal_trampoline(DMA2D_HandleTypeDef * handle);
 #endif
-#if STM32_NEMAGFX && (USE_HAL_GPU2D_REGISTER_CALLBACKS == 1)
+#if LV_IRQ_PROVIDES_NEMAGFX && (USE_HAL_GPU2D_REGISTER_CALLBACKS == 1)
     static void nemagfx_hal_trampoline(GPU2D_HandleTypeDef * hgpu2d, uint32_t CmdListID);
 #endif
 
@@ -50,17 +31,17 @@
 
 /* The HAL owns the vectors: the generated <PERIPH>_IRQHandler calls
  * HAL_<PERIPH>_IRQHandler on these handles, which calls back here. Attach masks
- * the line while it changes the callback, so a completion arriving meanwhile
- * stays pending instead of being lost. The priority is the one the HAL init
+ * the line while it changes the callback, and discards a request left pending
+ * from before: it isn't the new owner's. The priority is the one the HAL init
  * (CubeMX) set. */
 
-#if STM32_DMA2D
+#if LV_IRQ_PROVIDES_DMA2D
     extern DMA2D_HandleTypeDef hdma2d;
     static volatile lv_irq_cb_t dma2d_cb;
     static void * volatile dma2d_user_data;
 #endif
 
-#if STM32_NEMAGFX
+#if LV_IRQ_PROVIDES_NEMAGFX
     extern GPU2D_HandleTypeDef hgpu2d;
     static volatile lv_irq_nemagfx_cb_t nemagfx_cb;
     static void * volatile nemagfx_user_data;
@@ -70,7 +51,7 @@
  *   GLOBAL FUNCTIONS
  **********************/
 
-#if STM32_DMA2D
+#if LV_IRQ_PROVIDES_DMA2D
 
 lv_result_t lv_irq_attach_dma2d(lv_irq_cb_t cb, void * user_data)
 {
@@ -81,6 +62,7 @@ lv_result_t lv_irq_attach_dma2d(lv_irq_cb_t cb, void * user_data)
     dma2d_user_data = user_data;
     dma2d_cb = cb;
     hdma2d.XferCpltCallback = dma2d_hal_trampoline;
+    NVIC_ClearPendingIRQ(DMA2D_IRQn);
     NVIC_EnableIRQ(DMA2D_IRQn);
     return LV_RESULT_OK;
 }
@@ -93,9 +75,9 @@ lv_result_t lv_irq_detach_dma2d(void)
     return LV_RESULT_OK;
 }
 
-#endif /*STM32_DMA2D*/
+#endif /*LV_IRQ_PROVIDES_DMA2D*/
 
-#if STM32_NEMAGFX
+#if LV_IRQ_PROVIDES_NEMAGFX
 
 lv_result_t lv_irq_attach_nemagfx(lv_irq_nemagfx_cb_t cb, void * user_data)
 {
@@ -110,6 +92,7 @@ lv_result_t lv_irq_attach_nemagfx(lv_irq_nemagfx_cb_t cb, void * user_data)
         return LV_RESULT_INVALID;
     }
 #endif
+    NVIC_ClearPendingIRQ(GPU2D_IRQn);
     NVIC_EnableIRQ(GPU2D_IRQn);
     return LV_RESULT_OK;
 }
@@ -123,13 +106,13 @@ lv_result_t lv_irq_detach_nemagfx(void)
     return LV_RESULT_OK;
 }
 
-#endif /*STM32_NEMAGFX*/
+#endif /*LV_IRQ_PROVIDES_NEMAGFX*/
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-#if STM32_DMA2D
+#if LV_IRQ_PROVIDES_DMA2D
 
 static void dma2d_hal_trampoline(DMA2D_HandleTypeDef * handle)
 {
@@ -140,9 +123,9 @@ static void dma2d_hal_trampoline(DMA2D_HandleTypeDef * handle)
     if(cb) cb(user_data);
 }
 
-#endif /*STM32_DMA2D*/
+#endif /*LV_IRQ_PROVIDES_DMA2D*/
 
-#if STM32_NEMAGFX
+#if LV_IRQ_PROVIDES_NEMAGFX
 
 /* Registered at runtime when USE_HAL_GPU2D_REGISTER_CALLBACKS == 1; otherwise
  * it overrides the HAL's weak callback. */
@@ -159,8 +142,8 @@ static void dma2d_hal_trampoline(DMA2D_HandleTypeDef * handle)
     if(cb) cb(user_data, CmdListID);
 }
 
-#endif /*STM32_NEMAGFX*/
+#endif /*LV_IRQ_PROVIDES_NEMAGFX*/
 
-#endif /*STM32_DMA2D || STM32_NEMAGFX*/
+#endif /*LV_IRQ_PROVIDES_DMA2D || LV_IRQ_PROVIDES_NEMAGFX*/
 
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32*/

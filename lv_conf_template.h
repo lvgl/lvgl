@@ -159,9 +159,9 @@
 /** IRQ provider
  *  Possible values:
  *  - LV_IRQ_PROVIDER_NONE: None (or provided outside LVGL)
- *  - LV_IRQ_PROVIDER_CMSIS: CMSIS (NVIC) (enable: LV_IRQ_PROVIDES_DMA2D, LV_IRQ_PROVIDES_PXP)
- *  - LV_IRQ_PROVIDER_ZEPHYR: Zephyr (device tree) (enable: LV_IRQ_PROVIDES_DMA2D, LV_IRQ_PROVIDES_PXP)
- *  - LV_IRQ_PROVIDER_STM32: STM32 (HAL) (enable: LV_IRQ_PROVIDES_DMA2D, LV_IRQ_PROVIDES_NEMAGFX)
+ *  - LV_IRQ_PROVIDER_CMSIS: CMSIS (NVIC)
+ *  - LV_IRQ_PROVIDER_ZEPHYR: Zephyr (device tree)
+ *  - LV_IRQ_PROVIDER_STM32: STM32 (HAL)
  *  - LV_IRQ_PROVIDER_CUSTOM
  */
 #define LV_IRQ_PROVIDER LV_IRQ_PROVIDER_NONE
@@ -174,20 +174,26 @@
 
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
 
-/** Declares lv_irq_attach_dma2d() and lv_irq_detach_dma2d(). LVGL's providers
- *  serve it only when the device has it.
+/** Declares lv_irq_attach_dma2d() and lv_irq_detach_dma2d(), and makes the
+ *  provider serve it. Enable it only if the device has the peripheral.
  */
 #define LV_IRQ_PROVIDES_DMA2D 0
 
-/** Declares lv_irq_attach_pxp() and lv_irq_detach_pxp(). LVGL's providers
- *  serve it only when the device has it.
+#if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_ZEPHYR || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM
+/** Declares lv_irq_attach_pxp() and lv_irq_detach_pxp(), and makes the
+ *  provider serve it. Enable it only if the device has the peripheral.
  */
 #define LV_IRQ_PROVIDES_PXP 0
 
-/** Declares lv_irq_attach_nemagfx() and lv_irq_detach_nemagfx(). LVGL's providers
- *  serve it only when the device has it.
+#endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_ZEPHYR || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
+
+#if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32 || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM
+/** Declares lv_irq_attach_nemagfx() and lv_irq_detach_nemagfx(), and makes the
+ *  provider serve it. Enable it only if the device has the peripheral.
  */
 #define LV_IRQ_PROVIDES_NEMAGFX 0
+
+#endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32 || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
 
 #if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS
 /** Include the device header that declares the IRQn_Type values

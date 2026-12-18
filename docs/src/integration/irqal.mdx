@@ -30,11 +30,9 @@ Pick the provider with <ApiLink name="LV_IRQ_PROVIDER" />. Each build has one pr
 | `LV_IRQ_PROVIDER_STM32` | DMA2D, NemaGFX | Hooks the completion callbacks of the STM32 HAL handles that a CubeMX project generates. |
 | `LV_IRQ_PROVIDER_CUSTOM` | what you enable | Your own provider, whose header <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names. |
 
-With Kconfig, picking a bundled provider also enables the `LV_IRQ_PROVIDES_*` options of the sources it
-supports. When picking CUSTOM, the named header file is responsible for autodetection and for
-defining the matching `LV_IRQ_PROVIDES_*` options.
-
-A bundled provider tries to autodetect and provide a source only if the device has that peripheral.
+Then enable the `LV_IRQ_PROVIDES_*` option of each source your draw units need, in `lv_conf.h` or
+Kconfig. Only the sources the provider serves can be enabled. The provider builds exactly those
+sources. Enabling one the device doesn't have fails the build.
 
 ### CMSIS
 
@@ -50,7 +48,7 @@ A bundled provider tries to autodetect and provide a source only if the device h
 ### Zephyr
 
 The interrupt priority comes from the device tree.
-Any device node that exists (whether it's enabled or disabled) will be provided as an interrupt source. Since LVGL talks to the peripherals directly, Zephyr drivers should not be initialized for the GPUs that LVGL uses.
+Each enabled source needs its device-tree node (`dma2d`, `pxp`), which may be disabled. Since LVGL talks to the peripherals directly, Zephyr drivers should not be initialized for the GPUs that LVGL uses.
 
 ### STM32 HAL
 
@@ -66,7 +64,8 @@ Any device node that exists (whether it's enabled or disabled) will be provided 
 A provider defines the attach/detach pair of each source it serves:
 
 - `attach` stores the callback and `user_data`, enables the source's interrupt and returns
-  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if it can't. The callback is never `NULL`. If the interrupt is already pending, the callback runs right after attaching.
+  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if it can't. The callback is never `NULL`. Attach discards
+  a request that was pending before it, since it doesn't belong to the new callback's work.
 - From then on, every completion interrupt calls the callback **from interrupt context**, with the
   `user_data` provided when attaching. The NemaGFX callback (`lv_irq_nemagfx_cb_t`) also gets the ID of the command list
   that completed.
@@ -74,19 +73,6 @@ A provider defines the attach/detach pair of each source it serves:
 
 The draw units attach as the last step of their initialization and detach when they shut down.
 
-To use your own provider, either leave <ApiLink name="LV_IRQ_PROVIDER" /> at `LV_IRQ_PROVIDER_NONE` and
-enable the `LV_IRQ_PROVIDES_*` options of the sources your code serves, or pick
-`LV_IRQ_PROVIDER_CUSTOM` and let your header, which <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names,
-define them, e.g. from the device header.
-
-LVGL includes that header after it has given the options their defaults, so redefine them:
-
-```c
-/* my_irq.h */
-#include "stm32h7xx.h"
-
-#ifdef DMA2D_BASE
-    #undef LV_IRQ_PROVIDES_DMA2D
-    #define LV_IRQ_PROVIDES_DMA2D 1
-#endif
-```
+To use your own provider, enable the `LV_IRQ_PROVIDES_*` options of the sources your code serves,
+and either leave <ApiLink name="LV_IRQ_PROVIDER" /> at `LV_IRQ_PROVIDER_NONE`, or pick
+`LV_IRQ_PROVIDER_CUSTOM` to have LVGL include your header, which <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names.

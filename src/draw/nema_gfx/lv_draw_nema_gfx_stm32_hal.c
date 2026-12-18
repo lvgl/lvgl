@@ -14,6 +14,7 @@
 
 #if LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32
 
+#include "lv_draw_nema_gfx.h"
 #include "lv_draw_nema_gfx_utils.h"
 
 #include "../../osal/lv_os_private.h"
@@ -115,6 +116,14 @@ int32_t nema_sys_init(void)
     }
 
     return error_code;
+}
+
+void lv_draw_nema_gfx_hal_deinit(void)
+{
+    if(lv_irq_detach_nemagfx() != LV_RESULT_OK) {
+        LV_LOG_ERROR("could not detach the NemaGFX interrupt");
+    }
+    lv_thread_sync_delete(&sync);
 }
 
 uint32_t nema_reg_read(uint32_t reg)

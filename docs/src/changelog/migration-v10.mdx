@@ -465,16 +465,16 @@ They attach their completion callback through an IRQ provider, chosen with <ApiL
   and LVGL hooks the completion callbacks of the `hdma2d` and `hgpu2d` handles.
 - `LV_IRQ_PROVIDER_CUSTOM`: the application implements `lv_irq_attach_<source>()` and `lv_irq_detach_<source>()`.
 
-In a hand-written `lv_conf.h`, also set `LV_IRQ_PROVIDES_<SOURCE>` to `1` for each source the provider serves.
+Then enable `LV_IRQ_PROVIDES_<SOURCE>` for each source your draw units need.
 
 What to change:
 
 - **DMA2D:** `lv_draw_dma2d_transfer_complete_interrupt_handler()` has been removed. With
-  <ApiLink name="LV_USE_DRAW_DMA2D_INTERRUPT" />, select a provider that serves DMA2D and remove the call
+  <ApiLink name="LV_USE_DRAW_DMA2D_INTERRUPT" />, select a provider that serves DMA2D, enable <ApiLink name="LV_IRQ_PROVIDES_DMA2D" /> and remove the call
   from your DMA2D interrupt handler. With the CMSIS provider, remove your `DMA2D_IRQHandler` too.
-- **PXP:** LVGL no longer defines `PXP_IRQHandler` on its own. Select the CMSIS or the Zephyr provider.
+- **PXP:** LVGL no longer defines `PXP_IRQHandler` on its own. Select the CMSIS or the Zephyr provider and enable <ApiLink name="LV_IRQ_PROVIDES_PXP" />.
   On Zephyr, `CONFIG_LV_Z_PXP_INTERRUPT_PRIORITY` is no longer used.
-- **NemaGFX:** LVGL no longer defines `HAL_GPU2D_CommandListCpltCallback()` on its own. Select the STM32 provider.
+- **NemaGFX:** LVGL no longer defines `HAL_GPU2D_CommandListCpltCallback()` on its own. Select the STM32 provider and enable <ApiLink name="LV_IRQ_PROVIDES_NEMAGFX" />.
 
 ### Wayland
 

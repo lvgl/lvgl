@@ -109,9 +109,6 @@ typedef struct {
 
     /** Target buffer of the transfer in flight (async only), NULL if none */
     lv_draw_buf_t * pending_buf;
-#if LV_DRAW_DMA2D_ASYNC
-    lv_thread_sync_t interrupt_signal;
-#endif
 } lv_draw_dma2d_unit_t;
 
 /**********************

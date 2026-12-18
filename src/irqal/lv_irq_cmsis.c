@@ -18,25 +18,15 @@
     #error "The CMSIS IRQ provider needs the device header: set LV_IRQ_CMSIS_INCLUDE"
 #endif
 
-/* A source is served when it is enabled and the device has it. The *_IRQn
- * values are enum constants, invisible to the preprocessor, so the
- * base-address macros tell. */
-#if LV_IRQ_PROVIDES_DMA2D && defined(DMA2D_BASE)
-    #define CMSIS_DMA2D 1
-#else
-    #define CMSIS_DMA2D 0
-#endif
-#if LV_IRQ_PROVIDES_PXP && defined(PXP_BASE)
-    #define CMSIS_PXP 1
-#else
-    #define CMSIS_PXP 0
+#if (LV_IRQ_PROVIDES_DMA2D || LV_IRQ_PROVIDES_PXP) && LV_USE_OS == LV_OS_FREERTOS
+    #if !LV_IRQ_CMSIS_SET_NVIC_PRIORITY
+        #warning "LV_IRQ_CMSIS_SET_NVIC_PRIORITY is off, so the interrupts keep their reset priority 0, which FreeRTOS can't mask: a handler calling a FreeRTOS API needs at least configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY"
+    #elif LV_IRQ_CMSIS_NVIC_PRIORITY == 0
+        #warning "LV_IRQ_CMSIS_NVIC_PRIORITY is 0, which FreeRTOS can't mask: a handler calling a FreeRTOS API needs at least configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY"
+    #endif
 #endif
 
-#if (CMSIS_DMA2D || CMSIS_PXP) && LV_USE_OS == LV_OS_FREERTOS && LV_IRQ_CMSIS_SET_NVIC_PRIORITY && LV_IRQ_CMSIS_NVIC_PRIORITY == 0
-    #warning "LV_IRQ_CMSIS_NVIC_PRIORITY is 0, which FreeRTOS can't mask: a handler calling a FreeRTOS API needs at least configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY"
-#endif
-
-#if CMSIS_DMA2D || CMSIS_PXP
+#if LV_IRQ_PROVIDES_DMA2D || LV_IRQ_PROVIDES_PXP
 
 /**********************
  *  STATIC PROTOTYPES
@@ -50,13 +40,13 @@ static void cmsis_enable_irq(IRQn_Type irqn);
 
 /* Written from thread context (attach/detach), read in the vector: volatile,
  * read once into locals there. Attach and detach mask the line while they
- * change the pair, so the vector never sees a half-updated one, and a
- * completion arriving meanwhile stays pending instead of being lost. */
-#if CMSIS_DMA2D
+ * change the pair, so the vector never sees a half-updated one. Attach
+ * discards a request left pending from before: it isn't the new owner's. */
+#if LV_IRQ_PROVIDES_DMA2D
     static volatile lv_irq_cb_t dma2d_cb;
     static void * volatile dma2d_user_data;
 #endif
-#if CMSIS_PXP
+#if LV_IRQ_PROVIDES_PXP
     static volatile lv_irq_cb_t pxp_cb;
     static void * volatile pxp_user_data;
 #endif
@@ -69,7 +59,7 @@ static void cmsis_enable_irq(IRQn_Type irqn);
  * provider defines the named vectors (overriding the startup code's weak
  * defaults at link time); attach only stores the callback and enables the line. */
 
-#if CMSIS_DMA2D
+#if LV_IRQ_PROVIDES_DMA2D
 
 lv_result_t lv_irq_attach_dma2d(lv_irq_cb_t cb, void * user_data)
 {
@@ -96,9 +86,9 @@ void DMA2D_IRQHandler(void)
     if(cb) cb(user_data);
 }
 
-#endif /*CMSIS_DMA2D*/
+#endif /*LV_IRQ_PROVIDES_DMA2D*/
 
-#if CMSIS_PXP
+#if LV_IRQ_PROVIDES_PXP
 
 lv_result_t lv_irq_attach_pxp(lv_irq_cb_t cb, void * user_data)
 {
@@ -125,7 +115,7 @@ void PXP_IRQHandler(void)
     if(cb) cb(user_data);
 }
 
-#endif /*CMSIS_PXP*/
+#endif /*LV_IRQ_PROVIDES_PXP*/
 
 /**********************
  *   STATIC FUNCTIONS
@@ -139,9 +129,10 @@ static void cmsis_enable_irq(IRQn_Type irqn)
 #if LV_IRQ_CMSIS_SET_NVIC_PRIORITY
     NVIC_SetPriority(irqn, LV_IRQ_CMSIS_NVIC_PRIORITY);
 #endif
+    NVIC_ClearPendingIRQ(irqn);
     NVIC_EnableIRQ(irqn);
 }
 
-#endif /*CMSIS_DMA2D || CMSIS_PXP*/
+#endif /*LV_IRQ_PROVIDES_DMA2D || LV_IRQ_PROVIDES_PXP*/
 
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS*/
