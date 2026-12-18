@@ -85,6 +85,7 @@ void lv_draw_vg_lite_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
             lv_vg_lite_path_get_path(path),
             coords,
             &dsc->grad,
+            dsc->opa,
             &matrix,
             VG_LITE_FILL_EVEN_ODD,
             VG_LITE_BLEND_SRC_OVER);

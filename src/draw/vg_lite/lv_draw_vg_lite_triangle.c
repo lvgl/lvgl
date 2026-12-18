@@ -77,6 +77,7 @@ void lv_draw_vg_lite_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, co
             lv_vg_lite_path_get_path(path),
             &tri_area,
             &dsc->grad,
+            dsc->opa,
             &matrix,
             VG_LITE_FILL_EVEN_ODD,
             VG_LITE_BLEND_SRC_OVER);
