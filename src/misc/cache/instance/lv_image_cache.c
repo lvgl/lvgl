@@ -34,6 +34,7 @@
 static lv_cache_compare_res_t image_cache_compare_cb(const lv_image_cache_data_t * lhs,
                                                      const lv_image_cache_data_t * rhs);
 static void image_cache_free_cb(lv_image_cache_data_t * entry, void * user_data);
+static bool find_any_interface(lv_image_cache_data_t * search_key);
 static void iter_inspect_cb(void * elem);
 
 /**********************
@@ -90,12 +91,14 @@ void lv_image_cache_drop(const void * src)
         return;
     }
 
+    /*Drop the entries of every interface*/
     lv_image_cache_data_t search_key = {
         .src = src,
         .src_type = lv_image_src_get_type(src),
     };
-
-    lv_cache_drop(img_cache_p, &search_key, NULL);
+    while(find_any_interface(&search_key)) {
+        lv_cache_drop(img_cache_p, &search_key, NULL);
+    }
 }
 
 bool lv_image_cache_is_enabled(void)
@@ -147,7 +150,43 @@ static lv_cache_compare_res_t image_cache_compare_cb(
     const lv_image_cache_data_t * lhs,
     const lv_image_cache_data_t * rhs)
 {
-    return image_cache_common_compare(lhs->src, lhs->src_type, rhs->src, rhs->src_type);
+    lv_cache_compare_res_t res = image_cache_common_compare(lhs->src, lhs->src_type, rhs->src, rhs->src_type);
+    if(res != 0) return res;
+
+    /*The same source decoded with another interface is another entry*/
+    if(lhs->ifc == rhs->ifc) return 0;
+    return (lv_uintptr_t)lhs->ifc > (lv_uintptr_t)rhs->ifc ? 1 : -1;
+}
+
+/**
+ * Find an entry of a source, with any interface.
+ * @param search_key    `src` and `src_type` to find. On success, `ifc` is set to the entry's.
+ * @return              true if an entry was found
+ */
+static bool find_any_interface(lv_image_cache_data_t * search_key)
+{
+    lv_iter_t * iter = lv_image_cache_iter_create();
+    if(iter == NULL) return false;
+
+    lv_image_cache_data_t * elem = lv_malloc(lv_cache_entry_get_size(img_cache_p->node_size));
+    LV_ASSERT_MALLOC(elem);
+    if(elem == NULL) {
+        lv_iter_destroy(iter);
+        return false;
+    }
+
+    bool found = false;
+    while(lv_iter_next(iter, elem) == LV_RESULT_OK) {
+        if(image_cache_common_compare(elem->src, elem->src_type, search_key->src, search_key->src_type) == 0) {
+            search_key->ifc = elem->ifc;
+            found = true;
+            break;
+        }
+    }
+
+    lv_free(elem);
+    lv_iter_destroy(iter);
+    return found;
 }
 
 static void image_cache_free_cb(lv_image_cache_data_t * entry, void * user_data)
@@ -172,7 +211,7 @@ static void iter_inspect_cb(void * elem)
     LV_UNUSED(header);
     LV_UNUSED(entry);
 
-    uint32_t size = lv_draw_buf_calculate_size(header->w, header->h, header->cf, header->stride);
+    uint32_t size = lv_draw_buf_calculate_size(header->h, header->cf, header->stride);
     LV_UNUSED(size);
     /*  size    data_size   cf  rc  type    decoded         src*/
 #define IMAGE_CACHE_DUMP_FORMAT "	%4dx%-4d	%9"LV_PRIu32"	%d	%"LV_PRId32"	"

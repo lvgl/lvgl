@@ -642,6 +642,37 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
    - A custom image decoder that handles `LV_IMAGE_SRC_VARIABLE` no longer gets draw buffers. A draw buffer is already decoded, so the built-in decoder uses it as it is.
    - Don't cast a draw buffer to `lv_image_dsc_t`. Read its pixels with <ApiLink name="lv_draw_buf_map"/>.
 
+- <ApiLink name="lv_image_decoder_open"/> takes the draw buffer interface of the decoded image. The decoded image goes
+  into the memory of that interface. If a display draws the image, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads the pixels, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   lv_image_decoder_open(&dsc, src, &args);
+
+   /* After */
+   lv_image_decoder_open(&dsc, src, lv_display_get_draw_buf_interface(display), &args);
+   ```
+
+- The `open_cb` and `get_area_cb` of an image decoder get the interface as a new `ifc` parameter. Create the decoded
+  buffers with it, and give it to `lv_image_decoder_add_to_cache()`. The image cache keeps one entry for each
+  interface of the same image.
+
+   ```c
+   /* Before */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+
+   /* After */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                       const lv_draw_buf_interface_t * ifc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_draw_buf_interface_t * ifc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+   ```
+
 ### Line
 
 - `lv_draw_line_iterate()` no longer takes a `lv_draw_task_t *`, instead it takes the target layer and the clip area.
@@ -684,6 +715,26 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
 
 - The `text_local` field of <ApiLink name="lv_draw_label_dsc_t"/> has been removed: the text is no longer copied,
   it only has to be valid during the `lv_draw_label()` call (see "Draw functions"). Remove the lines that set it.
+
+- <ApiLink name="lv_font_get_glyph_bitmap"/> and the `get_glyph_bitmap` callback of <ApiLink name="lv_font_t"/> take
+  the draw buffer interface of the glyph as a new `ifc` parameter. A font engine that creates a draw buffer for the
+  glyph must create it with this interface. If the font engine keeps a glyph cache, it must keep one entry for each
+  interface of the same glyph. If a display draws the glyph, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads it, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf);
+
+   /* After */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                    const lv_draw_buf_interface_t * ifc);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf, lv_display_get_draw_buf_interface(display));
+   ```
 
 ### Custom draw units
 
@@ -732,6 +783,8 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
   <ApiLink name="lv_draw_layer_deinit"/>; don't replace `draw_buf` afterwards.
 - When <ApiLink name="LV_DRAW_LAYER_MAX_MEMORY"/> is reached, the layer isn't created and that part of the widget
   isn't drawn (a warning is logged). Before, the draw waited until other layers had freed their memory.
+- <ApiLink name="lv_draw_layer_create"/> and <ApiLink name="lv_draw_layer_init"/> must have a parent layer. Without
+  a parent layer, they return `NULL` and `LV_RESULT_INVALID`. The draw unit of the parent's display draws the new layer.
 
 
 ---
@@ -1350,7 +1403,7 @@ so it can no longer live in a caller-provided struct or a static variable. Acces
 
 | Removed | Replacement |
 |---|---|
-| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_draw_buf_get_default_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
+| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_display_get_draw_buf_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
 | `lv_draw_buf_init()`, `LV_DRAW_BUF_DEFINE_STATIC()`, `LV_DRAW_BUF_INIT_STATIC()`, `lv_draw_buf_from_image()` | <ApiLink name="lv_draw_buf_import"/> on your memory, and <ApiLink name="lv_draw_buf_destroy"/> when done |
 | `lv_draw_buf_to_image()` | The draw buffer is already an image source |
 | `LV_IMAGE_FLAGS_ALLOCATED` | A draw buffer's header has the magic `LV_DRAW_BUF_HEADER_MAGIC`; free any draw buffer with <ApiLink name="lv_draw_buf_destroy"/> |
@@ -1358,7 +1411,7 @@ so it can no longer live in a caller-provided struct or a static variable. Acces
 | `lv_draw_buf_dup()`, `lv_draw_buf_dup_ex()` | `lv_draw_buf_create_image()` and <ApiLink name="lv_draw_buf_copy"/> |
 | `lv_draw_buf_align()`, `lv_draw_buf_align_ex()` | <ApiLink name="lv_draw_buf_import"/> aligns the start; <ApiLink name="lv_draw_buf_get_align"/> |
 | `lv_draw_buf_goto_xy()` | <ApiLink name="lv_draw_buf_mapping_goto_xy"/> on a mapping from <ApiLink name="lv_draw_buf_map"/> |
-| `lv_draw_buf_width_to_stride_ex()` | <ApiLink name="lv_draw_buf_get_stride"/> |
+| `lv_draw_buf_width_to_stride()`, `lv_draw_buf_width_to_stride_ex()` | <ApiLink name="lv_draw_buf_get_stride"/> with the interface of the buffer, e.g. <ApiLink name="lv_display_get_draw_buf_interface"/> for a display's buffer |
 | `lv_draw_buf_invalidate_cache()`, `lv_draw_buf_flush_cache()` | <ApiLink name="lv_draw_buf_map"/> / <ApiLink name="lv_draw_buf_unmap"/> |
 | `lv_draw_buf_handlers_t`, `lv_draw_buf_get_handlers()`, `lv_draw_buf_get_font_handlers()`, `lv_draw_buf_get_image_handlers()`, `lv_draw_buf_init_with_default_handlers()`, `lv_draw_buf_handlers_init()` | The draw unit's interface; data cache operations go through `LV_DCACHE_PROVIDER` |
 | `lv_display_set_draw_buf_handlers()` | The draw unit's interface |

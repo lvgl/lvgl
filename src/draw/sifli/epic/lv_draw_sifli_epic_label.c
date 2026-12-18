@@ -132,7 +132,9 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
         return;
     }
 
-    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g,
+                                                          glyph_draw_dsc->_draw_buf,
+                                                          lv_display_get_draw_buf_interface(layer->display));
     if(glyph_draw_dsc->glyph_data == NULL) {
         return;
     }
@@ -180,7 +182,9 @@ static void draw_glyph_as_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, 
         return;
     }
 
-    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g, glyph_draw_dsc->_draw_buf);
+    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g,
+                                                          glyph_draw_dsc->_draw_buf,
+                                                          lv_display_get_draw_buf_interface(layer->display));
     if(glyph_draw_dsc->glyph_data == NULL) {
         return;
     }

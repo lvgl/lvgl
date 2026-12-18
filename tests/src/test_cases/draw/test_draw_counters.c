@@ -3,6 +3,12 @@
 #include "../../lvgl_private.h"
 
 #include "unity/unity.h"
+
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
 #define CANVAS_SIZE     40
 
 #define DRAWN_COLOR     lv_color_hex(0xff0000)
@@ -74,7 +80,7 @@ void setUp(void)
 #endif
     sw_unit = lv_draw_sw_get_draw_unit();
 
-    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), CANVAS_SIZE, CANVAS_SIZE,
+    canvas_buf = lv_draw_buf_create_image(display_ifc(), CANVAS_SIZE, CANVAS_SIZE,
                                           LV_COLOR_FORMAT_ARGB8888);
     canvas = lv_canvas_create(lv_screen_active());
     lv_canvas_set_draw_buf(canvas, canvas_buf);

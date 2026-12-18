@@ -95,6 +95,7 @@ typedef struct _lv_tiny_ttf_cache_data_t {
     lv_draw_buf_t * draw_buf;
     uint32_t glyph_index;
     uint32_t size;
+    const lv_draw_buf_interface_t * ifc;
 } tiny_ttf_cache_data_t;
 
 /**********************
@@ -102,7 +103,8 @@ typedef struct _lv_tiny_ttf_cache_data_t {
  **********************/
 static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t unicode_letter,
                                  uint32_t unicode_letter_next);
-static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                            const lv_draw_buf_interface_t * ifc);
 static void ttf_release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc);
 static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size_t data_size,
                                       int32_t font_size, lv_font_kerning_t kerning,
@@ -382,7 +384,8 @@ static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * d
     return true; /*true: glyph found; false: glyph was not found*/
 }
 
-static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
+static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                            const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(draw_buf);
     uint32_t glyph_index = g_dsc->gid.index;
@@ -391,6 +394,7 @@ static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw
     tiny_ttf_cache_data_t search_key = {
         .glyph_index = glyph_index,
         .size = font->line_height,
+        .ifc = ifc,
     };
 
     lv_cache_entry_t * entry = lv_cache_acquire_or_create(dsc->draw_data_cache, &search_key, (void *)font->dsc);
@@ -650,7 +654,7 @@ static bool tiny_ttf_draw_data_cache_create_cb(tiny_ttf_cache_data_t * node, voi
     w = x2 - x1 + 1;
     h = y2 - y1 + 1;
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), w, h, LV_COLOR_FORMAT_A8);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_glyph(node->ifc, w, h, LV_COLOR_FORMAT_A8);
     if(NULL == draw_buf) {
         LV_LOG_ERROR("tiny_ttf: out of memory");
         return false;
@@ -690,6 +694,10 @@ static lv_cache_compare_res_t tiny_ttf_draw_data_cache_compare_cb(const tiny_ttf
 
     if(lhs->size != rhs->size) {
         return lhs->size > rhs->size ? 1 : -1;
+    }
+
+    if(lhs->ifc != rhs->ifc) {
+        return (lv_uintptr_t)lhs->ifc > (lv_uintptr_t)rhs->ifc ? 1 : -1;
     }
 
     return 0;

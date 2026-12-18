@@ -32,7 +32,8 @@
  *  STATIC PROTOTYPES
  **********************/
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static lv_draw_buf_t * decode_png(lv_image_decoder_dsc_t * dsc);
 
@@ -134,9 +135,11 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
  * Open a PNG image and return the decoded image
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(decoder); /*Unused*/
 
@@ -174,10 +177,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+    search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.h, decoded->header.cf,
                                                       decoded->header.stride);
 
-    lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
+    lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, decoded, NULL);
 
     if(entry == NULL) {
         lv_draw_buf_destroy(decoded);
@@ -252,7 +255,7 @@ static lv_draw_buf_t * decode_png(lv_image_decoder_dsc_t * dsc)
 
     /*Alloc image buffer*/
     lv_draw_buf_t * decoded;
-    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), image.width, image.height, cf);
+    decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, image.width, image.height, cf);
     if(decoded == NULL) {
 
         if(dsc->src_type == LV_IMAGE_SRC_FILE) {

@@ -103,20 +103,14 @@ void lv_draw_wait_for_finish(void)
     LV_PROFILER_DRAW_END;
 }
 
+lv_draw_unit_t * lv_draw_get_main_unit(void)
+{
+    return _draw_info.unit_head;
+}
+
 uint32_t lv_draw_get_unit_count(void)
 {
     return _draw_info.unit_cnt;
-}
-
-uint32_t lv_draw_unit_get_draw_count(const lv_draw_unit_t * unit, lv_draw_dsc_type_t type)
-{
-    LV_CHECK_ARG(unit != NULL, return 0);
-    LV_CHECK_ARG((uint32_t)type < LV_DRAW_DSC_TYPE_COUNT, return 0);
-#if LV_USE_DRAW_COUNTERS
-    return unit->draw_count[type];
-#else
-    return 0;
-#endif
 }
 
 uint32_t lv_draw_get_dropped_count(lv_draw_dsc_type_t type)
@@ -148,6 +142,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
     LV_ASSERT(layer != NULL);
     LV_ASSERT(coords != NULL);
     LV_ASSERT(type < LV_DRAW_DSC_TYPE_COUNT);
+    LV_ASSERT(layer->display != NULL);
     dsc->type = type;
     dsc->layer = layer;
     const lv_area_t clip = layer->_clip_area;
@@ -174,7 +169,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
         draw_coords = dsc_coords;
     }
 
-    lv_draw_unit_t * main = _draw_info.unit_head;
+    lv_draw_unit_t * main = lv_display_get_draw_unit(layer->display);
     if(!main) {
         LV_LOG_ERROR("No draw unit registered");
         return;
@@ -213,20 +208,6 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
         lv_obj_send_event(dsc->obj, LV_EVENT_DRAW_DSC_END, dsc);
         _draw_info.is_sending_event = false;
     }
-}
-
-lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit)
-{
-    if(!unit) {
-        return _draw_info.unit_head;
-    }
-    return unit->next;
-}
-
-const char * lv_draw_unit_get_name(const lv_draw_unit_t * unit)
-{
-    LV_CHECK_ARG(unit != NULL, return NULL);
-    return unit->name;
 }
 
 void lv_draw_unit_send_event(const char * name, lv_event_code_t code, void * param)
@@ -271,16 +252,18 @@ void lv_layer_reset(lv_layer_t * layer)
 
 lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer)
 {
-    /* The main unit draws every layer */
-    LV_UNUSED(parent_layer);
-    lv_draw_unit_t * main = _draw_info.unit_head;
-    if(main == NULL || main->layer_alpha_cf == LV_COLOR_FORMAT_UNKNOWN) return LV_COLOR_FORMAT_ARGB8888;
+    LV_CHECK_ARG(parent_layer != NULL, return LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_unit_t * main = lv_display_get_draw_unit(parent_layer->display);
+    if(main == NULL || main->layer_alpha_cf == LV_COLOR_FORMAT_UNKNOWN) {
+        return LV_COLOR_FORMAT_ARGB8888;
+    }
     return main->layer_alpha_cf;
 }
 
 lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t color_format, const lv_area_t * area)
 {
     LV_CHECK_ARG(area != NULL, return NULL);
+    LV_CHECK_ARG(parent_layer != NULL, return NULL);
 
     LV_PROFILER_DRAW_BEGIN;
     lv_layer_t * new_layer = lv_malloc_zeroed(sizeof(lv_layer_t));
@@ -312,11 +295,15 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
 {
     LV_CHECK_ARG(layer != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(area != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(parent_layer != NULL, return LV_RESULT_INVALID);
 
     LV_PROFILER_DRAW_BEGIN;
     int32_t w = lv_area_get_width(area);
     int32_t h = lv_area_get_height(area);
-    const uint32_t layer_size_byte = h * lv_draw_buf_width_to_stride(w, color_format);
+
+    lv_display_t * display = parent_layer->display;
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    const uint32_t layer_size_byte = h * lv_draw_buf_get_stride(ifc, w, color_format);
 
 #if LV_DRAW_LAYER_MAX_MEMORY > 0
     /* Do not allocate the layer if the sum of allocated layer sizes
@@ -328,7 +315,7 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
     }
 #endif
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_layer(lv_draw_buf_get_default_interface(), w, h, color_format);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_layer(ifc, w, h, color_format);
     if(draw_buf == NULL) {
         LV_LOG_WARN("Allocating the layer buffer failed");
         LV_PROFILER_DRAW_END;

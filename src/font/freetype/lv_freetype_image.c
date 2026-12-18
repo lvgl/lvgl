@@ -30,6 +30,7 @@
 typedef struct _lv_freetype_image_cache_data_t {
     FT_UInt glyph_index;
     uint32_t size;
+    const lv_draw_buf_interface_t * ifc;
 
     lv_draw_buf_t * draw_buf;
 } lv_freetype_image_cache_data_t;
@@ -37,7 +38,8 @@ typedef struct _lv_freetype_image_cache_data_t {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                                 const lv_draw_buf_interface_t * ifc);
 
 static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void * user_data);
 static void freetype_image_free_cb(lv_freetype_image_cache_data_t * node, void * user_data);
@@ -83,7 +85,8 @@ void lv_freetype_set_cbs_image_font(lv_freetype_font_dsc_t * dsc)
  *   STATIC FUNCTIONS
  **********************/
 
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
+static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                                 const lv_draw_buf_interface_t * ifc)
 {
     LV_ASSERT(g_dsc != NULL);
     LV_UNUSED(draw_buf);
@@ -100,6 +103,7 @@ static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv
     lv_freetype_image_cache_data_t search_key = {
         .glyph_index = glyph_index,
         .size = dsc->size,
+        .ifc = ifc,
     };
 
     lv_cache_entry_t * entry = lv_cache_acquire_or_create(cache, &search_key, dsc);
@@ -193,7 +197,7 @@ static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void
         col_format = LV_COLOR_FORMAT_A8;
     }
     uint32_t pitch = glyph_bitmap->bitmap.pitch;
-    data->draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), box_w, box_h, col_format);
+    data->draw_buf = lv_draw_buf_create_glyph(data->ifc, box_w, box_h, col_format);
     if(!data->draw_buf) {
         LV_LOG_WARN("Could not create draw buffer");
         FT_Done_Glyph(glyph);
@@ -214,8 +218,10 @@ static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void
         return false;
     }
 
+    /*FreeType can pad its rows: copy only the pixels, so a stride smaller than the pitch is not overrun*/
+    const uint32_t row_size = LV_MIN(pitch, (uint32_t)box_w * lv_color_format_get_size(col_format));
     for(int y = 0; y < box_h; ++y) {
-        lv_memcpy(mapping.data + y * mapping.stride, glyph_bitmap->bitmap.buffer + y * pitch, pitch);
+        lv_memcpy(mapping.data + y * mapping.stride, glyph_bitmap->bitmap.buffer + y * pitch, row_size);
     }
 
     lv_draw_buf_unmap(&mapping);
@@ -240,6 +246,9 @@ static lv_cache_compare_res_t freetype_image_compare_cb(const lv_freetype_image_
     }
     if(lhs->size != rhs->size) {
         return lhs->size > rhs->size ? 1 : -1;
+    }
+    if(lhs->ifc != rhs->ifc) {
+        return (lv_uintptr_t)lhs->ifc > (lv_uintptr_t)rhs->ifc ? 1 : -1;
     }
     return 0;
 }

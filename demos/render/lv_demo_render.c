@@ -821,6 +821,9 @@ static void blend_mode_cb(lv_obj_t * parent)
         lv_obj_set_grid_cell(mode_label, LV_GRID_ALIGN_CENTER, 0, 1, LV_GRID_ALIGN_CENTER, 1 + m * 2, 2);
     }
 
+    lv_display_t * display = lv_obj_get_display(parent);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
     uint32_t cf;
     for(cf = 0; cf < 4; cf++) {
         lv_obj_t * cf_label = lv_label_create(parent);
@@ -828,7 +831,7 @@ static void blend_mode_cb(lv_obj_t * parent)
         lv_obj_set_grid_cell(cf_label, LV_GRID_ALIGN_CENTER, 1 + cf * 2, 2, LV_GRID_ALIGN_CENTER, 0, 1);
 
         if(cf_bufs[cf] == NULL) {
-            cf_bufs[cf] = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 36, 30, cfs[cf]);
+            cf_bufs[cf] = lv_draw_buf_create_image(ifc, 36, 30, cfs[cf]);
             LV_ASSERT_MALLOC(cf_bufs[cf]);
             if(cf_bufs[cf] == NULL) return;
         }

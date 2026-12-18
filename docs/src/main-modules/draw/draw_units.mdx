@@ -16,14 +16,14 @@ need platform setup, for example an SDK driver, board parameters (EVE), or an Op
 
 - The [software renderer](/hardware/gpu/sw) (<ApiLink name="LV_USE_DRAW_SW" />) is created
   first and draws the common UI elements, blur, and vector graphics.
-- A **GPU draw unit** that is enabled as well becomes the default renderer. Most GPU draw
+- A **GPU draw unit** that is enabled as well becomes the main draw unit. Most GPU draw
   units set the software renderer as their **fallback**.
-- For every drawing, the default draw unit is asked whether it can draw it. If not, the
+- For every drawing, the main draw unit is asked whether it can draw it. If not, the
   fallback draws it. So a GPU accelerates what it supports, and the rest is still drawn in
   software.
 - EVE, NanoVG, and OpenGL ES have no fallback: they drop what they can't draw.
-- If several GPU draw units are enabled, only the last one created draws. Enable one GPU
-  draw unit at a time.
+- Each display can use a different draw unit. Refer to
+  [Display Draw Unit](/main-modules/draw/draw_pipeline#display-draw-unit).
 
 The details are explained in
 [Choosing the Draw Unit](/main-modules/draw/draw_pipeline#choosing-the-draw-unit). To see

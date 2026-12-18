@@ -153,6 +153,14 @@ typedef struct {
  **********************/
 
 /**
+ * Set the OpenGL draw unit of a display: NanoVG or OpenGL ES, the one that is enabled.
+ * If neither is enabled, the main draw unit draws the display.
+ * Call this function after `lv_opengles_init()` and before the display gets its buffers.
+ * @param disp      pointer to a display
+ */
+void lv_opengles_display_set_draw_unit(lv_display_t * disp);
+
+/**
  * Initialize the render parameters with default values
  * @param params pointer to an initialized `lv_opengles_render_params_t` struct
  */

@@ -133,7 +133,8 @@ lv_result_t lv_opengles_texture_reshape(lv_opengles_texture_t * texture, lv_disp
         return LV_RESULT_INVALID;
     }
 
-    uint32_t stride = lv_draw_buf_width_to_stride(width, lv_display_get_color_format(display));
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), width,
+                                             lv_display_get_color_format(display));
     uint32_t buf_size = stride * height;
     uint8_t * buffer = lv_realloc(texture->fb1, buf_size);
     LV_ASSERT_MALLOC(buffer);
@@ -191,7 +192,8 @@ static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t
 #else
     int32_t w = lv_display_get_horizontal_resolution(display);
     int32_t h = lv_display_get_vertical_resolution(display);
-    uint32_t stride = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(display));
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), w,
+                                             lv_display_get_color_format(display));
     uint32_t buf_size = stride * h;
     texture->fb1 = lv_malloc(buf_size);
     LV_ASSERT_MALLOC(texture->fb1);
@@ -291,6 +293,8 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h, un
         LV_LOG_ERROR("Failed to create display");
         return NULL;
     }
+    lv_opengles_init();
+    lv_opengles_display_set_draw_unit(disp);
     lv_opengles_texture_t * texture = lv_malloc_zeroed(sizeof(lv_opengles_texture_t));
     LV_ASSERT_MALLOC(texture);
     if(!texture) {
@@ -316,8 +320,6 @@ static lv_display_t * lv_opengles_texture_create_common(int32_t w, int32_t h, un
 #endif
     lv_display_set_driver_data(disp, texture);
     lv_display_add_event_cb(disp, release_disp_cb, LV_EVENT_DELETE, disp);
-
-    lv_opengles_init();
     return disp;
 }
 

@@ -38,7 +38,8 @@ typedef struct {
  **********************/
 
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * src, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void image_color32_pre_mul(lv_color32_t * img_data, uint32_t px_size);
 
@@ -680,7 +681,8 @@ failed:
     return res;
 }
 
-static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color_format_t src_cf)
+static lv_draw_buf_t * create_dest_buf(const lv_draw_buf_interface_t * ifc, uint32_t width, uint32_t height,
+                                       lv_color_format_t src_cf)
 {
     lv_color_format_t dest_cf = get_converted_cf(src_cf);
     if(dest_cf == LV_COLOR_FORMAT_UNKNOWN) {
@@ -688,8 +690,7 @@ static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color
         return NULL;
     }
 
-    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(),
-                                                        width, height, dest_cf);
+    lv_draw_buf_t * dest_buf = lv_draw_buf_create_image(ifc, width, height, dest_cf);
     if(!dest_buf) {
         return NULL;
     }
@@ -702,9 +703,11 @@ static lv_draw_buf_t * create_dest_buf(uint32_t width, uint32_t height, lv_color
  * Decode an image using the vg_lite gpu.
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     lv_result_t res = LV_RESULT_INVALID;
 
@@ -733,7 +736,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                 const bool src_premultiplied = image->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED;
                 const bool premultiply = src_premultiplied ? false : dsc->args.premultiply;
 
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_buf->header.cf);
+                lv_draw_buf_t * dest_buf = create_dest_buf(ifc,
+                                                           dsc->header.w,
+                                                           dsc->header.h,
+                                                           src_buf->header.cf);
                 if(!dest_buf) {
                     lv_draw_buf_destroy(imported_buf);
                     return LV_RESULT_INVALID;
@@ -826,7 +832,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 
                 src_header.stride = get_image_stride(&src_header);
 
-                lv_draw_buf_t * dest_buf = create_dest_buf(dsc->header.w, dsc->header.h, src_header.cf);
+                lv_draw_buf_t * dest_buf = create_dest_buf(ifc,
+                                                           dsc->header.w,
+                                                           dsc->header.h,
+                                                           src_header.cf);
                 if(!dest_buf) {
                     lv_fs_close(&file);
                     return LV_RESULT_INVALID;
@@ -895,10 +904,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+        search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.h,
                                                           dsc->decoded->header.cf, dsc->decoded->header.stride);
 
-        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, dsc->decoded, NULL);
+        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, dsc->decoded, NULL);
 
         if(entry == NULL) {
             lv_draw_buf_destroy((lv_draw_buf_t *)dsc->decoded);

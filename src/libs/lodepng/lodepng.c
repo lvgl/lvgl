@@ -5851,8 +5851,7 @@ unsigned lodepng_decode(unsigned char ** out, unsigned * w, unsigned * h,
     }
 
     /*Give the packed rows to a draw buffer, which may have another stride*/
-    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), *w, *h,
-                                                       LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(state->draw_buf_ifc, *w, *h, LV_COLOR_FORMAT_ARGB8888);
     lv_draw_buf_mapping_t mapping;
     if(decoded == NULL || lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
         lv_draw_buf_destroy(decoded);
@@ -5953,6 +5952,7 @@ void lodepng_state_init(LodePNGState * state)
     lodepng_color_mode_init(&state->info_raw);
     lodepng_info_init(&state->info_png);
     state->error = 1;
+    state->draw_buf_ifc = lv_draw_buf_get_cpu_interface(); /*LVGL: callers of the decode functions read with the CPU*/
 }
 
 void lodepng_state_cleanup(LodePNGState * state)

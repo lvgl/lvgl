@@ -90,6 +90,7 @@ static lv_result_t init_display(lv_display_t * display)
         lv_free(ddata);
         return LV_RESULT_INVALID;
     }
+    lv_opengles_display_set_draw_unit(display);
 
     lv_sdl_backend_set_display_data(display, ddata);
 

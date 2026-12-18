@@ -67,6 +67,9 @@ struct _lv_display_t {
     lv_draw_buf_t * buf_2;
     lv_draw_buf_t * buf_3;
 
+    /** Draws the display's layers. NULL: the main draw unit. Must outlive the display */
+    lv_draw_unit_t * draw_unit;
+
     /** Internal, used by the library*/
     lv_draw_buf_t * buf_act;
     /** Bytes each draw buffer holds, from its shape when it was set: rendering reshapes the buffers*/

@@ -52,14 +52,17 @@ typedef lv_result_t (*lv_image_decoder_info_f_t)(lv_image_decoder_t * decoder, l
  * Open an image for decoding. Prepare it as it is required to read it later
  * @param decoder  pointer to the decoder the function associated with
  * @param dsc      pointer to decoder descriptor. `src`, `color` are already initialized in it.
+ * @param ifc      the interface to create the decoded buffers with
  */
-typedef lv_result_t (*lv_image_decoder_open_f_t)(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+typedef lv_result_t (*lv_image_decoder_open_f_t)(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                                 const lv_draw_buf_interface_t * ifc);
 
 /**
  * Decode `full_area` pixels incrementally by calling in a loop. Set `decoded_area` values to `LV_COORD_MIN` on first call.
  * Required only if the "open" function can't return with the whole decoded pixel array.
  * @param decoder pointer to the decoder the function associated with
  * @param dsc pointer to decoder descriptor
+ * @param ifc the interface to create the decoded buffers with: the one given to `lv_image_decoder_open()`
  * @param full_area input parameter. the full area to decode after enough subsequent calls
  * @param decoded_area input+output parameter. set the values to `LV_COORD_MIN` for the first call and to reset decoding.
  *                     the decoded area is stored here after each call.
@@ -67,6 +70,7 @@ typedef lv_result_t (*lv_image_decoder_open_f_t)(lv_image_decoder_t * decoder, l
  */
 typedef lv_result_t (*lv_image_decoder_get_area_cb_t)(lv_image_decoder_t * decoder,
                                                       lv_image_decoder_dsc_t * dsc,
+                                                      const lv_draw_buf_interface_t * ifc,
                                                       const lv_area_t * full_area, lv_area_t * decoded_area);
 
 /**
@@ -110,11 +114,14 @@ lv_result_t lv_image_decoder_get_info(const void * src, lv_image_header_t * head
  *                 1) File name: E.g. "S:folder/img1.png" (The drivers needs to registered via `lv_fs_drv_register())`)
  *                 2) Variable: Pointer to an `lv_image_dsc_t` variable
  *                 3) Symbol: E.g. `LV_SYMBOL_OK`
+ * @param ifc    the interface to create the decoded image with. For an image drawn on a display, use
+ *               `lv_display_get_draw_buf_interface()`. If only the CPU reads it, use `lv_draw_buf_get_cpu_interface()`.
  * @param args   args about how the image should be opened. @nullable. Use NULL to use default parameters
  * @return LV_RESULT_OK: opened the image. `dsc->decoded` and `dsc->header` are set.
  *         LV_RESULT_INVALID: none of the registered image decoders were able to open the image.
  */
-lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src, const lv_image_decoder_args_t * args);
+lv_result_t lv_image_decoder_open(lv_image_decoder_dsc_t * dsc, const void * src, const lv_draw_buf_interface_t * ifc,
+                                  const lv_image_decoder_args_t * args);
 
 /**
  * Decode `full_area` pixels incrementally by calling in a loop. Set `decoded_area` to `LV_COORD_MIN` on first call.

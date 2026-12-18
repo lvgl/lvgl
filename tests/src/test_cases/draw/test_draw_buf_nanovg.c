@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /* Unity's runner generator ignores #if, so the test functions always exist and only their bodies are guarded */
 
 #define BUF_W 10
@@ -49,14 +55,14 @@ static lv_draw_nanovg_unit_t * nanovg_unit(void)
 
 static lv_draw_buf_t * create_layer_buf(lv_color_format_t cf)
 {
-    lv_draw_buf_t * buf = lv_draw_buf_create_layer(lv_draw_buf_get_default_interface(), BUF_W, BUF_H, cf);
+    lv_draw_buf_t * buf = lv_draw_buf_create_layer(display_ifc(), BUF_W, BUF_H, cf);
     TEST_ASSERT_NOT_NULL(buf);
     return buf;
 }
 
 static lv_draw_buf_t * create_image_buf(uint32_t w, uint32_t h, lv_color_format_t cf)
 {
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, cf);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), w, h, cf);
     TEST_ASSERT_NOT_NULL(buf);
     return buf;
 }
@@ -348,10 +354,10 @@ static void assert_premultiplied_image_drawn_once(lv_color_format_t cf, lv_image
 }
 
 /* Imports CPU memory holding a `w` x `h` ARGB8888 image of `color` at `opa` (straight alpha) into g_image,
- * through the default interface. Returns the start of the pixels */
+ * through the default display's interface. Returns the start of the pixels */
 static uint8_t * import_image(int32_t w, int32_t h, lv_color_t color, lv_opa_t opa)
 {
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+    const lv_draw_buf_interface_t * ifc = display_ifc();
     const uint32_t stride = lv_draw_buf_get_stride(ifc, w, LV_COLOR_FORMAT_ARGB8888);
     const uint32_t align = lv_draw_buf_get_align(ifc);
     const uint32_t size = stride * h;
@@ -402,12 +408,12 @@ static void assert_two_colors(const lv_draw_buf_mapping_t * mapping, const lv_ar
 
 #endif /*LV_USE_DRAW_NANOVG*/
 
-void test_draw_buf_nanovg_interface_is_the_default_interface(void)
+void test_draw_buf_nanovg_interface_is_the_displays_interface(void)
 {
 #if LV_USE_DRAW_NANOVG
     lv_draw_nanovg_unit_t * u = nanovg_unit();
     TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, u->base_unit.buf_ifc);
-    TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, lv_draw_buf_get_default_interface());
+    TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, display_ifc());
 #endif
 }
 

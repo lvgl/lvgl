@@ -126,8 +126,8 @@ static lv_result_t init_display(lv_display_t * display)
     }
     else {
         /*LV_DISPLAY_RENDER_MODE_DIRECT or FULL */
-        uint32_t stride = lv_draw_buf_width_to_stride(display->hor_res,
-                                                      lv_display_get_color_format(display));
+        uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), display->hor_res,
+                                                 lv_display_get_color_format(display));
         lv_display_set_buffers(display, ddata->fb1, ddata->fb2, stride * display->ver_res,
                                LV_SDL_RENDER_MODE);
     }
@@ -165,7 +165,7 @@ static lv_result_t resize_display(lv_display_t * display)
     }
 
 
-    uint32_t stride = lv_draw_buf_width_to_stride(display->hor_res, cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), display->hor_res, cf);
     lv_sdl_sw_display_data_t * ddata = lv_sdl_backend_get_display_data(display);
 
     ddata->fb1 = sdl_draw_buf_realloc_aligned(ddata->fb1, stride * display->ver_res);
@@ -270,7 +270,8 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
             uint32_t height = lv_area_get_height(area);
             lv_draw_rgb565_swap(px_map, width * height);
         }
-        uint32_t px_map_stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+        uint32_t px_map_stride = lv_draw_buf_get_stride(ifc, lv_area_get_width(area), cf);
 
         /*Update values in a special OLED I1 --> ARGB8888 case
           We render everything in I1, but display it in ARGB8888*/
@@ -303,7 +304,7 @@ static void flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * p
         int32_t px_map_h = lv_area_get_height(area);
         uint32_t px_size = lv_color_format_get_size(cf);
 
-        int32_t fb_stride = lv_draw_buf_width_to_stride(display->hor_res, cf);
+        int32_t fb_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), display->hor_res, cf);
         uint8_t * fb_start = ddata->fb_act;
         fb_start += rotated_area.y1 * fb_stride + rotated_area.x1 * px_size;
         lv_rotation_t rotation = lv_display_get_rotation(display);
@@ -340,7 +341,7 @@ static lv_result_t window_update(lv_display_t * display)
     if(cf == LV_COLOR_FORMAT_I1) {
         cf = LV_COLOR_FORMAT_ARGB8888;
     }
-    uint32_t stride = lv_draw_buf_width_to_stride(display->hor_res, cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), display->hor_res, cf);
     SDL_UpdateTexture(ddata->texture, NULL, ddata->fb_act, stride);
 
     SDL_RenderClear(ddata->renderer);

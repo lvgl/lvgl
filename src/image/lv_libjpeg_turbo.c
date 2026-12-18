@@ -71,10 +71,11 @@ typedef struct error_mgr_s {
  *  STATIC PROTOTYPES
  **********************/
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static void convert_size_with_orientation(image_orientation_t image_orientation, uint32_t * width, uint32_t * height);
-static lv_draw_buf_t * decode_jpeg_file(const char * filename);
+static lv_draw_buf_t * decode_jpeg_file(const char * filename, const lv_draw_buf_interface_t * ifc);
 static bool get_jpeg_head_info(const char * filename, uint32_t * width, uint32_t * height);
 static bool get_jpeg_size(uint8_t * data, uint32_t data_size, uint32_t * width, uint32_t * height);
 static image_orientation_t get_jpeg_direction(uint8_t * data, uint32_t data_size);
@@ -186,16 +187,18 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
  * Open a JPEG image and return the decided image
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(decoder); /*Unused*/
 
     /*If it's a JPEG file...*/
     if(dsc->src_type == LV_IMAGE_SRC_FILE) {
         const char * fn = dsc->src;
-        lv_draw_buf_t * decoded = decode_jpeg_file(fn);
+        lv_draw_buf_t * decoded = decode_jpeg_file(fn, ifc);
         if(decoded == NULL) {
             LV_LOG_WARN("decode jpeg file failed");
             return LV_RESULT_INVALID;
@@ -212,10 +215,10 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
         lv_image_cache_data_t search_key;
         search_key.src_type = dsc->src_type;
         search_key.src = dsc->src;
-        search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.w, decoded->header.h, decoded->header.cf,
+        search_key.slot.size = lv_draw_buf_calculate_size(decoded->header.h, decoded->header.cf,
                                                           decoded->header.stride);
 
-        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, decoded, NULL);
+        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, decoded, NULL);
 
         if(entry == NULL) {
             lv_draw_buf_destroy(decoded);
@@ -252,7 +255,7 @@ static void convert_size_with_orientation(image_orientation_t image_orientation,
     *height = tmp;
 }
 
-static lv_draw_buf_t * decode_jpeg_file(const char * filename)
+static lv_draw_buf_t * decode_jpeg_file(const char * filename, const lv_draw_buf_interface_t * ifc)
 {
     /* This struct contains the JPEG decompression parameters and pointers to
      * working space (which is allocated as needed by the JPEG library).
@@ -370,7 +373,7 @@ static lv_draw_buf_t * decode_jpeg_file(const char * filename)
     }
 
     /* Allocate the decoded draw buffer */
-    decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), width, height, fm);
+    decoded = lv_draw_buf_create_image(ifc, width, height, fm);
     if(decoded != NULL && lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
         lv_draw_buf_destroy(decoded);
         decoded = NULL;

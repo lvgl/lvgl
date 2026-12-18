@@ -37,7 +37,8 @@ typedef struct {
  **********************/
 static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * src,
                                     lv_image_header_t * header);
-static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc);
 static void svg_decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static uint8_t * alloc_file(const char * filename, uint32_t * size);
 static void svg_buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf);
@@ -203,7 +204,8 @@ static lv_result_t svg_decoder_info(lv_image_decoder_t * decoder, lv_image_decod
     return LV_RESULT_INVALID;
 }
 
-static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(decoder);
     LV_PROFILER_DECODER_BEGIN_TAG("lv_svg_decoder_open");
@@ -273,7 +275,7 @@ static lv_result_t svg_decoder_open(lv_image_decoder_t * decoder, lv_image_decod
         search_key.src = dsc->src;
         search_key.slot.size = lv_svg_render_get_size(draw_list);
 
-        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, draw_buf, NULL);
+        lv_cache_entry_t * entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, draw_buf, NULL);
 
         if(entry == NULL) {
             lv_draw_buf_destroy(draw_buf);

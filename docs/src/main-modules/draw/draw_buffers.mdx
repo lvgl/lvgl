@@ -19,9 +19,9 @@ Every [draw unit](/main-modules/draw/draw_units) has a draw buffer interface
 from, so it can use them without copying. A buffer is always created from an interface, and the
 interface frees it again.
 
-- <ApiLink name="lv_draw_buf_get_default_interface" /> returns the interface of the main draw
-  unit: the draw unit that draws first. Use it unless there is a reason not to, so the buffers
-  are where the draw unit draws.
+- <ApiLink name="lv_display_get_draw_buf_interface" /> returns the interface of the draw unit
+  that draws a display. Use this interface for the buffers that the display draws into or reads.
+  Then the buffers are in the memory of the draw unit.
 - <ApiLink name="lv_draw_buf_get_cpu_interface" /> returns the interface of plain CPU memory.
   Use it for data that only the CPU reads and writes. Draw units that need their own memory
   don't draw into these buffers.
@@ -40,9 +40,12 @@ Buffers are created for a purpose, because an interface can provide different me
 They return `NULL` on failure, or if the interface doesn't provide buffers for that purpose.
 Free a buffer with <ApiLink name="lv_draw_buf_destroy" />.
 
+Create a buffer with the interface of the display that shows it. If more than one display shows
+the same content and the displays use different interfaces, create one buffer for each display.
+
 ```c
-lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100,
-                                               LV_COLOR_FORMAT_ARGB8888);
+const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(lv_obj_get_display(img));
+lv_draw_buf_t * buf = lv_draw_buf_create_image(ifc, 100, 100, LV_COLOR_FORMAT_ARGB8888);
 if(buf == NULL) return;
 
 /* Use the buffer, for example as the source of an image */
@@ -74,7 +77,8 @@ a row, and its start is aligned. Ask the interface what it needs:
 ```c
 static uint8_t mem[LV_DRAW_BUF_SIZE(100, 100, LV_COLOR_FORMAT_RGB565)];
 
-lv_draw_buf_t * buf = lv_draw_buf_import(lv_draw_buf_get_default_interface(), mem, sizeof(mem),
+const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+lv_draw_buf_t * buf = lv_draw_buf_import(ifc, mem, sizeof(mem),
                                          100, 100, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO,
                                          LV_DRAW_BUF_IMPORT_FLAG_NONE);
 ```

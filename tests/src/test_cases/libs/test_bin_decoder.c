@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -162,7 +168,7 @@ void test_bin_decoder_flush_cache(void)
 
     for(unsigned long i = 0; i < sizeof(img_dscs) / sizeof(img_dscs[0]); i++) {
         lv_image_decoder_dsc_t decoder_dsc;
-        lv_result_t res = lv_image_decoder_open(&decoder_dsc, img_dscs[i], &args);
+        lv_result_t res = lv_image_decoder_open(&decoder_dsc, img_dscs[i], display_ifc(), &args);
         TEST_ASSERT_EQUAL(LV_RESULT_OK, res);
         lv_image_decoder_close(&decoder_dsc);
     }
@@ -176,11 +182,11 @@ void test_bin_decoder_header_from_cache(void)
     lv_image_cache_drop(src);
 
     lv_image_decoder_dsc_t first;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&first, src, NULL));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&first, src, display_ifc(), NULL));
     TEST_ASSERT_NOT_NULL(first.cache_entry);
 
     lv_image_decoder_dsc_t cached;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&cached, src, NULL));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&cached, src, display_ifc(), NULL));
     TEST_ASSERT_EQUAL_PTR(first.cache_entry, cached.cache_entry);
 
     TEST_ASSERT_EQUAL(100, first.header.w);
@@ -232,7 +238,7 @@ void test_bin_decoder_open_stride_zero_handling(void)
     decoder_dsc->src_type = LV_IMAGE_SRC_VARIABLE;
     decoder_dsc->header.stride = image_dsc->header.w * sizeof(lv_color32_t);
 
-    lv_result_t result = lv_bin_decoder_open(NULL, decoder_dsc);
+    lv_result_t result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
     TEST_ASSERT_EQUAL(LV_RESULT_OK, result);
     lv_bin_decoder_close(decoder_dsc->decoder, decoder_dsc);
 
@@ -245,7 +251,7 @@ void test_bin_decoder_open_stride_zero_handling(void)
     decoder_dsc->src_type = LV_IMAGE_SRC_VARIABLE;
     decoder_dsc->header.stride = image_dsc->header.w * sizeof(lv_color32_t);
     decoder_dsc->args.use_indexed = 1;
-    result = lv_bin_decoder_open(NULL, decoder_dsc);
+    result = lv_bin_decoder_open(NULL, decoder_dsc, display_ifc());
 #if LV_BIN_DECODER_RAM_LOAD == 0
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, result);
 #else
@@ -289,12 +295,14 @@ void test_bin_decoder_indexed_trailing_data(void)
 
     lv_image_decoder_dsc_t dsc;
     lv_image_decoder_args_t args = { .use_indexed = false };
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, &args)); /*decode_indexed()*/
+    /*decode_indexed()*/
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, display_ifc(), &args));
     lv_image_decoder_close(&dsc);
 
     lv_image_cache_drop(src);
     args.use_indexed = true;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, &args)); /*load_indexed()*/
+    /*load_indexed()*/
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, src, display_ifc(), &args));
     lv_image_decoder_close(&dsc);
 #else
     TEST_IGNORE_MESSAGE("Requires LV_BIN_DECODER_RAM_LOAD");
@@ -311,7 +319,7 @@ void test_bin_decoder_stride_align_copy_keeps_premultiplied_flag(void)
     image_dsc.header.flags = LV_IMAGE_FLAGS_PREMULTIPLIED;
     image_dsc.header.w = 16;
     image_dsc.header.h = 4;
-    image_dsc.header.stride = lv_draw_buf_width_to_stride(16, LV_COLOR_FORMAT_ARGB8888) + 4;
+    image_dsc.header.stride = lv_draw_buf_get_stride(lv_draw_buf_get_cpu_interface(), 16, LV_COLOR_FORMAT_ARGB8888) + 4;
     image_dsc.data = image_map;
     image_dsc.data_size = image_dsc.header.stride * image_dsc.header.h;
     for(uint32_t i = 0; i < image_dsc.data_size; i++) image_map[i] = (uint8_t)(i * 7);
@@ -322,7 +330,8 @@ void test_bin_decoder_stride_align_copy_keeps_premultiplied_flag(void)
     args.no_cache = true;
 
     lv_image_decoder_dsc_t decoder_dsc;
-    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&decoder_dsc, &image_dsc, &args));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&decoder_dsc, &image_dsc, display_ifc(),
+                                                          &args));
     const lv_draw_buf_t * decoded = decoder_dsc.decoded;
     TEST_ASSERT_NOT_EQUAL(image_dsc.header.stride, decoded->header.stride);
     /*Already premultiplied: copied as it is, not premultiplied again*/
@@ -400,7 +409,7 @@ static lv_result_t open_and_check_a8(const void * src, const uint8_t * ref, uint
 {
     lv_image_decoder_dsc_t dsc;
     lv_image_decoder_args_t args = { .no_cache = true };
-    lv_result_t res = lv_image_decoder_open(&dsc, src, &args);
+    lv_result_t res = lv_image_decoder_open(&dsc, src, display_ifc(), &args);
     if(res != LV_RESULT_OK) return res;
 
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_A8, dsc.header.cf);

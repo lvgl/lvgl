@@ -148,7 +148,8 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area_p,
     lcd->area.row_end = area_p->y2;
     lcd->area.col_start = area_p->x1;
     lcd->area.col_end = area_p->x2;
-    lcd->area.stride = lv_draw_buf_width_to_stride(lcd->area.col_end - lcd->area.col_start + 1, cf);
+    lcd->area.stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp),
+                                              lcd->area.col_end - lcd->area.col_start + 1, cf);
     lcd->area.data = (uint8_t *)color_p + (LV_COLOR_FORMAT_IS_INDEXED(cf) ?
                                            LV_COLOR_INDEXED_PALETTE_SIZE(cf) * 4 : 0);
     ioctl(lcd->fd, LCDDEVIO_PUTAREA, (unsigned long) & (lcd->area));
@@ -179,7 +180,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     lv_display_render_mode_t render_mode = LV_DISPLAY_RENDER_MODE_PARTIAL;
 #endif
 
-    draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res, cf);
+    draw_buf = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp), hor_res, ver_res, cf);
     if(draw_buf == NULL) {
         LV_LOG_ERROR("display draw_buf create failed");
         lv_free(lcd);
@@ -187,7 +188,7 @@ static lv_display_t * lcd_init(int fd, int hor_res, int ver_res)
     }
 
 #if LV_NUTTX_LCD_BUFFER_COUNT == 2
-    draw_buf_2 = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res, cf);
+    draw_buf_2 = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp), hor_res, ver_res, cf);
     if(draw_buf_2 == NULL) {
         LV_LOG_ERROR("display draw_buf_2 malloc failed");
         lv_free(lcd);

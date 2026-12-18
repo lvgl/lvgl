@@ -37,9 +37,11 @@ typedef struct {
  *  STATIC PROTOTYPES
  **********************/
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 
 static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc,
                                     const lv_area_t * full_area, lv_area_t * decoded_area);
 
 static void decoder_close(lv_image_decoder_t * dec, lv_image_decoder_dsc_t * dsc);
@@ -146,10 +148,13 @@ static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
  * Open a BMP image and return the decided image
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
+    LV_UNUSED(ifc); /*The image is decoded in `decoder_get_area()`*/
     LV_UNUSED(decoder);
 
     /*If it's a BMP file...*/
@@ -196,6 +201,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 }
 
 static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc,
                                     const lv_area_t * full_area, lv_area_t * decoded_area)
 {
     LV_UNUSED(decoder);
@@ -213,7 +219,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
                 decoded = NULL;
                 dsc->decoded = NULL;
             }
-            decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w_px, 1, dsc->header.cf);
+            decoded = lv_draw_buf_create_image(ifc, w_px, 1, dsc->header.cf);
             if(decoded == NULL) return LV_RESULT_INVALID;
         }
         else {

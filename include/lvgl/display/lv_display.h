@@ -254,9 +254,14 @@ int32_t lv_display_get_dpi(const lv_display_t * disp);
  * Set the buffers for a display, similarly to `lv_display_set_draw_buffers`, but accept the raw buffer pointers.
  * For DIRECT/FULL rending modes, the buffer size must be at least
  * `hor_res * ver_res * lv_color_format_get_size(lv_display_get_color_format(disp))`
- * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
- * the bytes skipped don't count. The memory stays the caller's: the display never frees it.
+ *
+ * A buffer that doesn't start on the alignment of the display's draw buffer interface
+ * (see `lv_draw_buf_get_align()`) is used from the next aligned address.
+ *
+ * The display uses the memory through the interface of its draw unit.
+ *
  * If a buffer can't be used, the display keeps its previous buffers.
+ *
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer @nullable
@@ -272,6 +277,7 @@ lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2
  * for a custom stride as required by a display controller.
  * This allows the frame buffers to have a stride alignment different from the rest of
  * the buffers. The stride must hold a row and be a multiple of `LV_DRAW_BUF_STRIDE_ALIGN`.
+ * The display uses the memory through the interface of its draw unit.
  * @param disp              pointer to a display
  * @param buf1              first buffer
  * @param buf2              second buffer @nullable
@@ -296,8 +302,8 @@ void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_d
                                  lv_draw_buf_t * buf3);
 
 /**
- * Create the draw buffers of a display. The display owns them: they're freed when the display is
- * deleted or gets other buffers.
+ * Create the draw buffers of a display. The buffers come from the interface of the draw unit of the display.
+ * The display owns them: they're freed when the display is deleted or gets other buffers.
  * @param disp              pointer to a display
  * @param count             number of buffers, 1 to 3
  * @param buf_size          size of each buffer in bytes, 0 for the whole screen
@@ -306,6 +312,34 @@ void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_d
  */
 lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, uint32_t buf_size,
                                            lv_display_render_mode_t render_mode);
+
+/**
+ * Set the draw unit that draws the display.
+ * The buffers and the layers of the display come from the interface of this draw unit.
+ * Call this function before the display gets its buffers.
+ * If the display driver creates the buffers, the driver sets the draw unit.
+ * The draw unit must exist for the full life of the display.
+ * @param disp      pointer to a display
+ * @param unit      the draw unit, for example `lv_draw_sw_get_draw_unit()` @nullable. NULL: the main draw unit
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the display has buffers
+ */
+lv_result_t lv_display_set_draw_unit(lv_display_t * disp, lv_draw_unit_t * unit);
+
+/**
+ * Get the draw unit that draws the display.
+ * @param disp      pointer to a display
+ * @return          the draw unit set with `lv_display_set_draw_unit()`. If no draw unit is set, the main
+ *                  draw unit. NULL if no draw unit exists.
+ */
+lv_draw_unit_t * lv_display_get_draw_unit(lv_display_t * disp);
+
+/**
+ * Get the interface for the buffers of the display.
+ * @param disp      pointer to a display
+ * @return          the interface of the draw unit of the display. The CPU interface if that draw unit
+ *                  has no interface.
+ */
+const lv_draw_buf_interface_t * lv_display_get_draw_buf_interface(lv_display_t * disp);
 
 /**
  * Set display render mode

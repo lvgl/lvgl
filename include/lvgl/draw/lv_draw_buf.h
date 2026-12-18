@@ -83,13 +83,6 @@ typedef lv_image_header_t lv_draw_buf_header_t;
  * GLOBAL PROTOTYPES
  **********************/
 
-/**
- * Calculate the stride in bytes based on a width and color format
- * @param w                 the width in pixels
- * @param color_format      the color format
- * @return                  the stride in bytes
- */
-uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t color_format);
 
 /**
  * Set an area of the buffer to zero. The part of the area outside the buffer is
@@ -121,12 +114,6 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
 void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf);
 
 /**
- * Get the interface that buffers are created from by default.
- * @return          the default interface
- */
-const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void);
-
-/**
  * Get the interface of plain CPU memory, for data that only the CPU reads and writes. Draw units that need their
  * own memory don't draw into its buffers.
  * @return          the CPU interface
@@ -135,7 +122,7 @@ const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void);
 
 /**
  * Create a draw buffer for an image (decoded images, canvas and other widget buffers).
- * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param ifc       the interface to allocate from, e.g. `lv_display_get_draw_buf_interface()`
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
@@ -146,7 +133,7 @@ lv_draw_buf_t * lv_draw_buf_create_image(const lv_draw_buf_interface_t * ifc, ui
 
 /**
  * Create a draw buffer for a glyph (rasterized letters).
- * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param ifc       the interface to allocate from, e.g. `lv_display_get_draw_buf_interface()`
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
@@ -157,7 +144,7 @@ lv_draw_buf_t * lv_draw_buf_create_glyph(const lv_draw_buf_interface_t * ifc, ui
 
 /**
  * Create a draw buffer for a layer (a draw target other than the display).
- * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param ifc       the interface to allocate from, e.g. `lv_display_get_draw_buf_interface()`
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
@@ -168,7 +155,7 @@ lv_draw_buf_t * lv_draw_buf_create_layer(const lv_draw_buf_interface_t * ifc, ui
 
 /**
  * Create a draw buffer for a display to render into.
- * @param ifc       the interface to allocate from, e.g. `lv_draw_buf_get_default_interface()`
+ * @param ifc       the interface to allocate from, e.g. `lv_display_get_draw_buf_interface()`
  * @param w         width in pixels
  * @param h         height in pixels
  * @param cf        color format
@@ -214,7 +201,7 @@ uint32_t lv_draw_buf_get_align(const lv_draw_buf_interface_t * ifc);
  * stride from `lv_draw_buf_get_stride()`.
  * Read-only memory (`LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY`) can have any stride that holds `w` and start at any
  * address if the interface supports it, and the buffer may then be a copy of it.
- * @param ifc       the interface to import into, e.g. `lv_draw_buf_get_default_interface()`
+ * @param ifc       the interface to import into, e.g. `lv_display_get_draw_buf_interface()`
  * @param data      the memory: the palette first for indexed formats, then the pixels
  * @param data_size size of the memory in bytes
  * @param w         width in pixels

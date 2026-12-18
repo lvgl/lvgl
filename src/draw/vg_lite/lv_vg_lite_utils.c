@@ -838,11 +838,12 @@ vg_lite_color_t lv_vg_lite_image_recolor(vg_lite_buffer_t * buffer, const lv_dra
 }
 
 bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_dsc_t * decoder_dsc, const void * src,
-                                  bool no_cache, bool premultiply)
+                                  const lv_draw_buf_interface_t * ifc, bool no_cache, bool premultiply)
 {
     LV_ASSERT_NULL(buffer);
     LV_ASSERT_NULL(decoder_dsc);
     LV_ASSERT_NULL(src);
+    LV_ASSERT_NULL(ifc);
 
     lv_image_decoder_args_t args;
     lv_memzero(&args, sizeof(lv_image_decoder_args_t));
@@ -855,7 +856,7 @@ bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_ds
      *  there is no need to flush the cache */
     args.flush_cache = !no_cache;
 
-    lv_result_t res = lv_image_decoder_open(decoder_dsc, src, &args);
+    lv_result_t res = lv_image_decoder_open(decoder_dsc, src, ifc, &args);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");
         return false;

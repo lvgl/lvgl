@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 
 void setUp(void)
 {
@@ -110,7 +116,7 @@ void test_jpg_decode_failed(void)
     const char * image_path = "A:src/test_assets/test_img_lvgl_logo_with_decode_failed.jpg";
 
     /* Try to decode the image */
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, NULL);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, display_ifc(), NULL);
 
     /* Should fail when decoder is removed */
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);

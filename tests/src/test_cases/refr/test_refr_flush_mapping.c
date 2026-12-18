@@ -7,6 +7,12 @@
 
 #include "refr/lv_test_refr.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 #define DISP_W  16
 #define DISP_H  8
 
@@ -220,7 +226,7 @@ void tearDown(void)
 /*On a CPU buffer the mapping is the buffer itself: px_map is its memory, nothing is copied*/
 void test_refr_flush_px_map_of_a_cpu_buffer_is_its_memory(void)
 {
-    const uint32_t stride = lv_draw_buf_get_stride(lv_draw_buf_get_default_interface(), DISP_W,
+    const uint32_t stride = lv_draw_buf_get_stride(display_ifc(), DISP_W,
                                                    LV_COLOR_FORMAT_XRGB8888);
     const uint32_t size = stride * DISP_H + LV_DRAW_BUF_ALIGN;
     g_cpu_mem = lv_malloc(size);

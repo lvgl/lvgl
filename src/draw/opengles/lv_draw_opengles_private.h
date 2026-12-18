@@ -51,6 +51,9 @@ typedef struct {
  * GLOBAL PROTOTYPES
  **********************/
 
+/** The OpenGL ES unit's draw callbacks */
+extern const lv_draw_unit_draw_cbs_t lv_draw_opengles_draw_cbs;
+
 /**
  * Set up the draw buffer interface of the OpenGL ES draw unit.
  * @param u     the OpenGL ES draw unit

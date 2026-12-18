@@ -104,7 +104,7 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
 
 static lv_draw_opengles_unit_t * g_unit;
 
-static const lv_draw_unit_draw_cbs_t draw_cbs = {
+const lv_draw_unit_draw_cbs_t lv_draw_opengles_draw_cbs = {
     .draw_fill_cb = draw_fill,
     .can_draw_fill_cb = can_draw_fill,
     .draw_border_cb = draw_border,
@@ -140,7 +140,7 @@ static const lv_draw_unit_draw_cbs_t draw_cbs = {
 void lv_draw_opengles_init(void)
 {
     lv_draw_opengles_unit_t * draw_opengles_unit = lv_draw_create_unit(sizeof(lv_draw_opengles_unit_t));
-    draw_opengles_unit->base_unit.draw_cbs = &draw_cbs;
+    draw_opengles_unit->base_unit.draw_cbs = &lv_draw_opengles_draw_cbs;
     /*No software fallback: OpenGL ES draws into textures, drop what it can't draw*/
     draw_opengles_unit->base_unit.fallback = NULL;
     draw_opengles_unit->base_unit.name = "OPENGLES";

@@ -32,9 +32,11 @@
  *  STATIC PROTOTYPES
  **********************/
 static lv_result_t decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 
 static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc,
                                     const lv_area_t * full_area, lv_area_t * decoded_area);
 static void decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static size_t input_func(JDEC * jd, uint8_t * buff, size_t ndata);
@@ -153,10 +155,13 @@ static size_t input_func(JDEC * jd, uint8_t * buff, size_t ndata)
  * Decode a JPG image and return the decoded data.
  * @param decoder pointer to the decoder
  * @param dsc     pointer to the decoder descriptor
+ * @param ifc     the interface to create the decoded image with
  * @return LV_RESULT_OK: no error; LV_RESULT_INVALID: can't open the image
  */
-static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
+    LV_UNUSED(ifc); /*The image is decoded in `decoder_get_area()`*/
     LV_UNUSED(decoder);
     lv_fs_file_t * f = NULL;
     if(dsc->src_type == LV_IMAGE_SRC_VARIABLE) {
@@ -219,6 +224,7 @@ static lv_result_t decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
 }
 
 static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                    const lv_draw_buf_interface_t * ifc,
                                     const lv_area_t * full_area, lv_area_t * decoded_area)
 {
     LV_UNUSED(decoder);
@@ -292,7 +298,7 @@ static lv_result_t decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
     const uint32_t w = lv_area_get_width(decoded_area);
     const uint32_t h = lv_area_get_height(decoded_area);
     const uint32_t stride = w * 3;
-    decoded = lv_draw_buf_import(lv_draw_buf_get_default_interface(), jd->workbuf, stride * h, w, h,
+    decoded = lv_draw_buf_import(ifc, jd->workbuf, stride * h, w, h,
                                  LV_COLOR_FORMAT_RGB888, stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
     dsc->decoded = decoded;
     if(decoded == NULL) {

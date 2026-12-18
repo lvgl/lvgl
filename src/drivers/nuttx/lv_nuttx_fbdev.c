@@ -159,7 +159,8 @@ int lv_nuttx_fbdev_set_file(lv_display_t * disp, const char * file)
     uint32_t h = dsc->vinfo.yres;
     uint32_t stride = dsc->pinfo.stride;
     uint32_t data_size = h * stride;
-    const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_default_interface();
+
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
     dsc->buf1 = lv_draw_buf_import(ifc, dsc->mem, data_size, w, h, color_format, stride, 0);
     if(dsc->buf1 == NULL) {
         LV_LOG_ERROR("Failed to import the frame buffer memory");

@@ -152,7 +152,7 @@ void lv_draw_sw_arc(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
         blend_dsc.color = dsc->color;
     }
     else {
-        res = lv_image_decoder_open(&decoder_dsc, dsc->img_src, NULL);
+        res = lv_image_decoder_open(&decoder_dsc, dsc->img_src, lv_draw_buf_get_cpu_interface(), NULL);
         if(res == LV_RESULT_INVALID || decoder_dsc.decoded == NULL) {
             LV_LOG_WARN("Can't decode the background image");
             blend_dsc.color = dsc->color;

@@ -5,6 +5,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /* An ordinary semi-transparent widget on a transparent screen, drawn over a
  * background (see lv_test_alpha_scene.h), and its pixel read back by the
  * display buffer's color format. */
@@ -231,7 +237,7 @@ void test_vg_lite_alpha_vector_opa_77_on_translucent(void)
 /* A red rectangle @ 0x77 at (40, 40)..(59, 59) on a 100 x 100 canvas of color format `cf`, filled with `bg` */
 static lv_draw_buf_t * draw_rect_on_canvas(lv_color_format_t cf, lv_color_t bg, lv_opa_t bg_opa)
 {
-    canvas_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, cf);
+    canvas_buf = lv_draw_buf_create_image(display_ifc(), 100, 100, cf);
     TEST_ASSERT_NOT_NULL(canvas_buf);
     lv_draw_buf_clear(canvas_buf, NULL);
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());

@@ -545,8 +545,11 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
     const uint32_t h = GST_VIDEO_INFO_HEIGHT(&streamer->video_info);
     const uint32_t src_stride = GST_VIDEO_INFO_PLANE_STRIDE(&streamer->video_info, 0);
 
-    const bool aligned = (lv_uintptr_t)map->data % LV_DRAW_BUF_ALIGN == 0
-                         && src_stride == lv_draw_buf_width_to_stride(w, streamer->color_format);
+    lv_display_t * display = lv_obj_get_display((lv_obj_t *)streamer);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+    const bool aligned = (lv_uintptr_t)map->data % lv_draw_buf_get_align(ifc) == 0
+                         && src_stride == lv_draw_buf_get_stride(ifc, w, streamer->color_format);
 
     gstreamer_release_frame(streamer);
 
@@ -573,12 +576,13 @@ static bool gstreamer_store_frame(lv_gstreamer_t * streamer, GstSample * sample,
         return true;
     }
 
-    streamer->frame = lv_draw_buf_import(lv_draw_buf_get_default_interface(), map->data, map->size, w, h,
+    streamer->frame = lv_draw_buf_import(ifc, map->data, map->size, w, h,
                                          streamer->color_format, src_stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
     if(streamer->frame == NULL) {
-        LV_LOG_ERROR("Failed to import the %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
+        /*The display's draw unit can't use this memory, copy it instead */
+        const bool copied = gstreamer_copy_to_aligned_frame(streamer, map, w, h, src_stride);
         gstreamer_release_frame(streamer);
-        return false;
+        return copied;
     }
     /*A new buffer for new pixels: counting on makes a cache keyed by the writes see the change even if the
      *struct lands on the address of the previous one*/
@@ -605,7 +609,10 @@ static bool gstreamer_copy_to_aligned_frame(lv_gstreamer_t * streamer, const Gst
     }
 
     if(!dest) {
-        dest = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h, streamer->color_format);
+        lv_display_t * display = lv_obj_get_display((lv_obj_t *)streamer);
+        LV_ASSERT(display != NULL);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+        dest = lv_draw_buf_create_image(ifc, w, h, streamer->color_format);
         if(!dest) {
             LV_LOG_ERROR("Failed to allocate an aligned %" LV_PRIu32 "x%" LV_PRIu32 " frame", w, h);
             return false;

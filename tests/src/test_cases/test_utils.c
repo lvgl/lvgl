@@ -3,6 +3,12 @@
 #include "../lvgl_private.h"
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 #define TEST_DRAW_BUF_SAVE_PATH(path) "A:src/test_files/draw_buf_save_" path
 
 /* Test setup and teardown */
@@ -210,7 +216,7 @@ void test_utils_bsearch_three_element_array(void)
 
 void test_draw_buf_save_to_file_open_fail(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                         LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
@@ -224,7 +230,7 @@ void test_draw_buf_save_to_file_open_fail(void)
 /* Test RGB565 format save */
 void test_draw_buf_save_to_file_rgb565_format(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 100, 100,
                                                         LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
@@ -237,7 +243,7 @@ void test_draw_buf_save_to_file_rgb565_format(void)
 /* Test minimal size buffer save */
 void test_draw_buf_save_to_file_minimal_size(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 1, 1, LV_COLOR_FORMAT_A8);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 1, 1, LV_COLOR_FORMAT_A8);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
     lv_result_t res = lv_draw_buf_save_to_file(draw_buf, TEST_DRAW_BUF_SAVE_PATH("minimal_output.bin"));
@@ -249,7 +255,7 @@ void test_draw_buf_save_to_file_minimal_size(void)
 /* Test different file extensions */
 void test_draw_buf_save_to_file_different_extensions(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                         LV_COLOR_FORMAT_RGB565);
 
     /* Test with different file extensions using default file system */
@@ -267,7 +273,7 @@ void test_draw_buf_save_to_file_different_extensions(void)
 /* Test zero data size */
 void test_draw_buf_save_to_file_zero_data_size(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 0, 0,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 0, 0,
                                                         LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
@@ -279,7 +285,7 @@ void test_draw_buf_save_to_file_zero_data_size(void)
 /* Test indexed color format */
 void test_draw_buf_save_to_file_indexed_format(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 0, 0,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 0, 0,
                                                         LV_COLOR_FORMAT_RGB888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 
@@ -290,7 +296,7 @@ void test_draw_buf_save_to_file_indexed_format(void)
 
 void test_draw_buf_save_to_file_and_read_decode(void)
 {
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                         LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(draw_buf);
 

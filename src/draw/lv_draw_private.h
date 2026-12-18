@@ -115,7 +115,8 @@ struct _lv_draw_unit_t {
 
     /**
      * The interface of the buffers the unit can draw into and read from. Set by the unit itself.
-     * The main unit's is the default interface (see `lv_draw_buf_get_default_interface()`).
+     * The buffers and the layers of a display come from the interface of the draw unit of that display
+     * (see `lv_display_get_draw_buf_interface()`).
      * NULL: the unit draws into CPU memory (`lv_draw_buf_get_cpu_interface()`).
      */
     const lv_draw_buf_interface_t * buf_ifc;
@@ -160,6 +161,12 @@ typedef struct {
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
+
+/**
+ * Get the main draw unit: the unit created last.
+ * @return          the main draw unit, NULL if no draw unit is registered
+ */
+lv_draw_unit_t * lv_draw_get_main_unit(void);
 
 /**
  * Draw a descriptor on a layer with the draw units, sending the draw events around it.

@@ -218,7 +218,7 @@ lv_display_t * refr_disp_create(int32_t w, int32_t h, lv_color_format_t cf,
     lv_display_set_color_format(disp, cf);
 
     for(i = 0; i < buf_cnt; i++) {
-        refr_ctx.buf[i] = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), w, buf_h, cf);
+        refr_ctx.buf[i] = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp), w, buf_h, cf);
         TEST_ASSERT_NOT_NULL(refr_ctx.buf[i]);
     }
     lv_display_set_draw_buffers(disp, refr_ctx.buf[0], buf_cnt > 1 ? refr_ctx.buf[1] : NULL,
@@ -263,7 +263,8 @@ void refr_frame(void)
 
 uint32_t refr_max_row_of(int32_t area_w, int32_t area_h)
 {
-    uint32_t stride = lv_draw_buf_get_stride(lv_draw_buf_get_default_interface(), (uint32_t)area_w, refr_ctx.cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(refr_ctx.disp),
+                                             (uint32_t)area_w, refr_ctx.cf);
     uint32_t overhead = LV_COLOR_INDEXED_PALETTE_SIZE(refr_ctx.cf) * sizeof(lv_color32_t);
     uint32_t max_row = (lv_display_get_draw_buf_size(refr_ctx.disp) - overhead) / stride;
     if(max_row > (uint32_t)area_h) max_row = (uint32_t)area_h;

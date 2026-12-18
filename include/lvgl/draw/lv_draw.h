@@ -218,7 +218,9 @@ void lv_layer_reset(lv_layer_t * layer);
 
 /**
  * Create (allocate) a new layer on a parent layer
- * @param parent_layer      the parent layer to which the layer will be merged when it's rendered @nullable
+ * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
  * @return                  the new target_layer or NULL on error
@@ -227,8 +229,8 @@ lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t c
 
 /**
  * Get the color format for a new layer that needs alpha, drawn on `parent_layer`. It's the format the draw unit
- * drawing into the layer prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` for GPUs
- * that blend in premultiplied alpha.
+ * of `parent_layer`'s display prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED`
+ * for GPUs that blend in premultiplied alpha.
  * @param parent_layer  the layer the new layer will be drawn on
  * @return              the color format to pass to `lv_draw_layer_create()`
  */
@@ -238,7 +240,9 @@ lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer);
  * Initialize a layer which is allocated by the user and allocate its buffer.
  * Free the buffer with `lv_draw_layer_deinit()`.
  * @param layer             pointer the layer to initialize (its lifetime needs to be managed by the user)
- * @param parent_layer      the parent layer to which the layer will be merged when it's rendered @nullable
+ * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
  * @return                  LV_RESULT_OK or LV_RESULT_INVALID on error
@@ -289,32 +293,6 @@ void lv_draw_layer_deinit(lv_layer_t * layer);
  * @param layer             pointer the layer to delete @nullable
  */
 void lv_draw_layer_delete(lv_layer_t * layer);
-
-/**
- * Get the next draw unit.
- * @param unit  a draw unit, or NULL to get the first one, which is the main unit   @nullable
- * @return      the draw unit after `unit`, or NULL after the last one
- */
-lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit);
-
-/**
- * Get the name of a draw unit, e.g. "SW".
- * @param unit  pointer to a draw unit
- * @return      the name of the draw unit
- */
-const char * lv_draw_unit_get_name(const lv_draw_unit_t * unit);
-
-/**
- * Get how many descriptors of a type a draw unit has drawn since the last reset,
- * including those it drew as the fallback of another unit.
- *
- * Always 0 if LV_USE_DRAW_COUNTERS is disabled
- *
- * @param unit  pointer to a draw unit
- * @param type  the draw descriptor type
- * @return      the number of descriptors drawn
- */
-uint32_t lv_draw_unit_get_draw_count(const lv_draw_unit_t * unit, lv_draw_dsc_type_t type);
 
 /**
  * Get how many descriptors of a type no draw unit could draw since the last reset.

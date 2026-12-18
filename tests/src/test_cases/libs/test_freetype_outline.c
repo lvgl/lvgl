@@ -157,7 +157,7 @@ void test_freetype_outline_sizes_available_on_create(void)
     TEST_ASSERT_EQUAL(LV_FONT_GLYPH_FORMAT_VECTOR, g_dsc.format);
 
     /* get_glyph_bitmap triggers outline_create -> our event callback */
-    const void * bitmap = lv_font_get_glyph_bitmap(&g_dsc, NULL);
+    const void * bitmap = lv_font_get_glyph_bitmap(&g_dsc, NULL, lv_draw_buf_get_cpu_interface());
     TEST_ASSERT_NOT_NULL(bitmap);
 
     /* Release the glyph (decrements cache ref count) */

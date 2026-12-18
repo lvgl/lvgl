@@ -60,7 +60,7 @@ typedef struct {
  **********************/
 static decoder_data_t * get_decoder_data(lv_image_decoder_dsc_t * dsc);
 static void free_decoder_data(lv_image_decoder_dsc_t * dsc);
-static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image);
+static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image, const lv_draw_buf_interface_t * ifc);
 static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 #if LV_BIN_DECODER_RAM_LOAD
@@ -199,10 +199,14 @@ lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_d
     return LV_RESULT_OK;
 }
 
-lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc)
+lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc)
 {
     LV_UNUSED(decoder);
     LV_CHECK_ARG(dsc != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(ifc != NULL, return LV_RESULT_INVALID);
+
+    dsc->draw_buf_ifc = ifc;
 
     lv_result_t res = LV_RESULT_INVALID;
     lv_fs_res_t fs_res = LV_FS_RES_UNKNOWN;
@@ -321,7 +325,7 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
                 res = LV_RESULT_OK;
             }
             else {
-                decoded = import_c_array((const lv_image_dsc_t *)dsc->src);
+                decoded = import_c_array((const lv_image_dsc_t *)dsc->src, ifc);
                 decoder_data->c_array = decoded;
                 res = decoded ? LV_RESULT_OK : LV_RESULT_INVALID;
             }
@@ -380,11 +384,12 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
     lv_image_cache_data_t search_key;
     search_key.src_type = dsc->src_type;
     search_key.src = dsc->src;
-    search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.w, dsc->decoded->header.h,
+    search_key.slot.size = lv_draw_buf_calculate_size(dsc->decoded->header.h,
                                                       dsc->decoded->header.cf,
                                                       dsc->decoded->header.stride);
 
-    lv_cache_entry_t * cache_entry = lv_image_decoder_add_to_cache(decoder, &search_key, dsc->decoded, dsc->user_data);
+    lv_cache_entry_t * cache_entry = lv_image_decoder_add_to_cache(decoder, &search_key, ifc, dsc->decoded,
+                                                                   dsc->user_data);
     if(cache_entry == NULL) {
         free_decoder_data(dsc);
         return LV_RESULT_INVALID;
@@ -411,9 +416,11 @@ void lv_bin_decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t *
 }
 
 lv_result_t lv_bin_decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
-                                    const lv_area_t * full_area, lv_area_t * decoded_area)
+                                    const lv_draw_buf_interface_t * ifc, const lv_area_t * full_area,
+                                    lv_area_t * decoded_area)
 {
     LV_CHECK_ARG(dsc != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(ifc != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(full_area != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(decoded_area != NULL, return LV_RESULT_INVALID);
 
@@ -453,7 +460,7 @@ lv_result_t lv_bin_decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
                 lv_draw_buf_destroy(decoder_data->decoded_partial);
                 decoder_data->decoded_partial = NULL;
             }
-            decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w_px, 1, cf_decoded);
+            decoded = lv_draw_buf_create_image(ifc, w_px, 1, cf_decoded);
             if(decoded == NULL) return LV_RESULT_INVALID;
             decoder_data->decoded_partial = decoded; /*Free on decoder close*/
         }
@@ -600,9 +607,10 @@ static void free_decoder_data(lv_image_decoder_dsc_t * dsc)
 /**
  * Wrap a C-array image in a read-only draw buffer, so it's used where it is.
  * @param image     the image
- * @return          the draw buffer, or NULL if the default interface can't use the image's memory
+ * @param ifc       the interface to import it with
+ * @return          the draw buffer, or NULL if the interface can't use the image's memory
  */
-static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
+static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image, const lv_draw_buf_interface_t * ifc)
 {
     LV_PROFILER_DECODER_BEGIN;
     /*An image without a stride is in the LVGL v8 format, with packed rows*/
@@ -611,7 +619,7 @@ static lv_draw_buf_t * import_c_array(const lv_image_dsc_t * image)
         stride = (image->header.w * lv_color_format_get_bpp(image->header.cf) + 7) >> 3;
     }
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_import(lv_draw_buf_get_default_interface(), (void *)image->data,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_import(ifc, (void *)image->data,
                                                   image->data_size, image->header.w, image->header.h,
                                                   image->header.cf, stride, LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
     if(draw_buf == NULL) {
@@ -704,7 +712,7 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
 
 #if LV_BIN_DECODER_RAM_LOAD
     /*Convert to ARGB8888, since sw renderer cannot render it directly even it's in RAM*/
-    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, dsc->header.w,
                                                        dsc->header.h, LV_COLOR_FORMAT_ARGB8888);
     if(decoded == NULL) {
         LV_LOG_ERROR("No memory for indexed image");
@@ -787,7 +795,7 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
             decoded = (lv_draw_buf_t *)dsc->src;
         }
         else {
-            decoded = import_c_array((const lv_image_dsc_t *)dsc->src);
+            decoded = import_c_array((const lv_image_dsc_t *)dsc->src, dsc->draw_buf_ifc);
             if(decoded == NULL) {
                 return LV_RESULT_INVALID;
             }
@@ -801,7 +809,7 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
     if(dsc->src_type == LV_IMAGE_SRC_FILE) {
         lv_color_format_t cf = dsc->header.cf;
         lv_fs_file_t * f = decoder_data->f;
-        lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+        lv_draw_buf_t * decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, dsc->header.w,
                                                            dsc->header.h, cf);
         if(decoded == NULL) {
             LV_LOG_ERROR("Draw buffer alloc failed");
@@ -854,7 +862,7 @@ static lv_result_t decode_rgb(lv_image_decoder_t * decoder, lv_image_decoder_dsc
     lv_fs_file_t * f = decoder_data->f;
     lv_color_format_t cf = dsc->header.cf;
 
-    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, dsc->header.w,
                                                        dsc->header.h, cf);
     if(decoded == NULL) {
         LV_LOG_ERROR("No memory for rgb file read");
@@ -925,8 +933,7 @@ static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_deco
     uint32_t src_stride = dsc->header.stride;
     uint32_t file_len = src_stride * h;
 
-    lv_draw_buf_t * decoded = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), w, h,
-                                                       LV_COLOR_FORMAT_A8);
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, w, h, LV_COLOR_FORMAT_A8);
     if(decoded == NULL) {
         LV_LOG_ERROR("Out of memory");
         return LV_RESULT_INVALID;
@@ -1362,10 +1369,9 @@ static lv_result_t decompress_image(lv_image_decoder_dsc_t * dsc, const lv_image
     uint32_t input_len = compressed->compressed_size;
     uint32_t len = 0;
 
-    /*The default interface's buffer: for most formats it is the decoded image, so it goes where it is drawn*/
+    /*For most formats it is the decoded image, so it comes from the interface the image is drawn with*/
     const lv_color_format_t cf = dsc->header.cf;
-    lv_draw_buf_t * decompressed = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), dsc->header.w,
-                                                            dsc->header.h, cf);
+    lv_draw_buf_t * decompressed = lv_draw_buf_create_image(dsc->draw_buf_ifc, dsc->header.w, dsc->header.h, cf);
     if(decompressed == NULL) {
         LV_LOG_WARN("No memory for decompressed image, input: %" LV_PRIu32 ", output: %" LV_PRIu32, input_len, out_len);
         return LV_RESULT_INVALID;

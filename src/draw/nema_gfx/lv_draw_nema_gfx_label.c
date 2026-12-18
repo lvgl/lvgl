@@ -359,7 +359,7 @@ static void _draw_nema_gfx_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer
             else {
                 mask_buf = lv_draw_buf_cpu_get(draw_buf)->data;
                 src_cf = lv_nemagfx_cf_to_nema(draw_buf->header.cf);
-                mask_area.x2 = mask_area.x1 + lv_draw_buf_width_to_stride(lv_area_get_width(&mask_area), LV_COLOR_FORMAT_A8) - 1;
+                mask_area.x2 = mask_area.x1 + (int32_t)draw_buf->header.stride - 1;
                 mask_buf += draw_buf->header.stride * (blend_area.y1 - mask_area.y1) + (blend_area.x1 - mask_area.x1);
                 x = rel_coords.x1;
                 y = rel_coords.y1;
@@ -808,6 +808,8 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
         return;
     }
 
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+
     if(g.resolved_font) {
         lv_draw_buf_t * draw_buf = NULL;
         if(LV_FONT_GLYPH_FORMAT_NONE < g.format && g.format < LV_FONT_GLYPH_FORMAT_IMAGE) {
@@ -817,8 +819,7 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
                 if(dsc->_draw_buf) lv_draw_buf_destroy(dsc->_draw_buf);
 
                 uint32_t h = LV_ROUND_UP(g.box_h, 32); /*Assume a larger size to avoid many reallocations*/
-                draw_buf = lv_draw_buf_create_glyph(lv_draw_buf_get_default_interface(), g.box_w, h,
-                                                    LV_COLOR_FORMAT_A8);
+                draw_buf = lv_draw_buf_create_glyph(ifc, g.box_w, h, LV_COLOR_FORMAT_A8);
                 LV_ASSERT_MALLOC(draw_buf);
                 draw_buf->header.h = g.box_h;
                 dsc->_draw_buf = draw_buf;
@@ -841,7 +842,7 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
             }
         }
 
-        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf);
+        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf, ifc);
 
         dsc->format = dsc->glyph_data ? g.format : LV_FONT_GLYPH_FORMAT_NONE;
     }

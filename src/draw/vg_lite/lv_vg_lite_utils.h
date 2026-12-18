@@ -149,7 +149,7 @@ vg_lite_color_t lv_vg_lite_image_recolor(vg_lite_buffer_t * buffer, const lv_dra
                                          vg_lite_blend_t blend, bool pattern);
 
 bool lv_vg_lite_buffer_open_image(vg_lite_buffer_t * buffer, lv_image_decoder_dsc_t * decoder_dsc, const void * src,
-                                  bool no_cache, bool premultiply);
+                                  const lv_draw_buf_interface_t * ifc, bool no_cache, bool premultiply);
 
 void lv_vg_lite_image_dsc_init(struct _lv_draw_vg_lite_unit_t * unit);
 

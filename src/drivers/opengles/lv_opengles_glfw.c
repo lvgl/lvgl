@@ -274,6 +274,7 @@ lv_display_t * lv_opengles_window_display_create(lv_opengles_window_t * window, 
     if(disp == NULL) {
         return NULL;
     }
+    lv_opengles_display_set_draw_unit(disp);
 
     lv_opengles_window_texture_t * dsc = lv_ll_ins_tail(&window->textures);
     LV_ASSERT_MALLOC(dsc);
@@ -296,7 +297,8 @@ lv_display_t * lv_opengles_window_display_create(lv_opengles_window_t * window, 
         return NULL;
     }
 #else
-    uint32_t stride = lv_draw_buf_width_to_stride(w, lv_display_get_color_format(disp));
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(disp);
+    uint32_t stride = lv_draw_buf_get_stride(ifc, w, lv_display_get_color_format(disp));
     uint32_t buf_size = stride * h;
     dsc->fb = malloc(buf_size);
     LV_ASSERT_MALLOC(dsc->fb);
@@ -509,8 +511,9 @@ static void window_update_handler(lv_timer_t * t)
                 const lv_color_format_t cf = lv_display_get_color_format(texture->disp);
                 const int32_t tex_w = lv_area_get_width(&texture->area);
                 const int32_t tex_h = lv_area_get_height(&texture->area);
+                const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(texture->disp);
                 if(lv_opengles_texture_upload_buf(window_display_texture, texture->fb, tex_w, tex_h,
-                                                  lv_draw_buf_width_to_stride(tex_w, cf), cf) != LV_RESULT_OK) {
+                                                  lv_draw_buf_get_stride(ifc, tex_w, cf), cf) != LV_RESULT_OK) {
                     continue;
                 }
 

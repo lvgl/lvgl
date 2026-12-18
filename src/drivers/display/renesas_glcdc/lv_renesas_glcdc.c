@@ -293,7 +293,7 @@ static void flush_partial(lv_display_t * display, const lv_area_t * area, uint8_
     if(rotation != LV_ROTATION_0) {
         int32_t w = lv_area_get_width(area);
         int32_t h = lv_area_get_height(area);
-        uint32_t w_stride = lv_draw_buf_width_to_stride(w, cf);
+        uint32_t w_stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(display), w, cf);
         uint32_t dest_w_stride = w * lv_color_format_get_size(cf);
         uint32_t dest_h_stride = h * lv_color_format_get_size(cf);
 

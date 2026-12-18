@@ -162,7 +162,7 @@ void lv_draw_vg_lite_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
     if(dsc->img_src) {
         vg_lite_buffer_t src_buf;
         lv_image_decoder_dsc_t decoder_dsc;
-        if(lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->img_src, false,
+        if(lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->img_src, &u->buf_ifc, false,
                                         !lv_vg_lite_hw_premultiply())) {
 
             const vg_lite_blend_t blend = VG_LITE_BLEND_SRC_OVER;

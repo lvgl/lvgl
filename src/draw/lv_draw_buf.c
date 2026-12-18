@@ -56,11 +56,6 @@ static lv_draw_buf_t * import_unaligned(const lv_draw_buf_interface_t * ifc, voi
  *   GLOBAL FUNCTIONS
  **********************/
 
-uint32_t lv_draw_buf_width_to_stride(uint32_t w, lv_color_format_t color_format)
-{
-    return lv_draw_buf_get_stride(lv_draw_buf_get_default_interface(), w, color_format);
-}
-
 void lv_draw_buf_clear(lv_draw_buf_t * draw_buf, const lv_area_t * a)
 {
     LV_CHECK_ARG(draw_buf != NULL, return);
@@ -127,7 +122,7 @@ lv_draw_buf_t * lv_draw_buf_reshape(lv_draw_buf_t * draw_buf, lv_color_format_t 
         }
     }
     else if(!draw_buf->is_cpu_buf ||
-            lv_draw_buf_calculate_size(w, h, cf, stride) > lv_draw_buf_cpu_get(draw_buf)->data_size) {
+            lv_draw_buf_calculate_size(h, cf, stride) > lv_draw_buf_cpu_get(draw_buf)->data_size) {
         LV_LOG_TRACE("Draw buf too small for new shape");
         LV_PROFILER_DRAW_END;
         return NULL;
@@ -155,15 +150,6 @@ void lv_draw_buf_destroy(lv_draw_buf_t * draw_buf)
         draw_buf->ifc->free_cb(draw_buf->ifc, draw_buf);
     }
     LV_PROFILER_DRAW_END;
-}
-
-const lv_draw_buf_interface_t * lv_draw_buf_get_default_interface(void)
-{
-    const lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
-    if(main_unit && main_unit->buf_ifc) {
-        return main_unit->buf_ifc;
-    }
-    return &lv_draw_buf_cpu_interface;
 }
 
 const lv_draw_buf_interface_t * lv_draw_buf_get_cpu_interface(void)
@@ -349,8 +335,8 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
         return LV_RESULT_INVALID;
     }
 
-    /*Use global stride*/
-    if(stride == 0) stride = lv_draw_buf_width_to_stride(w, header->cf);
+    /*Use the stride of the buffer's interface*/
+    if(stride == 0) stride = lv_draw_buf_get_stride(src->ifc, w, header->cf);
 
     /*Check if stride already match*/
     if(header->stride == stride) {
@@ -368,7 +354,7 @@ lv_result_t lv_draw_buf_adjust_stride(lv_draw_buf_t * src, uint32_t stride)
     }
 
     /*Check if buffer has enough space. */
-    uint32_t new_size = lv_draw_buf_calculate_size(w, h, header->cf, stride);
+    uint32_t new_size = lv_draw_buf_calculate_size(h, header->cf, stride);
     if(new_size > cpu_buf->data_size) {
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
@@ -584,10 +570,8 @@ void lv_draw_buf_data_copy(uint8_t * dest, uint32_t dest_stride, const uint8_t *
     LV_PROFILER_DRAW_END;
 }
 
-uint32_t lv_draw_buf_calculate_size(uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride)
+uint32_t lv_draw_buf_calculate_size(uint32_t h, lv_color_format_t cf, uint32_t stride)
 {
-    if(stride == 0) stride = lv_draw_buf_width_to_stride(w, cf);
-
     return LV_ROUND_UP(content_size(h, cf, stride), LV_DRAW_BUF_ALIGN);
 }
 
