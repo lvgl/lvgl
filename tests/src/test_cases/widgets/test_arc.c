@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /* This function runs before each test */
 void setUp(void);
 
@@ -82,7 +88,7 @@ void test_arc_a8_image(void)
     /*An A8 image is an alpha mask: the arc is drawn in its own color through it.
      *Drawn over a checkerboard so that translucency shows.*/
     LV_IMAGE_DECLARE(test_image_cogwheel_a8);
-    checker = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 100, LV_COLOR_FORMAT_XRGB8888);
+    checker = lv_draw_buf_create_image(display_ifc(), 100, 100, LV_COLOR_FORMAT_XRGB8888);
     TEST_ASSERT_NOT_NULL(checker);
     lv_draw_buf_mapping_t mapping;
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(checker, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping));

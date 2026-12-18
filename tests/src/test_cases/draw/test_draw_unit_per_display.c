@@ -438,12 +438,6 @@ void test_draw_unit_per_display_snapshot_buffer(void)
 }
 #endif
 
-void test_draw_unit_per_display_images_keep_default_interface(void)
-{
-    /* Buffers that are not for one display, e.g. glyphs, use the main unit's interface */
-    TEST_ASSERT_EQUAL_PTR(&ifc_b, lv_draw_buf_get_default_interface());
-}
-
 /* The display's draw unit API */
 
 static lv_display_t * display_without_buffers_create(void)

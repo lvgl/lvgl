@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 /* Unity's runner generator ignores #if, so the test functions always exist and only their bodies are guarded */
 
 static lv_draw_buf_t * g_buf;
@@ -73,7 +79,7 @@ static void assert_cleared(lv_draw_buf_t * buf, const lv_area_t * area, uint8_t 
 
 static void assert_clears_part_of(lv_color_format_t cf)
 {
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, cf);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, cf);
     TEST_ASSERT_NOT_NULL(g_buf);
     fill(g_buf, 0xff);
 
@@ -85,12 +91,12 @@ static void assert_clears_part_of(lv_color_format_t cf)
 
 #endif /*LV_USE_DRAW_VG_LITE*/
 
-void test_draw_buf_vg_lite_interface_is_the_default_interface(void)
+void test_draw_buf_vg_lite_interface_is_the_displays_interface(void)
 {
 #if LV_USE_DRAW_VG_LITE
     lv_draw_vg_lite_unit_t * u = vg_lite_unit();
     TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, u->base_unit.buf_ifc);
-    TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, lv_draw_buf_get_default_interface());
+    TEST_ASSERT_EQUAL_PTR(&u->buf_ifc, display_ifc());
 #endif
 }
 
@@ -100,7 +106,7 @@ void test_draw_buf_vg_lite_buffers_have_vg_lite_stride(void)
     /* RGB565 at 10 px: VG-Lite's stride differs from the CPU renderer's in the test configurations */
     TEST_ASSERT_NOT_EQUAL(LV_DRAW_BUF_STRIDE(10, LV_COLOR_FORMAT_RGB565), vg_lite_stride(10, LV_COLOR_FORMAT_RGB565));
 
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_RGB565);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(g_buf);
     TEST_ASSERT_EQUAL_UINT32(vg_lite_stride(10, LV_COLOR_FORMAT_RGB565), g_buf->header.stride);
 #endif
@@ -109,7 +115,7 @@ void test_draw_buf_vg_lite_buffers_have_vg_lite_stride(void)
 void test_draw_buf_vg_lite_map_finishes_the_queued_work(void)
 {
 #if LV_USE_DRAW_VG_LITE
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_RGB565);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_draw_vg_lite_unit_t * u = vg_lite_unit();
     u->flush_count = 1; /* As if a draw were queued; lv_vg_lite_finish() resets it */
@@ -132,7 +138,7 @@ void test_draw_buf_vg_lite_clear_clears_only_the_area(void)
 void test_draw_buf_vg_lite_clear_clears_the_whole_area_whatever_the_scissor(void)
 {
 #if LV_USE_DRAW_VG_LITE
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     fill(g_buf, 0xff);
 
@@ -150,7 +156,7 @@ void test_draw_buf_vg_lite_clear_clears_the_whole_area_whatever_the_scissor(void
 void test_draw_buf_vg_lite_clear_keeps_the_scissor(void)
 {
 #if LV_USE_DRAW_VG_LITE
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
 
     /* Draws after the clear (e.g. the blur's) restore this scissor */
@@ -172,7 +178,7 @@ void test_draw_buf_vg_lite_clear_keeps_the_scissor(void)
 void test_draw_buf_vg_lite_destroy_waits_for_a_queued_clear(void)
 {
 #if LV_USE_DRAW_VG_LITE
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4,
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), 10, 4,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
     lv_draw_buf_clear(buf, NULL);
@@ -180,7 +186,7 @@ void test_draw_buf_vg_lite_destroy_waits_for_a_queued_clear(void)
 
     /* Mapping another buffer finishes the queued work: ASan reports a write into the freed buffer if destroy
      * didn't wait for it */
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(g_buf);
     lv_draw_buf_mapping_t mapping;
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(g_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
@@ -207,7 +213,7 @@ void test_draw_buf_vg_lite_clear_clears_a_format_vg_lite_does_not_draw(void)
 void test_draw_buf_vg_lite_clear_keeps_the_palette_of_an_indexed_format(void)
 {
 #if LV_USE_DRAW_VG_LITE
-    g_buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 4, LV_COLOR_FORMAT_I8);
+    g_buf = lv_draw_buf_create_image(display_ifc(), 10, 4, LV_COLOR_FORMAT_I8);
     TEST_ASSERT_NOT_NULL(g_buf);
     fill(g_buf, 0xff);
     lv_draw_buf_set_palette(g_buf, 0, lv_color32_make(0x10, 0x20, 0x30, 0x40));

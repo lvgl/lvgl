@@ -114,7 +114,7 @@ static void test_lcd_generic_mipi(lcd_create_cb_t create_cb,
                                     lcd_send_color_cb);
     TEST_ASSERT_NOT_NULL(disp);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), 64, 64,
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp), 64, 64,
                                                           LV_COLOR_FORMAT_RGB565);
     lv_display_set_draw_buffers(disp, draw_buf, NULL, NULL);
     lv_display_set_flush_wait_cb(disp, flush_wait_cb);

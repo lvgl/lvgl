@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 void setUp(void)
 {
 }
@@ -32,7 +38,7 @@ void test_image_src_get_type_symbol(void)
 
 void test_image_src_get_type_valid_draw_buf(void)
 {
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
     TEST_ASSERT_EQUAL(LV_IMAGE_SRC_DRAW_BUF, lv_image_src_get_type(buf));
@@ -66,7 +72,7 @@ void test_image_src_get_type_deadbeef_magic(void)
 
 void test_image_src_get_type_destroyed_draw_buf(void)
 {
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 10, 10,
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), 10, 10,
                                                    LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(buf);
     TEST_ASSERT_EQUAL(LV_IMAGE_SRC_DRAW_BUF, lv_image_src_get_type(buf));

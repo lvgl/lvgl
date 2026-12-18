@@ -1403,7 +1403,7 @@ so it can no longer live in a caller-provided struct or a static variable. Acces
 
 | Removed | Replacement |
 |---|---|
-| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_draw_buf_get_default_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
+| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_display_get_draw_buf_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
 | `lv_draw_buf_init()`, `LV_DRAW_BUF_DEFINE_STATIC()`, `LV_DRAW_BUF_INIT_STATIC()`, `lv_draw_buf_from_image()` | <ApiLink name="lv_draw_buf_import"/> on your memory, and <ApiLink name="lv_draw_buf_destroy"/> when done |
 | `lv_draw_buf_to_image()` | The draw buffer is already an image source |
 | `LV_IMAGE_FLAGS_ALLOCATED` | A draw buffer's header has the magic `LV_DRAW_BUF_HEADER_MAGIC`; free any draw buffer with <ApiLink name="lv_draw_buf_destroy"/> |
