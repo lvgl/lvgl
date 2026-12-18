@@ -379,7 +379,25 @@ static void draw_end(lv_draw_dma2d_unit_t * u, lv_layer_t * layer)
 #else
     LV_UNUSED(u);
     LV_UNUSED(layer);
-    while(DMA2D->CR & DMA2D_CR_START);
+    while(DMA2D->CR & DMA2D_CR_START) {
+        /* START stays set after a transfer error */
+        if(DMA2D->ISR & DMA2D_ISR_TEIF) {
+            DMA2D->IFCR = DMA2D_IFCR_CTEIF | DMA2D_IFCR_CTCIF | DMA2D_IFCR_CTWIF;
+            DMA2D->CR |= DMA2D_CR_ABORT;
+            while(DMA2D->CR & DMA2D_CR_START);
+            LV_LOG_WARN("DMA2D transfer error, transfer aborted");
+            break;
+        }
+    }
+    /* A transfer error may also end with START cleared */
+    if(DMA2D->ISR & DMA2D_ISR_TEIF) {
+        DMA2D->IFCR = DMA2D_IFCR_CTEIF;
+        LV_LOG_WARN("DMA2D transfer error");
+    }
+    if(DMA2D->ISR & DMA2D_ISR_CEIF) {
+        DMA2D->IFCR = DMA2D_IFCR_CCEIF;
+        LV_LOG_WARN("DMA2D configuration error, nothing drawn");
+    }
 #endif
 }
 
