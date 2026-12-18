@@ -179,6 +179,10 @@ void test_tjpgd_full_decode(void)
 /*Rotating the image needs the whole frame, so the decoder takes the full decode path*/
 void test_tjpgd_full_decode_rotated(void)
 {
+#if LV_USE_DRAW_VG_LITE
+    /*VG-Lite does not render transformed images in the test environment*/
+    TEST_IGNORE_MESSAGE("VG-Lite does not render transformed images");
+#else
     LV_IMAGE_DECLARE(test_img_lvgl_logo_jpg);
 
     lv_obj_t * img = lv_image_create(lv_screen_active());
@@ -187,6 +191,7 @@ void test_tjpgd_full_decode_rotated(void)
     lv_obj_center(img);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("libs/tjpgd_full_decode_rotated.png");
+#endif
 }
 
 #endif
