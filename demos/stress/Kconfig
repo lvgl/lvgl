@@ -1,3 +1,23 @@
 config LV_USE_DEMO_STRESS
 	bool "Stress demo"
 	default n
+	select LV_USE_ARC
+	select LV_USE_BAR
+	select LV_USE_BUTTON
+	select LV_USE_CALENDAR
+	select LV_USE_CHART
+	select LV_USE_CHECKBOX
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
+	select LV_USE_KEYBOARD
+	select LV_USE_LABEL
+	select LV_USE_MSGBOX
+	select LV_USE_ROLLER
+	select LV_USE_SCALE
+	select LV_USE_SLIDER
+	select LV_USE_SPINBOX
+	select LV_USE_SWITCH
+	select LV_USE_TABLE
+	select LV_USE_TABVIEW
+	select LV_USE_TEXTAREA
+	select LV_USE_TILEVIEW

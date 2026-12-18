@@ -1,6 +1,8 @@
 config LV_USE_SYSMON
 	bool "System monitor"
 	default n
+	select LV_USE_LABEL
+	select LV_USE_OBSERVER
 	help
 		Periodically collect CPU, FPS and memory statistics and optionally show them in an
 		on-screen overlay.

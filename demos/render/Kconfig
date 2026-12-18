@@ -1,5 +1,10 @@
 config LV_USE_DEMO_RENDER
 	bool "Render demo"
+	select LV_USE_ARC
+	select LV_USE_CANVAS
+	select LV_USE_IMAGE
+	select LV_USE_LABEL
+	select LV_USE_LINE
 	select LV_USE_GRID
 	default n
 	help

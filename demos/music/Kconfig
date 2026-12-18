@@ -1,6 +1,12 @@
 config LV_USE_DEMO_MUSIC
 	bool "Music player demo"
 	default n
+	select LV_USE_FLEX
+	select LV_USE_GRID
+	select LV_USE_IMAGE
+	select LV_USE_IMAGEBUTTON
+	select LV_USE_LABEL
+	select LV_USE_SLIDER
 if LV_USE_DEMO_MUSIC
 
 config LV_DEMO_MUSIC_SQUARE
