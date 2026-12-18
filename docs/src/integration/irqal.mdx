@@ -17,6 +17,8 @@ Each source has a pair of functions, declared in `lvgl/irqal/lv_irq.h` while its
 | DMA2D transfer complete | [DMA2D](/hardware/gpu/dma2d) | <ApiLink name="LV_IRQ_PROVIDES_DMA2D" /> | `lv_irq_attach_dma2d()`, `lv_irq_detach_dma2d()` |
 | PXP job complete | [PXP](/hardware/gpu/pxp) | <ApiLink name="LV_IRQ_PROVIDES_PXP" /> | `lv_irq_attach_pxp()`, `lv_irq_detach_pxp()` |
 | GPU2D command list complete | [NemaGFX](/hardware/gpu/nema_gfx) | <ApiLink name="LV_IRQ_PROVIDES_NEMAGFX" /> | `lv_irq_attach_nemagfx()`, `lv_irq_detach_nemagfx()` |
+| EPIC | SiFli EPIC | <ApiLink name="LV_IRQ_PROVIDES_EPIC" /> | `lv_irq_attach_epic()`, `lv_irq_detach_epic()` |
+| EZIP | SiFli EPIC (EZIP images) | <ApiLink name="LV_IRQ_PROVIDES_EZIP" /> | `lv_irq_attach_ezip()`, `lv_irq_detach_ezip()` |
 
 ## Choosing a provider
 
@@ -25,8 +27,8 @@ Pick the provider with <ApiLink name="LV_IRQ_PROVIDER" />. Each build has one pr
 | Value | Serves | How |
 |---|---|---|
 | `LV_IRQ_PROVIDER_NONE` | nothing | You select the sources, and your application code provides the implementation. |
-| `LV_IRQ_PROVIDER_CMSIS` | DMA2D, PXP | Defines the `DMA2D_IRQHandler` and `PXP_IRQHandler` vectors and enables the lines in the NVIC. |
-| `LV_IRQ_PROVIDER_ZEPHYR` | DMA2D, PXP | Connects the interrupts of the `dma2d` and `pxp` device-tree nodes. |
+| `LV_IRQ_PROVIDER_CMSIS` | DMA2D, PXP, EPIC, EZIP | Defines the `<SOURCE>_IRQHandler` vectors and enables the lines in the NVIC. Under RT-Thread they are wrapped in `rt_interrupt_enter()` / `rt_interrupt_leave()`. |
+| `LV_IRQ_PROVIDER_ZEPHYR` | DMA2D, PXP, EPIC, EZIP | Connects the interrupts of the `dma2d`, `pxp`, `epic` and `ezip` device-tree nodes. |
 | `LV_IRQ_PROVIDER_STM32` | DMA2D, NemaGFX | Hooks the completion callbacks of the STM32 HAL handles that a CubeMX project generates. |
 | `LV_IRQ_PROVIDER_CUSTOM` | what you enable | Your own provider, whose header <ApiLink name="LV_IRQ_CUSTOM_INCLUDE" /> names. |
 

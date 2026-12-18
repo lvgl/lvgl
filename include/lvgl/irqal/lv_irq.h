@@ -74,6 +74,16 @@ lv_result_t lv_irq_attach_nemagfx(lv_irq_nemagfx_cb_t cb, void * user_data);
 lv_result_t lv_irq_detach_nemagfx(void);
 #endif
 
+#if LV_IRQ_PROVIDES_EPIC
+lv_result_t lv_irq_attach_epic(lv_irq_cb_t cb, void * user_data);
+lv_result_t lv_irq_detach_epic(void);
+#endif
+
+#if LV_IRQ_PROVIDES_EZIP
+lv_result_t lv_irq_attach_ezip(lv_irq_cb_t cb, void * user_data);
+lv_result_t lv_irq_detach_ezip(void);
+#endif
+
 /**********************
  *      MACROS
  **********************/

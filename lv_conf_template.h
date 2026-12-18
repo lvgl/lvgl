@@ -195,6 +195,19 @@
 
 #endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_STM32 || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
 
+#if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_ZEPHYR || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM
+/** Declares lv_irq_attach_epic() and lv_irq_detach_epic(), and makes the
+ *  provider serve it. Enable it only if the device has the peripheral.
+ */
+#define LV_IRQ_PROVIDES_EPIC 0
+
+/** Declares lv_irq_attach_ezip() and lv_irq_detach_ezip(), and makes the
+ *  provider serve it. Enable it only if the device has the peripheral.
+ */
+#define LV_IRQ_PROVIDES_EZIP 0
+
+#endif /*LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_NONE || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_ZEPHYR || LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CUSTOM*/
+
 #if LV_IRQ_PROVIDER == LV_IRQ_PROVIDER_CMSIS
 /** Include the device header that declares the IRQn_Type values
  *  (DMA2D_IRQn, PXP_IRQn, ...), the peripheral base addresses and the
