@@ -716,6 +716,26 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
 - The `text_local` field of <ApiLink name="lv_draw_label_dsc_t"/> has been removed: the text is no longer copied,
   it only has to be valid during the `lv_draw_label()` call (see "Draw functions"). Remove the lines that set it.
 
+- <ApiLink name="lv_font_get_glyph_bitmap"/> and the `get_glyph_bitmap` callback of <ApiLink name="lv_font_t"/> take
+  the draw buffer interface of the glyph as a new `ifc` parameter. A font engine that creates a draw buffer for the
+  glyph must create it with this interface. If the font engine keeps a glyph cache, it must keep one entry for each
+  interface of the same glyph. If a display draws the glyph, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads it, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf);
+
+   /* After */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                    const lv_draw_buf_interface_t * ifc);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf, lv_display_get_draw_buf_interface(display));
+   ```
+
 ### Custom draw units
 
 - `evaluate_cb` and the `preference_score` field of the draw tasks have been removed. A draw unit no longer bids for

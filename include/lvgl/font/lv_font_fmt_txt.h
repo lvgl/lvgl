@@ -226,9 +226,11 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_font_class_t lv_builtin_font_class;
  * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index and format.
  * @param draw_buf      a draw buffer that can be used to store the bitmap of the glyph.
  *                      @nullable It's OK not to use it.
+ * @param ifc           the interface to create the glyph's draw buffer with. Not used.
  * @return pointer to an A8 bitmap (not necessarily bitmap_out) or NULL if `unicode_letter` not found
  */
-const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                        const lv_draw_buf_interface_t * ifc);
 
 /**
  * Used as `get_glyph_dsc` callback in lvgl's native font format if the font is uncompressed.

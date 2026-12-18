@@ -85,8 +85,10 @@ const lv_font_class_t lv_builtin_font_class = {
  *   GLOBAL FUNCTIONS
  **********************/
 
-const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
+const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                        const lv_draw_buf_interface_t * ifc)
 {
+    LV_UNUSED(ifc); /*The glyph is written to `draw_buf` or returned as it is stored*/
     /* TODO: We can't add an arg check here because this is used in a hot path for all fonts stored as a C array
      * changing this will mean also changing the font converter so for now these assertions are an exception */
     LV_ASSERT(g_dsc != NULL);

@@ -842,7 +842,7 @@ static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const l
             }
         }
 
-        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf);
+        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf, ifc);
 
         dsc->format = dsc->glyph_data ? g.format : LV_FONT_GLYPH_FORMAT_NONE;
     }
