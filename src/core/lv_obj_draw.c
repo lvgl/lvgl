@@ -260,6 +260,29 @@ void lv_obj_init_draw_image_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_image_ds
     LV_PROFILER_DRAW_END;
 }
 
+#if LV_USE_DRAW_SW_MESH
+void lv_obj_init_draw_mesh_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_mesh_dsc_t * draw_dsc)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return);
+    LV_CHECK_ARG(draw_dsc != NULL, return);
+
+    draw_dsc->base.obj = obj;
+    draw_dsc->base.part = part;
+    draw_dsc->opa = lv_obj_get_style_image_opa_internal(obj, part);
+    if(draw_dsc->opa <= LV_OPA_MIN) return;
+
+    lv_opa_t opa = get_layer_opa(obj, part, &draw_dsc->base);
+    if(opa < LV_OPA_MAX) draw_dsc->opa = LV_OPA_MIX2(draw_dsc->opa, opa);
+
+    lv_color_t color = lv_obj_get_style_image_recolor_filtered_internal(obj, part);
+    lv_opa_t mix = lv_obj_get_style_image_recolor_opa_internal(obj, part);
+    lv_color32_t tint = image_apply_layer_recolor(obj, part, &draw_dsc->base, color, mix);
+    draw_dsc->recolor = lv_color_make(tint.red, tint.green, tint.blue);
+    draw_dsc->recolor_opa = tint.alpha;
+    if(part != LV_PART_MAIN) draw_dsc->blend_mode = lv_obj_get_style_blend_mode_internal(obj, part);
+}
+#endif
+
 void lv_obj_init_draw_line_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_line_dsc_t * draw_dsc)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);

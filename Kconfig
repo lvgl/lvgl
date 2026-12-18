@@ -567,6 +567,14 @@ config LV_DRAW_SW_COMPLEX
 		Adds rounded corners, shadows, skewed lines and arcs.
 		Without it only rectangles with gradients, images, texts and straight lines can be drawn.
 
+config LV_USE_DRAW_SW_MESH
+	bool "Animated texture meshes"
+	depends on LV_USE_FLOAT && LV_DRAW_SW_SUPPORT_ARGB8888
+	default n
+	help
+		Draw indexed triangles with texture coordinates, vertex colors and optional depth.
+		Enable skinning and keyframe animation of textured surfaces.
+
 config LV_GRADIENT_MAX_STOPS
 	int "Maximum gradient stops"
 	default 2
