@@ -106,3 +106,11 @@ def test_gated_value_alias_keeps_group_default(entries):
 def test_enum_emits_nothing_to_kconfig_bridge(entries):
     for name in ("LV_USE_STDLIB_MALLOC", "LV_USE_OS", "LV_COLOR_DEPTH"):
         assert entries[name].emit_kconfig() == []
+
+
+def test_template_guard_on_two_members_compares_the_choice(generated):
+    """`if LV_OS_PTHREAD || LV_OS_CUSTOM`: the member names alone are nonzero
+    constants in C, so each must become a comparison with the choice."""
+    t = generated["template"]
+    assert "#if LV_USE_OS == LV_OS_PTHREAD || LV_USE_OS == LV_OS_CUSTOM" in t
+    assert "#if LV_OS_PTHREAD || LV_OS_CUSTOM" not in t

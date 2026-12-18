@@ -125,6 +125,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "atomic.h",
     "bf0_hal.h",
     "bsp_api.h",
+    "cmsis_core.h",
     "cmsis_os2.h",
     "cstdint",
     "ctype.h",
@@ -259,6 +260,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "xf86drmMode.h",
     "xkbcommon/xkbcommon.h",
     "zephyr/cache.h",
+    "zephyr/devicetree.h",
     "zephyr/irq.h",
     "zephyr/kernel.h",
 }

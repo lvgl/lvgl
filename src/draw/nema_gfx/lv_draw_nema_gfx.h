@@ -76,6 +76,13 @@ void lv_draw_nema_gfx_init(void);
 
 void lv_draw_nema_gfx_deinit(void);
 
+#if LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32
+/**
+ * Release what the STM32 HAL backend's nema_sys_init() set up: the GPU2D interrupt and its signal.
+ */
+void lv_draw_nema_gfx_hal_deinit(void);
+#endif
+
 void lv_draw_nema_gfx_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 

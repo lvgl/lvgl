@@ -11,6 +11,7 @@ COMPONENT_SRCDIRS := . \
                   src/indev \
                   src/osal \
                   src/dcache \
+                  src/irqal \
                   src/misc \
                   src/misc/cache \
                   src/misc/cache/class \

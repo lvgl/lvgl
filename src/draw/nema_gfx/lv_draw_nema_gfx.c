@@ -397,6 +397,10 @@ static int32_t nema_gfx_delete(lv_draw_unit_t * draw_unit)
 #if LV_USE_NEMA_VG == 0
     LV_UNUSED(draw_unit);
 #endif
+
+#if LV_USE_NEMA_HAL == LV_NEMA_HAL_STM32
+    lv_draw_nema_gfx_hal_deinit();
+#endif
     return 0;
 }
 
