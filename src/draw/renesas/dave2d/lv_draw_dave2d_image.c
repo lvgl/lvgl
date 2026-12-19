@@ -86,7 +86,6 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
     d2_u32 dst_blend_mode;
     d2_u32 src_alpha_blend_mode;
     d2_u32 dst_alpha_blend_mode;
-    void * p_intermediate_buf = NULL;
 
 #if LV_USE_OS
     lv_result_t  status;
@@ -115,87 +114,6 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
     b_texture_op      = d2_gettextureoperationb(u->d2_handle);
     src_blend_mode    = d2_getblendmodesrc(u->d2_handle);
     dst_blend_mode    = d2_getblendmodedst(u->d2_handle);
-
-    if(LV_COLOR_FORMAT_RGB565A8 == cf) {
-
-        lv_point_t p1[4] = { //Points in clockwise order
-            {0, 0},
-            {header->w - 1, 0},
-            {header->w - 1, header->h - 1},
-            {0, header->h - 1},
-        };
-
-        d2_s32 dxu1 = D2_FIX16(1);
-        d2_s32 dxv1 = D2_FIX16(0);
-        d2_s32 dyu1 = D2_FIX16(0);
-        d2_s32 dyv1 = D2_FIX16(1);
-
-        uint32_t size = header->h * (header->w * lv_color_format_get_size(LV_COLOR_FORMAT_ARGB8888));
-        p_intermediate_buf = lv_malloc(size);
-
-        d2_framebuffer(u->d2_handle,
-                       p_intermediate_buf,
-                       (d2_s32)header->w,
-                       (d2_u32)header->w,
-                       (d2_u32)header->h,
-                       lv_draw_dave2d_lv_colour_fmt_to_d2_fmt(LV_COLOR_FORMAT_ARGB8888));
-
-        d2_cliprect(u->d2_handle, (d2_border)0, (d2_border)0, (d2_border)header->w - 1,
-                    (d2_border)header->h - 1);
-
-        d2_settexopparam(u->d2_handle, d2_cc_alpha, draw_dsc->opa, 0);
-
-        d2_settextureoperation(u->d2_handle, d2_to_replace, d2_to_copy, d2_to_copy, d2_to_copy);
-
-        d2_settexturemapping(u->d2_handle, D2_FIX4(p1[0].x), D2_FIX4(p1[0].y), D2_FIX16(0), D2_FIX16(0), dxu1, dxv1, dyu1,
-                             dyv1);
-        d2_settexturemode(u->d2_handle, d2_tm_filter);
-        d2_setfillmode(u->d2_handle, d2_fm_texture);
-
-        d2_settexture(u->d2_handle, (void *)src_buf,
-                      (d2_s32)(img_stride / lv_color_format_get_size(LV_COLOR_FORMAT_RGB565)),
-                      header->w,  header->h, lv_draw_dave2d_lv_colour_fmt_to_d2_fmt(LV_COLOR_FORMAT_RGB565));
-
-        d2_setblendmode(u->d2_handle, d2_bm_one, d2_bm_zero);
-
-        d2_renderquad(u->d2_handle,
-                      (d2_point)D2_FIX4(p1[0].x),
-                      (d2_point)D2_FIX4(p1[0].y),
-                      (d2_point)D2_FIX4(p1[1].x),
-                      (d2_point)D2_FIX4(p1[1].y),
-                      (d2_point)D2_FIX4(p1[2].x),
-                      (d2_point)D2_FIX4(p1[2].y),
-                      (d2_point)D2_FIX4(p1[3].x),
-                      (d2_point)D2_FIX4(p1[3].y),
-                      0);
-
-        d2_setblendmode(u->d2_handle, d2_bm_zero, d2_bm_one); //Keep the RGB data in the intermediate buffer
-
-        d2_setalphablendmode(u->d2_handle, d2_bm_one, d2_bm_zero);    //Write SRC alpha, i.e. A8 data
-
-        d2_settextureoperation(u->d2_handle, d2_to_copy, d2_to_copy, d2_to_copy, d2_to_copy);
-
-        d2_settexture(u->d2_handle, (void *)(src_buf +  header->h * (header->w * lv_color_format_get_size(
-                                                                         LV_COLOR_FORMAT_RGB565))),
-                      (d2_s32)(img_stride / lv_color_format_get_size(LV_COLOR_FORMAT_RGB565)),
-                      header->w,  header->h, lv_draw_dave2d_lv_colour_fmt_to_d2_fmt(LV_COLOR_FORMAT_A8));
-
-        d2_renderquad(u->d2_handle,
-                      (d2_point)D2_FIX4(p1[0].x),
-                      (d2_point)D2_FIX4(p1[0].y),
-                      (d2_point)D2_FIX4(p1[1].x),
-                      (d2_point)D2_FIX4(p1[1].y),
-                      (d2_point)D2_FIX4(p1[2].x),
-                      (d2_point)D2_FIX4(p1[2].y),
-                      (d2_point)D2_FIX4(p1[3].x),
-                      (d2_point)D2_FIX4(p1[3].y),
-                      0);
-
-        cf = LV_COLOR_FORMAT_ARGB8888;
-        src_buf = p_intermediate_buf;
-        img_stride = header->w * lv_color_format_get_size(cf);
-
-    }
 
     d2_framebuffer_from_layer(u->d2_handle, layer);
 
@@ -326,10 +244,6 @@ static void img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_d
     d2_settextureoperation(u->d2_handle, a_texture_op, r_texture_op, g_texture_op, b_texture_op);
     d2_setblendmode(u->d2_handle, src_blend_mode, dst_blend_mode);
     d2_setalphablendmode(u->d2_handle, src_alpha_blend_mode, dst_alpha_blend_mode);
-
-    if(NULL != p_intermediate_buf) {
-        lv_free(p_intermediate_buf);
-    }
 
 #if LV_USE_OS
     status = lv_mutex_unlock(u->pd2Mutex);
