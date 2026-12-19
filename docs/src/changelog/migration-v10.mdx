@@ -268,8 +268,10 @@ draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to equal it.
 #### GPU (Dave2D)
 
 The Dave2D draw unit no longer cleans and invalidates the data cache itself: on cores with a data cache, select a
-[data cache provider](/integration/data_cache) instead. Use `LV_DCACHE_CMSIS` on Cortex-M cores such as the RA8 or
-Alif Ensemble, `LV_DCACHE_ZEPHYR` on Zephyr, and `LV_DCACHE_CUSTOM` with the Renesas BSP cache functions on RZ/A.
+[data cache provider](/integration/data_cache) instead, otherwise the build fails. Use `LV_DCACHE_CMSIS` on Cortex-M
+cores such as the RA8 or Alif Ensemble, `LV_DCACHE_ZEPHYR` on Zephyr, and `LV_DCACHE_CUSTOM` with the Renesas BSP
+cache functions on RZ/A. With FSP on RA, `LV_DCACHE_CMSIS` takes the device header from `bsp_api.h`: enable
+`LV_DCACHE_USE_CUSTOM_INCLUDE` and set `LV_DCACHE_CUSTOM_INCLUDE` to `"bsp_api.h"`.
 
 #### GPU (G2D)
 

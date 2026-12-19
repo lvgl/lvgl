@@ -12,6 +12,19 @@
 #include "../../lv_draw_buf_private.h"
 #include "../../../misc/lv_area_private.h"
 
+/*Dave2D leaves the data cache to the data cache provider. Without one on a core whose data cache is on, nothing
+ *cleans or invalidates the lines the CPU and Dave2D share, and each loses pixels the other wrote*/
+#if defined(BSP_CFG_DCACHE_ENABLED)
+    #define DAVE2D_DCACHE_ON (BSP_CFG_DCACHE_ENABLED)
+#elif defined(__DCACHE_PRESENT)
+    #define DAVE2D_DCACHE_ON (__DCACHE_PRESENT)
+#else
+    #define DAVE2D_DCACHE_ON 0
+#endif
+#if LV_DCACHE_PROVIDER == LV_DCACHE_NONE && (DAVE2D_DCACHE_ON || defined(_RENESAS_RZA_))
+    #error "Dave2D on a core with a data cache needs a data cache provider: LV_DCACHE_CMSIS on Cortex-M (on RA, LV_DCACHE_CUSTOM_INCLUDE \"bsp_api.h\"), LV_DCACHE_ZEPHYR on Zephyr, LV_DCACHE_CUSTOM on RZ/A"
+#endif
+
 /*********************
  *      DEFINES
  *********************/
