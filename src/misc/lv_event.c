@@ -142,7 +142,8 @@ lv_result_t lv_event_send(lv_event_list_t * list, lv_event_t * e, bool preproces
 
     if(is_traversing) return res;
 
-    if(e->deleted) cleanup_event_list_core(&back_array_head);
+    /*Free the list only if its owner was deleted, not a bubbling child*/
+    if(e->current_target_deleted) cleanup_event_list_core(&back_array_head);
     else {
         list->is_traversing = false;
         cleanup_event_list(list);
@@ -344,6 +345,7 @@ void lv_event_mark_deleted(void * target)
 
     while(e) {
         if(e->original_target == target || e->current_target == target) e->deleted = 1;
+        if(e->current_target == target) e->current_target_deleted = 1;
         e = e->prev;
     }
 }
