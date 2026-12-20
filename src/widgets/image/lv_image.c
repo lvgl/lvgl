@@ -860,7 +860,7 @@ static void draw_image(lv_event_t * e)
          * start with the header. */
         bool scaled = img->scale_x != LV_SCALE_NONE || img->scale_y != LV_SCALE_NONE;
         if(info->res == LV_COVER_RES_NOT_COVER && img->w > 0 && img->h > 0 &&
-           img->src_type == LV_IMAGE_SRC_VARIABLE &&
+           (img->src_type == LV_IMAGE_SRC_VARIABLE || img->src_type == LV_IMAGE_SRC_DRAW_BUF) &&
            !(((const lv_image_header_t *)img->src)->flags & LV_IMAGE_FLAGS_COMPRESSED) &&
            img->blend_mode == LV_BLEND_MODE_NORMAL &&
            img->scale_x % LV_SCALE_NONE == 0 && img->scale_y % LV_SCALE_NONE == 0 &&
