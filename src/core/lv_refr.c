@@ -27,16 +27,6 @@
 /*Display being refreshed*/
 #define disp_refr LV_GLOBAL_DEFAULT()->disp_refresh
 
-/*Keeps the large locals of the rarely used drawing paths out of the
- *recursive `lv_obj_refr()` and `lv_obj_redraw()` stack frames*/
-#if defined(__GNUC__) || defined(__clang__)
-    #define REFR_NOINLINE __attribute__((noinline))
-#elif defined(_MSC_VER)
-    #define REFR_NOINLINE __declspec(noinline)
-#else
-    #define REFR_NOINLINE
-#endif
-
 /**********************
  *      TYPEDEFS
  **********************/
@@ -58,13 +48,13 @@ static void wait_for_syncing(lv_display_t * disp);
 static lv_result_t layer_get_area(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
                                   lv_area_t * layer_area_out, lv_area_t * obj_draw_size_out);
 static bool alpha_test_area_on_obj(lv_obj_t * obj, const lv_area_t * area);
-static REFR_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
-                                                      uint32_t child_cnt);
-static REFR_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
-                                           lv_opa_t opa_layered);
+static LV_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
+                                                    uint32_t child_cnt);
+static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
+                                         lv_opa_t opa_layered);
 #if LV_DRAW_TRANSFORM_USE_MATRIX
     static bool refr_check_obj_clip_overflow(lv_layer_t * layer, lv_obj_t * obj);
-    static REFR_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj);
+    static LV_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj);
 #endif
 static void invalidate_current_area(lv_obj_t * obj);
 static void clear_redraw_request_flag(lv_obj_t * obj);
@@ -1069,8 +1059,8 @@ static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj)
     LV_PROFILER_REFR_END;
 }
 
-static REFR_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
-                                                      uint32_t child_cnt)
+static LV_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
+                                                    uint32_t child_cnt)
 {
     uint32_t i;
     lv_layer_t * layer_children;
@@ -1164,8 +1154,8 @@ static REFR_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj
     }
 }
 
-static REFR_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
-                                           lv_opa_t opa_layered)
+static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
+                                         lv_opa_t opa_layered)
 {
     lv_area_t layer_area_full;
     lv_area_t obj_draw_size;
@@ -1359,7 +1349,7 @@ static bool obj_get_matrix(lv_obj_t * obj, lv_matrix_t * matrix)
     return true;
 }
 
-static REFR_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj)
+static LV_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj)
 {
     LV_PROFILER_REFR_BEGIN;
     lv_matrix_t obj_matrix;

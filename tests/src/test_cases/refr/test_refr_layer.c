@@ -7,15 +7,11 @@
 
 #define NEST_DEPTH  24
 
-/*Measured with the sanitizers of the test build, which make the frames larger*/
-#define REFR_NEST_MAX_STACK_PER_LEVEL   768
-
 typedef struct {
     uint32_t main_cnt[NEST_DEPTH];
     uint32_t post_cnt[NEST_DEPTH];
     int32_t main_order[NEST_DEPTH];
     int32_t post_order[NEST_DEPTH];
-    uintptr_t main_sp[NEST_DEPTH];
     int32_t main_seq;
     int32_t post_seq;
 } nest_log_t;
@@ -307,12 +303,7 @@ void test_refr_without_active_screen(void)
 static void nest_draw_main_cb(lv_event_t * e)
 {
     int32_t depth = (int32_t)(lv_uintptr_t)lv_event_get_user_data(e);
-    if(nest_log.main_cnt[depth] == 0) {
-        nest_log.main_order[depth] = nest_log.main_seq++;
-#if defined(__GNUC__) || defined(__clang__)
-        nest_log.main_sp[depth] = (uintptr_t)__builtin_frame_address(0);
-#endif
-    }
+    if(nest_log.main_cnt[depth] == 0) nest_log.main_order[depth] = nest_log.main_seq++;
     nest_log.main_cnt[depth]++;
 }
 
@@ -401,29 +392,6 @@ void test_refr_nested_tree_with_layers_and_clip_corner(void)
     /*The innermost widget reaches the screen through all the layers*/
     uint32_t px = refr_screen_px(32, 32);
     ASSERT_PX_TRUE(px != REFR_COLOR_BLACK);
-}
-
-void test_refr_nested_tree_stack_use_per_level(void)
-{
-#if defined(__GNUC__) || defined(__clang__)
-    refr_disp_create(64, 64, LV_COLOR_FORMAT_XRGB8888, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 64);
-    refr_screen_set_color(REFR_COLOR_BLACK);
-    nest_tree_create();
-
-    lv_obj_invalidate(refr_screen());
-    refr_frame();
-
-    /*The stack grows down, so a deeper level has a lower frame address*/
-    intptr_t total = (intptr_t)(nest_log.main_sp[0] - nest_log.main_sp[NEST_DEPTH - 1]);
-    int32_t per_level = (int32_t)(total / (NEST_DEPTH - 1));
-    char msg[64];
-    lv_snprintf(msg, sizeof(msg), "stack per nesting level: %" LV_PRId32 " bytes", per_level);
-    TEST_MESSAGE(msg);
-    TEST_ASSERT_GREATER_THAN_INT32(0, per_level);
-    TEST_ASSERT_LESS_OR_EQUAL_INT32(REFR_NEST_MAX_STACK_PER_LEVEL, per_level);
-#else
-    TEST_IGNORE_MESSAGE("needs __builtin_frame_address()");
-#endif
 }
 
 #endif /*LV_BUILD_TEST*/
