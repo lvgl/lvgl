@@ -177,6 +177,42 @@ void test_draw_layer_alloc_failed_no_deadlock(void)
     TEST_ASSERT_EQUAL_UINT32(0, layer_memory());
 }
 
+void test_draw_layer_alloc_failed_clip_corner(void)
+{
+    /*With clip_corner the children are drawn on a layer for the top and the bottom strip*/
+    lv_obj_t * parent = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(parent, 200, 200);
+    lv_obj_center(parent);
+    lv_obj_set_style_pad_all(parent, 0, 0);
+    lv_obj_set_style_radius(parent, 30, 0);
+    lv_obj_set_style_clip_corner(parent, true, 0);
+
+    lv_obj_t * child = lv_obj_create(parent);
+    lv_obj_remove_style_all(child);
+    lv_obj_set_size(child, lv_pct(100), lv_pct(100));
+    lv_obj_add_event_cb(child, draw_main_cb, LV_EVENT_DRAW_MAIN, NULL);
+
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(NULL);
+    uint32_t draw_cnt_with_layers = g_draw_cnt;
+
+    lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
+    g_original_main_ifc = main_unit->buf_ifc;
+    g_fail_layer_ifc = *lv_draw_buf_get_default_interface();
+    g_fail_layer_ifc.alloc_layer_cb = fail_alloc_layer_cb;
+    main_unit->buf_ifc = &g_fail_layer_ifc;
+    g_main_ifc_replaced = true;
+
+    g_draw_cnt = 0;
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(NULL);
+
+    /*The strips without a layer are skipped, the middle strip needs no layer and is still drawn*/
+    TEST_ASSERT_GREATER_THAN_UINT32(0, g_draw_cnt);
+    TEST_ASSERT_LESS_THAN_UINT32(draw_cnt_with_layers, g_draw_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, layer_memory());
+}
+
 void test_draw_layer_display_and_tiles_allocate_no_layer_memory(void)
 {
     lv_display_set_tile_cnt(lv_display_get_default(), 4);

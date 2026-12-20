@@ -416,6 +416,18 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
 #endif
 #endif /* LV_NORETURN not defined */
 
+#ifndef LV_NOINLINE
+#if defined(PYCPARSER)
+#define LV_NOINLINE
+#elif defined(__GNUC__)
+#define LV_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define LV_NOINLINE __declspec(noinline)
+#else
+#define LV_NOINLINE
+#endif
+#endif /* LV_NOINLINE not defined */
+
 #ifndef LV_UNREACHABLE
 #if defined(__GNUC__) || defined(__IAR_SYSTEMS_ICC__)
 #define LV_UNREACHABLE() __builtin_unreachable()
