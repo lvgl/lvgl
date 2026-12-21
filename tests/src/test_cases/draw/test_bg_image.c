@@ -81,10 +81,8 @@ void test_bg_image_recolor_with_radius(void)
 #if LV_USE_DRAW_NANOVG
     TEST_IGNORE_MESSAGE("The renderer does not support a clip radius for repeated images");
 #else
-    /*The opaque source is defined here instead of using a compressed test image: those
-     *need LV_BIN_DECODER_RAM_LOAD, which is not enabled in every test configuration.
-     *A solid red 2x2 image also makes the recolored interior color predictable. Store
-     *each RGB565 pixel in native byte order so it stays red on big-endian systems too.*/
+    /*Solid red 2x2 RGB565 source: no compressed image is needed and the recolored
+     *interior stays predictable. Native byte order keeps it red on both endiannesses.*/
 #if LV_BIG_ENDIAN_SYSTEM
     static const uint8_t red_px[2 * 2 * 2] = {0xF8, 0x00, 0xF8, 0x00, 0xF8, 0x00, 0xF8, 0x00};
 #else
@@ -124,8 +122,7 @@ void test_bg_image_recolor_with_radius(void)
     lv_draw_buf_t * snap = lv_snapshot_take(root, LV_COLOR_FORMAT_ARGB8888);
     TEST_ASSERT_NOT_NULL(snap);
 
-    /*Copy the pixels before asserting so a failed assertion cannot leak the snapshot.
-     *The draw buffer is opaque, so the CPU reads a mapping of the area it needs.*/
+    /*Copy the pixels first so a failed assertion cannot leak the snapshot.*/
     lv_draw_buf_mapping_t mapping;
     TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(snap, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
 
@@ -144,18 +141,15 @@ void test_bg_image_recolor_with_radius(void)
     lv_draw_buf_destroy(snap);
 
     for(int32_t i = 0; i < 2; i++) {
-        /*The corners are outside the circles, so the red background must be visible there.
-         *ARGB8888 byte order: [B, G, R, A]; red = B=0, G=0, R=255.*/
+        /*The corners are outside the circles, so the red background shows through
+         *(ARGB8888 byte order: B, G, R, A).*/
         TEST_ASSERT_EQUAL_UINT8(0,   corner_px[i][0]);
         TEST_ASSERT_EQUAL_UINT8(0,   corner_px[i][1]);
         TEST_ASSERT_EQUAL_UINT8(255, corner_px[i][2]);
     }
 
-    /*Only the opaque image can be used for an interior-pixel check: the RGB565A8 image
-     *is partly transparent (alpha = 0 in most pixels), so its center legitimately shows
-     *the object's background color. The opaque center must not be that blue background,
-     *which proves the image was actually drawn. Exact recolored values are renderer-
-     *specific, so they are deliberately not checked here.*/
+    /*Only the opaque source allows a center check: the RGB565A8 source is partly
+     *transparent, so its center may show the blue background.*/
     TEST_ASSERT_FALSE_MESSAGE(center_px[0] == 255 && center_px[1] == 0 && center_px[2] == 0,
                               "center of the opaque circle is the object's blue background: the recolored image was not drawn");
 #endif
