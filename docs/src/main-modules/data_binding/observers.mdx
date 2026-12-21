@@ -101,6 +101,19 @@ lv_obj_bind_checked(checkbox, subject);
 
 <LvglExample name="lv_example_checkbox_bind_checked" path="widgets/checkbox/lv_example_checkbox_bind_checked" />
 
+### Snapped child
+
+<ApiLink name="lv_obj_bind_snap" display="lv_obj_bind_snap()" /> creates a
+**two-way** binding between an integer Subject and the index of a scrollable
+Widget's snapped child: scrolling writes the index of the child being snapped to
+(live while dragging), and setting the Subject scrolls that child into the snap
+position.
+See [Snapping](/common-widget-features/scrolling) for details.
+
+```c
+lv_obj_bind_snap(carousel, subject);
+```
+
 ### Widget values
 
 A Widget's main value or text is bound with the widget's own `lv_<widget>_bind_...()`

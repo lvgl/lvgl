@@ -10,6 +10,7 @@
 extern "C" {
 #endif
 
+void lv_example_scroll_bind_snap(void);
 void lv_example_scroll_chain(void);
 void lv_example_scroll_circular(void);
 void lv_example_scroll_events(void);

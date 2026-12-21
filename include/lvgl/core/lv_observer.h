@@ -579,6 +579,22 @@ lv_observer_t * lv_obj_bind_pointer(lv_obj_t * obj, lv_subject_t * subject, lv_o
  */
 lv_observer_t * lv_obj_bind_checked(lv_obj_t * obj, lv_subject_t * subject);
 
+/**
+ * Bind an integer Subject to the index of a Widget's snapped child.
+ * Scrolling the Widget sets the Subject to the index of the child it snaps to (live while
+ * the user scrolls), and setting the Subject scrolls the child with that index to the snap position.
+ * Only snappable, visible, non-floating children are counted.
+ * @param obj       pointer to a scrollable Widget
+ * @param subject   pointer to an integer Subject
+ * @return          pointer to newly-created Observer
+ * @note            Set the snapping with `lv_obj_set_scroll_snap_x/y()`. Children are
+ *                  snappable by default. The children can be created after the binding too.
+ * @note            The Subject is updated from `LV_EVENT_SCROLL_SNAP_CHANGED`, so after a
+ *                  programmatic `lv_obj_scroll_to/by()` call `lv_obj_update_snap()`.
+ *                  An index without a matching child is ignored.
+ */
+lv_observer_t * lv_obj_bind_snap(lv_obj_t * obj, lv_subject_t * subject);
+
 
 /**********************
  *      MACROS

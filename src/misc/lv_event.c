@@ -374,6 +374,7 @@ const char * lv_event_code_get_name(lv_event_code_t code)
             ENUM_CASE(EVENT_SCROLL_THROW_BEGIN);
             ENUM_CASE(EVENT_SCROLL_END);
             ENUM_CASE(EVENT_SCROLL);
+            ENUM_CASE(EVENT_SCROLL_SNAP_CHANGED);
             ENUM_CASE(EVENT_GESTURE);
             ENUM_CASE(EVENT_GESTURE_UP);
             ENUM_CASE(EVENT_GESTURE_DOWN);

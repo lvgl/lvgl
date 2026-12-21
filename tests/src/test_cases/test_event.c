@@ -269,4 +269,36 @@ void test_event_register_id_stops_at_last_custom(void)
     LV_GLOBAL_DEFAULT()->event_last_register_id = saved;
 }
 
+static uint32_t child_changed_cnt;
+
+static void child_changed_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    child_changed_cnt++;
+}
+
+void test_event_child_changed_on_child_size_change(void)
+{
+    lv_obj_t * parent = lv_obj_create(lv_screen_active());
+    lv_obj_t * child = lv_obj_create(parent);
+    lv_obj_set_size(child, 50, 50);
+    lv_obj_update_layout(parent);
+
+    lv_obj_add_event_cb(parent, child_changed_cb, LV_EVENT_CHILD_CHANGED, NULL);
+    child_changed_cnt = 0;
+
+    /*Sent by the layout update once the child's new size is known*/
+    lv_obj_set_width(child, 80);
+    TEST_ASSERT_EQUAL(0, child_changed_cnt);
+    lv_obj_update_layout(parent);
+    TEST_ASSERT_EQUAL(1, child_changed_cnt);
+
+    /*Not sent if no child size changed*/
+    lv_obj_set_width(child, 80);
+    lv_obj_update_layout(parent);
+    TEST_ASSERT_EQUAL(1, child_changed_cnt);
+
+    lv_obj_delete(parent);
+}
+
 #endif

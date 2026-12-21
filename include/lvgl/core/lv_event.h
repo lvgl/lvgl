@@ -50,6 +50,9 @@ typedef enum {
     LV_EVENT_SCROLL_THROW_BEGIN,
     LV_EVENT_SCROLL_END,          /**< Scrolling ends */
     LV_EVENT_SCROLL,              /**< Scrolling */
+    LV_EVENT_SCROLL_SNAP_CHANGED, /**< The child the scrolling snaps to has changed. Sent live while the user scrolls,
+                                   *   on release, and by `lv_obj_scroll_to_view()` and `lv_obj_update_snap()`,
+                                   *   but not during scroll animations. The event parameter is the child (`lv_obj_t *`). */
     LV_EVENT_GESTURE,             /**< A gesture is detected. Get gesture with `lv_indev_get_gesture_dir(lv_indev_active());` */
     LV_EVENT_GESTURE_UP,          /**< An upwards gesture is detected. Sent right after `LV_EVENT_GESTURE`. */
     LV_EVENT_GESTURE_DOWN,        /**< A downwards gesture is detected. Sent right after `LV_EVENT_GESTURE`. */
