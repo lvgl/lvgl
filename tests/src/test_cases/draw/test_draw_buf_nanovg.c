@@ -375,6 +375,20 @@ static uint8_t * import_image(int32_t w, int32_t h, lv_color_t color, lv_opa_t o
     return pixels;
 }
 
+/* Import A8 memory with value 0 into g_image */
+static void import_a8(lv_draw_buf_import_flag_t flags)
+{
+    const lv_draw_buf_interface_t * ifc = display_ifc();
+    const uint32_t stride = lv_draw_buf_get_stride(ifc, BUF_W, LV_COLOR_FORMAT_A8);
+    const uint32_t align = lv_draw_buf_get_align(ifc);
+    const uint32_t size = stride * BUF_H;
+    g_image_mem = lv_calloc(1, size + align - 1);
+    TEST_ASSERT_NOT_NULL(g_image_mem);
+    uint8_t * pixels = (uint8_t *)LV_ROUND_UP((lv_uintptr_t)g_image_mem, align);
+    g_image = lv_draw_buf_import(ifc, pixels, size, BUF_W, BUF_H, LV_COLOR_FORMAT_A8, stride, flags);
+    TEST_ASSERT_NOT_NULL(g_image);
+}
+
 /* Draws the image `src` at `area` of `buf` through NanoVG and finishes the layer */
 static void nanovg_draw_image(lv_draw_buf_t * buf, const lv_draw_buf_t * src, const lv_area_t * area)
 {
@@ -1020,6 +1034,24 @@ void test_draw_buf_nanovg_destroy_an_imported_buffer_it_drew_into(void)
 
     /* The caller's memory is still the caller's */
     lv_memset(pixels, 0x22, BUF_W * 4);
+#endif
+}
+
+/* A writable A8 import has an FBO because it can be a draw target */
+void test_draw_buf_nanovg_writable_a8_import_has_an_fbo(void)
+{
+#if LV_USE_DRAW_NANOVG
+    import_a8(LV_DRAW_BUF_IMPORT_FLAG_NONE);
+    TEST_ASSERT_NOT_NULL(lv_draw_nanovg_buf_get_fbo(g_image));
+#endif
+}
+
+/* A read-only A8 import is in CPU memory because it is only an image */
+void test_draw_buf_nanovg_read_only_a8_import_is_cpu_memory(void)
+{
+#if LV_USE_DRAW_NANOVG
+    import_a8(LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY);
+    TEST_ASSERT_NULL(lv_draw_nanovg_buf_get_fbo(g_image));
 #endif
 }
 

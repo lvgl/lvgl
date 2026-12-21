@@ -239,17 +239,16 @@ static void buf_free(const lv_draw_buf_interface_t * ifc, lv_draw_buf_t * buf)
 }
 
 /*
- * Import memory. A format with no layer FBO is wrapped as CPU memory. Otherwise an FBO of the same size is made and
- * the memory is uploaded to it (`upload_area()`). A read-only import is copied into the FBO and the memory isn't used
- * again. A writable import isn't copied: the memory becomes the buffer's `mirror` and the buffer takes its stride.
- * The stride and alignment checks are the core's. An ARGB8888 import is marked `pending_premultiplication`.
+ * Import memory to the GPU or keep it in CPU memory, the same as an allocated buffer: a read-only import like
+ * alloc_image or a writable import like alloc_layer
  */
 static lv_draw_buf_t * buf_import(const lv_draw_buf_interface_t * ifc, void * data, uint32_t data_size,
                                   uint32_t w, uint32_t h, lv_color_format_t cf, uint32_t stride,
                                   lv_draw_buf_import_flag_t flags)
 {
     LV_PROFILER_DRAW_BEGIN;
-    if(w * h == 0 || !cf_has_layer_fbo(cf)) {
+    const bool has_fbo = (flags & LV_DRAW_BUF_IMPORT_FLAG_READ_ONLY) ? cf_has_fbo(cf) : cf_has_layer_fbo(cf);
+    if(w * h == 0 || !has_fbo) {
         lv_draw_buf_t * ret_ = lv_draw_buf_cpu_import(ifc, data, data_size, w, h, cf, stride, flags);
         LV_PROFILER_DRAW_END;
         return ret_;
