@@ -33,6 +33,11 @@ class LVTextarea(LVObject):
         return safe_point(self._wv_lv_textarea_t, "placeholder_txt_size")
 
     @property
+    def placeholder_text_translation_tag(self):
+        """Translation tag for the placeholder text"""
+        return safe_string(self._wv_lv_textarea_t, "placeholder_text_translation_tag")
+
+    @property
     def pwd_tmp(self):
         """Used to store the original text in password mode"""
         return safe_string(self._wv_lv_textarea_t, "pwd_tmp")
@@ -98,6 +103,7 @@ class LVTextarea(LVObject):
         d["label"] = self.label
         d["placeholder_txt"] = self.placeholder_txt
         d["placeholder_txt_size"] = self.placeholder_txt_size
+        d["placeholder_text_translation_tag"] = self.placeholder_text_translation_tag
         d["pwd_tmp"] = self.pwd_tmp
         d["pwd_bullet"] = self.pwd_bullet
         d["accepted_chars"] = self.accepted_chars

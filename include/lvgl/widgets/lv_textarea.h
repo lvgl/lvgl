@@ -118,6 +118,17 @@ void lv_textarea_set_text(lv_obj_t * obj, const char * txt);
  */
 void lv_textarea_set_placeholder_text(lv_obj_t * obj, const char * txt);
 
+#if LV_USE_TRANSLATION
+/**
+ * Assign a translation tag for the placeholder text of a text area. Memory will be allocated to store the tag.
+ * The placeholder will automatically update when the language is changed via `lv_translation_set_language`.
+ * Setting the placeholder manually with `lv_textarea_set_placeholder_text` will remove the tag.
+ * @param obj       pointer to a text area object
+ * @param tag       '\0' terminated character string with the translation tag. Must be non-NULL and not empty.
+ */
+void lv_textarea_set_placeholder_text_translation_tag(lv_obj_t * obj, const char * tag);
+#endif /*LV_USE_TRANSLATION*/
+
 /**
  * Set the cursor position
  * @param obj       pointer to a text area object

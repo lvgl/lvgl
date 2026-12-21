@@ -707,6 +707,7 @@
         "label": "pointer",
         "placeholder_txt": "string",
         "placeholder_txt_size": "point",
+        "placeholder_text_translation_tag": "string",
         "pwd_tmp": "string",
         "pwd_bullet": "string",
         "accepted_chars": "string",

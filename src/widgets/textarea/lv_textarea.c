@@ -66,6 +66,8 @@ static lv_result_t add_char(lv_obj_t * obj, uint32_t c);
 static bool add_text(lv_obj_t * obj, const char * txt);
 static void set_cursor_pos_internal(lv_obj_t * obj, int32_t pos);
 static void calc_placeholder_text_size(lv_obj_t * obj);
+static lv_result_t set_placeholder_text_internal(lv_obj_t * obj, const char * txt);
+static void remove_placeholder_text_translation_tag(lv_obj_t * obj);
 
 /**********************
  *  STATIC VARIABLES
@@ -349,41 +351,34 @@ void lv_textarea_set_placeholder_text(lv_obj_t * obj, const char * txt)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
 
-    lv_textarea_t * ta = (lv_textarea_t *)obj;
-    const bool has_text = txt && txt[0] != '\0';
-
-    if(!has_text) {
-        if(ta->placeholder_txt) {
-            lv_free(ta->placeholder_txt);
-            ta->placeholder_txt = NULL;
-        }
-    }
-    else {
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        size_t txt_len = lv_text_ap_strlen(txt);
-#else
-        size_t txt_len = lv_strlen(txt);
-#endif
-        /*Allocate memory for the placeholder_txt text*/
-        /*NOTE: Using special realloc behavior, malloc-like when data_p is NULL*/
-        ta->placeholder_txt = lv_realloc(ta->placeholder_txt, txt_len + 1);
-        LV_ASSERT_MALLOC(ta->placeholder_txt);
-        if(ta->placeholder_txt == NULL) {
-            LV_LOG_ERROR("couldn't allocate memory for placeholder");
-            return;
-        }
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        lv_text_ap_proc(txt, ta->placeholder_txt);
-#else
-        lv_strcpy(ta->placeholder_txt, txt);
-#endif
-
-        calc_placeholder_text_size(obj);
-    }
-
-    lv_obj_invalidate(obj);
+    if(set_placeholder_text_internal(obj, txt) != LV_RESULT_OK) return;
+    remove_placeholder_text_translation_tag(obj);
 }
+
+#if LV_USE_TRANSLATION
+void lv_textarea_set_placeholder_text_translation_tag(lv_obj_t * obj, const char * tag)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return);
+    LV_CHECK_ARG(tag != NULL, return);
+    LV_CHECK_ARG(tag[0] != '\0', return);
+
+    char * new_tag = lv_strdup(tag);
+    LV_ASSERT_MALLOC(new_tag);
+    if(new_tag == NULL) {
+        LV_LOG_WARN("Failed to allocate memory for new tag");
+        return;
+    }
+
+    if(set_placeholder_text_internal(obj, lv_tr(tag)) != LV_RESULT_OK) {
+        lv_free(new_tag);
+        return;
+    }
+
+    remove_placeholder_text_translation_tag(obj);
+    lv_textarea_t * ta = (lv_textarea_t *)obj;
+    ta->placeholder_text_translation_tag = new_tag;
+}
+#endif /*LV_USE_TRANSLATION*/
 
 void lv_textarea_set_cursor_pos(lv_obj_t * obj, int32_t pos)
 {
@@ -878,6 +873,7 @@ static void lv_textarea_destructor(const lv_obj_class_t * class_p, lv_obj_t * ob
         lv_free(ta->placeholder_txt);
         ta->placeholder_txt = NULL;
     }
+    remove_placeholder_text_translation_tag(obj);
     if(!ta->static_accepted_chars) lv_free(ta->accepted_chars);
     ta->accepted_chars = NULL;
 }
@@ -938,6 +934,14 @@ static void lv_textarea_event(const lv_obj_class_t * class_p, lv_event_t * e)
     else if(code == LV_EVENT_STYLE_CHANGED) {
         refr_cursor_area(obj);
     }
+#if LV_USE_TRANSLATION
+    else if(code == LV_EVENT_TRANSLATION_LANGUAGE_CHANGED) {
+        lv_textarea_t * ta = (lv_textarea_t *)obj;
+        if(ta->placeholder_text_translation_tag) {
+            set_placeholder_text_internal(obj, lv_tr(ta->placeholder_text_translation_tag));
+        }
+    }
+#endif /*LV_USE_TRANSLATION*/
 }
 
 static void label_event_cb(lv_event_t * e)
@@ -1578,6 +1582,57 @@ static lv_result_t add_char(lv_obj_t * obj, uint32_t c)
         auto_hide_characters(obj);
     }
     return LV_RESULT_OK;
+}
+
+static lv_result_t set_placeholder_text_internal(lv_obj_t * obj, const char * txt)
+{
+    lv_textarea_t * ta = (lv_textarea_t *)obj;
+    const bool has_text = txt && txt[0] != '\0';
+
+    if(!has_text) {
+        if(ta->placeholder_txt) {
+            lv_free(ta->placeholder_txt);
+            ta->placeholder_txt = NULL;
+        }
+    }
+    else {
+#if LV_USE_ARABIC_PERSIAN_CHARS
+        size_t txt_len = lv_text_ap_strlen(txt);
+#else
+        size_t txt_len = lv_strlen(txt);
+#endif
+        /*Allocate memory for the placeholder_txt text*/
+        /*NOTE: Using special realloc behavior, malloc-like when data_p is NULL*/
+        char * new_txt = lv_realloc(ta->placeholder_txt, txt_len + 1);
+        LV_ASSERT_MALLOC(new_txt);
+        if(new_txt == NULL) {
+            LV_LOG_ERROR("couldn't allocate memory for placeholder");
+            return LV_RESULT_INVALID;
+        }
+        ta->placeholder_txt = new_txt;
+
+#if LV_USE_ARABIC_PERSIAN_CHARS
+        lv_text_ap_proc(txt, ta->placeholder_txt);
+#else
+        lv_strcpy(ta->placeholder_txt, txt);
+#endif
+
+        calc_placeholder_text_size(obj);
+    }
+
+    lv_obj_invalidate(obj);
+    return LV_RESULT_OK;
+}
+
+static void remove_placeholder_text_translation_tag(lv_obj_t * obj)
+{
+#if LV_USE_TRANSLATION
+    lv_textarea_t * ta = (lv_textarea_t *)obj;
+    lv_free(ta->placeholder_text_translation_tag);
+    ta->placeholder_text_translation_tag = NULL;
+#else
+    LV_UNUSED(obj);
+#endif /*LV_USE_TRANSLATION*/
 }
 
 static void calc_placeholder_text_size(lv_obj_t * obj)

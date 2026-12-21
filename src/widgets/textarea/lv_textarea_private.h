@@ -33,6 +33,9 @@ struct _lv_textarea_t {
     lv_obj_t * label;            /**< Label of the text area */
     char * placeholder_txt;      /**< Place holder label. only visible if text is an empty string */
     lv_point_t placeholder_txt_size; /**Size of the placeholder text */
+#if LV_USE_TRANSLATION
+    char * placeholder_text_translation_tag; /**< Translation tag for the placeholder text*/
+#endif /*LV_USE_TRANSLATION*/
     char * pwd_tmp;              /**< Used to store the original text in password mode */
     char * pwd_bullet;           /**< Replacement characters displayed in password mode */
     char * accepted_chars;       /**< Only these characters will be accepted. NULL: accept all */
