@@ -1193,7 +1193,8 @@ static lv_cover_res_t image_cover_check(lv_obj_t * img, int32_t x1, int32_t y1, 
 void test_image_cover_check_without_background(void)
 {
     /* An opaque image covers the area by itself, without an opaque background */
-    lv_draw_buf_t * buf = lv_draw_buf_create(100, 80, LV_COLOR_FORMAT_RGB565, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 80,
+                                                   LV_COLOR_FORMAT_RGB565);
     lv_draw_buf_clear(buf, NULL);
     lv_obj_t * img = lv_image_create(lv_screen_active());
     lv_image_set_src(img, buf);
@@ -1277,7 +1278,8 @@ void test_image_cover_check_only_uncompressed_ram_images(void)
 void test_image_cover_check_scaled(void)
 {
     /* A 100x80 image at 2x from its top left corner draws 200x160 pixels at 100,100 */
-    lv_draw_buf_t * buf = lv_draw_buf_create(100, 80, LV_COLOR_FORMAT_RGB565, 0);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(lv_draw_buf_get_default_interface(), 100, 80,
+                                                   LV_COLOR_FORMAT_RGB565);
     lv_draw_buf_clear(buf, NULL);
     lv_obj_t * img = lv_image_create(lv_screen_active());
     lv_image_set_src(img, buf);
