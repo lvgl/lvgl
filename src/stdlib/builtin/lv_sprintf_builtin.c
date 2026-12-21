@@ -225,7 +225,7 @@ static size_t _ntoa_format(out_fct_type out, char * buffer, size_t idx, size_t m
         // of digits of the value
         if(!(flags & FLAGS_PRECISION) && (len == width) && (len > digits_len)) {
             len--;
-            if((len > digits_len) && (base == 16U)) {
+            if((len > digits_len) && ((base == 16U) || (base == 2U))) {
                 len--;
             }
         }

@@ -151,6 +151,13 @@ void test_sprintf_alternate_form_keeps_digits(void)
 
     lv_snprintf(buf, sizeof(buf), "%#08o", 042);
     TEST_ASSERT_EQUAL_STRING("00000042", buf);
+
+    /* the binary prefix "0b" takes the place of two padding zeros, like "0x" */
+    lv_snprintf(buf, sizeof(buf), "%#08b", 42);
+    TEST_ASSERT_EQUAL_STRING("0b101010", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#010b", 42);
+    TEST_ASSERT_EQUAL_STRING("0b00101010", buf);
 }
 
 /* The 'hh' length modifier converts the argument to signed char for %d and %i. Plain
