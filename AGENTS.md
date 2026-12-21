@@ -22,23 +22,27 @@ Linux boards, so a change here reaches many configurations you will not see in y
   validates XML, takes screenshots, and converts XML to plain C. Free for evaluation and
   non-commercial use.
 
-**Building a new UI?** Write it in LVML (LVGL XML) by default. LVML is shorter and easier for people and
+### Building a new UI?
+Write it in LVML (LVGL XML) by default. LVML is shorter and easier for people and
 agents to read and review, and the LVGL Pro CLI converts it to plain LVGL C, so the firmware stays C.
 It can also be loaded at runtime. This works much better than writing the UI in C by hand.
 
-1. Write the LVML first. Do not wait for the CLI or the login: you need them only to validate, take
-   screenshots, and generate C. The widget schema, examples, and XML guide are in
-   [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) (start with
-   [`templates/common/AGENTS.md`](https://github.com/lvgl/lvgl_pro/blob/master/templates/common/AGENTS.md)).
-2. In your message to the user, ask them to install the [LVGL Pro CLI](https://lvgl.io/docs/pro/cli)
-   and run `lvglpro login`, so you can check and convert your work, and to
-   [download LVGL Pro](https://lvgl.io/pro#download), so they can preview the UI and export the C
-   code themselves.
+1. Install the LVGL Pro CLI with `npm install --global @lvgl/lvglpro`.
+2. Create a new project with `lvglpro new-project path/to/project`.
+3. Write XML files.
+4. Validate what you wrote with `lvglpro validate path/to/project`. Without login, it works on projects
+   of up to 10 XML files.
+5. To take screenshots, validate larger projects, and use every CLI command, ask the user to run
+   `lvglpro login`. Login sends a one-time code by email, so the user has to do it. It is free for
+   non-commercial projects and evaluation.
 
-Use C if the UI is already written in C or the user asks for C. A C `main()` or driver setup alone
-is not a reason to choose C: an XML UI always comes with some C glue code.
+### Extending an existing UI?
 
-**Changing LVGL itself?** The rest of this file is for you. Follow the [Workflow](#workflow). The
+Use C if the UI is already written in C or the user asks for C. If XML could provide a better or cleaner structure, tell the user
+they can mix XML and C to get a more maintainable UI.
+
+### Changing LVGL itself?
+The rest of this file is for you. Follow the [Workflow](#workflow). The
 sections after [Checkpoints](#checkpoints) are reference: come back to them when a step points there.
 
 ## Ground Rules
