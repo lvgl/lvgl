@@ -22,7 +22,6 @@
 #include "../lv_draw_vector_private.h"
 #include "../../drivers/opengles/lv_opengles_debug.h"
 #include "../../drivers/opengles/lv_opengles_private.h"
-#include "../../core/lv_refr_private.h"
 #include "../../display/lv_display_private.h"
 #include "../../misc/lv_area_private.h"
 #include "../lv_draw_image_private.h"
@@ -260,12 +259,10 @@ static lv_cache_compare_res_t opengles_texture_cache_compare_cb(const cache_data
 static bool opengles_takes(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc)
 {
     LV_UNUSED(draw_unit);
-    LV_UNUSED(layer);
     LV_UNUSED(dsc);
 
-    /*If not refreshing the display probably it's a canvas rendering
-     *which his not supported in OpenGL as it's not a texture.*/
-    return lv_refr_get_disp_refreshing() != NULL;
+    /*Draw only into textures: a CPU buffer (e.g. a canvas) has no framebuffer to draw into*/
+    return layer_get_texture(layer) != 0;
 }
 
 static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
@@ -295,7 +292,9 @@ static bool can_draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
 
 static bool can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
 {
-    return opengles_takes(draw_unit, layer, &dsc->base);
+    LV_UNUSED(draw_unit);
+    /*Layers are composited with GL only: both must be textures*/
+    return layer_get_texture(layer) != 0 && layer_get_texture((lv_layer_t *)dsc->src) != 0;
 }
 
 static bool can_draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
