@@ -560,20 +560,42 @@ static bool read_glyph_bitmap(lv_fs_file_t * fp, uint32_t pos, uint32_t nbits, u
     read_bits(&bit_it, nbits, &res);
     if(res != LV_FS_RES_OK) return false;
 
-    if(nbits % 8 == 0) {  /*Fast path: the bitmap is byte aligned in the file*/
+    uint32_t shift = nbits % 8;
+    if(shift == 0) {
         return read_exact(fp, buf, buf_size);
     }
 
-    for(uint32_t k = 0; k < buf_size - 1; ++k) {
-        buf[k] = read_bits(&bit_it, 8, &res);
-        if(res != LV_FS_RES_OK) return false;
-    }
-
-    buf[buf_size - 1] = read_bits(&bit_it, 8 - nbits % 8, &res);
+    /* `pos` is the start of the glyph header. For shifts 1..7 the iterator
+     * already holds the shared byte. Consuming its remaining bits leaves the
+     * file at `pos + nbits / 8 + 1`, the first full byte of bitmap data. */
+    uint8_t carry = (uint8_t)(read_bits(&bit_it, 8 - shift, &res) << shift);
     if(res != LV_FS_RES_OK) return false;
 
-    /*The last fragment should be on the MSB but read_bits() will place it to the LSB*/
-    buf[buf_size - 1] = buf[buf_size - 1] << (nbits % 8);
+    /* A driver can return fewer bytes than requested before EOF. */
+    uint32_t count = buf_size - 1;
+    /* The cached reader copies a refill with a 16-bit length. */
+    uint32_t chunk = UINT16_MAX;
+    for(uint32_t done = 0; done < count;) {
+        uint32_t request = LV_MIN(count - done, chunk);
+        uint32_t br = 0;
+        res = lv_fs_read(fp, buf + done, request, &br);
+        if(res == LV_FS_RES_INV_PARAM && request > 1) {
+            /* Some drivers reject large requests. Restore the position before
+             * retrying the remainder with the original one-byte requests. */
+            if(lv_fs_seek(fp, pos + nbits / 8 + 1 + done, LV_FS_SEEK_SET) != LV_FS_RES_OK) return false;
+            chunk = 1;
+            continue;
+        }
+        if(res != LV_FS_RES_OK || br == 0 || br > request) return false;
+        done += br;
+    }
+
+    for(uint32_t k = 0; k < count; ++k) {
+        uint8_t next = buf[k];
+        buf[k] = (uint8_t)(carry | (next >> (8 - shift)));
+        carry = (uint8_t)(next << shift);
+    }
+    buf[count] = carry;
 
     return true;
 }
