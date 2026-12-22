@@ -125,10 +125,13 @@ void * (*open_cb)(lv_fs_drv_t * drv, const char * path, lv_fs_mode_t mode);
 
 `path` is the path after the drive letter (e.g. "S:path/to/file.txt" -> "path/to/file.txt").
 `mode` can be <ApiLink name="LV_FS_MODE_WR" /> or <ApiLink name="LV_FS_MODE_RD" /> to open for writes or reads.
-<ApiLink name="LV_FS_MODE_TRUNC" /> can be added to <ApiLink name="LV_FS_MODE_WR" /> (`lv_fs_open`
-rejects it otherwise). In that case the driver must create the file if it doesn't exist,
-and truncate it to 0 bytes if it does.
-
+<ApiLink name="LV_FS_MODE_CREATE" /> and <ApiLink name="LV_FS_MODE_TRUNC" /> can be added to
+<ApiLink name="LV_FS_MODE_WR" /> (`lv_fs_open` rejects them otherwise). With
+<ApiLink name="LV_FS_MODE_CREATE" /> the driver must create the file if it doesn't exist. With
+<ApiLink name="LV_FS_MODE_TRUNC" /> it must truncate the file to 0 bytes if it exists. If both are
+given, it must do both. With <ApiLink name="LV_FS_MODE_CREATE" /> but without
+<ApiLink name="LV_FS_MODE_TRUNC" /> it must keep the content of an existing file. Plain
+<ApiLink name="LV_FS_MODE_WR" /> is up to the driver.
 The return value is a pointer to a *file object* that describes the
 opened file or `NULL` if there were any issues (e.g. the file wasn't
 found). The returned file object will be passed to other file system
@@ -233,14 +236,20 @@ writes only, <ApiLink name="LV_FS_MODE_RD" /> for reads only, or
 <ApiLink name="LV_FS_MODE_RD" /> `|` <ApiLink name="LV_FS_MODE_WR" /> for both.
 
 Add <ApiLink name="LV_FS_MODE_TRUNC" /> to a mode that includes <ApiLink name="LV_FS_MODE_WR" />
-to start from an empty file: the file is created if it doesn't exist and its content is
-discarded if it does (like `fopen(path, "w")`). Without it, whether an existing file is
+to discard the content of an existing file. Without it, whether an existing file is
 truncated depends on the driver, so a short write over a longer file can leave the old
-tail behind.
-
+tail behind. <ApiLink name="LV_FS_MODE_TRUNC" /> alone does not say if a missing file is created.
+Add <ApiLink name="LV_FS_MODE_CREATE" /> to create the file if it doesn't exist.
 ```c
-/*Replace the content of the file*/
-res = lv_fs_open(&f, "S:folder/file.txt", LV_FS_MODE_WR | LV_FS_MODE_TRUNC);
+/*Replace the content of the file, create it if needed (like fopen(path, "w"))*/
+res = lv_fs_open(&f, "S:folder/file.txt", LV_FS_MODE_WR | LV_FS_MODE_CREATE | LV_FS_MODE_TRUNC);
+```
+Use <ApiLink name="LV_FS_MODE_CREATE" /> without <ApiLink name="LV_FS_MODE_TRUNC" /> to create the
+file if it doesn't exist but keep its content if it does (like `open(path, O_WRONLY | O_CREAT)`).
+This is useful to update parts of a file or to write at an offset.
+```c
+/*Create the file if needed, then overwrite only the first bytes*/
+res = lv_fs_open(&f, "S:folder/file.bin", LV_FS_MODE_WR | LV_FS_MODE_CREATE);
 ```
 
 To check whether a file or directory exists, and get its size and type, without opening it:

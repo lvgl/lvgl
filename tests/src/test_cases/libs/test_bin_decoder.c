@@ -397,7 +397,7 @@ static uint8_t * read_file_exact(const char * path, uint32_t * size)
 static void write_tmp_file(const uint8_t * data, uint32_t size)
 {
     lv_fs_file_t f;
-    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&f, TMP_FILE_NAME, LV_FS_MODE_WR | LV_FS_MODE_TRUNC));
+    TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_open(&f, TMP_FILE_NAME, LV_FS_MODE_WR | LV_FS_MODE_CREATE | LV_FS_MODE_TRUNC));
     uint32_t wn;
     TEST_ASSERT_EQUAL(LV_FS_RES_OK, lv_fs_write(&f, data, size, &wn));
     TEST_ASSERT_EQUAL_UINT32(size, wn);
