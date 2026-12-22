@@ -71,6 +71,20 @@ class LVGstreamer(LVImage):
     def is_video_info_valid(self):
         return int(self._wv_lv_gstreamer_t.safe_field("is_video_info_valid", 0))
 
+    @property
+    def is_live_source(self):
+        """Frames are shown when they arrive instead of on the pipeline clock"""
+        return int(self._wv_lv_gstreamer_t.safe_field("is_live_source", 0))
+
+    @property
+    def target_w(self):
+        """Size to scale the frames to, read on the LVGL thread. 0: the video's size"""
+        return int(self._wv_lv_gstreamer_t.safe_field("target_w", 0))
+
+    @property
+    def target_h(self):
+        return int(self._wv_lv_gstreamer_t.safe_field("target_h", 0))
+
     def snapshot(self, include_children=False, include_styles=False):
         """Snapshot with widget-specific fields in widget_data."""
         s = super().snapshot(include_children=include_children, include_styles=include_styles)
@@ -88,5 +102,8 @@ class LVGstreamer(LVImage):
         d["gstreamer_timer"] = self.gstreamer_timer
         d["frame_queue"] = self.frame_queue
         d["is_video_info_valid"] = self.is_video_info_valid
+        d["is_live_source"] = self.is_live_source
+        d["target_w"] = self.target_w
+        d["target_h"] = self.target_h
         s['widget_data'] = d
         return s
