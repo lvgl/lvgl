@@ -166,6 +166,18 @@ foreach(target lvgl lvgl_thorvg lvgl_examples lvgl_demos)
     endif()
 endforeach()
 
+# TARGET_DIRECTORY needs CMake 3.18. Older versions run the tests without the
+# optimization.
+if(LVGL_TEST_ENABLE AND IS_GNU_LIKE AND CONFIG_LV_USE_VG_LITE_THORVG
+   AND NOT CMAKE_VERSION VERSION_LESS 3.18)
+    # The VG-Lite simulator converts the full target on each flush. Without
+    # optimization, this uses most of the time of the render tests.
+    set_source_files_properties(
+        ${LVGL_TEST_DIR}/../src/debugging/vg_lite_tvg/vg_lite_tvg.cpp
+        TARGET_DIRECTORY lvgl
+        PROPERTIES COMPILE_OPTIONS "-O2;-fno-sanitize=undefined")
+endif()
+
 if(SANITIZE_AND_COVERAGE_OPTIONS)
     # The sanitizer and coverage runtimes have to be on the link line as well
     target_link_options(lvgl PUBLIC ${SANITIZE_AND_COVERAGE_OPTIONS})
