@@ -67,7 +67,7 @@ enabled, it will be automatically initialized and used for rendering. The same a
 You can also add your own Draw Unit(s) after <ApiLink name="lv_init" /> by calling
 <ApiLink name="lv_draw_create_unit" display="lv_draw_create_unit(sizeof(your_draw_unit_t))" />. You also need to
 set its `draw_cbs` table (optionally with `can_draw_*_cb` callbacks) and its `fallback`.
-A Draw Unit that you create becomes the main Draw Unit.
+A Draw Unit that you create becomes the main Draw Unit, unless you set its `explicit_only` field.
 
 A Draw Unit draws into [draw buffers](/main-modules/draw/draw_buffers).
 
@@ -132,6 +132,8 @@ lv_display_create_draw_buffers(disp2, 1, 0, LV_DISPLAY_RENDER_MODE_PARTIAL);
   <ApiLink name="lv_display_get_draw_buf_interface" />.
 - When the display has buffers, you cannot change its Draw Unit.
 - If you do not set a Draw Unit, or if you set `NULL`, the main Draw Unit draws the display.
+- A Draw Unit with `explicit_only` set draws only the displays that select it. It is never the main
+  Draw Unit.
 - <ApiLink name="lv_display_get_draw_unit" /> returns the Draw Unit that draws the display.
 - Decoded images and glyphs come from the interface of the display that draws them. If two
   displays use different interfaces, each display gets its own copy.
@@ -152,7 +154,7 @@ areas (e.g. partial rendering) counts each area.
 lv_draw_reset_counters();
 /* ... draw or refresh ... */
 
-lv_draw_unit_t * unit = lv_draw_unit_get_next(NULL);   /* the main Draw Unit */
+lv_draw_unit_t * unit = lv_draw_unit_get_next(NULL);   /* the first Draw Unit */
 while(unit) {
     LV_LOG_USER("%s: %" LV_PRIu32 " images", lv_draw_unit_get_name(unit),
                 lv_draw_unit_get_draw_count(unit, LV_DRAW_DSC_TYPE_IMAGE));

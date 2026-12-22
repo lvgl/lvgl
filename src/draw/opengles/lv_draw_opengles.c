@@ -171,6 +171,7 @@ void lv_draw_opengles_init(void)
     draw_opengles_unit->base_unit.draw_cbs = &lv_draw_opengles_draw_cbs;
     /*No software fallback: OpenGL ES draws into textures, drop what it can't draw*/
     draw_opengles_unit->base_unit.fallback = NULL;
+    draw_opengles_unit->base_unit.explicit_only = true;
     draw_opengles_unit->base_unit.name = "OPENGLES";
     lv_draw_buf_opengles_init_interface(draw_opengles_unit);
     draw_opengles_unit->base_unit.buf_ifc = &draw_opengles_unit->buf_ifc;

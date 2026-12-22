@@ -169,6 +169,7 @@ void lv_draw_nanovg_init(void)
     unit->base_unit.draw_cbs = &lv_draw_nanovg_draw_cbs;
     /*No software fallback: drop the descriptors NanoVG can't draw*/
     unit->base_unit.fallback = NULL;
+    unit->base_unit.explicit_only = true;
     unit->base_unit.name = "NANOVG";
     unit->frame_id = 1;
 

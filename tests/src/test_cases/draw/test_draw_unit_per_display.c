@@ -24,6 +24,7 @@ typedef struct {
 
 static fake_unit_t * unit_a;
 static fake_unit_t * unit_b;
+static fake_unit_t * unit_explicit;
 static lv_draw_buf_interface_t ifc_a;
 static lv_draw_buf_interface_t ifc_b;
 
@@ -87,6 +88,7 @@ static fake_unit_t * fake_unit_create(const char * name, lv_color_format_t layer
 
 static void fake_unit_delete(fake_unit_t * fake)
 {
+    if(fake == NULL) return;
     lv_draw_global_info_t * info = &LV_GLOBAL_DEFAULT()->draw_info;
     lv_draw_unit_t ** u = &info->unit_head;
     while(*u && *u != &fake->base) u = &(*u)->next;
@@ -161,6 +163,8 @@ void tearDown(void)
     lv_draw_buf_destroy(canvas_main_buf);
     canvas_main_buf = NULL;
 
+    fake_unit_delete(unit_explicit);
+    unit_explicit = NULL;
     fake_unit_delete(unit_b);
     unit_b = NULL;
     fake_unit_delete(unit_a);
@@ -211,6 +215,26 @@ void test_draw_unit_per_display_default_follows_new_main_unit(void)
     TEST_ASSERT_EQUAL_UINT32(0, unit_b->fill_cnt);
 
     fake_unit_delete(unit_c);
+}
+
+void test_draw_unit_per_display_explicit_only_is_not_main_unit(void)
+{
+    /* A unit created later with explicit_only (e.g. NanoVG) doesn't draw the displays that didn't select it */
+    unit_explicit = fake_unit_create("FAKE_EXPLICIT", LV_COLOR_FORMAT_ARGB8888);
+    unit_explicit->base.explicit_only = true;
+
+    TEST_ASSERT_EQUAL_PTR(&unit_b->base, lv_display_get_draw_unit(disp_main));
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas_main, &layer);
+    fill(&layer, DRAWN_COLOR);
+    lv_canvas_finish_layer(canvas_main, &layer);
+
+    TEST_ASSERT_EQUAL_UINT32(1, unit_b->fill_cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, unit_explicit->fill_cnt);
+
+    /* It's still listed */
+    TEST_ASSERT_EQUAL_PTR(&unit_explicit->base, lv_draw_unit_get_next(NULL));
 }
 
 void test_draw_unit_per_display_draws_with_display_unit(void)
