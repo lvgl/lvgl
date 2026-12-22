@@ -1,4 +1,4 @@
-<p align="center">
+<p>
   <a href="#features" title="What LVGL can do">תכונות</a> •
   <a href="#building-uis" title="The recommended way to build UIs">בניית ממשקי משתמש</a> •
   <a href="#examples" title="C and XML examples">דוגמאות</a> •
@@ -7,7 +7,7 @@
   <a href="https://lvgl.io/docs/open/dev" title="Documentation">תיעוד</a> •
   <a href="https://forum.lvgl.io" title="Community forum">פורום</a> •
   <a href="https://blog.lvgl.io" title="News and articles">בלוג</a>
-  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ca/1x1.png" alt="spacer" width="150px" height="1px">
+
   <a href="../README.md">EN</a> •
   <a href="./README_zh.md">中文</a> •
   <a href="./README_ja.md">日本語</a> •

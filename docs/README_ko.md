@@ -1,4 +1,4 @@
-<p align="center">
+<p>
   <a href="#features" title="LVGL로 할 수 있는 것">기능</a> •
   <a href="#building-uis" title="UI를 만드는 권장 방법">UI 만들기</a> •
   <a href="#examples" title="C 및 XML 예제">예제</a> •
@@ -7,7 +7,7 @@
   <a href="https://lvgl.io/docs/open/dev" title="문서">문서</a> •
   <a href="https://forum.lvgl.io" title="커뮤니티 포럼">포럼</a> •
   <a href="https://blog.lvgl.io" title="뉴스 및 기사">블로그</a>
-  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ca/1x1.png" alt="spacer" width="150px" height="1px">
+
   <a href="../README.md">EN</a> •
   <a href="./README_zh.md">中文</a> •
   <a href="./README_ja.md">日本語</a> •
