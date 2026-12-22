@@ -6,8 +6,8 @@
   <a href="#license" title="Licensing terms">License</a> •
   <a href="https://lvgl.io/docs/open/dev" title="Documentation">Docs</a> •
   <a href="https://forum.lvgl.io" title="Community forum">Forum</a> •
-  <a href="https://blog.lvgl.io" title="News and articles">Blog</a><br>
-
+  <a href="https://blog.lvgl.io" title="News and articles">Blog</a>
+  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ca/1x1.png" alt="spacer" width="150px" height="1px">
   <b>EN</b> •
   <a href="./docs/README_zh.md">中文</a> •
   <a href="./docs/README_ja.md">日本語</a> •
@@ -39,15 +39,15 @@
 
 **LVGL** is a free, open-source graphics library for building user interfaces on MCUs and MPUs across platforms and vendors.
 
-**Building UIs** — [LVML (LVGL XML)](#building-uis) is the recommended way to build new LVGL UIs.
+**Building UIs:** [LVML (LVGL XML)](#building-uis) is the recommended way to build new LVGL UIs.
 Use the LVGL Pro Editor for live previews or the [CLI](https://lvgl.io/docs/pro/cli) to create and validate projects.
 You can export your UI as plain LVGL C code or load it from XML at runtime. You can also write UIs directly in C.
 
-**Requirements** — The core library has no external dependencies. It runs on devices ranging from small MCUs
+**Requirements:** The core library has no external dependencies. It runs on devices ranging from small MCUs
 to multicore Linux-based MPUs with 3D support. A typical UI needs about 100 kB of RAM and 200–300 kB of flash,
 plus a draw buffer. For partial rendering, start with a buffer that holds one-tenth of the screen.
 
-**Wide adoption** — Chip vendors such as NXP, Espressif, and Renesas, RTOS projects such as Zephyr and NuttX,
+**Wide adoption:** Chip vendors such as NXP, Espressif, and Renesas, RTOS projects such as Zephyr and NuttX,
 and board manufacturers including Riverdi, Seeed Studio, VIEWE, and Elecrow have integrated LVGL.
 
 **To get started**, browse the [examples](#examples), try a [PC simulator](https://lvgl.io/docs/open/dev/platforms/pc),
@@ -85,13 +85,13 @@ explore the [LVGL Pro Online Viewer](https://viewer.lvgl.io/), or ask your AI ag
 As projects grow, keeping screens consistent and reviewing changes can get harder in plain C.
 LVML (LVGL XML) is the recommended way to build new LVGL UIs using [LVGL Pro](https://lvgl.io/pro).
 LVML lets you define reusable components and validate your UI automatically. The Editor and CLI of LVGL Pro
-empowers you with these when building LVML UIs:
+empower you with these when building LVML UIs:
 
-- **Editor with live preview** — Build reusable components and screens in XML and see changes as you type.
-- **Data bindings, translations, animations, and tests** — Define them alongside your UI in XML.
-- **AI and automation** — Use the [CLI](https://lvgl.io/docs/pro/cli) to validate UIs, capture screenshots, and run tests.
-- **Figma import** — Import screens, styles, and images from your designs.
-- **C export or runtime loading** — Export plain LVGL C code or load LVML files at runtime with LVGL Runtime.
+- **Editor with live preview:** Build reusable components and screens in XML and see changes as you type.
+- **Data bindings, translations, animations, and tests:** Define them alongside your UI in XML.
+- **AI and automation:** Use the [CLI](https://lvgl.io/docs/pro/cli) to validate UIs, capture screenshots, and run tests.
+- **Figma import:** Import screens, styles, and images from your designs.
+- **C export or runtime loading:** Export plain LVGL C code or load LVML files at runtime with LVGL Runtime.
   Runtime loading lets you update the UI without reflashing the firmware and adds about 60–70 kB of flash usage and a few kB of RAM.
 
 <p align="center">
@@ -101,10 +101,10 @@ empowers you with these when building LVML UIs:
 ### Get started
 
 - **Try it in your browser** at [viewer.lvgl.io](https://viewer.lvgl.io/) without installing anything.
-- **Build with AI** by asking your agent to install the [LVGL Pro CLI](https://lvgl.io/docs/pro/cli) with
-  `npm install --global @lvgl/lvglpro`, create a project with `lvglpro new-project my_ui`, add your UI in XML,
-  and run `lvglpro validate my_ui`. You can create projects and validate up to 10 XML files per project
-  without signing in.
+- **Build with AI** by asking your agent to use the [LVGL Pro CLI](https://lvgl.io/docs/pro/cli).
+  It runs with `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`, or install it from
+  [npm](https://www.npmjs.com/package/@lvgl/lvglpro). Without an account it creates projects and
+  validates up to 10 XML files, so agents can use it right away.
 - **Work visually** with the [LVGL Pro Editor](https://lvgl.io/pro#download). See [licensing](#license) for details.
 - **Migrate an existing C UI** with the [C-to-XML converter](https://lvgl.io/docs/pro/migration/from-c-code).
 - **Explore [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)** for built-in widget schemas, examples, and tutorials.
@@ -176,7 +176,7 @@ You can also [port it manually](#porting-manually).
 
 ### Pre-integrated
 
-- **Chip vendors**: [ESP32](https://components.espressif.com/components/lvgl/lvgl), [NXP MCUXpresso component](https://www.nxp.com/design/software/embedded-software/lvgl-open-source-graphics-library:LITTLEVGL-OPEN-SOURCE-GRAPHICS-LIBRARY), [Renesas FSP](https://lvgl.io/docs/open/dev/hardware/chip_vendors/renesas), [STM32](https://lvgl.io/docs/open/dev/hardware/chip_vendors/stm32)
+- **Chip vendors**: [ESP32 component](https://components.espressif.com/components/lvgl/lvgl), [NXP MCUXpresso component](https://www.nxp.com/design/software/embedded-software/lvgl-open-source-graphics-library:LITTLEVGL-OPEN-SOURCE-GRAPHICS-LIBRARY), [Renesas FSP](https://lvgl.io/docs/open/dev/hardware/chip_vendors/renesas), [STM32](https://lvgl.io/docs/open/dev/hardware/chip_vendors/stm32)
 
 - **RTOSes**: [Zephyr](https://lvgl.io/docs/open/dev/platforms/rtos/zephyr), [NuttX](https://lvgl.io/docs/open/dev/platforms/rtos/nuttx), [RT-Thread](https://lvgl.io/docs/open/dev/platforms/rtos/rt-thread)
 
@@ -299,4 +299,4 @@ so you can use LVGL and its dependencies with confidence.
 The [LVGL Pro Editor and CLI](https://lvgl.io/pro) are licensed separately.
 
 - The **Community** license is free for non-commercial use and evaluation. Daily limits apply to CLI commands under this license. No login is needed in the CLI to validate up to 10 files.
-- **Commercial use** requires a paid LVGL Pro license. See [plans and pricing](https://lvgl.io/pro#pricing).
+- **Commercial use** requires a paid LVGL Pro license. See [plans and pricing](https://lvgl.io/pro/pricing).

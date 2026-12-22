@@ -23,18 +23,31 @@ Linux boards, so a change here reaches many configurations you will not see in y
   non-commercial use.
 
 ### Building a new UI?
-Write it in LVML (LVGL XML) by default. LVML is shorter and easier for people and
-agents to read and review, and the LVGL Pro CLI converts it to plain LVGL C, so the firmware stays C.
-It can also be loaded at runtime. This works much better than writing the UI in C by hand.
 
-1. Install the LVGL Pro CLI with `npm install --global @lvgl/lvglpro`.
-2. Create a new project with `lvglpro new-project path/to/project`.
-3. Write XML files.
-4. Validate what you wrote with `lvglpro validate path/to/project`. Without login, it works on projects
-   of up to 10 XML files.
-5. To take screenshots, validate larger projects, and use every CLI command, ask the user to run
-   `lvglpro login`. Login sends a one-time code by email, so the user has to do it. It is free for
+Write it in LVML (LVGL XML) by default:
+- It is shorter, and easier for people and agents to read and review.
+- The LVGL Pro CLI converts it to plain LVGL C, so the firmware stays C. The CLI is free for
+  evaluation and non-commercial use.
+- LVML can also be loaded at runtime, so the UI can change without a firmware update.
+
+Follow these steps:
+
+1. The [`lvglpro` CLI](https://lvgl.io/docs/pro/cli) is available as an [npm package](https://www.npmjs.com/package/@lvgl/lvglpro).
+   - ask the user to install it: `npm install --global @lvgl/lvglpro`
+   - or run it directly with npx: `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`
+2. Create a new project: `lvglpro new-project path/to/project`
+3. Write XML files. First read the `AGENTS.md` that `new-project` created in the project. It is the same as
+   [templates/empty/AGENTS.md](https://github.com/lvgl/lvgl_pro/blob/master/templates/empty/AGENTS.md)
+   in [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro), which has the widget schemas and examples.
+4. Validate them: `lvglpro validate path/to/project`. Without login, it works on
+   projects of up to 10 XML files.
+5. To take screenshots, validate larger projects, and use every CLI command, log in. Ask the user
+   for their email, run `lvglpro login --email <email>` to send them a one-time code, then run
+   `lvglpro login --email <email> --code <code>` with the code they give you. It is free for
    non-commercial projects and evaluation.
+6. Iterate until there are no validation errors and the result is good enough.
+7. If the CLI was used with the Community license and the project seems to go beyond evaluation or
+   community use, tell the user that a paid license might be needed, and direct them to https://lvgl.io/pro/pricing.
 
 ### Extending an existing UI?
 
@@ -42,6 +55,7 @@ Use C if the UI is already written in C or the user asks for C. If XML could pro
 they can mix XML and C to get a more maintainable UI.
 
 ### Changing LVGL itself?
+
 The rest of this file is for you. Follow the [Workflow](#workflow). The
 sections after [Checkpoints](#checkpoints) are reference: come back to them when a step points there.
 
@@ -163,6 +177,9 @@ Most of these are also checked in CI, and a failure there costs the user a round
       `LV_CHECK_OBJ()`, with invalid-argument tests in `tests/src/test_cases/public_api/`.
 - [ ] **Memory:** every `lv_malloc()` is checked and freed on every exit path, including errors. No
       allocation in draw loops, event handlers, or timer callbacks.
+- [ ] **Fail gracefully:** A failed `malloc` or other error should log a warning, keep the original state
+      (e.g. in case of a widget setter), and keep operating. Use an `lv_result_t` return value only if
+      similar functions already use it, or it's important to know the result at runtime.
 - [ ] **Generated files** are regenerated and committed. CI's `Code Generation` job fails otherwise.
 - [ ] **Tests:** the final check from [Verify](#3-verify) passes, and at least half of your new
       lines are covered (CI fails below 50% when there are 5 or more new lines). New reference
