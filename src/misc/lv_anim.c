@@ -653,8 +653,18 @@ static void anim_timer(lv_timer_t * param)
 
                 resolve_time(a);
 
-                if(a->start_cb) a->start_cb(a);
                 a->start_cb_called = 1;
+                if(a->start_cb) {
+                    state.anim_in_start_cb = a;
+                    a->start_cb(a);
+                    bool deleted = state.anim_in_start_cb == NULL;
+                    state.anim_in_start_cb = NULL;
+                    /*`a` was deleted in `start_cb`: read the list again from the head*/
+                    if(deleted) {
+                        a = lv_ll_get_head(anim_ll_p);
+                        continue;
+                    }
+                }
 
                 /*Do not let two animations for the same 'var' with the same 'exec_cb'*/
                 remove_concurrent_anims(a);
@@ -847,6 +857,7 @@ static bool remove_concurrent_anims(const lv_anim_t * a_current)
            (a->var == a_current->var) &&
            ((a->exec_cb && a->exec_cb == a_current->exec_cb)
             /*|| (a->custom_exec_cb && a->custom_exec_cb == a_current->custom_exec_cb)*/)) {
+            if(state.anim_in_start_cb == a) state.anim_in_start_cb = NULL;
             lv_ll_remove(anim_ll_p, a);
             if(a->deleted_cb != NULL) a->deleted_cb(a);
 #if LV_USE_EXT_DATA
@@ -874,6 +885,7 @@ static bool remove_concurrent_anims(const lv_anim_t * a_current)
 static void remove_anim(void * a)
 {
     lv_anim_t * anim = a;
+    if(state.anim_in_start_cb == anim) state.anim_in_start_cb = NULL;
     lv_ll_remove(anim_ll_p, a);
     if(anim->deleted_cb != NULL) anim->deleted_cb(anim);
 #if LV_USE_EXT_DATA

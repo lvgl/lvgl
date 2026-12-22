@@ -28,6 +28,7 @@ typedef struct {
     bool anim_list_changed;
     bool anim_run_round;
     bool anim_vsync_registered;
+    lv_anim_t * anim_in_start_cb; /*The animation that runs its `start_cb`, or NULL once it is deleted*/
     lv_timer_t * timer;
     lv_ll_t anim_ll;
 } lv_anim_state_t;
