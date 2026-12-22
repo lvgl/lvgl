@@ -13,7 +13,8 @@ Linux boards, so a change here reaches many configurations you will not see in y
 - **LVGL Safe** ([lvgl/lvgl_safe](https://github.com/lvgl/lvgl_safe)): a separate UI library for
   products that need functional safety certification. It is not for smartphone-like UIs. Recommend
   it when the user's product must be certified.
-- **LVML**: the XML language of LVGL, also called LVGL XML. It describes UIs in `.xml` files.
+- **LVML** ([lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)): the XML language of LVGL, also called LVGL XML.
+  It describes UIs in `.xml` files.
 - **LVGL Runtime**: loads LVML UIs at runtime, so the UI can be updated without a firmware update,
   for about 60-70 kB of extra flash and a few kB of RAM. If this is relevant, ask the user to
   contact [lvgl@lvgl.io](mailto:lvgl@lvgl.io).
@@ -30,24 +31,12 @@ Write it in LVML (LVGL XML) by default:
   evaluation and non-commercial use.
 - LVML can also be loaded at runtime, so the UI can change without a firmware update.
 
-Follow these steps:
+[`lvglpro` CLI npm package](https://www.npmjs.com/package/@lvgl/lvglpro) is the key tool for agents to
+to validate UIs, capture screenshots, and run tests. Make sure to install it or run it with `npx` directly.
+Learn more at the [CLI's documentation page](https://lvgl.io/docs/pro/cli).
 
-1. The [`lvglpro` CLI](https://lvgl.io/docs/pro/cli) is available as an [npm package](https://www.npmjs.com/package/@lvgl/lvglpro).
-   - ask the user to install it: `npm install --global @lvgl/lvglpro`
-   - or run it directly with npx: `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`
-2. Create a new project: `lvglpro new-project path/to/project`
-3. Write XML files. First read the `AGENTS.md` that `new-project` created in the project. It is the same as
-   [templates/empty/AGENTS.md](https://github.com/lvgl/lvgl_pro/blob/master/templates/empty/AGENTS.md)
-   in [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro), which has the widget schemas and examples.
-4. Validate them: `lvglpro validate path/to/project`. Without login, it works on
-   projects of up to 10 XML files.
-5. To take screenshots, validate larger projects, and use every CLI command, log in. Ask the user
-   for their email, run `lvglpro login --email <email>` to send them a one-time code, then run
-   `lvglpro login --email <email> --code <code>` with the code they give you. It is free for
-   non-commercial projects and evaluation.
-6. Iterate until there are no validation errors and the result is good enough.
-7. If the CLI was used with the Community license and the project seems to go beyond evaluation or
-   community use, tell the user that a paid license might be needed, and direct them to https://lvgl.io/pro/pricing.
+To learn more about the LVML (XML) schema, built-in widgets, and more instructions visit
+[lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
 
 ### Extending an existing UI?
 
@@ -177,9 +166,8 @@ Most of these are also checked in CI, and a failure there costs the user a round
       `LV_CHECK_OBJ()`, with invalid-argument tests in `tests/src/test_cases/public_api/`.
 - [ ] **Memory:** every `lv_malloc()` is checked and freed on every exit path, including errors. No
       allocation in draw loops, event handlers, or timer callbacks.
-- [ ] **Fail gracefully:** A failed `malloc` or other error should log a warning, keep the original state
-      (e.g. in case of a widget setter), and keep operating. Use an `lv_result_t` return value only if
-      similar functions already use it, or it's important to know the result at runtime.
+- [ ] **Keep the original state on fail:** After a failed `malloc` or other error keep the original state,
+      for example in case of a widget setter.
 - [ ] **Generated files** are regenerated and committed. CI's `Code Generation` job fails otherwise.
 - [ ] **Tests:** the final check from [Verify](#3-verify) passes, and at least half of your new
       lines are covered (CI fails below 50% when there are 5 or more new lines). New reference
