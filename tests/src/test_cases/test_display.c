@@ -3,10 +3,11 @@
 #include "../../lvgl_private.h"
 #include "unity/unity.h"
 
-/*The interface of the buffers that the default display draws*/
+/*The interface of the buffers of the displays that don't select a draw unit*/
 static inline const lv_draw_buf_interface_t * display_ifc(void)
 {
-    return lv_display_get_draw_buf_interface(lv_display_get_default());
+    lv_draw_unit_t * unit = lv_draw_get_main_unit();
+    return unit && unit->buf_ifc ? unit->buf_ifc : lv_draw_buf_get_cpu_interface();
 }
 
 /*Bypassing resolution check*/
@@ -17,13 +18,13 @@ static inline const lv_draw_buf_interface_t * display_ifc(void)
 static lv_display_t * g_disp;
 static lv_draw_buf_t * g_user_buf[2];
 
-/*The stride the default display's interface uses for a row of `w` pixels*/
+/*The stride that interface uses for a row of `w` pixels*/
 static uint32_t import_stride(uint32_t w, lv_color_format_t cf)
 {
     return lv_draw_buf_get_stride(display_ifc(), w, cf);
 }
 
-/*The first address at or after `p` that the default display's interface imports from*/
+/*The first address at or after `p` that the interface imports from*/
 static uint8_t * aligned_start(void * p)
 {
     lv_uintptr_t align = lv_draw_buf_get_align(display_ifc());

@@ -7,10 +7,11 @@
 
 #include "refr/lv_test_refr.h"
 
-/*The interface of the buffers that the default display draws*/
+/*The interface of the buffers of the displays that don't select a draw unit*/
 static inline const lv_draw_buf_interface_t * display_ifc(void)
 {
-    return lv_display_get_draw_buf_interface(lv_display_get_default());
+    lv_draw_unit_t * unit = lv_draw_get_main_unit();
+    return unit && unit->buf_ifc ? unit->buf_ifc : lv_draw_buf_get_cpu_interface();
 }
 
 #define DISP_W  16

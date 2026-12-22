@@ -108,6 +108,12 @@ struct _lv_draw_unit_t {
     lv_draw_unit_t * fallback;
 
     /**
+     * true: the unit draws only the displays that select it with `lv_display_set_draw_unit()`, never as the
+     * main draw unit.
+     */
+    bool explicit_only;
+
+    /**
      * The color format of the layers with alpha that LVGL creates for this unit to draw into
      * (see `lv_draw_layer_get_alpha_cf()`). 0 (`LV_COLOR_FORMAT_UNKNOWN`) means `LV_COLOR_FORMAT_ARGB8888`.
      */
@@ -163,10 +169,16 @@ typedef struct {
  **********************/
 
 /**
- * Get the main draw unit: the unit created last.
- * @return          the main draw unit, NULL if no draw unit is registered
+ * Get the main draw unit: the unit created last that is not `explicit_only`.
+ * @return          the main draw unit, NULL if there is none
  */
 lv_draw_unit_t * lv_draw_get_main_unit(void);
+
+/**
+ * Get the first draw unit of the list of all draw units: the unit created last.
+ * @return          the first draw unit, NULL if no draw unit is registered
+ */
+lv_draw_unit_t * lv_draw_get_unit_head(void);
 
 /**
  * Draw a descriptor on a layer with the draw units, sending the draw events around it.

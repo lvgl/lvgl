@@ -105,6 +105,13 @@ void lv_draw_wait_for_finish(void)
 
 lv_draw_unit_t * lv_draw_get_main_unit(void)
 {
+    lv_draw_unit_t * u = _draw_info.unit_head;
+    while(u && u->explicit_only) u = u->next;
+    return u;
+}
+
+lv_draw_unit_t * lv_draw_get_unit_head(void)
+{
     return _draw_info.unit_head;
 }
 
@@ -171,7 +178,7 @@ void lv_draw_dsc_submit(lv_draw_dsc_t * dsc, lv_draw_dsc_type_t type, lv_layer_t
 
     lv_draw_unit_t * main = lv_display_get_draw_unit(layer->display);
     if(!main) {
-        LV_LOG_ERROR("No draw unit registered");
+        LV_LOG_ERROR("The display has no draw unit");
         return;
     }
 

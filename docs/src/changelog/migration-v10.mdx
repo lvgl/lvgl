@@ -741,11 +741,17 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
 - `evaluate_cb` and the `preference_score` field of the draw tasks have been removed. A draw unit no longer bids for
   the tasks; instead it tells whether it can draw a descriptor with the `can_draw_*_cb` callbacks of its `draw_cbs`
   table (one per descriptor type, `NULL` means it can draw every descriptor of the types it has a draw callback for).
-- The last created draw unit is the default. Each unit sets its new `fallback` field when it's created; the built-in
-  GPU units set it to the software unit (`NULL` if <ApiLink name="LV_USE_DRAW_SW"/> is disabled). A descriptor goes to
-  the default unit, or to its fallback if the default can't draw it; it never goes to another GPU unit. With several GPU
-  units enabled, only the last created one draws. A unit that leaves `fallback` `NULL` drops the descriptors it
+- The last created draw unit is the default, unless its `explicit_only` field is set. Each unit sets its new
+  `fallback` field when it's created; the built-in GPU units set it to the software unit (`NULL` if
+  <ApiLink name="LV_USE_DRAW_SW"/> is disabled). A descriptor goes to the default unit, or to its fallback if the
+  default can't draw it; it never goes to another GPU unit. With several GPU units enabled, only the default unit
+  draws the displays that do not select a draw unit. A unit that leaves `fallback` `NULL` drops the descriptors it
   can't draw.
+- The NanoVG and OpenGL ES draw units are never the default. They draw only the displays that select them. The
+  OpenGL display drivers select them for their displays. If you create the OpenGL context, call
+  <ApiLink name="lv_display_set_draw_unit" display="lv_display_set_draw_unit(disp, lv_draw_nanovg_get_draw_unit())" />
+  or <ApiLink name="lv_display_set_draw_unit" display="lv_display_set_draw_unit(disp, lv_draw_opengles_get_draw_unit())" />
+  before you set the buffers of the display. If you do not, the default unit draws the display.
 - With two GPU units enabled, the default unit may have changed: with DMA2D and NemaGFX, NemaGFX draws (DMA2D draws
   nothing); with PXP or G2D and VGLite, VGLite draws (PXP and G2D draw nothing). What the default unit
   can't draw goes to the software unit, not to the other GPU unit.

@@ -30,7 +30,7 @@ extern "C" {
 
 /**
  * Get the next draw unit.
- * @param unit  a draw unit, or NULL to get the first one, which is the main unit   @nullable
+ * @param unit  a draw unit, or NULL to get the first one   @nullable
  * @return      the draw unit after `unit`, or NULL after the last one
  */
 lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit);

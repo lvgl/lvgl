@@ -23,6 +23,10 @@ covers more LVGL features. Where the software renderer rasterizes every pixel on
 - OpenGL 2.0+, OpenGL ES 2.0+, or OpenGL ES 3.0+
 - An OpenGL context, created by one of the display drivers listed in
   [OpenGL Overview](/platforms/embedded_linux/opengl) or by your own code
+- This draw unit draws only the displays that select it. The OpenGL display drivers select it for their
+  displays. Other displays use the main draw unit. If you create the OpenGL context, call
+  <ApiLink name="lv_display_set_draw_unit" display="lv_display_set_draw_unit(disp, lv_draw_nanovg_get_draw_unit())" />
+  before you set the buffers of the display.
 - A config with an 8-bit stencil buffer. LVGL's EGL backends require stencil 8 and 4× multisampling when
   choosing a config for NanoVG, so a config lacking them will not be selected.
 

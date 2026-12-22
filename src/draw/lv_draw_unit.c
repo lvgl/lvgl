@@ -42,7 +42,7 @@
 lv_draw_unit_t * lv_draw_unit_get_next(lv_draw_unit_t * unit)
 {
     if(!unit) {
-        return lv_draw_get_main_unit();
+        return lv_draw_get_unit_head();
     }
     return unit->next;
 }
@@ -99,7 +99,7 @@ lv_draw_unit_t * lv_draw_opengles_get_draw_unit(void)
 /* Find a unit by its callback table, so that no global has to store it */
 static lv_draw_unit_t * find_unit(const lv_draw_unit_draw_cbs_t * draw_cbs)
 {
-    lv_draw_unit_t * u = lv_draw_get_main_unit();
+    lv_draw_unit_t * u = lv_draw_get_unit_head();
     while(u && u->draw_cbs != draw_cbs) u = u->next;
     return u;
 }
