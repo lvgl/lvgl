@@ -297,6 +297,30 @@ The GStreamer widget extends the `lv_image` widget, which means:
 - All `lv_image` functions are available for image-related operations
 - Video frames are rendered as image content that updates automatically during playback
 
+### Conversion and Scaling
+
+The pipeline converts the frames to the color format of the display:
+
+- If the widget has a size when the video stream is found, the pipeline also scales the frames to it.
+  With the default `LV_SIZE_CONTENT` size, the widget takes the size of the video instead.
+- On NXP i.MX processors, `imxvideoconvert_g2d` converts and scales in one G2D hardware operation.
+  It's used when the plugin is installed and accepts the stream. Otherwise `videoconvert`, and `videoscale`
+  when there is a size to scale to, do the same in software.
+- A frame is displayed without a copy when the display's draw unit accepts its memory layout, including
+  the padded row stride that hardware converters advertise in their `GstVideoMeta`. Otherwise it's copied
+  into a buffer of the widget.
+
+### Debugging the Pipeline
+
+`lv_gstreamer_dump(streamer, "name")` (<ApiLink name="lv_gstreamer_dump" />) writes the current pipeline
+as a Graphviz `name.dot` file. GStreamer writes it to the directory in the `GST_DEBUG_DUMP_DOT_DIR` environment
+variable, which must be set before the first widget is created. Without the variable, nothing is written.
+
+```bash
+GST_DEBUG_DUMP_DOT_DIR=/tmp ./your_app
+dot -Tpng /tmp/name.dot -o pipeline.png
+```
+
 ### State Management
 
 The GStreamer widget maintains these states:

@@ -110,6 +110,23 @@ test_options = {
         "description": "NanoVG headless rendering with EGL and glTF, 32 bit color depth",
         "defconfigs": ["full", "depth_32", HOST, "sys_heap", "run_tests", "nanovg"],
     },
+    "OPTIONS_TEST_GSTREAMER_DIRECT": {
+        "description": "GStreamer frames displayed without a copy, system heap, 32 bit color depth",
+        "defconfigs": [
+            "full",
+            "depth_32",
+            HOST,
+            "sys_heap",
+            "run_tests",
+            "gstreamer_direct",
+        ],
+        # Only differs from OPTIONS_TEST_SYSHEAP in the draw buffer layout the
+        # GStreamer widget depends on, so it is not worth running every test
+        # suite a second time: it only runs when asked for by name, and then
+        # only the GStreamer tests unless another suite is given.
+        "explicit_only": True,
+        "default_test_suite": "gstreamer",
+    },
 }
 
 
@@ -505,13 +522,18 @@ if __name__ == "__main__":
     if args.build_options:
         options_to_build = args.build_options
     else:
+        default_test_options = {
+            name: config
+            for name, config in test_options.items()
+            if not config.get("explicit_only")
+        }
         if "build" in args.actions:
             if "test" in args.actions:
-                options_to_build = {**build_only_options, **test_options}
+                options_to_build = {**build_only_options, **default_test_options}
             else:
                 options_to_build = build_only_options
         else:
-            options_to_build = test_options
+            options_to_build = default_test_options
 
     clean_build_dirs = []
     for options_name in options_to_build:
@@ -520,7 +542,10 @@ if __name__ == "__main__":
         build_tests(options_name, build_type, args.clean)
         if is_test:
             try:
-                run_tests(options_name, args.test_suite)
+                test_suite = args.test_suite or test_options[options_name].get(
+                    "default_test_suite"
+                )
+                run_tests(options_name, test_suite)
             except subprocess.CalledProcessError as e:
                 sys.exit(e.returncode)
 
