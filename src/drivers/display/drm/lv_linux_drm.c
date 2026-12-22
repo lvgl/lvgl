@@ -79,6 +79,9 @@ typedef struct {
 #if LV_USE_LINUX_DRM_GBM_BUFFERS
     struct gbm_device * gbm_device;
 #endif
+#if LV_LINUX_DRM_SW_SUPPORTED_ROTATION
+    lv_draw_buf_t * lv_draw_bufs[BUFFER_CNT];
+#endif
 } drm_dev_t;
 
 /**********************
@@ -174,7 +177,11 @@ static void drm_dmabuf_set_active_buf(lv_event_t * event)
     if(drm_dev->act_buf == NULL) {
 
         for(i = 0; i < BUFFER_CNT; i++) {
+#if !LV_LINUX_DRM_SW_SUPPORTED_ROTATION
             if(lv_draw_buf_cpu_get(act_buf)->unaligned_data == drm_dev->drm_bufs[i].map) {
+#else
+            if(lv_draw_buf_cpu_get(act_buf)->unaligned_data == lv_draw_buf_cpu_get(drm_dev->lv_draw_bufs[i])->data) {
+#endif
                 drm_dev->act_buf = &drm_dev->drm_bufs[i];
                 LV_LOG_TRACE("Set active buffer idx: %d", i);
                 break;
@@ -227,14 +234,46 @@ lv_result_t lv_linux_drm_set_file(lv_display_t * disp, const char * file, int64_
 
     int32_t width = drm_dev->mmWidth;
 
-    size_t buf_size = LV_MIN(drm_dev->drm_bufs[1].size, drm_dev->drm_bufs[0].size);
-    uint32_t stride = drm_dev->drm_bufs[0].pitch;
     /* Resolution must be set first because if the screen is smaller than the size passed
      * to lv_display_create then the buffers aren't big enough for LV_DISPLAY_RENDER_MODE_DIRECT.
      */
     lv_display_set_resolution(disp, hor_res, ver_res);
+#if !LV_LINUX_DRM_SW_SUPPORTED_ROTATION
+    size_t buf_size = LV_MIN(drm_dev->drm_bufs[1].size, drm_dev->drm_bufs[0].size);
+    uint32_t stride = drm_dev->drm_bufs[0].pitch;
     lv_display_set_buffers_with_stride(disp, drm_dev->drm_bufs[1].map, drm_dev->drm_bufs[0].map, buf_size,
                                        stride, LV_DISPLAY_RENDER_MODE_DIRECT);
+#else
+    const lv_color_format_t cf = lv_display_get_color_format(disp);
+    const lv_rotation_t rotation = lv_display_get_rotation(disp);
+    for(int i = 0; i < BUFFER_CNT; i++) {
+        lv_draw_buf_t * lv_draw_buf = NULL;
+        if(rotation == LV_ROTATION_0 || rotation == LV_ROTATION_180) {
+            lv_draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), hor_res, ver_res, cf);
+        }
+        else {
+            lv_draw_buf = lv_draw_buf_create_display(lv_draw_buf_get_default_interface(), ver_res, hor_res, cf);
+        }
+
+        if(lv_draw_buf == NULL) {
+            LV_LOG_ERROR("draw buffer allocation failed");
+            for(int j = 0; j < i; j++) {
+                lv_draw_buf_destroy(drm_dev->lv_draw_bufs[j]);
+                drm_dev->lv_draw_bufs[j] = NULL;
+            }
+            close(drm_dev->fd);
+            drm_dev->fd = -1;
+            return LV_RESULT_INVALID;
+        }
+
+        drm_dev->lv_draw_bufs[i] = lv_draw_buf;
+    }
+
+    const uint32_t buf_size = LV_MIN(lv_draw_buf_cpu_get(drm_dev->lv_draw_bufs[1])->data_size,
+                                     lv_draw_buf_cpu_get(drm_dev->lv_draw_bufs[0])->data_size);
+    lv_display_set_buffers(disp, lv_draw_buf_cpu_get(drm_dev->lv_draw_bufs[1])->data,
+                           lv_draw_buf_cpu_get(drm_dev->lv_draw_bufs[0])->data, buf_size, LV_DISPLAY_RENDER_MODE_FULL);
+#endif
 
 
     /* Set the handler that is called before a redraw occurs to set the active buffer/plane
@@ -1070,10 +1109,28 @@ static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_
     if(!lv_display_flush_is_last(disp)) return;
 
     LV_UNUSED(area);
+#if !LV_LINUX_DRM_SW_SUPPORTED_ROTATION
     LV_UNUSED(px_map);
+#endif
     drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
 
     LV_ASSERT(drm_dev->act_buf != NULL);
+
+#if LV_LINUX_DRM_SW_SUPPORTED_ROTATION
+    /* Copy the contents from LVGL's draw buffers into the DRM buffer */
+    const lv_rotation_t rotation = lv_display_get_rotation(disp);
+    const lv_color_format_t cf = lv_display_get_color_format(disp);
+    const int32_t src_h = lv_area_get_height(area);
+    const int32_t src_w = lv_area_get_width(area);
+    if(rotation == LV_ROTATION_0) {
+        lv_draw_buf_data_copy(drm_dev->act_buf->map, drm_dev->act_buf->pitch, px_map,
+                              lv_draw_buf_width_to_stride(src_w, cf), cf, src_w, src_h);
+    }
+    else {
+        lv_draw_rotate(px_map, drm_dev->act_buf->map, src_w, src_h, lv_draw_buf_width_to_stride(src_w, cf),
+                       drm_dev->act_buf->pitch, rotation, cf);
+    }
+#endif
 
     if(drm_dmabuf_set_plane(drm_dev, drm_dev->act_buf)) {
         LV_LOG_ERROR("Flush fail");
@@ -1152,6 +1209,12 @@ static void drm_del_event_cb(lv_event_t * e)
             drmIoctl(drm_dev->fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
             b->handle = 0;
         }
+    }
+#endif
+
+#if LV_LINUX_DRM_SW_SUPPORTED_ROTATION
+    for(int i = 0; i < BUFFER_CNT; i++) {
+        lv_draw_buf_destroy(drm_dev->lv_draw_bufs[i]);
     }
 #endif
 
