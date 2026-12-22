@@ -41,8 +41,9 @@ Enable <ApiLink name="LV_USE_DRAW_OPENGLES" />
 - **Layer transparency.** Layers that have both transparent pixels and an overall layer opacity do not blend
   correctly
 - **No layer rotation.** Rotated layers are unsupported. Rotated *images* are fine.
-- **Not drawn:** single letters (<ApiLink name="lv_draw_letter" />), rectangle masks, blur and vector graphics.
-- **Display only.** Drawing outside a display refresh, e.g. into a canvas or a snapshot, draws nothing.
+- **Not drawn into textures (the display and most layers):** single letters (<ApiLink name="lv_draw_letter" />),
+  rectangle masks, blur and vector graphics. A canvas with a normal CPU buffer gets all of them, drawn with software.
+- **No layers in a canvas.** A layer drawn into a canvas with a CPU buffer is dropped.
 
 [NanoVG](/hardware/gpu/nanovg) has none of these limitations.
 
