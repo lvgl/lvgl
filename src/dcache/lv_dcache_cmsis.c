@@ -69,7 +69,7 @@ static void clean_range(void * addr, size_t size)
     uint8_t * p = addr;
     while(size > 0) {
         size_t chunk = size > DCACHE_CHUNK_SIZE ? DCACHE_CHUNK_SIZE : size;
-        SCB_CleanDCache_by_Addr(p, (int32_t)chunk);
+        SCB_CleanDCache_by_Addr((void *)p, (int32_t)chunk);
         p += chunk;
         size -= chunk;
     }
@@ -80,7 +80,7 @@ static void invalidate_range(void * addr, size_t size)
     uint8_t * p = addr;
     while(size > 0) {
         size_t chunk = size > DCACHE_CHUNK_SIZE ? DCACHE_CHUNK_SIZE : size;
-        SCB_InvalidateDCache_by_Addr(p, (int32_t)chunk);
+        SCB_InvalidateDCache_by_Addr((void *)p, (int32_t)chunk);
         p += chunk;
         size -= chunk;
     }
@@ -91,7 +91,7 @@ static void clean_invalidate_range(void * addr, size_t size)
     uint8_t * p = addr;
     while(size > 0) {
         size_t chunk = size > DCACHE_CHUNK_SIZE ? DCACHE_CHUNK_SIZE : size;
-        SCB_CleanInvalidateDCache_by_Addr(p, (int32_t)chunk);
+        SCB_CleanInvalidateDCache_by_Addr((void *)p, (int32_t)chunk);
         p += chunk;
         size -= chunk;
     }
