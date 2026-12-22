@@ -44,14 +44,15 @@
 你可以将 UI 导出为纯 LVGL C 代码，也可以在运行时从 XML 加载。你也可以直接用 C 编写 UI。
 
 **需求条件**：核心库没有任何外部依赖。它可以运行在从小型 MCU
-到支持 3D 的多核 Linux MPU 等各种设备上。典型的 UI 需要约 100 kB RAM 和 200–300 kB flash，
-外加一个绘制缓冲区。对于局部渲染，可以先使用能容纳屏幕 1/10 大小的缓冲区。
+到支持 3D 的多核 Linux MPU 等各种设备上。典型的 UI 需要约 100 kB RAM 和 200-300 kB flash，
+具体取决于所使用的图片和字体。
 
 **广泛采用**：芯片厂商（如 NXP、Espressif 和 Renesas）、RTOS 项目（如 Zephyr 和 NuttX），
 以及开发板制造商（包括 Riverdi、Seeed Studio、VIEWE 和 Elecrow）都已经集成了 LVGL。
 
 **开始上手**，可以浏览[示例](#examples)、试用 [PC 模拟器](https://lvgl.io/docs/open/dev/platforms/pc)、
-探索 [LVGL Pro Online Viewer](https://viewer.lvgl.io/)，或者让你的 AI 智能体[创建并验证一个 UI](#building-uis)。
+查阅[文档](https://lvgl.io/docs/open/dev)、探索 [LVGL Pro Online Viewer](https://viewer.lvgl.io/)，
+或者让你的 AI 智能体[创建并验证一个 UI](#building-uis)。
 
 <a id="features"></a>
 
@@ -82,12 +83,13 @@
 
 <a id="building-uis"></a>
 
-## 使用 LVML 以 XML 构建 UI
+## 构建 UI
 
 随着项目变大，用纯 C 保持屏幕一致、审查改动都会变得更难。
 LVML（LVGL XML）是使用 [LVGL Pro](https://lvgl.io/pro) 构建新 LVGL UI 的推荐方式。
-LVML 让你可以定义可复用的组件，并自动验证你的 UI。在构建 LVML UI 时，LVGL Pro 的 Editor 和 CLI
-为你提供以下能力：
+LVML 让你可以定义可复用的组件，并自动验证你的 UI。
+
+使用 LVGL Pro，你可以获得：
 
 - **带实时预览的 Editor**：用 XML 构建可复用的组件和屏幕，边输入边查看变化。
 - **数据绑定、翻译、动画和测试**：在 XML 中与 UI 一起定义。
@@ -95,21 +97,13 @@ LVML 让你可以定义可复用的组件，并自动验证你的 UI。在构建
 - **Figma 导入**：从你的设计中导入屏幕、样式和图片。
 - **C 导出或运行时加载**：导出纯 LVGL C 代码，或者使用 LVGL Runtime 在运行时加载 LVML 文件。
   运行时加载让你无需重新烧录固件即可更新 UI，只需额外约 60–70 kB flash 和几 kB RAM。
+- **迁移现有的 C UI**：使用 [C 到 XML 转换器](https://lvgl.io/docs/pro/migration/from-c-code)。
+
+**开始使用**：探索 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)。
 
 <p align="center">
   <img height="500" alt="在 LVGL Pro Editor 中构建 UI 并实时预览" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
-
-### 快速开始
-
-- **在浏览器中试用**：访问 [viewer.lvgl.io](https://viewer.lvgl.io/)，无需安装任何东西。
-- **借助 AI 构建**：让你的智能体使用 [LVGL Pro CLI](https://lvgl.io/docs/pro/cli)。
-  用 `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>` 即可运行，也可以从
-  [npm](https://www.npmjs.com/package/@lvgl/lvglpro) 安装。无需账号即可创建项目并
-  验证最多 10 个 XML 文件，因此智能体可以立即使用。
-- **可视化工作**：使用 [LVGL Pro Editor](https://lvgl.io/pro#download)。详情参见[许可](#license)。
-- **迁移现有的 C UI**：使用 [C 到 XML 转换器](https://lvgl.io/docs/pro/migration/from-c-code)。
-- **探索 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)**：查看内置控件的 schema、示例和教程。
 
 <a id="examples"></a>
 
@@ -148,7 +142,6 @@ lv_obj_add_event_cb(button, button_clicked_cb,
 
 lv_obj_t * label = lv_label_create(button);
 lv_label_set_text(label, "Hello from LVGL!");
-lv_obj_center(label);
 ```
 
 </td>
@@ -212,7 +205,7 @@ LVGL 附带了开箱即用的驱动，因此在常见平台上，你无需自己
 
 将 LVGL 源文件加入你的构建。将 `lvgl/lv_conf_template.h` 复制为 `lvgl` 目录旁边的 `lv_conf.h`，
 把开头的 `#if 0` 改为 `#if 1`，并根据你的硬件调整设置。
-你也可以使用 Kconfig [配置 LVGL](https://lvgl.io/docs/open/dev/integration/configuration)。
+进一步了解如何[配置 LVGL](https://lvgl.io/docs/open/dev/integration/configuration)。
 
 本示例假设使用一块 320 × 240 的 RGB565 显示屏。请为你的开发板提供硬件初始化、计时和触摸函数
 以及坐标，并在 `my_flush_cb` 中实现像素传输。
@@ -230,9 +223,10 @@ static uint32_t my_tick_cb(void)
 
 static void my_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
-    /* Transfer px_map to the display region specified by area.
-     * For asynchronous transfers, call lv_display_flush_ready()
-     * from the completion callback instead of calling it here. */
+    /* Write px_map to the area->x1, area->x2, area->y1, area->y2 area of the
+     * frame buffer or external display controller. */
+
+    /* Signal LVGL that we're done */
     lv_display_flush_ready(disp);
 }
 
@@ -247,7 +241,7 @@ static void my_touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
    }
 }
 
-int main(void)
+void main(void)
 {
     my_hardware_init();
 
@@ -288,12 +282,11 @@ int main(void)
 
 ## 参与贡献
 
-你可以通过分享你的项目、编写示例、改进文档、修复 bug，
-或者在 LVGL 组织下托管项目来参与贡献。
+LVGL 是一个开放的项目，非常欢迎大家参与贡献。贡献的方式有很多：可以只是介绍一下你的项目，也可以编写示例、改进文档、修复 bug，甚至在 LVGL 组织下托管你自己的项目。
 
 有关贡献机会的详细说明，请访问文档的[参与贡献](https://lvgl.io/docs/open/dev/contributing)章节。
 
-已经有数百人为 LVGL 做出了贡献。快来加入我们吧！🙂
+已经有数百人在 LVGL 中留下了自己的印记。快来成为其中的一员吧！我们在这里等你！🙂
 
 <a id="license"></a>
 
@@ -303,7 +296,5 @@ LVGL 库基于 **MIT 许可证**发布，因此你可以在开源和商业产品
 
 与 LVGL 捆绑的所有第三方库也都在与 MIT 兼容的许可证下发布，因此你可以放心地使用 LVGL 及其依赖。
 
-[LVGL Pro Editor 和 CLI](https://lvgl.io/pro) 采用单独的许可授权。
-
-- **Community** 许可证可免费用于非商业用途和评估。在此许可证下，CLI 命令有每日使用限制。在 CLI 中验证最多 10 个文件无需登录。
-- **商业用途**需要付费的 LVGL Pro 许可证。参见[方案与价格](https://lvgl.io/pro/pricing)。
+[LVGL Pro Editor 和 CLI](https://lvgl.io/pro) 采用单独的许可授权，可免费用于非商业用途和评估。
+更多信息请参见 [LVGL Pro 的许可页面](https://lvgl.io/pro/pricing)。

@@ -46,14 +46,14 @@
 UIはプレーンなLVGLのCコードとしてエクスポートすることも、実行時にXMLから読み込むこともできます。UIをC言語で直接書くこともできます。
 
 **要件:** コアライブラリには外部依存関係がありません。小規模なMCUから3D対応のマルチコアLinuxベースMPUまで、さまざまなデバイスで動作します。
-一般的なUIであれば、RAMが約100 kB、フラッシュが200〜300 kB、それに加えて描画バッファが必要です。
-部分レンダリングでは、まず画面の1/10を保持できるバッファから始めてください。
+一般的なUIであれば、使用する画像やフォントにもよりますが、RAMが約100 kB、フラッシュが200〜300 kB必要です。
 
 **幅広い採用:** NXP、Espressif、Renesasなどのチップベンダー、ZephyrやNuttXなどのRTOSプロジェクト、
 Riverdi、Seeed Studio、VIEWE、Elecrowなどのボードメーカーが、LVGLを統合しています。
 
 **始めるには**、[サンプル](#examples) を見たり、[PCシミュレーター](https://lvgl.io/docs/open/dev/platforms/pc) を試したり、
-[LVGL Pro Online Viewer](https://viewer.lvgl.io/) を使ってみたり、AIエージェントに [UIの作成と検証](#building-uis) を頼んだりしてみてください。
+[ドキュメント](https://lvgl.io/docs/open/dev) を読んだり、[LVGL Pro Online Viewer](https://viewer.lvgl.io/) を使ってみたり、
+AIエージェントに [UIの作成と検証](#building-uis) を頼んだりしてみてください。
 
 <a id="features"></a>
 
@@ -84,12 +84,13 @@ Riverdi、Seeed Studio、VIEWE、Elecrowなどのボードメーカーが、LVGL
 
 <a id="building-uis"></a>
 
-## LVMLを使ってXMLでUIを構築する
+## UIの構築
 
 プロジェクトが大きくなると、プレーンなCでは画面の一貫性を保つことや変更をレビューすることが難しくなりがちです。
 LVML（LVGL XML）は、[LVGL Pro](https://lvgl.io/pro) を使って新しいLVGLのUIを構築するための推奨の方法です。
-LVMLでは再利用可能なコンポーネントを定義でき、UIを自動で検証できます。LVGL ProのEditorとCLIは、
-LVMLのUIを構築するときに次の機能を提供します。
+LVMLでは再利用可能なコンポーネントを定義でき、UIを自動で検証できます。
+
+LVGL Proでは、次の機能を利用できます。
 
 - **ライブプレビュー付きのEditor:** 再利用可能なコンポーネントや画面をXMLで構築し、入力しながら変更を確認できます。
 - **データバインディング、翻訳、アニメーション、テスト:** UIと一緒にXMLで定義します。
@@ -97,21 +98,13 @@ LVMLのUIを構築するときに次の機能を提供します。
 - **Figmaインポート:** デザインから画面、スタイル、画像を取り込めます。
 - **Cエクスポートまたはランタイム読み込み:** プレーンなLVGLのCコードをエクスポートするか、LVGL RuntimeでLVMLファイルを実行時に読み込みます。
   ランタイム読み込みを使うと、ファームウェアを書き換えずにUIを更新できます。追加で必要なのは、約60〜70 kBのフラッシュと数kBのRAMです。
+- **既存のC言語のUIを移行する:** [C-to-XMLコンバーター](https://lvgl.io/docs/pro/migration/from-c-code) を使います。
+
+**始めるには**、[lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) をご覧ください。
 
 <p align="center">
   <img height="500" alt="ライブプレビュー付きのLVGL Pro EditorでUIを構築する様子" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
-
-### 始め方
-
-- **ブラウザで試す:** 何もインストールせずに [viewer.lvgl.io](https://viewer.lvgl.io/) で試せます。
-- **AIで構築する:** エージェントに [LVGL Pro CLI](https://lvgl.io/docs/pro/cli) を使うよう頼んでください。
-  CLIは `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>` で実行するか、
-  [npm](https://www.npmjs.com/package/@lvgl/lvglpro) からインストールします。アカウントがなくてもプロジェクトを作成でき、
-  XMLファイルを10個まで検証できるため、エージェントはすぐに使い始められます。
-- **ビジュアルに作業する:** [LVGL Pro Editor](https://lvgl.io/pro#download) を使います。詳細は [ライセンス](#license) を参照してください。
-- **既存のC言語のUIを移行する:** [C-to-XMLコンバーター](https://lvgl.io/docs/pro/migration/from-c-code) を使います。
-- **[lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro) を見る:** 組み込みウィジェットのスキーマ、サンプル、チュートリアルがあります。
 
 <a id="examples"></a>
 
@@ -150,7 +143,6 @@ lv_obj_add_event_cb(button, button_clicked_cb,
 
 lv_obj_t * label = lv_label_create(button);
 lv_label_set_text(label, "Hello from LVGL!");
-lv_obj_center(label);
 ```
 
 </td>
@@ -214,7 +206,7 @@ LVGL Proを使うと、UIのみ、VS Code、Zephyr、Linuxのプロジェクト�
 
 LVGLのソースをビルドに追加します。`lvgl/lv_conf_template.h` を `lvgl` ディレクトリの隣に `lv_conf.h` としてコピーし、
 最初の `#if 0` を `#if 1` に変更して、ハードウェアに合わせて設定を調整します。
-Kconfigで [LVGLを設定](https://lvgl.io/docs/open/dev/integration/configuration) することもできます。
+詳しくは [LVGLの設定](https://lvgl.io/docs/open/dev/integration/configuration) をご覧ください。
 
 このサンプルは320 × 240のRGB565ディスプレイを想定しています。お使いのボードに合わせて、ハードウェアの初期化、タイミング、タッチの関数と
 座標を用意し、`my_flush_cb` でピクセルの転送を実装してください。
@@ -232,9 +224,10 @@ static uint32_t my_tick_cb(void)
 
 static void my_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
-    /* Transfer px_map to the display region specified by area.
-     * For asynchronous transfers, call lv_display_flush_ready()
-     * from the completion callback instead of calling it here. */
+    /* Write px_map to the area->x1, area->x2, area->y1, area->y2 area of the
+     * frame buffer or external display controller. */
+
+    /* Signal LVGL that we're done */
     lv_display_flush_ready(disp);
 }
 
@@ -249,7 +242,7 @@ static void my_touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
    }
 }
 
-int main(void)
+void main(void)
 {
     my_hardware_init();
 
@@ -292,13 +285,12 @@ int main(void)
 
 ## コントリビュート
 
-あなたのプロジェクトを共有する、サンプルを書く、ドキュメントを改善する、バグを修正する、
-LVGL組織の下でプロジェクトをホストするなど、さまざまな方法で貢献できます。
+LVGLはオープンなプロジェクトであり、コントリビュートを大いに歓迎します。自分のプロジェクトについて話す、サンプルを書く、ドキュメントを改善する、バグを修正する、さらにはLVGL組織の下で自分のプロジェクトをホストするなど、さまざまな方法で貢献できます。
 
 コントリビュートの機会についての詳しい説明は、ドキュメントの [コントリビュート](https://lvgl.io/docs/open/dev/contributing)
 セクションをご覧ください。
 
-何百人もの人々がLVGLに貢献しています。ぜひ参加してください！ 🙂
+すでに何百人もの人々がLVGLに足跡を残しています。あなたもその一人になりませんか？お待ちしています！ 🙂
 
 <a id="license"></a>
 
@@ -308,7 +300,5 @@ LVGLライブラリは **MITライセンス** の下で配布されているた�
 
 LVGLにバンドルされているすべてのサードパーティライブラリもMIT互換ライセンスの下でリリースされているため、LVGLとその依存関係を安心して使用できます。
 
-[LVGL Pro EditorとCLI](https://lvgl.io/pro) には別途ライセンスがあります。
-
-- **Community** ライセンスは、非商用利用と評価目的では無料です。このライセンスでは、CLIコマンドに1日あたりの制限があります。CLIでファイルを10個まで検証する場合、ログインは不要です。
-- **商用利用** には、有料のLVGL Proライセンスが必要です。[プランと料金](https://lvgl.io/pro/pricing) を参照してください。
+[LVGL Pro EditorとCLI](https://lvgl.io/pro) には別途ライセンスがあり、非商用利用と評価目的では無料で使用できます。
+詳しくは [LVGL Proのライセンスページ](https://lvgl.io/pro/pricing) をご覧ください。

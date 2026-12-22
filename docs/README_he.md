@@ -46,14 +46,15 @@
 תוכלו לייצא את ממשק המשתמש כקוד C רגיל של LVGL או לטעון אותו מ-XML בזמן ריצה. ניתן גם לכתוב ממשקי משתמש ישירות ב-C.
 
 **דרישות:** לספריית הליבה אין תלויות חיצוניות. היא רצה על התקנים החל מ-MCU קטנים
-ועד MPU מרובי-ליבות מבוססי Linux עם תמיכה בתלת-ממד. ממשק משתמש טיפוסי צריך כ-100 kB של RAM וכ-200–300 kB של flash,
-ובנוסף באפר ציור. עבור רינדור חלקי, התחילו עם באפר שמכיל עשירית מהמסך.
+ועד MPU מרובי-ליבות מבוססי Linux עם תמיכה בתלת-ממד. ממשק משתמש טיפוסי צריך כ-100 kB של RAM וכ-200-300 kB של flash,
+בהתאם לתמונות ולגופנים שבשימוש.
 
 **אימוץ נרחב:** יצרני שבבים כמו NXP, Espressif ו-Renesas, פרויקטי RTOS כמו Zephyr ו-NuttX,
 ויצרני לוחות כמו Riverdi, Seeed Studio, VIEWE ו-Elecrow שילבו את LVGL.
 
 **כדי להתחיל**, עיינו ב[דוגמאות](#examples), נסו [סימולטור PC](https://lvgl.io/docs/open/dev/platforms/pc),
-חקרו את [המציג המקוון של LVGL Pro](https://viewer.lvgl.io/), או בקשו מסוכן ה-AI שלכם [ליצור ולאמת ממשק משתמש](#building-uis).
+עיינו ב[תיעוד](https://lvgl.io/docs/open/dev), חקרו את [המציג המקוון של LVGL Pro](https://viewer.lvgl.io/),
+או בקשו מסוכן ה-AI שלכם [ליצור ולאמת ממשק משתמש](#building-uis).
 
 <a id="features"></a>
 ## תכונות
@@ -83,12 +84,13 @@
 
 <a id="building-uis"></a>
 
-## בניית ממשקי משתמש ב-XML עם LVML
+## בניית ממשקי משתמש
 
 ככל שפרויקטים גדלים, שמירה על עקביות בין המסכים וסקירת שינויים עלולות להיות קשות יותר ב-C רגיל.
 LVML (LVGL XML) היא הדרך המומלצת לבנות ממשקי משתמש חדשים של LVGL באמצעות [LVGL Pro](https://lvgl.io/pro).
-LVML מאפשרת להגדיר רכיבים לשימוש חוזר ולאמת את ממשק המשתמש באופן אוטומטי. העורך וה-CLI של LVGL Pro
-נותנים לכם את היכולות הבאות בבניית ממשקי LVML:
+LVML מאפשרת להגדיר רכיבים לשימוש חוזר ולאמת את ממשק המשתמש באופן אוטומטי.
+
+עם LVGL Pro תקבלו גישה אל:
 
 - **עורך עם תצוגה מקדימה חיה:** בנו רכיבים ומסכים לשימוש חוזר ב-XML וראו את השינויים תוך כדי הקלדה.
 - **קישורי נתונים, תרגומים, אנימציות ובדיקות:** הגדירו אותם לצד ממשק המשתמש ב-XML.
@@ -96,21 +98,13 @@ LVML מאפשרת להגדיר רכיבים לשימוש חוזר ולאמת א�
 - **ייבוא מ-Figma:** ייבאו מסכים, סגנונות ותמונות מהעיצובים שלכם.
 - **ייצוא ל-C או טעינה בזמן ריצה:** ייצאו קוד C רגיל של LVGL או טענו קובצי LVML בזמן ריצה עם LVGL Runtime.
   טעינה בזמן ריצה מאפשרת לעדכן את ממשק המשתמש בלי לצרוב מחדש את הקושחה, ומוסיפה כ-60–70 kB לשימוש ב-flash וכמה kB של RAM.
+- **העבירו ממשק משתמש קיים מ-C** באמצעות [ממיר C ל-XML](https://lvgl.io/docs/pro/migration/from-c-code).
+
+**כדי להתחיל**, עיינו ב-[lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
 
 <p align="center">
   <img height="500" alt="בניית ממשק משתמש בעורך LVGL Pro עם תצוגה מקדימה חיה" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
-
-### איך להתחיל
-
-- **נסו אותו בדפדפן** בכתובת [viewer.lvgl.io](https://viewer.lvgl.io/) ללא צורך בהתקנה.
-- **בנו עם AI** על ידי כך שתבקשו מהסוכן שלכם להשתמש ב-[LVGL Pro CLI](https://lvgl.io/docs/pro/cli).
-  הוא רץ עם `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`, או שתוכלו להתקין אותו
-  מ-[npm](https://www.npmjs.com/package/@lvgl/lvglpro). ללא חשבון הוא יוצר פרויקטים
-  ומאמת עד 10 קובצי XML, כך שסוכנים יכולים להשתמש בו מיד.
-- **עבדו באופן חזותי** עם [עורך LVGL Pro](https://lvgl.io/pro#download). ראו [רישוי](#license) לפרטים.
-- **העבירו ממשק משתמש קיים מ-C** באמצעות [ממיר C ל-XML](https://lvgl.io/docs/pro/migration/from-c-code).
-- **עיינו ב-[lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)** לסכמות של רכיבי הממשק המובנים, לדוגמאות ולמדריכים.
 
 <a id="examples"></a>
 ## דוגמאות
@@ -150,7 +144,6 @@ lv_obj_add_event_cb(button, button_clicked_cb,
 
 lv_obj_t * label = lv_label_create(button);
 lv_label_set_text(label, "Hello from LVGL!");
-lv_obj_center(label);
 ```
 
 </td>
@@ -214,7 +207,7 @@ LVGL מגיעה עם מנהלי התקנים מוכנים לשימוש, כך ש�
 
 הוסיפו את קובצי המקור של LVGL לבנייה שלכם. העתיקו את `lvgl/lv_conf_template.h` אל `lv_conf.h` לצד התיקייה `lvgl`,
 שנו את `#if 0` הראשון ל-`#if 1`, והתאימו את ההגדרות לחומרה שלכם.
-תוכלו גם [להגדיר את LVGL](https://lvgl.io/docs/open/dev/integration/configuration) עם Kconfig.
+קראו עוד על [הגדרת LVGL](https://lvgl.io/docs/open/dev/integration/configuration).
 
 דוגמה זו מניחה תצוגת RGB565 בגודל 320 × 240. ספקו את פונקציות אתחול החומרה, התזמון והמגע
 ואת הקואורדינטות עבור הלוח שלכם, וממשו את העברת הפיקסלים ב-`my_flush_cb`.
@@ -234,9 +227,10 @@ static uint32_t my_tick_cb(void)
 
 static void my_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
-    /* Transfer px_map to the display region specified by area.
-     * For asynchronous transfers, call lv_display_flush_ready()
-     * from the completion callback instead of calling it here. */
+    /* Write px_map to the area->x1, area->x2, area->y1, area->y2 area of the
+     * frame buffer or external display controller. */
+
+    /* Signal LVGL that we're done */
     lv_display_flush_ready(disp);
 }
 
@@ -251,7 +245,7 @@ static void my_touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
    }
 }
 
-int main(void)
+void main(void)
 {
     my_hardware_init();
 
@@ -294,13 +288,12 @@ int main(void)
 
 ## תרומה
 
-תוכלו לתרום על ידי שיתוף הפרויקט שלכם, כתיבת דוגמאות, שיפור התיעוד, תיקון באגים,
-או אירוח פרויקט תחת ארגון LVGL.
+LVGL היא פרויקט פתוח, ותרומות יתקבלו בברכה. יש דרכים רבות לתרום: פשוט לספר על הפרויקט שלכם, לכתוב דוגמאות, לשפר את התיעוד, לתקן באגים, או אפילו לארח פרויקט משלכם תחת ארגון LVGL.
 
 לתיאור מפורט של הזדמנויות התרומה, בקרו בסעיף [תרומה](https://lvgl.io/docs/open/dev/contributing)
 בתיעוד.
 
-מאות אנשים כבר תרמו ל-LVGL. הצטרפו אלינו! 🙂
+מאות אנשים כבר השאירו את חותמם על LVGL. היו גם אתם חלק מהם! נתראה כאן! 🙂
 
 <a id="license"></a>
 ## רישיון
@@ -311,9 +304,7 @@ int main(void)
 כל ספריות הצד השלישי המצורפות ל-LVGL משוחררות אף הן תחת רישיונות תואמי MIT,
 כך שתוכלו להשתמש ב-LVGL ובתלויות שלה בביטחון מלא.
 
-[העורך וה-CLI של LVGL Pro](https://lvgl.io/pro) מגיעים עם רישוי נפרד.
-
-- רישיון ה-**Community** חופשי לשימוש לא מסחרי ולהערכה. תחת רישיון זה חלות מגבלות יומיות על פקודות CLI. אין צורך בהתחברות ב-CLI כדי לאמת עד 10 קבצים.
-- **שימוש מסחרי** מחייב רישיון LVGL Pro בתשלום. ראו [תוכניות ותמחור](https://lvgl.io/pro/pricing).
+[העורך וה-CLI של LVGL Pro](https://lvgl.io/pro) מגיעים עם רישוי נפרד, וניתן להשתמש בהם בחינם לשימוש לא מסחרי ולהערכה.
+למידע נוסף, ראו את [עמוד הרישוי של LVGL Pro](https://lvgl.io/pro/pricing).
 
 </div>

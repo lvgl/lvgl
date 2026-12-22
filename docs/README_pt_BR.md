@@ -44,14 +44,15 @@ Use o LVGL Pro Editor para pré-visualizações ao vivo ou a [CLI](https://lvgl.
 Você pode exportar sua UI como código C puro do LVGL ou carregá-la a partir de XML em tempo de execução. Você também pode escrever UIs diretamente em C.
 
 **Requisitos:** A biblioteca principal não possui dependências externas. Ela roda em dispositivos que vão de pequenos MCUs
-a MPUs multicore baseados em Linux com suporte a 3D. Uma UI típica precisa de cerca de 100 kB de RAM e 200–300 kB de flash,
-além de um buffer de desenho. Para renderização parcial, comece com um buffer que comporte um décimo da tela.
+a MPUs multicore baseados em Linux com suporte a 3D. Uma UI típica precisa de cerca de 100 kB de RAM e 200-300 kB de flash,
+dependendo das imagens e fontes usadas.
 
 **Ampla adoção:** Fabricantes de chips como NXP, Espressif e Renesas, projetos de RTOS como Zephyr e NuttX,
 e fabricantes de placas como Riverdi, Seeed Studio, VIEWE e Elecrow já integraram o LVGL.
 
 **Para começar**, navegue pelos [exemplos](#examples), experimente um [simulador para PC](https://lvgl.io/docs/open/dev/platforms/pc),
-explore o [LVGL Pro Online Viewer](https://viewer.lvgl.io/) ou peça ao seu agente de IA para [criar e validar uma UI](#building-uis).
+consulte a [documentação](https://lvgl.io/docs/open/dev), explore o [LVGL Pro Online Viewer](https://viewer.lvgl.io/)
+ou peça ao seu agente de IA para [criar e validar uma UI](#building-uis).
 
 <a id="features"></a>
 
@@ -82,12 +83,13 @@ explore o [LVGL Pro Online Viewer](https://viewer.lvgl.io/) ou peça ao seu agen
 
 <a id="building-uis"></a>
 
-## Construa UIs em XML com LVML
+## Construindo UIs
 
 À medida que os projetos crescem, manter as telas consistentes e revisar mudanças pode ficar mais difícil em C puro.
 A LVML (LVGL XML) é a forma recomendada de construir novas UIs do LVGL usando o [LVGL Pro](https://lvgl.io/pro).
-A LVML permite definir componentes reutilizáveis e validar sua UI automaticamente. O Editor e a CLI do LVGL Pro
-oferecem estes recursos ao construir UIs em LVML:
+A LVML permite definir componentes reutilizáveis e validar sua UI automaticamente.
+
+Com o LVGL Pro, você tem acesso a:
 
 - **Editor com pré-visualização ao vivo:** Construa componentes e telas reutilizáveis em XML e veja as mudanças enquanto digita.
 - **Data bindings, traduções, animações e testes:** Defina-os junto com sua UI em XML.
@@ -95,21 +97,13 @@ oferecem estes recursos ao construir UIs em LVML:
 - **Importação do Figma:** Importe telas, estilos e imagens dos seus designs.
 - **Exportação em C ou carregamento em tempo de execução:** Exporte código C puro do LVGL ou carregue arquivos LVML em tempo de execução com o LVGL Runtime.
   O carregamento em tempo de execução permite atualizar a UI sem regravar o firmware e adiciona cerca de 60–70 kB de uso de flash e alguns kB de RAM.
+- **Migre uma UI existente em C** com o [conversor de C para XML](https://lvgl.io/docs/pro/migration/from-c-code).
+
+**Comece** explorando [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
 
 <p align="center">
   <img height="500" alt="Construindo uma UI no LVGL Pro Editor com pré-visualização ao vivo" src="https://github.com/user-attachments/assets/8cef0f05-0ff1-4766-8dfd-1d15e47f181a" />
 </p>
-
-### Primeiros passos
-
-- **Experimente no navegador** em [viewer.lvgl.io](https://viewer.lvgl.io/) sem instalar nada.
-- **Construa com IA** pedindo ao seu agente para usar a [LVGL Pro CLI](https://lvgl.io/docs/pro/cli).
-  Ela roda com `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`, ou você pode instalá-la pelo
-  [npm](https://www.npmjs.com/package/@lvgl/lvglpro). Sem uma conta, ela cria projetos e
-  valida até 10 arquivos XML, então os agentes podem usá-la imediatamente.
-- **Trabalhe visualmente** com o [LVGL Pro Editor](https://lvgl.io/pro#download). Veja o [licenciamento](#license) para mais detalhes.
-- **Migre uma UI existente em C** com o [conversor de C para XML](https://lvgl.io/docs/pro/migration/from-c-code).
-- **Explore [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro)** para ver os schemas dos widgets integrados, exemplos e tutoriais.
 
 <a id="examples"></a>
 
@@ -148,7 +142,6 @@ lv_obj_add_event_cb(button, button_clicked_cb,
 
 lv_obj_t * label = lv_label_create(button);
 lv_label_set_text(label, "Hello from LVGL!");
-lv_obj_center(label);
 ```
 
 </td>
@@ -212,7 +205,7 @@ Use o LVGL Pro para criar um projeto somente de UI, VS Code, Zephyr ou Linux com
 
 Adicione os arquivos-fonte do LVGL ao seu build. Copie `lvgl/lv_conf_template.h` para `lv_conf.h` ao lado do diretório `lvgl`,
 mude o primeiro `#if 0` para `#if 1` e ajuste as configurações para o seu hardware.
-Você também pode [configurar o LVGL](https://lvgl.io/docs/open/dev/integration/configuration) com Kconfig.
+Leia mais sobre como [configurar o LVGL](https://lvgl.io/docs/open/dev/integration/configuration).
 
 Este exemplo assume um display RGB565 de 320 × 240. Forneça as funções de inicialização do hardware, de temporização e de toque,
 e as coordenadas da sua placa, e implemente a transferência de pixels em `my_flush_cb`.
@@ -230,9 +223,10 @@ static uint32_t my_tick_cb(void)
 
 static void my_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
-    /* Transfer px_map to the display region specified by area.
-     * For asynchronous transfers, call lv_display_flush_ready()
-     * from the completion callback instead of calling it here. */
+    /* Write px_map to the area->x1, area->x2, area->y1, area->y2 area of the
+     * frame buffer or external display controller. */
+
+    /* Signal LVGL that we're done */
     lv_display_flush_ready(disp);
 }
 
@@ -247,7 +241,7 @@ static void my_touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
    }
 }
 
-int main(void)
+void main(void)
 {
     my_hardware_init();
 
@@ -288,13 +282,12 @@ int main(void)
 
 ## Contribuindo
 
-Você pode contribuir compartilhando seu projeto, escrevendo exemplos, melhorando a documentação, corrigindo bugs
-ou hospedando um projeto sob a organização LVGL.
+O LVGL é um projeto aberto, e contribuições são muito bem-vindas. Há muitas formas de contribuir: simplesmente falar sobre o seu projeto, escrever exemplos, melhorar a documentação, corrigir bugs ou até hospedar seu próprio projeto sob a organização LVGL.
 
 Para uma descrição detalhada das oportunidades de contribuição, visite a seção [Contribuindo](https://lvgl.io/docs/open/dev/contributing)
 da documentação.
 
-Centenas de pessoas já contribuíram com o LVGL. Junte-se a nós! 🙂
+Centenas de pessoas já deixaram sua marca no LVGL. Seja uma delas! Nos vemos aqui! 🙂
 
 <a id="license"></a>
 
@@ -306,7 +299,5 @@ produtos de código aberto quanto comerciais sem royalties. Veja [`LICENCE.txt`]
 Todas as bibliotecas de terceiros incluídas no LVGL também são lançadas sob licenças compatíveis com a MIT,
 então você pode usar o LVGL e suas dependências com confiança.
 
-O [LVGL Pro Editor e a CLI](https://lvgl.io/pro) possuem licenciamento separado.
-
-- A licença **Community** é gratuita para uso não comercial e avaliação. Limites diários se aplicam aos comandos da CLI sob esta licença. Não é necessário fazer login na CLI para validar até 10 arquivos.
-- O **uso comercial** requer uma licença paga do LVGL Pro. Veja os [planos e preços](https://lvgl.io/pro/pricing).
+O [LVGL Pro Editor e a CLI](https://lvgl.io/pro) possuem licenciamento separado e podem ser usados gratuitamente para fins não comerciais e avaliação.
+Saiba mais na [página de licenciamento do LVGL Pro](https://lvgl.io/pro/pricing).
