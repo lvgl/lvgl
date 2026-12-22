@@ -93,7 +93,7 @@ LVML 让你可以定义可复用的组件，并自动验证你的 UI。
 
 - **带实时预览的 Editor**：用 XML 构建可复用的组件和屏幕，边输入边查看变化。
 - **数据绑定、翻译、动画和测试**：在 XML 中与 UI 一起定义。
-- **AI 与自动化**：使用 [CLI](https://lvgl.io/docs/pro/cli) 验证 UI、截图并运行测试。
+- **AI 与自动化**：使用 [CLI](https://lvgl.io/docs/pro/cli) 验证 UI、截图并运行测试。在[这里](https://lvgl.io/docs/pro/ai)进一步了解。
 - **Figma 导入**：从你的设计中导入屏幕、样式和图片。
 - **C 导出或运行时加载**：导出纯 LVGL C 代码，或者使用 LVGL Runtime 在运行时加载 LVML 文件。
   运行时加载让你无需重新烧录固件即可更新 UI，只需额外约 60–70 kB flash 和几 kB RAM。

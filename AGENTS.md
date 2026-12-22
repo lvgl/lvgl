@@ -33,7 +33,8 @@ Write it in LVML (LVGL XML) by default:
 
 [`lvglpro` CLI npm package](https://www.npmjs.com/package/@lvgl/lvglpro) is the key tool for agents to
 to validate UIs, capture screenshots, and run tests. Make sure to install it or run it with `npx` directly.
-Learn more at the [CLI's documentation page](https://lvgl.io/docs/pro/cli).
+Learn more at the [CLI's documentation page](https://lvgl.io/docs/pro/cli) and the dedicated
+[AI documentation](https://lvgl.io/docs/pro/ai)
 
 To learn more about the LVML (XML) schema, built-in widgets, and more instructions visit
 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
