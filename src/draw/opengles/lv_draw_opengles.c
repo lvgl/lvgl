@@ -46,6 +46,7 @@ typedef struct {
 
 typedef struct {
     lv_draw_opengles_unit_t * u;
+    lv_display_t * display;  /*Of the layer the texture is drawn into*/
     lv_area_t coords;       /*Relative to `real_area`'s origin*/
     lv_area_t real_area;    /*Relative, (0;0) based*/
 } texture_data_t;
@@ -341,6 +342,8 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
 
     lv_layer_t dest_layer;
     lv_layer_init(&dest_layer);
+    /*The SW leaves get the buffer interfaces (images, glyphs) from the display*/
+    dest_layer.display = tex_data->display;
     dest_layer.draw_buf = u->render_draw_buf;
     dest_layer.color_format = LV_COLOR_FORMAT_ARGB8888;
     dest_layer.buf_area = *real_area;
@@ -445,6 +448,7 @@ static void draw_cached_with_writes(lv_draw_opengles_unit_t * u, lv_layer_t * la
     /*Absolute coordinates differ for the same dsc on a different position, so render relative to (0;0)*/
     texture_data_t tex_data;
     tex_data.u = u;
+    tex_data.display = layer->display;
     tex_data.coords = *coords;
     tex_data.real_area = *real_area;
     lv_area_move(&tex_data.coords, -coords->x1, -coords->y1);
