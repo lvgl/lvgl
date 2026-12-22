@@ -210,21 +210,17 @@ static inline int letter_get_image_handle(lv_draw_nanovg_unit_t * u, lv_font_gly
     search_key.u = u;
     search_key.g_dsc = *g_dsc;
 
-    lv_cache_entry_t * cache_node_entry = lv_cache_acquire(u->letter_cache, &search_key, NULL);
-    if(cache_node_entry == NULL) {
-        /* check if the cache is full */
-        size_t free_size = lv_cache_get_free_size(u->letter_cache, NULL);
-        if(free_size == 0) {
-            LV_LOG_INFO("letter cache is full, release all pending cache entries");
-            lv_nanovg_end_frame(u);
-        }
-
+    lv_cache_entry_t * cache_node_entry = lv_cache_acquire_or_create(u->letter_cache, &search_key, NULL);
+    if(cache_node_entry == NULL && lv_cache_get_free_size(u->letter_cache, NULL) == 0) {
+        LV_LOG_INFO("letter cache is full, release all pending cache entries");
+        lv_nanovg_end_frame(u);
         cache_node_entry = lv_cache_acquire_or_create(u->letter_cache, &search_key, NULL);
-        if(cache_node_entry == NULL) {
-            LV_LOG_ERROR("letter cache creating failed");
-            LV_PROFILER_DRAW_END;
-            return -1;
-        }
+    }
+
+    if(cache_node_entry == NULL) {
+        LV_LOG_ERROR("letter cache creating failed");
+        LV_PROFILER_DRAW_END;
+        return -1;
     }
 
     /* Add the new entry to the pending list */
