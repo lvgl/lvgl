@@ -92,6 +92,7 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
                           const lv_draw_triangle_dsc_t * dsc);
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
+static void bind_layer(lv_draw_opengles_unit_t * u, lv_layer_t * layer);
 
 #if LV_USE_3DTEXTURE
 static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -410,26 +411,15 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
 static void draw_texture_to_framebuffer(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const lv_area_t * clip_area,
                                         unsigned int texture, const lv_area_t * real_area)
 {
-    unsigned int target_texture = layer_get_texture(layer);
     int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
-
-    if(target_texture) {
-        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-    }
-
-    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+    bind_layer(u, layer);
     lv_area_t clip = *clip_area;
     lv_area_move(&clip, -layer->buf_area.x1, -layer->buf_area.y1);
     lv_area_t render_area = *real_area;
     lv_area_move(&render_area, -layer->buf_area.x1, -layer->buf_area.y1);
     lv_opengles_render_texture_internal(texture, &render_area, 0xff, targ_tex_w, targ_tex_h, &clip, false, false);
-
-    if(target_texture) {
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-    }
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
 }
 
 /**
@@ -512,15 +502,9 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
         lv_area_intersect(&fill_area, &fill_area, clip_area);
         lv_area_move(&fill_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-        unsigned int target_texture = layer_get_texture(layer);
         int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
         int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
-
-        if(target_texture) {
-            unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
-            GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-            GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-        }
+        bind_layer(u, layer);
 
         if(dsc->opa >= LV_OPA_MAX) {
             int32_t tex_w = lv_area_get_width(&fill_area);
@@ -537,13 +521,10 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
             }
         }
         else {
-            lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
             lv_opengles_render_fill(dsc->color, &fill_area, dsc->opa, targ_tex_w, targ_tex_h);
         }
 
-        if(target_texture) {
-            GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-        }
+        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
         return;
     }
 
@@ -617,23 +598,12 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
     lv_layer_t * src_layer = (lv_layer_t *)dsc->src;
     unsigned int src_texture = layer_get_texture(src_layer);
 
-    unsigned int target_texture = layer_get_texture(layer);
     int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
-
-    if(target_texture) {
-        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-    }
-
-    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+    bind_layer(u, layer);
     // TODO rotation
     lv_opengles_render_texture_internal(src_texture, &area, dsc->opa, targ_tex_w, targ_tex_h, clip_area, false, true);
-
-    if(target_texture) {
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-    }
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
     LV_PROFILER_DRAW_END;
 }
 
@@ -711,6 +681,15 @@ static unsigned int layer_get_texture(lv_layer_t * layer)
     return lv_draw_opengles_buf_get_texture(layer->draw_buf);
 }
 
+/*Bind the texture of `layer` to the unit's framebuffer and set the viewport to it, so that the next GL draws go
+ *into the layer. `can_draw` claims only texture layers*/
+static void bind_layer(lv_draw_opengles_unit_t * u, lv_layer_t * layer)
+{
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, lv_draw_opengles_get_framebuffer(u)));
+    GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, layer_get_texture(layer), 0));
+    lv_opengles_viewport(0, 0, lv_area_get_width(&layer->buf_area), lv_area_get_height(&layer->buf_area));
+}
+
 unsigned int lv_draw_opengles_get_framebuffer(lv_draw_opengles_unit_t * u)
 {
     if(u->framebuffer == 0) {
@@ -759,17 +738,9 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
     LV_PROFILER_DRAW_BEGIN;
     lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)draw_unit;
 
-    unsigned int target_texture = layer_get_texture(layer);
     int32_t targ_tex_w = lv_area_get_width(&layer->buf_area);
     int32_t targ_tex_h = lv_area_get_height(&layer->buf_area);
-
-    if(target_texture) {
-        unsigned int framebuffer = lv_draw_opengles_get_framebuffer(u);
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, framebuffer));
-        GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture, 0));
-    }
-
-    lv_opengles_viewport(0, 0, targ_tex_w, targ_tex_h);
+    bind_layer(u, layer);
     lv_area_t clip = *clip_area;
     lv_area_move(&clip, -layer->buf_area.x1, -layer->buf_area.y1);
 
@@ -785,10 +756,7 @@ static void draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_are
     params.v_flip = dsc->v_flip;
     params.blend_opt = true;
     lv_opengles_render(&params);
-
-    if(target_texture) {
-        GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
-    }
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, 0));
     LV_PROFILER_DRAW_END;
 }
 #endif /*LV_USE_3DTEXTURE*/
