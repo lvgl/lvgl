@@ -221,9 +221,11 @@ static size_t _ntoa_format(out_fct_type out, char * buffer, size_t idx, size_t m
 
     // handle hash
     if(flags & FLAGS_HASH) {
-        if(!(flags & FLAGS_PRECISION) && len && ((len == prec) || (len == width))) {
+        // the prefix may only take the place of zeros added by the '0' flag, never
+        // of digits of the value
+        if(!(flags & FLAGS_PRECISION) && (len == width) && (len > digits_len)) {
             len--;
-            if(len && (base == 16U)) {
+            if((len > digits_len) && ((base == 16U) || (base == 2U))) {
                 len--;
             }
         }
