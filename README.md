@@ -52,7 +52,7 @@ and board manufacturers including Riverdi, Seeed Studio, VIEWE, and Elecrow have
 
 **To get started**, browse the [examples](#examples), try a [PC simulator](https://lvgl.io/docs/open/dev/platforms/pc),
 look into the [Documentation](https://lvgl.io/docs/open/dev), explore the [LVGL Pro Online Viewer](https://viewer.lvgl.io/),
-or ask your AI agent to [Create and Validate a UI](#building-uis),
+or ask your AI agent to [Create and Validate a UI](#building-uis).
 
 ## Features
 
@@ -276,7 +276,7 @@ void main(void)
 
 LVGL is an open project, and contributions are very welcome. There are many ways to contribute, from simply speaking about your project, writing examples, improving the documentation, fixing bugs, or even hosting your own project under the LVGL organization.
 
-For a detailed description of contribution opportunities, visit the Contributing section of the documentation.
+For a detailed description of contribution opportunities, visit the [Contributing](https://lvgl.io/docs/open/dev/contributing) section of the documentation.
 
 Hundreds of people have already left their fingerprint on LVGL. Be one of them! See you here! 🙂
 
