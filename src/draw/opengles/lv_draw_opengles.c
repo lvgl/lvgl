@@ -94,6 +94,21 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
                           const lv_draw_triangle_dsc_t * dsc);
 
 static unsigned int layer_get_texture(lv_layer_t * layer);
+static bool can_draw_cpu_only(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc);
+static void draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_letter_dsc_t * dsc, const lv_area_t * coords);
+static bool can_draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_letter_dsc_t * dsc);
+static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_mask_rect_dsc_t * dsc);
+static bool can_draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_mask_rect_dsc_t * dsc);
+static void draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords);
+static bool can_draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_blur_dsc_t * dsc);
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
+static void draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_vector_dsc_t * dsc);
+static bool can_draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_vector_dsc_t * dsc);
+#endif
 static void bind_layer(lv_draw_opengles_unit_t * u, lv_layer_t * layer);
 
 #if LV_USE_3DTEXTURE
@@ -126,6 +141,16 @@ const lv_draw_unit_draw_cbs_t lv_draw_opengles_draw_cbs = {
     .can_draw_line_cb = can_draw_line,
     .draw_triangle_cb = draw_triangle,
     .can_draw_triangle_cb = can_draw_triangle,
+    .draw_letter_cb = draw_letter,
+    .can_draw_letter_cb = can_draw_letter,
+    .draw_mask_rect_cb = draw_mask_rect,
+    .can_draw_mask_rect_cb = can_draw_mask_rect,
+    .draw_blur_cb = draw_blur,
+    .can_draw_blur_cb = can_draw_blur,
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
+    .draw_vector_cb = draw_vector,
+    .can_draw_vector_cb = can_draw_vector,
+#endif
 #if LV_USE_3DTEXTURE
     .draw_3d_cb = draw_3d,
     .can_draw_3d_cb = can_draw_3d,
@@ -357,6 +382,20 @@ static bool draw_sw(lv_layer_t * layer, const lv_area_t * clip_area, const lv_dr
         case LV_DRAW_DSC_TYPE_IMAGE:
             lv_draw_sw_image(layer, clip_area, (const lv_draw_image_dsc_t *)dsc, coords);
             return true;
+        case LV_DRAW_DSC_TYPE_LETTER:
+            lv_draw_sw_letter(layer, clip_area, (const lv_draw_letter_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_MASK_RECTANGLE:
+            lv_draw_sw_mask_rect(layer, clip_area, (const lv_draw_mask_rect_dsc_t *)dsc);
+            return true;
+        case LV_DRAW_DSC_TYPE_BLUR:
+            lv_draw_sw_blur(layer, clip_area, (const lv_draw_blur_dsc_t *)dsc, coords);
+            return true;
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
+        case LV_DRAW_DSC_TYPE_VECTOR:
+            lv_draw_sw_vector(layer, clip_area, (const lv_draw_vector_dsc_t *)dsc);
+            return true;
+#endif
         default:
             LV_LOG_ERROR("OpenGLES draw unit does not support tasks of type %d", dsc->type);
             return false;
@@ -752,6 +791,65 @@ static void bind_layer(lv_draw_opengles_unit_t * u, lv_layer_t * layer)
     GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, layer_get_texture(layer), 0));
     lv_opengles_viewport(0, 0, lv_area_get_width(&layer->buf_area), lv_area_get_height(&layer->buf_area));
 }
+
+/*Letters, rectangle masks, blur and vectors are drawn only into CPU buffers (e.g. a canvas), with SW. A texture would
+ *need a read back and an upload for each of them*/
+static bool can_draw_cpu_only(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(dsc);
+    return layer_get_texture(layer) == 0 && lv_draw_buf_cpu_get(layer->draw_buf) != NULL;
+}
+
+static bool can_draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_letter_dsc_t * dsc)
+{
+    return can_draw_cpu_only(draw_unit, layer, &dsc->base);
+}
+
+static void draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_letter_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_UNUSED(draw_unit);
+    draw_sw(layer, clip_area, &dsc->base, coords);
+}
+
+static bool can_draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_mask_rect_dsc_t * dsc)
+{
+    return can_draw_cpu_only(draw_unit, layer, &dsc->base);
+}
+
+static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_mask_rect_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    draw_sw(layer, clip_area, &dsc->base, NULL);
+}
+
+static bool can_draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_blur_dsc_t * dsc)
+{
+    return can_draw_cpu_only(draw_unit, layer, &dsc->base);
+}
+
+static void draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords)
+{
+    LV_UNUSED(draw_unit);
+    draw_sw(layer, clip_area, &dsc->base, coords);
+}
+
+#if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
+static bool can_draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_vector_dsc_t * dsc)
+{
+    return can_draw_cpu_only(draw_unit, layer, &dsc->base);
+}
+
+static void draw_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_vector_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    draw_sw(layer, clip_area, &dsc->base, NULL);
+}
+#endif
 
 unsigned int lv_draw_opengles_get_framebuffer(lv_draw_opengles_unit_t * u)
 {
