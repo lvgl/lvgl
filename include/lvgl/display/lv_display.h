@@ -234,8 +234,8 @@ lv_rotation_t lv_display_get_rotation(lv_display_t * disp);
 
 /**
  * Get if matrix rotation is enabled for a display or not
- * @param disp      pointer to a display (NULL to use the default display)
- * @return          true: matrix rotation is enabled; false: disabled
+ * @param disp      pointer to a display
+ * @return          true: matrix rotation is enabled; false: disabled, or `LV_DRAW_TRANSFORM_USE_MATRIX` is 0
  */
 bool lv_display_get_matrix_rotation(lv_display_t * disp);
 
