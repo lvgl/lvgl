@@ -1104,8 +1104,7 @@ void lv_display_set_matrix_rotation(lv_display_t * disp, bool enable)
 bool lv_display_get_matrix_rotation(lv_display_t * disp)
 {
     LV_CHECK_ARG(disp != NULL, return false);
-    LV_CHECK_ARG_MSG(LV_DRAW_TRANSFORM_USE_MATRIX == 1, return false, "LV_DRAW_TRANSFORM_USE_MATRIX is not enabled");
-    return disp->matrix_rotation;
+    return LV_DRAW_TRANSFORM_USE_MATRIX && disp->matrix_rotation;
 }
 
 void lv_display_set_theme(lv_display_t * disp, lv_theme_t * th)
