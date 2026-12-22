@@ -204,7 +204,7 @@ void test_draw_layer_alloc_failed_clip_corner(void)
 
     lv_draw_unit_t * main_unit = LV_GLOBAL_DEFAULT()->draw_info.unit_head;
     g_original_main_ifc = main_unit->buf_ifc;
-    g_fail_layer_ifc = *lv_draw_buf_get_default_interface();
+    g_fail_layer_ifc = *display_ifc();
     g_fail_layer_ifc.alloc_layer_cb = fail_alloc_layer_cb;
     main_unit->buf_ifc = &g_fail_layer_ifc;
     g_main_ifc_replaced = true;
