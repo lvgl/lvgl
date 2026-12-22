@@ -2380,6 +2380,17 @@ config LV_LINUX_DRM_USE_EGL
 config LV_USE_LINUX_DRM_GBM_BUFFERS
 	bool
 
+config LV_LINUX_DRM_SW_SUPPORTED_ROTATION
+	bool "Enable software-supported rotation"
+	default n
+	help
+	  Enable software supported rotation.
+	  Not all Linux DRM drivers support rotating the display. If not supported,
+	  the rotation needs to be calculated in software. If enabled, full render
+	  mode and a different - less efficient - buffer structure is used.
+	  Enabling this option is only advised if rotation is required and if the
+	  Linux DRM driver has no rotation property.
+
 endif # LV_USE_LINUX_DRM
 config LV_USE_LINUX_FBDEV
 	bool "Linux framebuffer (fbdev)"
