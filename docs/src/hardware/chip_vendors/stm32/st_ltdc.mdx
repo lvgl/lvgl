@@ -11,7 +11,7 @@ faqs:
   - question: "What exactly is the framebuffer address the driver needs?"
     answer: "The value of pLayerCfg.FBStartAdress when the LTDC layer is configured with the STM32 HAL, which is written to the CFBAR register of the LTDC layer peripheral. It can also be set at runtime with HAL_LTDC_SetAddress() before creating the display."
   - question: "Can the display be rotated?"
-    answer: "Yes, with lv_display_set_rotation(), but only for displays created with lv_st_ltdc_create_partial(). The rotation is done in software, and LV_ST_LTDC_USE_DMA2D_FLUSH has no effect while it is used."
+    answer: "Yes, with lv_display_set_rotation(), but only for displays created with lv_st_ltdc_create_partial(). The rotation is done in software. With LV_ST_LTDC_USE_MDMA_ROTATE, MDMA copies the rotated areas to the framebuffer in parallel with rendering. LV_ST_LTDC_USE_DMA2D_FLUSH has no effect while rotation is used."
   - question: "Can LTDC be combined with the DMA2D and NeoChrom draw units?"
     answer: "LV_ST_LTDC_USE_DMA2D_FLUSH must not be enabled at the same time as LV_USE_DRAW_DMA2D. NeoChrom can be enabled together with LTDC without any interference."
 ---
@@ -157,6 +157,67 @@ The rotation is done in software and only works if the display was
 created using <ApiLink name="lv_st_ltdc_create_partial" />.
 <ApiLink name="LV_ST_LTDC_USE_DMA2D_FLUSH" /> will have no effect if rotation
 is used.
+
+### Rotating With MDMA
+
+If the framebuffer is in external RAM, most of the rotation time is spent waiting for that RAM.
+On STM32s with MDMA, such as the STM32H7, the CPU can rotate into a buffer in internal RAM instead,
+while MDMA copies the previous result to the framebuffer. DMA2D is not used, so it remains
+available for drawing. Enable <ApiLink name="LV_ST_LTDC_USE_MDMA_ROTATE" /> in your configuration,
+and give the display an MDMA channel and a rotation buffer:
+
+```c
+static uint8_t render_buf[800 * 40 * 2] __attribute__((aligned(32)));
+static uint8_t rotation_buf[2 * 800 * 40 * 2] __attribute__((aligned(32)));
+static MDMA_HandleTypeDef hmdma_rotate;
+
+void MDMA_IRQHandler(void)
+{
+    HAL_MDMA_IRQHandler(&hmdma_rotate);
+}
+
+/* ... */
+
+__HAL_RCC_MDMA_CLK_ENABLE();
+HAL_NVIC_SetPriority(MDMA_IRQn, 15, 0);
+HAL_NVIC_EnableIRQ(MDMA_IRQn);
+
+hmdma_rotate.Instance = MDMA_Channel0;
+hmdma_rotate.Init.Priority = MDMA_PRIORITY_HIGH;
+
+lv_display_t * disp = lv_st_ltdc_create_partial(render_buf, NULL, sizeof(render_buf), 0);
+lv_st_ltdc_set_rotation_mdma(disp, &hmdma_rotate, rotation_buf, sizeof(rotation_buf));
+lv_display_set_rotation(disp, LV_ROTATION_90);
+```
+
+- Each display needs its own MDMA channel and rotation buffer. Do not use them for anything else.
+- One render buffer is enough, because LVGL can reuse it as soon as the area is rotated.
+- Put both buffers in internal RAM. The rotation buffer is used in two halves: the CPU rotates into one
+  while MDMA copies the other. It is the fastest if each half is as large as the render buffer.
+- The last area can still be on its way to the framebuffer when <ApiLink name="lv_refr_now" /> returns.
+- It has no effect while the rotation is <ApiLink name="LV_ROTATION_0" />, unless there is a second framebuffer.
+
+### Avoiding Tearing
+
+With one framebuffer, the panel can show a frame which is only partly updated. Add a second framebuffer to
+draw into the one which is not shown, and to swap them in the vertical blanking when the frame is ready:
+
+```c
+static uint8_t second_fb[800 * 480 * 2] __attribute__((section(".sdram"), aligned(32)));
+
+void LTDC_IRQHandler(void)
+{
+    HAL_LTDC_IRQHandler(&hltdc);
+}
+
+/* After lv_st_ltdc_set_rotation_mdma() */
+lv_st_ltdc_set_second_framebuffer(disp, second_fb);
+```
+
+- It works with every rotation, including <ApiLink name="LV_ROTATION_0" />.
+- The LTDC global interrupt must be enabled.
+- The changes of the previous frame are copied to the other framebuffer with MDMA, unless they are redrawn anyway.
+- A frame can only be shown at a refresh of the panel, so the frame rate is at most the panel's refresh rate.
 
 ## Interop with the DMA2D and NeoChrom Draw Units
 
