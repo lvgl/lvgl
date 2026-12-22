@@ -64,25 +64,45 @@ void lv_draw_sifli_epic_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, con
     lv_grad_dir_t grad_dir = dsc->grad.dir;
     if(grad_dir == LV_GRAD_DIR_NONE) {
         /* Solid color fill */
-        EPIC_LayerConfigTypeDef input_layers[1];
+        EPIC_LayerConfigTypeDef input_layers[2];
         EPIC_LayerConfigTypeDef output_canvas;
 
         if(lv_epic_setup_layers(&input_layers[0], &output_canvas, layer, clip_area, coords)) {
             return; /* Fully clipped */
         }
 
-        /* Set fill color */
-        output_canvas.color_r = dsc->color.red;
-        output_canvas.color_g = dsc->color.green;
-        output_canvas.color_b = dsc->color.blue;
-        output_canvas.color_en = true;
         if(dsc->opa < LV_OPA_MAX) {
-            /* Alpha blending with background */
+#ifdef EPIC_SUPPORT_MONOCHROME_LAYER
+            /* Blend a monochrome foreground over background so alpha layers
+             * (ARGB8888 / ARGB8565) compute Porter-Duff SRC_OVER alpha rather
+             * than overwriting destination alpha to 255. */
+            static const uint32_t mono_dummy = 0;
+            input_layers[1] = output_canvas;
+            input_layers[1].data = (uint8_t *)&mono_dummy;
+            input_layers[1].color_mode = EPIC_INPUT_MONO;
+            input_layers[1].alpha = dsc->opa;
+            input_layers[1].ax_mode = ALPHA_BLEND_RGBCOLOR;
+            input_layers[1].color_en = true;
+            input_layers[1].color_r = dsc->color.red;
+            input_layers[1].color_g = dsc->color.green;
+            input_layers[1].color_b = dsc->color.blue;
+            (void)lv_epic_blend(input_layers, 2, &output_canvas);
+#else
+            /* Alpha blending with background (non-alpha destinations only) */
+            output_canvas.color_r = dsc->color.red;
+            output_canvas.color_g = dsc->color.green;
+            output_canvas.color_b = dsc->color.blue;
+            output_canvas.color_en = true;
             input_layers[0].alpha = (dsc->opa == 0) ? 255 : (256 - dsc->opa);
             (void)lv_epic_fill(input_layers, 1, &output_canvas);
+#endif
         }
         else {
             /* Opaque fill */
+            output_canvas.color_r = dsc->color.red;
+            output_canvas.color_g = dsc->color.green;
+            output_canvas.color_b = dsc->color.blue;
+            output_canvas.color_en = true;
             (void)lv_epic_fill(NULL, 0, &output_canvas);
         }
     }

@@ -182,28 +182,18 @@ static bool _epic_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, 
         return false;
     }
 
-    /* EPIC doesn't support rounded corners */
-    if(dsc->radius != 0) {
+    /* EPIC doesn't support rounded corners. HAL_EPIC_FillGrad_IT cannot preserve
+     * stop positions across clipped/PARTIAL strips and blends over uninitialized
+     * destination pixels on opaque fills, so defer gradients to SW. */
+    if(dsc->radius != 0 || dsc->grad.dir != LV_GRAD_DIR_NONE) {
         return false;
     }
 
-    /* Check gradient support */
-    if(dsc->grad.dir != LV_GRAD_DIR_NONE) {
-        if(dsc->grad.dir != LV_GRAD_DIR_HOR && dsc->grad.dir != LV_GRAD_DIR_VER) {
-            return false;
-        }
-
-        /* Only support 2-stop gradients */
-        if(dsc->grad.stops_count != 2) {
-            return false;
-        }
-
-        /* Check if output format supports gradient */
-        uint32_t epic_cf = lv_img_cf_to_epic_cf(layer->color_format);
-        if(!EPIC_SUPPROT_OUT_FORMAT(epic_cf)) {
-            return false;
-        }
+#ifndef EPIC_SUPPORT_MONOCHROME_LAYER
+    if(dsc->opa < LV_OPA_MAX && lv_color_format_has_alpha(layer->color_format)) {
+        return false;
     }
+#endif
 
     return true;
 }
@@ -212,7 +202,17 @@ static bool _epic_can_draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer
 {
     LV_UNUSED(draw_unit);
 
-    return _epic_layer_supported(layer) && dsc->radius == 0;
+    if(!_epic_layer_supported(layer) || dsc->radius != 0) {
+        return false;
+    }
+
+#ifndef EPIC_SUPPORT_MONOCHROME_LAYER
+    if(dsc->opa < LV_OPA_MAX && lv_color_format_has_alpha(layer->color_format)) {
+        return false;
+    }
+#endif
+
+    return true;
 }
 
 static bool _epic_can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_label_dsc_t * dsc)
@@ -223,6 +223,14 @@ static bool _epic_can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
     if(!_epic_layer_supported(layer)) {
         return false;
     }
+
+#ifndef EPIC_SUPPORT_MONOCHROME_LAYER
+    /* Label decorations, selection backgrounds, and placeholder borders use
+     * EPIC fill/border helpers directly. */
+    if(dsc->opa < LV_OPA_MAX && lv_color_format_has_alpha(layer->color_format)) {
+        return false;
+    }
+#endif
 
     if(dsc->font == NULL || dsc->text == NULL || dsc->text[0] == '\0') {
         return false;
