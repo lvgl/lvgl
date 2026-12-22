@@ -67,6 +67,7 @@ static void gstreamer_remove_from_pipeline(lv_gstreamer_t * streamer, const lv_g
 static bool gstreamer_build_video_branch(lv_gstreamer_t * streamer, GstPad * pad, bool use_g2d,
                                          lv_color_format_t display_format, int32_t target_w, int32_t target_h);
 static bool gstreamer_has_factory(const char * factory_name);
+static void gstreamer_read_target_size(lv_gstreamer_t * streamer);
 static lv_color_format_t gstreamer_get_frame_color_format(lv_color_format_t display_format, bool use_g2d);
 static bool gstreamer_element_has_property(GstElement * element, const char * property_name);
 static const char * gstreamer_get_gst_format(lv_color_format_t color_format);
@@ -170,6 +171,7 @@ lv_result_t lv_gstreamer_set_src(lv_obj_t * obj, const char * factory_name, cons
         /* webrtcsrc plugins require its own handling to be able to connect on the first available video stream */
         if(lv_streq(LV_GSTREAMER_FACTORY_WEBRTCSRC, factory_name)) {
             LV_LOG_INFO("Setting up webrtc pipeline");
+            streamer->is_live_source = true;
             if(gstreamer_element_has_property(head, "connect-to-first-producer")) {
                 g_object_set(G_OBJECT(head), "connect-to-first-producer", TRUE, NULL);
             }
@@ -223,6 +225,7 @@ void lv_gstreamer_play(lv_obj_t * obj)
         LV_LOG_WARN("Cannot play: GStreamer pipeline not initialized");
         return;
     }
+    gstreamer_read_target_size(streamer);
     GstStateChangeReturn ret = gst_element_set_state(streamer->pipeline, GST_STATE_PLAYING);
     if(ret == GST_STATE_CHANGE_FAILURE) {
         LV_LOG_ERROR("Unable to play pipeline");
@@ -242,6 +245,7 @@ void lv_gstreamer_pause(lv_obj_t * obj)
         LV_LOG_WARN("Cannot pause: GStreamer pipeline not initialized");
         return;
     }
+    gstreamer_read_target_size(streamer);
     GstStateChangeReturn ret = gst_element_set_state(streamer->pipeline, GST_STATE_PAUSED);
 
     if(ret == GST_STATE_CHANGE_FAILURE) {
@@ -819,6 +823,19 @@ static bool gstreamer_set_child_proxy_string(GstElement * element, const char * 
     return true;
 }
 
+/**
+ * Store the widget size for the video branch, which is built on a GStreamer thread when the
+ * pipeline finds the video pad. The class default is LV_SIZE_CONTENT, so before the first frame
+ * the size is often 0: then the frames aren't scaled and the widget takes the size of the video.
+ */
+static void gstreamer_read_target_size(lv_gstreamer_t * streamer)
+{
+    lv_obj_t * widget = (lv_obj_t *)streamer;
+    lv_obj_update_layout(widget);
+    streamer->target_w = lv_obj_get_width(widget);
+    streamer->target_h = lv_obj_get_height(widget);
+}
+
 static bool gstreamer_has_factory(const char * factory_name)
 {
     GstElementFactory * factory = gst_element_factory_find(factory_name);
@@ -911,9 +928,11 @@ static bool gstreamer_build_video_branch(lv_gstreamer_t * streamer, GstPad * pad
         lv_snprintf(caps_str, sizeof(caps_str), "video/x-raw,format=%s", gstreamer_get_gst_format(frame_format));
     }
 
+    /* Without sync the sink takes frames as fast as they are decoded: a file would play in a
+     * fraction of its duration. A live stream is only shown sooner, so it skips the clock.*/
     GstCaps * appsink_caps = gst_caps_from_string(caps_str);
-    g_object_set(G_OBJECT(video_app_sink), "emit-signals", TRUE, "sync", FALSE, "max-buffers", 1, "drop", TRUE, "caps",
-                 appsink_caps, NULL);
+    g_object_set(G_OBJECT(video_app_sink), "emit-signals", TRUE, "sync", !streamer->is_live_source, "max-buffers", 1,
+                 "drop", TRUE, "caps", appsink_caps, NULL);
     gst_caps_unref(appsink_caps);
 
     const bool linked = use_scale
@@ -968,14 +987,9 @@ static void on_decode_pad_added(GstElement * element, GstPad * pad, gpointer use
             LV_LOG_WARN("Received another video pad '%s' but our video pipeline is already linked - Ignoring", name);
         }
         else {
-            /* Read the widget size so we can ask the pipeline to scale the frame to it.
-             * The class default is LV_SIZE_CONTENT, so before the first frame the size is
-             * often 0. In that case we don't constrain width/height and the widget sizes
-             * itself to the incoming frame instead.*/
-            lv_obj_t * widget = (lv_obj_t *)streamer;
-            lv_obj_update_layout(widget);
-            const int32_t widget_w = lv_obj_get_width(widget);
-            const int32_t widget_h = lv_obj_get_height(widget);
+            /* This runs on a GStreamer thread, so the widget size was read earlier on the LVGL thread*/
+            const int32_t widget_w = streamer->target_w;
+            const int32_t widget_h = streamer->target_h;
             const lv_color_format_t display_format = streamer->color_format;
 
             /* On the i.MX8MP, imxvideoconvert_g2d does both the color conversion and the

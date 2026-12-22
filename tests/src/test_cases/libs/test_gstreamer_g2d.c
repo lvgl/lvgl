@@ -287,7 +287,11 @@ void test_gstreamer_g2d_padded_stride(void)
     const bool vertical = color_bars_are_vertical(&mapping, msg, sizeof(msg));
     lv_draw_buf_unmap(&mapping);
 
-    if(importable) {
+    /* The pipeline aligns its buffers to 64 bytes. A larger alignment is only met when a buffer
+     * happens to land on it */
+    const bool imported = streamer->last_buffer != NULL;
+    if(importable) TEST_ASSERT_TRUE(imported);
+    if(imported) {
         /* The display reads the buffer of the pipeline as it is, padding included, without a copy */
         TEST_ASSERT_EQUAL(FRAME_PADDED_STRIDE, frame->header.stride);
         TEST_ASSERT_NOT_NULL(streamer->last_buffer);

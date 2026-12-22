@@ -288,6 +288,29 @@ void test_gstreamer_file_playback(void)
     TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_END], 1, 5000));
 }
 
+void test_gstreamer_file_plays_on_clock(void)
+{
+    lv_obj_t * player = create_player();
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_gstreamer_set_src(player, LV_GSTREAMER_FACTORY_FILE, LV_GSTREAMER_PROPERTY_FILE, TEST_VIDEO_PATH));
+
+    lv_gstreamer_play(player);
+    TEST_ASSERT_TRUE(pump_until(&event_cnt[LV_GSTREAMER_STREAM_STATE_START], 1, 3000));
+
+    /* Without sync the whole file would be decoded and shown in a few milliseconds */
+    const lv_gstreamer_t * streamer = (const lv_gstreamer_t *)player;
+    GstElement * sink = gst_bin_get_by_name(GST_BIN(streamer->pipeline), "lv_gstreamer_video_sink");
+    TEST_ASSERT_NOT_NULL(sink);
+    gboolean sync = FALSE;
+    g_object_get(G_OBJECT(sink), "sync", &sync, NULL);
+    gst_object_unref(sink);
+    TEST_ASSERT_TRUE(sync);
+
+    pump(500);
+    TEST_ASSERT_EQUAL(0, event_cnt[LV_GSTREAMER_STREAM_STATE_END]);
+    TEST_ASSERT_LESS_THAN(TEST_VIDEO_DURATION, lv_gstreamer_get_position(player));
+}
+
 void test_gstreamer_follows_display_color_format(void)
 {
 #if LV_USE_DRAW_NANOVG
@@ -422,6 +445,9 @@ void test_gstreamer_webrtcsrc(void)
     /* webrtcsrc decodes by itself */
     assert_element_factory(player, "lv_gstreamer_source", LV_GSTREAMER_FACTORY_WEBRTCSRC);
     TEST_ASSERT_FALSE(pipeline_has_element(player, "lv_gstreamer_decodebin"));
+
+    /* A live stream is shown as it arrives, not on the pipeline clock */
+    TEST_ASSERT_TRUE(((const lv_gstreamer_t *)player)->is_live_source);
 }
 
 void test_gstreamer_queue_stays_bounded(void)
@@ -503,6 +529,7 @@ void test_gstreamer_invalid_source(void) { }
 void test_gstreamer_missing_file(void) { }
 void test_gstreamer_videotestsrc(void) { }
 void test_gstreamer_file_playback(void) { }
+void test_gstreamer_file_plays_on_clock(void) { }
 void test_gstreamer_follows_display_color_format(void) { }
 void test_gstreamer_software_converter(void) { }
 void test_gstreamer_scales_to_widget_size(void) { }

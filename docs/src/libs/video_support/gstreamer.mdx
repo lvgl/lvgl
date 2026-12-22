@@ -301,7 +301,8 @@ The GStreamer widget extends the `lv_image` widget, which means:
 
 The pipeline converts the frames to the color format of the display:
 
-- If the widget has a size when the video stream is found, the pipeline also scales the frames to it.
+- If the widget has a size when <ApiLink name="lv_gstreamer_play" /> or <ApiLink name="lv_gstreamer_pause" /> is
+  first called, the pipeline also scales the frames to it.
   With the default `LV_SIZE_CONTENT` size, the widget takes the size of the video instead.
 - On NXP i.MX processors, `imxvideoconvert_g2d` converts and scales in one G2D hardware operation.
   It's used when the plugin is installed and accepts the stream. Otherwise `videoconvert`, and `videoscale`

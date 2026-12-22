@@ -55,6 +55,9 @@ struct _lv_gstreamer_t {
     lv_timer_t * gstreamer_timer;
     GAsyncQueue * frame_queue;
     bool is_video_info_valid;
+    bool is_live_source;            /**< Frames are shown when they arrive instead of on the pipeline clock */
+    int32_t target_w;               /**< Size to scale the frames to, read on the LVGL thread. 0: the video's size */
+    int32_t target_h;
 };
 
 typedef struct {
