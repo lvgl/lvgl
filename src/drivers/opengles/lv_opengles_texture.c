@@ -42,9 +42,9 @@ static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t
 #if DISPLAY_BUF_IS_TEXTURE
     static void draw_buf_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 #else
-    static void lv_opengles_texture_attach_to_display(lv_opengles_texture_t * texture, lv_display_t * disp);
     static unsigned int create_texture(int32_t w, int32_t h, lv_color_format_t cf);
     static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+    static bool is_texture_display(lv_display_t * disp);
 #endif
 static void release_disp_cb(lv_event_t * e);
 static inline unsigned int lv_opengles_texture_get_texture_id_internal(lv_display_t * disp);
@@ -78,8 +78,6 @@ lv_display_t * lv_opengles_texture_create(int32_t w, int32_t h)
     }
     texture->texture_id = texture_id;
     texture->is_texture_owner = true;
-    /* Attach the texture to the display after the texture id has been set*/
-    lv_opengles_texture_attach_to_display(texture, display);
 #endif /*!DISPLAY_BUF_IS_TEXTURE*/
     return display;
 }
@@ -98,10 +96,6 @@ lv_display_t * lv_opengles_texture_create_from_texture_id(int32_t w, int32_t h, 
         LV_LOG_ERROR("Failed to create display");
         return NULL;
     }
-#if !LV_USE_DRAW_OPENGLES
-    /* Attach the texture to the display after the texture id has been set*/
-    lv_opengles_texture_attach_to_display(lv_display_get_driver_data(display), display);
-#endif /*!LV_USE_DRAW_OPENGLES*/
     return display;
 #endif /*LV_USE_DRAW_NANOVG*/
 }
@@ -151,18 +145,9 @@ lv_result_t lv_opengles_texture_reshape(lv_opengles_texture_t * texture, lv_disp
         GL_CALL(glDeleteTextures(1, &texture->texture_id));
     }
     texture->texture_id = new_texture;
-    lv_opengles_texture_attach_to_display(texture, display);
     return LV_RESULT_OK;
 #endif /*DISPLAY_BUF_IS_TEXTURE*/
 }
-
-#if !DISPLAY_BUF_IS_TEXTURE
-static void lv_opengles_texture_attach_to_display(lv_opengles_texture_t * texture, lv_display_t * display)
-{
-    LV_ASSERT(display != NULL);
-    display->layer_head->user_data = (void *)(lv_uintptr_t)texture->texture_id;
-}
-#endif /*!DISPLAY_BUF_IS_TEXTURE*/
 
 static lv_result_t lv_opengles_texture_create_draw_buffers(lv_opengles_texture_t * texture, lv_display_t * display)
 {
@@ -256,6 +241,7 @@ void lv_opengles_texture_render_display(lv_opengles_texture_t * texture, lv_disp
     }
 
     const lv_color_format_t cf = lv_display_get_color_format(display);
+    params.texture = texture->texture_id;
     params.h_flip = false;
     params.v_flip = false;
     params.rb_swap = lv_opengles_color_format_is_rb_swap(cf);
@@ -377,6 +363,17 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
 
     lv_display_flush_ready(disp);
 }
+
+/*Look for the delete callback of this driver, so that a display with a custom flush callback is found too*/
+static bool is_texture_display(lv_display_t * disp)
+{
+    const uint32_t event_cnt = lv_display_get_event_count(disp);
+    uint32_t i;
+    for(i = 0; i < event_cnt; i++) {
+        if(lv_event_dsc_get_cb(lv_display_get_event_dsc(disp, i)) == release_disp_cb) return true;
+    }
+    return false;
+}
 #endif /*DISPLAY_BUF_IS_TEXTURE*/
 
 static void release_disp_cb(lv_event_t * e)
@@ -396,7 +393,10 @@ static inline unsigned int lv_opengles_texture_get_texture_id_internal(lv_displa
 #elif LV_USE_DRAW_OPENGLES
     return lv_draw_opengles_buf_get_texture(lv_display_get_buf_active(disp));
 #else
-    return (unsigned int)(lv_uintptr_t)disp->layer_head->user_data;
+    /*Only texture displays have an `lv_opengles_texture_t` as driver data*/
+    if(!is_texture_display(disp)) return 0;
+    const lv_opengles_texture_t * texture = lv_display_get_driver_data(disp);
+    return texture ? texture->texture_id : 0;
 #endif
 }
 

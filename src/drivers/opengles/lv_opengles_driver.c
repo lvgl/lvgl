@@ -360,10 +360,8 @@ void lv_opengles_render_display(lv_display_t * display, const lv_opengles_render
     LV_ASSERT(display != NULL);
     LV_ASSERT(params != NULL);
     LV_PROFILER_DRAW_BEGIN;
-    /*Without a texture in the parameters, the display layer holds it*/
-    unsigned int texture = params->texture ? params->texture : (lv_uintptr_t)display->layer_head->user_data;
     GL_CALL(glActiveTexture(GL_TEXTURE0));
-    GL_CALL(glBindTexture(GL_TEXTURE_2D, texture));
+    GL_CALL(glBindTexture(GL_TEXTURE_2D, params->texture));
 
     lv_rotation_t rotation = lv_display_get_matrix_rotation(display) ? LV_ROTATION_0 : lv_display_get_rotation(display);
 
@@ -412,9 +410,9 @@ void lv_opengles_render_display_texture_internal(lv_display_t * display, bool h_
     lv_opengles_render_params_init(&params);
     params.h_flip = h_flip;
     params.v_flip = v_flip;
+    params.texture = lv_opengles_texture_get_texture_id(display);
 #if LV_USE_DRAW_OPENGLES
     /*OpenGL ES has drawn into the texture of the display's buffer, in LVGL's channel order*/
-    params.texture = lv_draw_opengles_buf_get_texture(lv_display_get_buf_active(display));
     params.rb_swap = true;
 #else
     /*The texture was uploaded from the buffer of the display*/
