@@ -28,22 +28,22 @@
  **********************/
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_line(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                         lv_coord_t abs_y, lv_coord_t len,
-                                                                        lv_draw_mask_line_param_t * param);
+                                                                        void * param);
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_radius(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                           lv_coord_t abs_y, lv_coord_t len,
-                                                                          lv_draw_mask_radius_param_t * param);
+                                                                          void * param);
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_angle(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                          lv_coord_t abs_y, lv_coord_t len,
-                                                                         lv_draw_mask_angle_param_t * param);
+                                                                         void * param);
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_fade(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                         lv_coord_t abs_y, lv_coord_t len,
-                                                                        lv_draw_mask_fade_param_t * param);
+                                                                        void * param);
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_map(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                        lv_coord_t abs_y, lv_coord_t len,
-                                                                       lv_draw_mask_map_param_t * param);
+                                                                       void * param);
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_polygon(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                            lv_coord_t abs_y, lv_coord_t len,
-                                                                           lv_draw_mask_polygon_param_t * param);
+                                                                           void * param);
 
 static lv_draw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ line_mask_flat(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                      lv_coord_t abs_y, lv_coord_t len,
@@ -323,7 +323,7 @@ void lv_draw_mask_line_points_init(lv_draw_mask_line_param_t * param, lv_coord_t
     param->flat = (LV_ABS(p2x - p1x) > LV_ABS(p2y - p1y)) ? 1 : 0;
     param->yx_steep = 0;
     param->xy_steep = 0;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_line;
+    param->dsc.cb = lv_draw_mask_line;
     param->dsc.type = LV_DRAW_MASK_TYPE_LINE;
 
     int32_t dx = p2x - p1x;
@@ -439,7 +439,7 @@ void lv_draw_mask_angle_init(lv_draw_mask_angle_param_t * param, lv_coord_t vert
     param->cfg.end_angle = end_angle;
     param->cfg.vertex_p.x = vertex_x;
     param->cfg.vertex_p.y = vertex_y;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_angle;
+    param->dsc.cb = lv_draw_mask_angle;
     param->dsc.type = LV_DRAW_MASK_TYPE_ANGLE;
 
     LV_ASSERT_MSG(start_angle >= 0 && start_angle <= 360, "Unexpected start angle");
@@ -483,7 +483,7 @@ void lv_draw_mask_radius_init(lv_draw_mask_radius_param_t * param, const lv_area
     lv_area_copy(&param->cfg.rect, rect);
     param->cfg.radius = radius;
     param->cfg.outer = inv ? 1 : 0;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_radius;
+    param->dsc.cb = lv_draw_mask_radius;
     param->dsc.type = LV_DRAW_MASK_TYPE_RADIUS;
 
     if(radius == 0) {
@@ -547,7 +547,7 @@ void lv_draw_mask_fade_init(lv_draw_mask_fade_param_t * param, const lv_area_t *
     param->cfg.opa_bottom = opa_bottom;
     param->cfg.y_top = y_top;
     param->cfg.y_bottom = y_bottom;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_fade;
+    param->dsc.cb = lv_draw_mask_fade;
     param->dsc.type = LV_DRAW_MASK_TYPE_FADE;
 }
 
@@ -561,7 +561,7 @@ void lv_draw_mask_map_init(lv_draw_mask_map_param_t * param, const lv_area_t * c
 {
     lv_area_copy(&param->cfg.coords, coords);
     param->cfg.map = map;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_map;
+    param->dsc.cb = lv_draw_mask_map;
     param->dsc.type = LV_DRAW_MASK_TYPE_MAP;
 }
 
@@ -586,7 +586,7 @@ void lv_draw_mask_polygon_init(lv_draw_mask_polygon_param_t * param, const lv_po
     }
     param->cfg.points = p;
     param->cfg.point_cnt = pcnt;
-    param->dsc.cb = (lv_draw_mask_xcb_t)lv_draw_mask_polygon;
+    param->dsc.cb = lv_draw_mask_polygon;
     param->dsc.type = LV_DRAW_MASK_TYPE_POLYGON;
 }
 
@@ -596,8 +596,9 @@ void lv_draw_mask_polygon_init(lv_draw_mask_polygon_param_t * param, const lv_po
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_line(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                   lv_coord_t abs_y, lv_coord_t len,
-                                                                  lv_draw_mask_line_param_t * p)
+                                                                  void * param)
 {
+    lv_draw_mask_line_param_t * p = param;
     /*Make to points relative to the vertex*/
     abs_y -= p->origo.y;
     abs_x -= p->origo.x;
@@ -914,8 +915,9 @@ static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM line_mask_steep(lv_opa_t * mask_
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_angle(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                    lv_coord_t abs_y, lv_coord_t len,
-                                                                   lv_draw_mask_angle_param_t * p)
+                                                                   void * param)
 {
+    lv_draw_mask_angle_param_t * p = param;
     int32_t rel_y = abs_y - p->cfg.vertex_p.y;
     int32_t rel_x = abs_x - p->cfg.vertex_p.x;
 
@@ -1051,8 +1053,9 @@ static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_angle(lv_opa_t * ma
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                     lv_coord_t abs_y, lv_coord_t len,
-                                                                    lv_draw_mask_radius_param_t * p)
+                                                                    void * param)
 {
+    lv_draw_mask_radius_param_t * p = param;
     bool outer = p->cfg.outer;
     int32_t radius = p->cfg.radius;
     lv_area_t rect;
@@ -1167,8 +1170,9 @@ static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t * m
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_fade(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                   lv_coord_t abs_y, lv_coord_t len,
-                                                                  lv_draw_mask_fade_param_t * p)
+                                                                  void * param)
 {
+    lv_draw_mask_fade_param_t * p = param;
     if(abs_y < p->cfg.coords.y1) return LV_DRAW_MASK_RES_FULL_COVER;
     if(abs_y > p->cfg.coords.y2) return LV_DRAW_MASK_RES_FULL_COVER;
     if(abs_x + len < p->cfg.coords.x1) return LV_DRAW_MASK_RES_FULL_COVER;
@@ -1213,8 +1217,9 @@ static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_fade(lv_opa_t * mas
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_map(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                  lv_coord_t abs_y, lv_coord_t len,
-                                                                 lv_draw_mask_map_param_t * p)
+                                                                 void * param)
 {
+    lv_draw_mask_map_param_t * p = param;
     /*Handle out of the mask cases*/
     if(abs_y < p->cfg.coords.y1) return LV_DRAW_MASK_RES_FULL_COVER;
     if(abs_y > p->cfg.coords.y2) return LV_DRAW_MASK_RES_FULL_COVER;
@@ -1247,8 +1252,9 @@ static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_map(lv_opa_t * mask
 
 static lv_draw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_polygon(lv_opa_t * mask_buf, lv_coord_t abs_x,
                                                                      lv_coord_t abs_y, lv_coord_t len,
-                                                                     lv_draw_mask_polygon_param_t * param)
+                                                                     void * arg)
 {
+    lv_draw_mask_polygon_param_t * param = arg;
     uint16_t i;
     struct {
         lv_point_t p1;
