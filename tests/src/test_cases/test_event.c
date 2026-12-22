@@ -269,4 +269,50 @@ void test_event_register_id_stops_at_last_custom(void)
     LV_GLOBAL_DEFAULT()->event_last_register_id = saved;
 }
 
+static uint32_t bubble_delete_parent_cnt;
+static uint32_t bubble_delete_other_cnt;
+
+static void event_bubble_delete_child_cb(lv_event_t * e)
+{
+    lv_obj_t * target = lv_event_get_target_obj(e);
+    if(target == lv_event_get_current_target_obj(e)) return;
+    bubble_delete_parent_cnt++;
+    lv_obj_delete(target);
+}
+
+static void event_bubble_other_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    bubble_delete_other_cnt++;
+}
+
+/* Deleting a bubbling child in a parent handler must not corrupt the parent's event list */
+void test_event_bubble_delete_original_target(void)
+{
+    lv_obj_t * parent = lv_obj_create(lv_screen_active());
+    lv_obj_t * child = lv_obj_create(parent);
+    lv_obj_set_event_bubble(child, true);
+
+    lv_obj_add_event_cb(parent, event_bubble_delete_child_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(parent, event_bubble_other_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    bubble_delete_parent_cnt = 0;
+    bubble_delete_other_cnt = 0;
+
+    lv_result_t res = lv_obj_send_event(child, LV_EVENT_CLICKED, NULL);
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
+    TEST_ASSERT_EQUAL_UINT32(1, bubble_delete_parent_cnt);
+
+    /* Sending another event to the still-alive parent must not read a freed event array */
+    res = lv_obj_send_event(parent, LV_EVENT_VALUE_CHANGED, NULL);
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, res);
+    TEST_ASSERT_EQUAL_UINT32(1, bubble_delete_other_cnt);
+
+    /* Removing a callback afterward must still compact the parent's event list */
+    TEST_ASSERT_EQUAL_UINT32(1, lv_obj_remove_event_cb(parent, event_bubble_other_cb));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_obj_get_event_count(parent));
+
+    lv_obj_delete(parent);
+}
+
 #endif
