@@ -72,6 +72,8 @@ static bool can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, co
     static bool can_draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_3d_dsc_t * dsc);
 #endif
 static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc_t * dsc, cache_data_t * cache_data);
+static bool draw_sw(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_dsc_t * dsc,
+                    const lv_area_t * coords);
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -262,8 +264,8 @@ static bool opengles_takes(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
     LV_UNUSED(draw_unit);
     LV_UNUSED(dsc);
 
-    /*Draw only into textures: a CPU buffer (e.g. a canvas) has no framebuffer to draw into*/
-    return layer_get_texture(layer) != 0;
+    /*Textures are drawn with GL, CPU buffers (e.g. a canvas) with the SW draw functions*/
+    return layer_get_texture(layer) != 0 || lv_draw_buf_cpu_get(layer->draw_buf) != NULL;
 }
 
 static bool can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
@@ -316,9 +318,50 @@ static bool can_draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, co
 #if LV_USE_3DTEXTURE
 static bool can_draw_3d(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_3d_dsc_t * dsc)
 {
-    return opengles_takes(draw_unit, layer, &dsc->base);
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(dsc);
+    /*The 3D texture is drawn with GL only*/
+    return layer_get_texture(layer) != 0;
 }
 #endif
+
+/**
+ * Draw `dsc` into the CPU buffer of `layer` with the SW draw functions: no front end, so no draw events.
+ * @return  false: the type is not supported
+ */
+static bool draw_sw(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_dsc_t * dsc,
+                    const lv_area_t * coords)
+{
+    switch(dsc->type) {
+        case LV_DRAW_DSC_TYPE_FILL:
+            lv_draw_sw_fill(layer, clip_area, (const lv_draw_fill_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_BORDER:
+            lv_draw_sw_border(layer, clip_area, (const lv_draw_border_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_BOX_SHADOW:
+            lv_draw_sw_box_shadow(layer, clip_area, (const lv_draw_box_shadow_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_LABEL:
+            lv_draw_sw_label(layer, clip_area, (const lv_draw_label_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_ARC:
+            lv_draw_sw_arc(layer, clip_area, (const lv_draw_arc_dsc_t *)dsc, coords);
+            return true;
+        case LV_DRAW_DSC_TYPE_LINE:
+            lv_draw_line_iterate(layer, clip_area, (const lv_draw_line_dsc_t *)dsc, lv_draw_sw_line, NULL);
+            return true;
+        case LV_DRAW_DSC_TYPE_TRIANGLE:
+            lv_draw_sw_triangle(layer, clip_area, (const lv_draw_triangle_dsc_t *)dsc);
+            return true;
+        case LV_DRAW_DSC_TYPE_IMAGE:
+            lv_draw_sw_image(layer, clip_area, (const lv_draw_image_dsc_t *)dsc, coords);
+            return true;
+        default:
+            LV_LOG_ERROR("OpenGLES draw unit does not support tasks of type %d", dsc->type);
+            return false;
+    }
+}
 
 static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc_t * dsc, cache_data_t * cache_data)
 {
@@ -361,38 +404,10 @@ static unsigned int draw_to_texture(texture_data_t * tex_data, const lv_draw_dsc
         lv_memcpy((void *)cache_data->draw_dsc, dsc, dsc->dsc_size);
     }
 
-    /*Draw with the SW leaves: no front end, so no draw task and no draw events*/
-    switch(dsc->type) {
-        case LV_DRAW_DSC_TYPE_FILL:
-            lv_draw_sw_fill(&dest_layer, real_area, (const lv_draw_fill_dsc_t *)dsc, coords);
-            break;
-        case LV_DRAW_DSC_TYPE_BORDER:
-            lv_draw_sw_border(&dest_layer, real_area, (const lv_draw_border_dsc_t *)dsc, coords);
-            break;
-        case LV_DRAW_DSC_TYPE_BOX_SHADOW:
-            lv_draw_sw_box_shadow(&dest_layer, real_area, (const lv_draw_box_shadow_dsc_t *)dsc, coords);
-            break;
-        case LV_DRAW_DSC_TYPE_LABEL:
-            lv_draw_sw_label(&dest_layer, real_area, (const lv_draw_label_dsc_t *)dsc, coords);
-            break;
-        case LV_DRAW_DSC_TYPE_ARC:
-            lv_draw_sw_arc(&dest_layer, real_area, (const lv_draw_arc_dsc_t *)dsc, coords);
-            break;
-        case LV_DRAW_DSC_TYPE_LINE:
-            lv_draw_line_iterate(&dest_layer, real_area, (const lv_draw_line_dsc_t *)dsc, lv_draw_sw_line, NULL);
-            break;
-        case LV_DRAW_DSC_TYPE_TRIANGLE:
-            lv_draw_sw_triangle(&dest_layer, real_area, (const lv_draw_triangle_dsc_t *)dsc);
-            break;
-        case LV_DRAW_DSC_TYPE_IMAGE:
-            lv_draw_sw_image(&dest_layer, real_area, (const lv_draw_image_dsc_t *)dsc, coords);
-            break;
-        default:
-            /*The malloced cache_data->draw_dsc will be freed automatically on failure
-            *in opengles_texture_cache_free_cb*/
-            LV_LOG_ERROR("OpenGLES draw unit does not support tasks of type %d", dsc->type);
-            LV_PROFILER_DRAW_END;
-            return 0;
+    if(!draw_sw(&dest_layer, real_area, dsc, coords)) {
+        /*The malloced cache_data->draw_dsc is freed in opengles_texture_cache_free_cb on failure*/
+        LV_PROFILER_DRAW_END;
+        return 0;
     }
 
     unsigned int texture = lv_draw_opengles_create_texture(texture_w, texture_h,
@@ -494,6 +509,12 @@ static void draw_cached(lv_draw_opengles_unit_t * u, lv_layer_t * layer, const l
 static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_opengles_unit_t * u = (lv_draw_opengles_unit_t *)draw_unit;
 
     /* the shader-based fill is not working reliably with EGL. */
@@ -535,6 +556,12 @@ static void draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                         const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_border_dsc_t key = *dsc;
     draw_cached((lv_draw_opengles_unit_t *)draw_unit, layer, clip_area, &key.base, coords, coords, true);
 }
@@ -542,6 +569,12 @@ static void draw_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv
 static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                             const lv_draw_box_shadow_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_box_shadow_dsc_t key = *dsc;
 
     lv_area_t real_area = *coords;
@@ -555,6 +588,12 @@ static void draw_box_shadow(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
 static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_label_dsc_t key = *dsc;
 
     /*Do not cache non static (const) texts as the text's pointer can be freed/reallocated
@@ -565,6 +604,12 @@ static void draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 static void draw_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                        const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_image_dsc_t key = *dsc;
     lv_area_move(&key.image_area, -coords->x1, -coords->y1);
 
@@ -610,6 +655,12 @@ static void draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_
 static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                      const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, coords);
+        return;
+    }
+
     lv_draw_arc_dsc_t key = *dsc;
     key.center.x -= coords->x1;
     key.center.y -= coords->y1;
@@ -620,6 +671,12 @@ static void draw_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_ar
 static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                       const lv_draw_line_dsc_t * dsc)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, NULL);
+        return;
+    }
+
     /*The same area as `lv_draw_line()`*/
     lv_area_t coords;
     if(dsc->points == NULL) {
@@ -659,6 +716,12 @@ static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
 static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_triangle_dsc_t * dsc)
 {
+    if(layer_get_texture(layer) == 0) {
+        /*A CPU buffer, e.g. a canvas: draw into it directly, its texture is made when it's drawn as an image*/
+        draw_sw(layer, clip_area, &dsc->base, NULL);
+        return;
+    }
+
     /*The same area as `lv_draw_triangle()`*/
     lv_area_t coords;
     coords.x1 = (int32_t)LV_MIN3(dsc->p[0].x, dsc->p[1].x, dsc->p[2].x);
