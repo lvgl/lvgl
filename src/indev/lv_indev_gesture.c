@@ -423,7 +423,7 @@ void lv_indev_gesture_detect_rotation(lv_indev_gesture_recognizer_t * recognizer
             case LV_INDEV_GESTURE_STATE_ONGOING:
                 /* Update the rotation from the inputs */
                 gesture_calculate_factors(r->info, 2);
-                if(fabs(r->info->rotation - r->info->p_rotation) > r->config->rotation_angle_rad_threshold) {
+                if(fabsf(r->info->rotation - r->info->p_rotation) > r->config->rotation_angle_rad_threshold) {
 
                     gesture_update_center_point(r->info, 2);
                     r->state = LV_INDEV_GESTURE_STATE_RECOGNIZED;
