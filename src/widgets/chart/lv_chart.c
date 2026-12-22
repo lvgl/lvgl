@@ -1606,11 +1606,11 @@ static void draw_series_bar(lv_obj_t * obj, lv_layer_t * layer)
             col_dsc.bg_color = ser->color;
 
             int32_t p_act = (start_point + i) % chart->point_cnt;
-            y_tmp            = (int32_t)((int32_t)ser->y_points[p_act] - chart->ymin[ser->y_axis_sec]) * h;
-            y_tmp            = y_tmp / (chart->ymax[ser->y_axis_sec] - chart->ymin[ser->y_axis_sec]);
-            col_a.y1         = h - y_tmp + obj->coords.y1 + y_ofs;
-
             if(ser->y_points[p_act] != LV_CHART_POINT_NONE) {
+                y_tmp            = (int32_t)((int32_t)ser->y_points[p_act] - chart->ymin[ser->y_axis_sec]) * h;
+                y_tmp            = y_tmp / (chart->ymax[ser->y_axis_sec] - chart->ymin[ser->y_axis_sec]);
+                col_a.y1         = h - y_tmp + obj->coords.y1 + y_ofs;
+
                 lv_draw_rect(layer, &col_dsc, &col_a);
             }
             col_dsc.base.id1++;

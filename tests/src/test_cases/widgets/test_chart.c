@@ -575,4 +575,18 @@ void test_chart_stacked_gaps_larger_than_the_chart(void)
     TEST_ASSERT_EQUAL_INT32(1, col_max_w);
 }
 
+void test_chart_bar_point_none_does_not_overflow(void)
+{
+    lv_obj_set_size(chart, 200, 150);
+    lv_chart_set_type(chart, LV_CHART_TYPE_BAR);
+    lv_chart_series_t * ser = lv_chart_add_series(chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+
+    /*All points start as LV_CHART_POINT_NONE.*/
+    lv_refr_now(NULL);
+
+    /*Mixed populated and LV_CHART_POINT_NONE points.*/
+    lv_chart_set_series_value_by_id(chart, ser, 0, 50);
+    lv_refr_now(NULL);
+}
+
 #endif
