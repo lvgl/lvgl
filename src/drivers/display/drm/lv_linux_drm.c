@@ -8,6 +8,7 @@
  *********************/
 #include "../../../lvgl_public.h"
 #include "../../../draw/lv_draw_buf_private.h"
+#include "../../../display/lv_display_private.h"
 #if LV_USE_LINUX_DRM && !LV_LINUX_DRM_USE_EGL
 
 #include <errno.h>
@@ -76,6 +77,7 @@ typedef struct {
     drmModePropertyPtr conn_props[128];
     drm_buffer_t drm_bufs[BUFFER_CNT];
     drm_buffer_t * act_buf;
+    bool screen_synced; /**< The last commit succeeded: the screen needs only the changes*/
 #if LV_USE_LINUX_DRM_GBM_BUFFERS
     struct gbm_device * gbm_device;
 #endif
@@ -110,7 +112,8 @@ static uint32_t tick_get_cb(void);
 #endif
 
 static int drm_setup_buffers(drm_dev_t * drm_dev);
-static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf);
+static uint32_t drm_create_damage_blob(lv_display_t * disp);
+static int drm_dmabuf_set_plane(lv_display_t * disp, drm_buffer_t * buf);
 static void drm_flush_wait(lv_display_t * drm_dev);
 static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
 static void drm_dmabuf_set_active_buf(lv_event_t * event);
@@ -440,8 +443,47 @@ static int drm_add_conn_property(drm_dev_t * drm_dev, const char * name, uint64_
     return 0;
 }
 
-static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
+/* List the areas changed by this refresh, for the drivers that can update only a part of the screen.
+ * Returns 0 if the whole screen has to be updated. */
+static uint32_t drm_create_damage_blob(lv_display_t * disp)
 {
+    drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
+    struct drm_mode_rect clips[LV_INV_BUF_SIZE];
+    uint32_t clip_cnt = 0;
+    uint32_t blob_id = 0;
+    uint32_t i;
+
+    if(!drm_dev->screen_synced || !get_plane_property_id(drm_dev, "FB_DAMAGE_CLIPS")) return 0;
+
+    for(i = 0; i < disp->inv_p; i++) {
+        if(disp->inv_area_joined[i]) continue;
+
+        lv_area_t area = disp->inv_areas[i];
+#if LV_DRAW_TRANSFORM_USE_MATRIX
+        if(lv_display_get_matrix_rotation(disp)) {
+            lv_display_rotate_area(disp, &area);
+        }
+#endif
+        /* x2 and y2 are not part of the clip */
+        clips[clip_cnt].x1 = area.x1;
+        clips[clip_cnt].y1 = area.y1;
+        clips[clip_cnt].x2 = area.x2 + 1;
+        clips[clip_cnt].y2 = area.y2 + 1;
+        clip_cnt++;
+    }
+
+    if(drmModeCreatePropertyBlob(drm_dev->fd, clips, clip_cnt * sizeof(clips[0]), &blob_id)) {
+        LV_LOG_WARN("Failed to create the damage blob, updating the whole screen");
+        return 0;
+    }
+
+    return blob_id;
+}
+
+static int drm_dmabuf_set_plane(lv_display_t * disp, drm_buffer_t * buf)
+{
+    drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
+    uint32_t damage_blob_id;
     int ret;
     static int first = 1;
     uint32_t flags = DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK;
@@ -482,7 +524,16 @@ static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
     drm_add_plane_property(drm_dev, "CRTC_W", drm_dev->width);
     drm_add_plane_property(drm_dev, "CRTC_H", drm_dev->height);
 
+    damage_blob_id = drm_create_damage_blob(disp);
+    if(damage_blob_id) {
+        drm_add_plane_property(drm_dev, "FB_DAMAGE_CLIPS", damage_blob_id);
+    }
+
     ret = drmModeAtomicCommit(drm_dev->fd, drm_dev->req, flags, drm_dev);
+    drm_dev->screen_synced = ret == 0;
+    if(damage_blob_id) {
+        drmModeDestroyPropertyBlob(drm_dev->fd, damage_blob_id);
+    }
     if(ret) {
         LV_LOG_ERROR("drmModeAtomicCommit failed: %s (%d)", strerror(errno), errno);
         drmModeAtomicFree(drm_dev->req);
@@ -1075,13 +1126,12 @@ static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_
 
     LV_ASSERT(drm_dev->act_buf != NULL);
 
-    if(drm_dmabuf_set_plane(drm_dev, drm_dev->act_buf)) {
+    if(drm_dmabuf_set_plane(disp, drm_dev->act_buf)) {
         LV_LOG_ERROR("Flush fail");
-        return;
     }
 
+    /* LVGL swaps the buffers also if the commit failed */
     drm_dev->act_buf = NULL;
-
 }
 
 static void drm_del_event_cb(lv_event_t * e)

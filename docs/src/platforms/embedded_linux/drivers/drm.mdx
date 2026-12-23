@@ -19,6 +19,9 @@ The driver offers three backends:
 Compared with the [framebuffer driver](/platforms/embedded_linux/drivers/fb), DRM gives you proper
 modesetting, atomic page flips, and a path to GPU acceleration.
 
+With dumb buffers and GBM, the driver tells the kernel which areas changed. Displays connected with SPI or
+USB get only these areas, if their kernel driver supports it.
+
 ### Prerequisites
 
 - A kernel with DRM/KMS support.
