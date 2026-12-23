@@ -18,8 +18,6 @@
     #define DCACHE_LINE_SIZE CONFIG_CACHE_L2_CACHE_LINE_SIZE
 #elif defined(CONFIG_CACHE_L1_DCACHE_LINE_SIZE)
     #define DCACHE_LINE_SIZE CONFIG_CACHE_L1_DCACHE_LINE_SIZE
-#elif defined(CONFIG_ESP32_CACHE_L2_LINE_SIZE)
-    #define DCACHE_LINE_SIZE CONFIG_ESP32_CACHE_L2_LINE_SIZE
 #else
     #error "The ESP-IDF data cache provider can't determine the data cache line size"
 #endif
