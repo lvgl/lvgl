@@ -1543,6 +1543,15 @@
  */
 #define LV_LINUX_DRM_BACKEND LV_LINUX_DRM_BACKEND_FBDEV
 
+/** Enable software supported rotation.
+ *  Not all Linux DRM drivers support rotating the display. If not supported,
+ *  the rotation needs to be calculated in software. If enabled, full render
+ *  mode and a different - less efficient - buffer structure is used.
+ *  Enabling this option is only advised if rotation is required and if the
+ *  Linux DRM driver has no rotation property.
+ */
+#define LV_LINUX_DRM_SW_SUPPORTED_ROTATION 0
+
 #endif /*LV_USE_LINUX_DRM*/
 
 /** Driver for /dev/fb */

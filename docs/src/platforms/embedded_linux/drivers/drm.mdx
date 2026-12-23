@@ -163,7 +163,7 @@ The callback must always return a valid index in `0 .. mode_count - 1`. Passing 
 
 | Capability | Dumb buffers | GBM | EGL |
 |---|---|---|---|
-| Rotation | None | None | Hardware (GPU) |
+| Rotation | Supported in SW if <ApiLink name="LV_LINUX_DRM_SW_SUPPORTED_ROTATION" /> enabled | Supported in SW if <ApiLink name="LV_LINUX_DRM_SW_SUPPORTED_ROTATION" /> enabled | Hardware (GPU) |
 | Runtime resolution change | No | No | Yes |
 | Runtime color format change | No | No | No |
 | Color formats | RGB565 or XRGB8888, from <ApiLink name="LV_COLOR_FORMAT_DEFAULT" /> | XRGB8888, from <ApiLink name="LV_COLOR_FORMAT_DEFAULT" /> | RGB565 or ARGB8888, from <ApiLink name="LV_COLOR_FORMAT_DEFAULT" /> |
