@@ -33,8 +33,8 @@ extern "C" {
 
 typedef enum {
     /**
-     * Use the buffer(s) to render the screen is smaller parts.
-     * This way the buffers can be smaller then the display to save RAM. At least 1/10 screen size buffer(s) are recommended.
+     * Use the buffer(s) to render the screen in smaller parts.
+     * This way the buffers can be smaller than the display to save RAM. At least 1/10 screen size buffer(s) are recommended.
      */
     LV_DISPLAY_RENDER_MODE_PARTIAL,
 
