@@ -1975,6 +1975,7 @@ config LV_USE_3DTEXTURE
 
 config LV_USE_ANIMIMG
 	bool "Animated image"
+	select LV_USE_IMAGE
 	default y
 
 config LV_USE_ARC
@@ -2005,6 +2006,8 @@ config LV_USE_BUTTONMATRIX
 
 config LV_USE_CALENDAR
 	bool "Calendar"
+	select LV_USE_BUTTONMATRIX
+	select LV_USE_FLEX
 	default y
 
 if LV_USE_CALENDAR
@@ -2080,10 +2083,15 @@ endmenu
 
 config LV_USE_CALENDAR_HEADER_ARROW
 	bool "Header with arrow buttons"
+	select LV_USE_BUTTON
+	select LV_USE_LABEL
+	select LV_USE_FLEX
 	default y
 
 config LV_USE_CALENDAR_HEADER_DROPDOWN
 	bool "Header with dropdowns"
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
 	default y
 
 config LV_USE_CALENDAR_CHINESE
@@ -2139,6 +2147,7 @@ endif #LV_USE_FFMPEG
 
 config LV_USE_GIF
 	bool "GIF decoder"
+	select LV_USE_IMAGE
 
 config LV_GIF_CACHE_DECODE_DATA
 	bool "Cache decoded data"
@@ -2219,6 +2228,8 @@ endif #LV_USE_IME_PINYIN
 
 config LV_USE_KEYBOARD
 	bool "Keyboard"
+	select LV_USE_BUTTONMATRIX
+	select LV_USE_TEXTAREA
 	default y
 
 config LV_USE_LABEL
@@ -2265,6 +2276,8 @@ config LV_USE_LOTTIE
 
 config LV_USE_MSGBOX
 	bool "Message box"
+	select LV_USE_FLEX
+	select LV_USE_IMAGE
 	default y
 	select LV_USE_LABEL
 
@@ -2279,6 +2292,8 @@ config LV_USE_ROLLER
 
 config LV_USE_SCALE
 	bool "Scale"
+	select LV_USE_LINE
+	select LV_USE_IMAGE
 	default y
 
 config LV_USE_SLIDER
@@ -2297,10 +2312,12 @@ config LV_SPAN_SNIPPET_STACK_SIZE
 
 config LV_USE_SPINBOX
 	bool "Spinbox"
+	select LV_USE_TEXTAREA
 	default y
 
 config LV_USE_SPINNER
 	bool "Spinner"
+	select LV_USE_ARC
 	default y
 
 config LV_USE_SWITCH
@@ -2323,6 +2340,9 @@ config LV_USE_TABLE
 
 config LV_USE_TABVIEW
 	bool "Tabview"
+	select LV_USE_BUTTON
+	select LV_USE_LABEL
+	select LV_USE_FLEX
 	default y
 
 config LV_USE_TILEVIEW
@@ -3156,6 +3176,8 @@ menu "System Monitoring"
 config LV_USE_SYSMON
 	bool "System monitor"
 	default n
+	select LV_USE_LABEL
+	select LV_USE_OBSERVER
 	help
 		Periodically collect CPU, FPS and memory statistics and optionally show them in an
 		on-screen overlay.
@@ -3717,6 +3739,10 @@ if LV_BUILD_DEMOS
 config LV_USE_DEMO_BENCHMARK
 	bool "Benchmark demo"
 	default n
+	select LV_USE_TABLE
+	select LV_USE_FLEX
+	select LV_USE_IMAGE
+	select LV_USE_LABEL
 	select LV_FONT_MONTSERRAT_14
 	select LV_FONT_MONTSERRAT_20
 	select LV_FONT_MONTSERRAT_24
@@ -3739,10 +3765,32 @@ config LV_USE_DEMO_GLTF
 config LV_USE_DEMO_KEYPAD_AND_ENCODER
 	bool "Keypad and encoder demo"
 	default n
+	select LV_USE_BUTTON
+	select LV_USE_BUTTONMATRIX
+	select LV_USE_CALENDAR
+	select LV_USE_CHECKBOX
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
+	select LV_USE_KEYBOARD
+	select LV_USE_LABEL
+	select LV_USE_MSGBOX
+	select LV_USE_ROLLER
+	select LV_USE_SLIDER
+	select LV_USE_SPINBOX
+	select LV_USE_SWITCH
+	select LV_USE_TABLE
+	select LV_USE_TABVIEW
+	select LV_USE_TEXTAREA
 
 config LV_USE_DEMO_MUSIC
 	bool "Music player demo"
 	default n
+	select LV_USE_FLEX
+	select LV_USE_GRID
+	select LV_USE_IMAGE
+	select LV_USE_IMAGEBUTTON
+	select LV_USE_LABEL
+	select LV_USE_SLIDER
 if LV_USE_DEMO_MUSIC
 
 config LV_DEMO_MUSIC_SQUARE
@@ -3768,6 +3816,11 @@ config LV_DEMO_MUSIC_AUTO_PLAY
 endif #LV_USE_DEMO_MUSIC
 config LV_USE_DEMO_RENDER
 	bool "Render demo"
+	select LV_USE_ARC
+	select LV_USE_CANVAS
+	select LV_USE_IMAGE
+	select LV_USE_LABEL
+	select LV_USE_LINE
 	select LV_USE_GRID
 	default n
 	help
@@ -3777,6 +3830,26 @@ config LV_USE_DEMO_RENDER
 config LV_USE_DEMO_STRESS
 	bool "Stress demo"
 	default n
+	select LV_USE_ARC
+	select LV_USE_BAR
+	select LV_USE_BUTTON
+	select LV_USE_CALENDAR
+	select LV_USE_CHART
+	select LV_USE_CHECKBOX
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
+	select LV_USE_KEYBOARD
+	select LV_USE_LABEL
+	select LV_USE_MSGBOX
+	select LV_USE_ROLLER
+	select LV_USE_SCALE
+	select LV_USE_SLIDER
+	select LV_USE_SPINBOX
+	select LV_USE_SWITCH
+	select LV_USE_TABLE
+	select LV_USE_TABVIEW
+	select LV_USE_TEXTAREA
+	select LV_USE_TILEVIEW
 config LV_USE_DEMO_VECTOR_GRAPHIC
 	bool "Vector graphic demo"
 	default n
@@ -3785,6 +3858,22 @@ config LV_USE_DEMO_VECTOR_GRAPHIC
 config LV_USE_DEMO_WIDGETS
 	bool "Widgets demo"
 	default n
+	select LV_USE_ARC
+	select LV_USE_BUTTON
+	select LV_USE_CALENDAR
+	select LV_USE_CHART
+	select LV_USE_CHECKBOX
+	select LV_USE_DROPDOWN
+	select LV_USE_FLEX
+	select LV_USE_GRID
+	select LV_USE_IMAGE
+	select LV_USE_KEYBOARD
+	select LV_USE_LABEL
+	select LV_USE_SCALE
+	select LV_USE_SLIDER
+	select LV_USE_SWITCH
+	select LV_USE_TABVIEW
+	select LV_USE_TEXTAREA
 
 	config LV_USE_DEMO_FLEX_LAYOUT
 		bool "Flex layout demo"

@@ -1,6 +1,10 @@
 config LV_USE_DEMO_BENCHMARK
 	bool "Benchmark demo"
 	default n
+	select LV_USE_TABLE
+	select LV_USE_FLEX
+	select LV_USE_IMAGE
+	select LV_USE_LABEL
 	select LV_FONT_MONTSERRAT_14
 	select LV_FONT_MONTSERRAT_20
 	select LV_FONT_MONTSERRAT_24
