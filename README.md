@@ -52,7 +52,7 @@ and board manufacturers including Riverdi, Seeed Studio, VIEWE, and Elecrow have
 
 **To get started**, browse the [examples](#examples), try a [PC simulator](https://lvgl.io/docs/open/dev/platforms/pc),
 look into the [Documentation](https://lvgl.io/docs/open/dev), explore the [LVGL Pro Online Viewer](https://viewer.lvgl.io/),
-or ask your AI agent to [Create and Validate a UI](#building-uis).
+or ask your AI agent to [Create and Validate a UI](https://github.com/lvgl/lvgl_pro/blob/master/README.md#get-started).
 
 ## Features
 
