@@ -91,7 +91,7 @@ With LVGL Pro you get access to:
 
 - **Editor with live preview:** Build reusable components and screens in XML and see changes as you type.
 - **Data bindings, translations, animations, and tests:** Define them alongside your UI in XML.
-- **AI and automation:** Use the [CLI](https://lvgl.io/docs/pro/cli) to validate UIs, capture screenshots, and run tests. Learn more [here](https://lvgl.io/docs/pro/ai).
+- **AI and automation:** Use the [CLI](https://lvgl.io/docs/pro/cli) to validate UIs without an account, and to capture screenshots and run tests. See the [AI documentation](https://lvgl.io/docs/pro/ai).
 - **Figma import:** Import screens, styles, and images from your designs.
 - **C export or runtime loading:** Export plain LVGL C code or load LVML files at runtime with LVGL Runtime.
   Runtime loading lets you update the UI without reflashing the firmware and adds about 60–70 kB of flash usage and a few kB of RAM.
