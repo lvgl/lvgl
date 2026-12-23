@@ -509,8 +509,6 @@ static int drm_dmabuf_set_plane(lv_display_t * disp, drm_buffer_t * buf)
         drm_add_crtc_property(drm_dev, "ACTIVE", 1);
 
         flags |= DRM_MODE_ATOMIC_ALLOW_MODESET;
-
-        first = 0;
     }
 
     drm_add_plane_property(drm_dev, "FB_ID", buf->fb_handle);
@@ -540,6 +538,8 @@ static int drm_dmabuf_set_plane(lv_display_t * disp, drm_buffer_t * buf)
         drm_dev->req = NULL;
         return ret;
     }
+
+    first = 0;
 
     return 0;
 }
