@@ -35,6 +35,8 @@ void test_font_loader_with_cache(void);
 void test_font_loader_no_cache(void);
 void test_font_loader_from_buffer(void);
 void test_font_loader_dynamic(void);
+void test_font_loader_dynamic_limited_reads(void);
+void test_font_loader_bitmap_offsets(void);
 void test_font_loader_corrupt_kern(void);
 void test_font_loader_corrupt_bitmap(void);
 void test_font_loader_kern_class_out_of_range(void);
@@ -184,6 +186,112 @@ void test_font_loader_dynamic(void)
 
     /*The rendered result has to be identical to the fully loaded fonts*/
     common();
+}
+
+static lv_fs_res_t (*saved_read_cb)(lv_fs_drv_t *, void *, void *, uint32_t, uint32_t *);
+static lv_fs_res_t large_read_result;
+static bool saw_large_read;
+
+static lv_fs_res_t limited_read_cb(lv_fs_drv_t * drv, void * file, void * buf, uint32_t btr, uint32_t * br)
+{
+    if(btr > 4) {
+        saw_large_read = true;
+        if(large_read_result != LV_FS_RES_OK) {
+            *br = 0;
+            return large_read_result;
+        }
+        btr = 4;
+    }
+    return saved_read_cb(drv, file, buf, btr, br);
+}
+
+void test_font_loader_dynamic_limited_reads(void)
+{
+    /* Use an uncached file and a font with a 25-bit glyph header. Only limit
+     * the bitmap reads, as the font tables require larger transfers. */
+    lv_binfont_dsc_t dsc = {
+        .path = "B:src/test_assets/test_font_2.fnt",
+        .dynamic_glyph_load = true,
+    };
+    lv_font_t * font = lv_binfont_create_ex(&dsc);
+    TEST_ASSERT_NOT_NULL(font);
+    lv_fs_drv_t * drv = lv_fs_get_drv('B');
+    TEST_ASSERT_NOT_NULL(drv);
+    saved_read_cb = drv->read_cb;
+
+    const lv_fs_res_t results[] = {LV_FS_RES_OK, LV_FS_RES_INV_PARAM, LV_FS_RES_HW_ERR};
+    for(unsigned i = 0; i < LV_ARRAYLEN(results); i++) {
+        lv_font_glyph_dsc_t glyph;
+        TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &glyph, 'A', 0));
+        lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), glyph.box_w, glyph.box_h, LV_COLOR_FORMAT_A8);
+        TEST_ASSERT_NOT_NULL(buf);
+        large_read_result = results[i];
+        saw_large_read = false;
+        drv->read_cb = limited_read_cb;
+        const void * bitmap = lv_font_get_glyph_bitmap(&glyph, buf, lv_draw_buf_get_cpu_interface());
+        drv->read_cb = saved_read_cb;
+        bool loaded = bitmap != NULL;
+        lv_font_glyph_release_draw_data(&glyph);
+        lv_draw_buf_destroy(buf);
+        TEST_ASSERT_TRUE(saw_large_read);
+        TEST_ASSERT_EQUAL(results[i] != LV_FS_RES_HW_ERR, loaded);
+    }
+    lv_binfont_destroy(font);
+}
+
+void test_font_loader_bitmap_offsets(void)
+{
+    /* A tiny 1 bpp font. The header has two 1-bit offsets, two 3-bit dimensions
+     * and a variable advance width. Glyph A is 1x1 and B is 7x7. */
+    enum { CMAP = 48, LOCA = CMAP + 28, GLYF = LOCA + 20 };
+    uint8_t data[GLYF + 20] = {
+        48, 0, 0, 0, 'h', 'e', 'a', 'd', 1, 0, 0, 0, 3, 0, 8, 0, 7,
+        [37] = 1, 1, 3, /* bpp, xy_bits, wh_bits */
+        [CMAP] = 28, 0, 0, 0, 'c', 'm', 'a', 'p', 1, 0, 0, 0,
+        28, 0, 0, 0, 'A', 0, 0, 0, 2, 0, 1, 0, 2, 0, LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY, 0,
+        [LOCA] = 20, 0, 0, 0, 'l', 'o', 'c', 'a', 3, 0, 0, 0, 8, 0, 10, 0, 12,
+        [GLYF] = 20, 0, 0, 0, 'g', 'l', 'y', 'f'
+    };
+    const uint8_t expected[] = {0x80, 0x96, 0x7a, 0xbc, 0x01, 0x82, 0x6d, 0x80};
+    for(unsigned shift = 1; shift <= 7; shift++) {
+        data[40] = (uint8_t)shift; /* advance_width_bits */
+        for(unsigned i = 0; i < 2; i++) {
+            uint8_t * glyph = data + GLYF + (i == 0 ? 10 : 12);
+            unsigned side = i == 0 ? 1 : 7;
+            unsigned dimensions = (side << 3) | side;
+            glyph[0] = (uint8_t)(dimensions >> shift);
+            glyph[1] = (uint8_t)(dimensions << (8 - shift));
+            /* Pack each pixel separately to test the loader's byte shifts independently. */
+            for(unsigned j = 0; j < side * side; j++) {
+                unsigned bit = 8 + shift + j;
+                if(expected[i + j / 8] & (0x80u >> (j % 8))) glyph[bit / 8] |= (uint8_t)(0x80u >> (bit % 8));
+            }
+        }
+
+        lv_font_t * font = lv_binfont_create_from_buffer(data, sizeof(data));
+        TEST_ASSERT_NOT_NULL(font);
+        const lv_font_fmt_txt_dsc_t * dsc = font->dsc;
+        TEST_ASSERT_EQUAL_UINT32(1, dsc->glyph_dsc[2].bitmap_index);
+        TEST_ASSERT_EQUAL_UINT32(sizeof(expected), dsc->glyph_bitmap_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, dsc->glyph_bitmap, sizeof(expected));
+        lv_binfont_destroy(font);
+        lv_memzero(data + GLYF + 10, 10);
+    }
+
+    /* An 8-bit header with no bitmap is valid only for an empty glyph.
+     * Move B to offset 11 so A occupies a single header byte at offset 10. */
+    data[40] = 0;
+    data[LOCA + 16] = 11;
+    lv_binfont_dsc_t spec = {.buffer = data, .buffer_size = sizeof(data)};
+    for(unsigned mode = 0; mode < 2; mode++) {
+        spec.dynamic_glyph_load = mode != 0;
+        data[GLYF + 10] = 0;
+        lv_font_t * font = lv_binfont_create_ex(&spec);
+        TEST_ASSERT_NOT_NULL(font);
+        lv_binfont_destroy(font);
+        data[GLYF + 10] = (1 << 3) | 1; /* 1x1 with no pixel data */
+        TEST_ASSERT_NULL(lv_binfont_create_ex(&spec));
+    }
 }
 
 void test_font_loader_dynamic_from_buffer(void)
