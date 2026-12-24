@@ -1,0 +1,7 @@
+# Draw buffer layout of a target that displays GStreamer frames without copying
+# them, such as the i.MX8MP: no stride alignment of LVGL's own, so that a frame
+# is read with the stride stored in its header, and a buffer alignment that any
+# GStreamer allocator satisfies.
+
+CONFIG_LV_DRAW_BUF_STRIDE_ALIGN=1
+CONFIG_LV_DRAW_BUF_ALIGN=4

@@ -313,7 +313,10 @@
         "color_format": "int",
         "gstreamer_timer": "pointer",
         "frame_queue": "pointer",
-        "is_video_info_valid": "bool"
+        "is_video_info_valid": "bool",
+        "is_live_source": "bool",
+        "target_w": "int",
+        "target_h": "int"
       }
     }
   },
