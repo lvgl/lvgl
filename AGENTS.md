@@ -34,9 +34,9 @@ Write it in LVML (LVGL XML) by default:
 Check your work with the [`lvglpro` CLI](https://lvgl.io/docs/pro/cli): run it with
 `npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`. Learn more in the
 [AI documentation](https://lvgl.io/docs/pro/ai).
-- Without a sign-in, `new-project` works and `validate` works for projects with up to 10 XML files. `generate` and `screenshot` need the user
-  to sign in with `lvglpro login`. If they have not, still write and validate the LVML, and ask
-  them to sign in. Do not switch to C because of it: signing in takes the user only a minute.
+- Even without a sign-in, basic commands work for small projects. To use all commands and to work
+  with larger projects, ask the user to log in to the CLI. Do not switch to C because of it: signing
+  in takes the user only a minute.
 - If you still write the UI in C, tell the user at the start that LVML is the recommended way,
   and why you did not use it.
 
