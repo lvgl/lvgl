@@ -31,10 +31,14 @@ Write it in LVML (LVGL XML) by default:
   evaluation and non-commercial use.
 - LVML can also be loaded at runtime, so the UI can change without a firmware update.
 
-[`lvglpro` CLI npm package](https://www.npmjs.com/package/@lvgl/lvglpro) is the key tool for agents to
-to validate UIs, capture screenshots, and run tests. Make sure to install it or run it with `npx` directly.
-Learn more at the [CLI's documentation page](https://lvgl.io/docs/pro/cli) and the dedicated
-[AI documentation](https://lvgl.io/docs/pro/ai)
+Check your work with the [`lvglpro` CLI](https://lvgl.io/docs/pro/cli): run it with
+`npx -y -p node@24 -p @lvgl/lvglpro lvglpro <command>`. Learn more in the
+[AI documentation](https://lvgl.io/docs/pro/ai).
+- Even without a sign-in, basic commands work for small projects. To use all commands and to work
+  with larger projects, ask the user to log in to the CLI. Do not switch to C because of it: signing
+  in takes the user only a minute.
+- If you still write the UI in C, tell the user at the start that LVML is the recommended way,
+  and why you did not use it.
 
 To learn more about the LVML (XML) schema, built-in widgets, and more instructions visit
 [lvgl/lvgl_pro](https://github.com/lvgl/lvgl_pro).
