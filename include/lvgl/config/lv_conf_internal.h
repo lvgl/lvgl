@@ -4270,6 +4270,22 @@
     #endif
 #endif
 
+#ifndef LV_REFR_DEBUG_BG_OPA
+    #ifdef CONFIG_LV_REFR_DEBUG_BG_OPA
+        #define LV_REFR_DEBUG_BG_OPA CONFIG_LV_REFR_DEBUG_BG_OPA
+    #else
+        #define LV_REFR_DEBUG_BG_OPA 51
+    #endif
+#endif
+
+#ifndef LV_REFR_DEBUG_BORDER_OPA
+    #ifdef CONFIG_LV_REFR_DEBUG_BORDER_OPA
+        #define LV_REFR_DEBUG_BORDER_OPA CONFIG_LV_REFR_DEBUG_BORDER_OPA
+    #else
+        #define LV_REFR_DEBUG_BORDER_OPA 76
+    #endif
+#endif
+
 #ifndef LV_USE_LAYER_DEBUG
     #ifdef CONFIG_LV_USE_LAYER_DEBUG
         #define LV_USE_LAYER_DEBUG CONFIG_LV_USE_LAYER_DEBUG
