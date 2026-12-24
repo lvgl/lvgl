@@ -110,7 +110,7 @@ static void transform_rgb888(const uint8_t * src, int32_t src_w, int32_t src_h, 
                              uint8_t * dest_buf, bool aa, uint32_t px_size);
 #endif
 
-#if LV_DRAW_SW_SUPPORT_ARGB8888 || LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+#if LV_DRAW_SW_SUPPORT_ARGB8888 && !LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
 /**
  * Undo the alpha scaling of a premultiplied pixel, giving back a straight color.
  */
@@ -899,116 +899,69 @@ static void transform_argb8888_premultiplied(const uint8_t * src, int32_t src_w,
                                              int32_t x_start, int32_t x_end, int32_t xs_clamp_ups,
                                              uint8_t * dest_buf, bool aa)
 {
-    lv_draw_sw_word_t * dest_w = (lv_draw_sw_word_t *)dest_buf;
-    int32_t xs_ups_start = xs_ups;
-    int32_t ys_ups_start = ys_ups;
-    lv_color32_t * dest_c32 = (lv_color32_t *) dest_buf;
+    lv_color32_t * dest = (lv_color32_t *)dest_buf;
+    const lv_color32_t transparent = { 0 };
     int32_t w = x_end - x_start;
 
-    int32_t x;
-    for(x = 0; x < w;) {
+    for(int32_t x = 0; x < w;) {
         transform_walk_t tw;
-        transform_walk_start(&tw, x, w, x_start, xs_ups_start, xs_step, ys_ups_start, ys_step);
+        transform_walk_start(&tw, x, w, x_start, xs_ups, xs_step, ys_ups, ys_step);
         for(; x < tw.end; x++, tw.xa += (uint32_t)xs_step, tw.ya += (uint32_t)ys_step) {
-            xs_ups = transform_walk_coord(tw.xq, tw.xa);
-            ys_ups = transform_walk_coord(tw.yq, tw.ya);
-            if(xs_ups > xs_clamp_ups) xs_ups = xs_clamp_ups;
+            int32_t xu = transform_walk_coord(tw.xq, tw.xa);
+            int32_t yu = transform_walk_coord(tw.yq, tw.ya);
+            if(xu > xs_clamp_ups) xu = xs_clamp_ups;
 
-            int32_t xs_int = xs_ups >> 8;
-            int32_t ys_int = ys_ups >> 8;
-
-            /*Fully out of the image*/
-            if(xs_int < 0 || xs_int >= src_w || ys_int < 0 || ys_int >= src_h) {
-                dest_w[x].u32 = 0x00000000;
+            int32_t xi = xu >> 8;
+            int32_t yi = yu >> 8;
+            if(xi < 0 || xi >= src_w || yi < 0 || yi >= src_h) {
+                dest[x] = transparent;
                 continue;
             }
 
-            /*Get the direction the hor and ver neighbor
-             *`fract` will be in range of 0x00..0xFF and `next` (+/-1) indicates the direction*/
-            int32_t xs_fract = xs_ups & 0xFF;
-            int32_t ys_fract = ys_ups & 0xFF;
+            if(!aa) {
+                dest[x] = ((const lv_color32_t *)(src + yi * src_stride))[xi];
+                continue;
+            }
 
-            int32_t x_next;
-            int32_t y_next;
-            if(xs_fract < 0x80) {
-                x_next = -1;
-                xs_fract = 0x7F - xs_fract;
+            /*Sample around pixel centers. As for straight ARGB8888, taps beyond the edge are transparent.*/
+            xu -= 0x80;
+            yu -= 0x80;
+            int32_t x0 = xu >> 8;
+            int32_t y0 = yu >> 8;
+            lv_color32_t p[4];
+            if(x0 >= 0 && x0 + 1 < src_w && y0 >= 0 && y0 + 1 < src_h) {
+                const uint8_t * row = src + y0 * src_stride;
+                const lv_color32_t * top = (const lv_color32_t *)row + x0;
+                const lv_color32_t * bot = (const lv_color32_t *)(row + src_stride) + x0;
+                p[0] = top[0];
+                p[1] = top[1];
+                p[2] = bot[0];
+                p[3] = bot[1];
             }
             else {
-                x_next = 1;
-                xs_fract = xs_fract - 0x80;
-            }
-            if(ys_fract < 0x80) {
-                y_next = -1;
-                ys_fract = 0x7F - ys_fract;
-            }
-            else {
-                y_next = 1;
-                ys_fract = ys_fract - 0x80;
+                for(int32_t i = 0; i < 4; i++) {
+                    int32_t sx = x0 + (i & 1);
+                    int32_t sy = y0 + (i >> 1);
+                    if(sx >= 0 && sx < src_w && sy >= 0 && sy < src_h) {
+                        p[i] = ((const lv_color32_t *)(src + sy * src_stride))[sx];
+                    }
+                    else p[i] = transparent;
+                }
             }
 
-            const lv_color32_t * src_c32 = (const lv_color32_t *)(src + ys_int * src_stride + xs_int * 4);
-
-            dest_c32[x] = src_c32[0];
-
-            if(aa &&
-               xs_int + x_next >= 0 &&
-               xs_int + x_next <= src_w - 1 &&
-               ys_int + y_next >= 0 &&
-               ys_int + y_next <= src_h - 1) {
-
-                lv_color32_t px_hor = src_c32[x_next];
-                lv_color32_t px_ver = *(const lv_color32_t *)((uint8_t *)src_c32 + y_next * src_stride);
-
-                /*Have the non-premultiplied colors first, mix them as needed,
-                 *and premultiply again*/
-                dest_c32[x] = unpremultiply(dest_c32[x]);
-                px_hor = unpremultiply(px_hor);
-                px_ver = unpremultiply(px_ver);
-
-                if(px_ver.alpha == 0) {
-                    dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - ys_fract)) >> 8;
-
-                }
-                else if(!lv_color32_eq(dest_c32[x], px_ver)) {
-                    if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_ver.alpha * ys_fract) + (dest_c32[x].alpha * (0xFF - ys_fract))) >> 8;
-                    px_ver.alpha = ys_fract;
-                    dest_c32[x] = lv_color_mix32_inlined(px_ver, dest_c32[x]);
-                }
-
-                if(px_hor.alpha == 0) {
-                    dest_c32[x].alpha = (dest_c32[x].alpha * (0xFF - xs_fract)) >> 8;
-                }
-                else if(!lv_color32_eq(dest_c32[x], px_hor)) {
-                    if(dest_c32[x].alpha) dest_c32[x].alpha = ((px_hor.alpha * xs_fract) + (dest_c32[x].alpha * (0xFF - xs_fract))) >> 8;
-                    px_hor.alpha = xs_fract;
-                    dest_c32[x] = lv_color_mix32_inlined(px_hor, dest_c32[x]);
-                }
-
-                dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
-                dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
-                dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
-
-            }
-            /*Partially out of the image*/
-            else {
-                if((xs_int == 0 && x_next < 0) || (xs_int == src_w - 1 && x_next > 0))  {
-                    dest_c32[x] = unpremultiply(dest_c32[x]);
-                    lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - xs_fract)) >> 7;
-                    dest_c32[x].alpha = alpha;
-                    dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
-                    dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
-                    dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
-
-                }
-                else if((ys_int == 0 && y_next < 0) || (ys_int == src_h - 1 && y_next > 0))  {
-                    dest_c32[x] = unpremultiply(dest_c32[x]);
-                    lv_opa_t alpha = (dest_c32[x].alpha * (0x7F - ys_fract)) >> 7;
-                    dest_c32[x].alpha = alpha;
-                    dest_c32[x].red = (dest_c32[x].red * dest_c32[x].alpha) >> 8;
-                    dest_c32[x].green = (dest_c32[x].green * dest_c32[x].alpha) >> 8;
-                    dest_c32[x].blue = (dest_c32[x].blue * dest_c32[x].alpha) >> 8;
-                }
+            /*Premultiplied channels take the same bilinear weights as alpha. They sum to
+             *65536, so each channel fits in 24 bits and only needs rounding once.*/
+            uint32_t fx = xu & 0xff;
+            uint32_t fy = yu & 0xff;
+            uint32_t w00 = (256 - fx) * (256 - fy);
+            uint32_t w01 = fx * (256 - fy);
+            uint32_t w10 = (256 - fx) * fy;
+            uint32_t w11 = fx * fy;
+            const uint8_t * samples = (const uint8_t *)p;
+            uint8_t * out = (uint8_t *)&dest[x];
+            for(int32_t c = 0; c < 4; c++) {
+                uint32_t sum = samples[c] * w00 + samples[c + 4] * w01 + samples[c + 8] * w10 + samples[c + 12] * w11;
+                out[c] = (uint8_t)((sum + 0x8000) >> 16);
             }
         }
     }
