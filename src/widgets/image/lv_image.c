@@ -850,6 +850,55 @@ static void draw_image(lv_event_t * e)
             info->res = LV_COVER_RES_NOT_COVER;
             return;
         }
+
+        /* An opaque background already covers */
+        if(info->res != LV_COVER_RES_NOT_COVER) return;
+        if(img->w <= 0) return;
+        if(img->h <= 0) return;
+        /* Files can fail to decode at draw time */
+        if(img->src_type == LV_IMAGE_SRC_FILE) return;
+        /* So can compressed images. Both source types in RAM start with the header */
+        if(((const lv_image_header_t *)img->src)->flags & LV_IMAGE_FLAGS_COMPRESSED) return;
+        if(img->blend_mode != LV_BLEND_MODE_NORMAL) return;
+        /* Fractional scales leave partly drawn edge pixels */
+        if(img->scale_x % LV_SCALE_NONE != 0) return;
+        if(img->scale_y % LV_SCALE_NONE != 0) return;
+        if(lv_obj_get_style_opa_internal(obj, LV_PART_MAIN) < LV_OPA_MAX) return;
+        if(lv_obj_get_style_image_colorkey_internal(obj, LV_PART_MAIN) != NULL) return;
+
+        bool scaled = img->scale_x != LV_SCALE_NONE || img->scale_y != LV_SCALE_NONE;
+        int32_t r = lv_obj_get_style_radius_internal(obj, LV_PART_MAIN);
+        /* GPUs scale the radius together with the image */
+        if(scaled && r != 0) return;
+
+        lv_area_t image_area;
+        /* The radius is applied to each tile, so tiles cover the widget only without a radius */
+        if(img->align == LV_IMAGE_ALIGN_TILE && r == 0) {
+            image_area = obj->coords;
+        }
+        else if(img->align < _LV_IMAGE_ALIGN_AUTO_TRANSFORM) {
+            /* Same placement and scaling as in LV_EVENT_DRAW_MAIN below */
+            lv_area_set(&image_area, obj->coords.x1, obj->coords.y1,
+                        obj->coords.x1 + img->w - 1, obj->coords.y1 + img->h - 1);
+            lv_area_align(&obj->coords, &image_area, img->align, img->offset.x, img->offset.y);
+            if(scaled) {
+                lv_point_t pivot;
+                lv_image_get_pivot(obj, &pivot);
+                lv_area_t scaled_area;
+                lv_image_buf_get_transformed_area(&scaled_area, img->w, img->h, 0,
+                                                  img->scale_x, img->scale_y, &pivot);
+                lv_area_move(&scaled_area, image_area.x1, image_area.y1);
+                image_area = scaled_area;
+            }
+        }
+        else {
+            /* Auto-scaled images and tiles with a radius are left to the background */
+            return;
+        }
+
+        if(lv_area_is_in(info->area, &obj->coords, r) && lv_area_is_in(info->area, &image_area, r)) {
+            info->res = LV_COVER_RES_COVER;
+        }
     }
     else if(code == LV_EVENT_DRAW_MAIN) {
 
