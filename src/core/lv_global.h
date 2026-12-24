@@ -105,6 +105,7 @@ typedef struct _lv_global_t {
     lv_tick_state_t tick_state;
 
     lv_ll_t img_decoder_ll;
+    lv_ll_t img_encoder_ll;
 #if LV_USE_OS != LV_OS_NONE
     lv_mutex_t img_decoder_info_lock;
     lv_mutex_t img_decoder_open_lock;
