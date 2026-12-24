@@ -831,18 +831,16 @@ static int lv_vsnprintf_inner(out_fct_type out, char * buffer, const size_t maxl
 
             case 's' : {
                     const char * p = va_arg(va, char *);
-                    unsigned int l = lv_strnlen(p, precision ? precision : (size_t) -1);
+                    /* With a precision, the string does not have to be null terminated */
+                    unsigned int l = lv_strnlen(p, (flags & FLAGS_PRECISION) ? precision : (size_t) -1);
                     // pre padding
-                    if(flags & FLAGS_PRECISION) {
-                        l = (l < precision ? l : precision);
-                    }
                     if(!(flags & FLAGS_LEFT)) {
                         while(l++ < width) {
                             out(' ', buffer, idx++, maxlen);
                         }
                     }
                     // string output
-                    while((*p != 0) && (!(flags & FLAGS_PRECISION) || precision--)) {
+                    while((!(flags & FLAGS_PRECISION) || precision--) && (*p != 0)) {
                         out(*(p++), buffer, idx++, maxlen);
                     }
                     // post padding

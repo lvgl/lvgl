@@ -216,4 +216,29 @@ void test_sprintf_precision_larger_than_conversion_buffer(void)
 #endif
 }
 
+/* With a precision, the string does not have to be null terminated: nothing after
+ * the last printed character is read (C11 7.21.6.1p8) */
+void test_sprintf_string_precision_without_terminator(void)
+{
+    char buf[32];
+
+    char * str = lv_malloc(3);
+    TEST_ASSERT_NOT_NULL(str);
+    lv_memcpy(str, "abc", 3);
+
+    lv_snprintf(buf, sizeof(buf), "%.3s|", str);
+    TEST_ASSERT_EQUAL_STRING("abc|", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%-5.*s|", 3, str);
+    TEST_ASSERT_EQUAL_STRING("abc  |", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%5.2s|", str);
+    TEST_ASSERT_EQUAL_STRING("   ab|", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%.0s|", str);
+    TEST_ASSERT_EQUAL_STRING("|", buf);
+
+    lv_free(str);
+}
+
 #endif
