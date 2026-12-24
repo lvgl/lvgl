@@ -1662,15 +1662,21 @@
 /** Create a display bound to a layer of the ST LTDC peripheral. */
 #define LV_USE_ST_LTDC 0
 
-#if !LV_USE_DRAW_DMA2D
 #if LV_USE_ST_LTDC
+/** Rotate partial mode LTDC displays in an internal buffer and copy it to the framebuffer
+ *  with MDMA, in parallel with rendering. Needs an STM32 with MDMA, such as the STM32H7.
+ *  Set the MDMA channel and the buffer with lv_st_ltdc_set_rotation_mdma().
+ */
+#define LV_ST_LTDC_USE_MDMA_ROTATE 0
+
+#if !LV_USE_DRAW_DMA2D
 /** Flush partial mode LTDC displays with DMA2D, in parallel with rendering.
  *  Only available when the DMA2D renderer is disabled.
  */
 #define LV_ST_LTDC_USE_DMA2D_FLUSH 0
 
-#endif /*LV_USE_ST_LTDC*/
 #endif /*!LV_USE_DRAW_DMA2D*/
+#endif /*LV_USE_ST_LTDC*/
 
 /** Display driver built on the TFT_eSPI Arduino library, which must be available in the build. */
 #define LV_USE_TFT_ESPI 0
