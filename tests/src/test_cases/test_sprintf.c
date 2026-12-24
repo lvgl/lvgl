@@ -235,8 +235,12 @@ void test_sprintf_string_precision_without_terminator(void)
     lv_snprintf(buf, sizeof(buf), "%5.2s|", str);
     TEST_ASSERT_EQUAL_STRING("   ab|", buf);
 
+    /* AddressSanitizer checks the arguments of the C library function, and takes a
+     * precision of 0 as no precision */
+#if LV_USE_STDLIB_SPRINTF == LV_STDLIB_BUILTIN
     lv_snprintf(buf, sizeof(buf), "%.0s|", str);
     TEST_ASSERT_EQUAL_STRING("|", buf);
+#endif
 
     lv_free(str);
 }
