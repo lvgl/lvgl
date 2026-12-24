@@ -294,6 +294,16 @@
  */
 #define LV_DRAW_SW_COMPLEX 1
 
+#if LV_USE_FLOAT
+#if LV_DRAW_SW_SUPPORT_ARGB8888
+/** Draw indexed triangles with texture coordinates, vertex colors and optional depth.
+ *  Enable skinning and keyframe animation of textured surfaces.
+ */
+#define LV_USE_DRAW_SW_MESH 0
+
+#endif /*LV_DRAW_SW_SUPPORT_ARGB8888*/
+#endif /*LV_USE_FLOAT*/
+
 /** Each additional stop costs (sizeof(lv_color_t) + 1) bytes. */
 #define LV_GRADIENT_MAX_STOPS 2
 

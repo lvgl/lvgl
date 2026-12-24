@@ -376,6 +376,148 @@ lv_anim_timeline_start(timeline);
 ```
 </Callout>
 
+## Animated texture meshes
+
+Enable `LV_USE_DRAW_SW_MESH`, `LV_USE_FLOAT`, `LV_USE_DRAW_SW` and
+`LV_DRAW_SW_SUPPORT_ARGB8888` to bend a texture or a colored surface. The
+software draw unit can render a mesh directly to a layer. A widget can
+also own a mesh and play it with ordinary LVGL animations.
+
+Direct mesh drawing and widget attachments require the software renderer or a
+draw unit with a software fallback, such as VG-Lite. NanoVG draws into a GPU
+framebuffer and has no such fallback. To prepare an image for that backend,
+allocate a separate CPU draw buffer once and call
+`lv_draw_mesh_to_buf(pixels, &dsc, NULL)`. This draws immediately in buffer
+coordinates without submitting a display operation. It preserves existing
+pixels outside the mesh. Clear the buffer before a new frame if needed.
+Pass an inclusive clip rectangle instead of `NULL` to update a tile.
+Use an enabled RGB565, RGB888, XRGB8888 or straight ARGB8888 destination.
+After a successful draw, present the pixels as an image. Refresh any cached
+texture before reusing it with changed pixels.
+
+### Bend one end of a strip
+
+The strip below has two cells and six vertices. One joint turns its right
+half around the center. The left edge stays pinned. The middle column has
+half the influence of the rotating joint and half of a stationary joint.
+Pass a decoded draw buffer as `texture`, or pass `NULL` for a solid strip.
+
+```c
+#if LV_USE_DRAW_SW_MESH
+static void show_strip(lv_obj_t * parent, const lv_draw_buf_t * texture)
+{
+    static lv_mesh_vertex_t rest[6], output[6];
+    static uint16_t indices[12];
+    static lv_mesh_weights_t weights[6];
+    static lv_mesh_bone_t joints[2];
+    static lv_mesh_pose_t poses[2][2];
+    static lv_anim_mesh_frame_t keys[2];
+    static lv_mesh_transform_t transforms[2];
+
+    lv_draw_mesh_dsc_t dsc;
+    lv_draw_mesh_dsc_init(&dsc);
+    dsc.texture = texture;
+    dsc.bilinear = true;
+    lv_area_t area = {12, 48, 171, 79};
+    if(lv_mesh_init_grid(&dsc, rest, 6, indices, 12, 2, 1, &area) != LV_RESULT_OK) return;
+    for(uint32_t i = 0; i < 6; i++) {
+        weights[i].bone[1] = 1;
+        weights[i].weight[0] = i % 3 == 1 ? 1 : 0;
+        weights[i].weight[1] = i % 3 == 0 ? 0 : 1;
+    }
+    joints[0].parent = LV_MESH_BONE_NONE;
+    joints[1].parent = 0;
+    joints[1].pivot.x = 92;
+    joints[1].pivot.y = 64;
+    for(uint32_t i = 0; i < 2; i++) {
+        lv_mesh_pose_init(&poses[i][0]);
+        lv_mesh_pose_init(&poses[i][1]);
+        keys[i].poses = poses[i];
+        keys[i].time = i * 900;
+        keys[i].curve = LV_ANIM_MESH_EASE_IN_OUT;
+    }
+    lv_mesh_vec3_t axis = {0, 0, 1};
+    lv_mesh_pose_set_rotation(&poses[1][1], &axis, -25);
+    lv_anim_mesh_t clip = {0};
+    clip.vertices = rest;
+    clip.vertex_count = 6;
+    clip.weights = weights;
+    clip.bones = joints;
+    clip.bone_count = 2;
+    clip.frames = keys;
+    clip.frame_count = 2;
+    clip.transforms = transforms;
+    clip.output = output;
+
+    lv_obj_t * panel = lv_obj_create(parent);
+    lv_obj_remove_style_all(panel);
+    lv_obj_set_size(panel, 184, 128);
+    lv_anim_t a;
+    if(lv_obj_set_mesh(panel, &dsc, &clip) != LV_RESULT_OK) return;
+    if(lv_obj_init_mesh_anim(panel, &a) != LV_RESULT_OK) return;
+    lv_anim_set_reverse_duration(&a, 900);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&a);
+}
+#endif
+```
+
+The example uses static arrays for one panel. Each independently animated
+panel needs its own transforms and output. The widget copies the descriptors
+and borrows the arrays and pixel buffers. They must outlive the binding and
+any pending draw operations. The widget allocates the binding once. Detach it
+with `lv_obj_set_mesh(panel, NULL, NULL)`. Detaching, replacing or deleting
+the widget stops its direct mesh animation. As with any widget animation in a
+timeline, delete the timeline before deleting its targets.
+
+Call `lv_obj_set_mesh_time(panel, ms)` to scrub from a slider. Sampling
+starts at the bind pose on every seek. Each vertex can blend up to four
+bone transforms. Specify parents before their children, use zero for
+the first key time and increase key times strictly. The curve on each key
+controls the following interval. Rotations use normalized interpolation
+on the shorter quaternion arc. Add intermediate keys for a full revolution.
+
+### Coordinates and picking
+
+With a widget, positions are relative to the top left of its content box.
+The mesh follows the background and is clipped to that box. Image opacity
+modulates the material opacity. An active image recolor overrides the material
+recolor. To place several meshes in a drawing event, call `lv_draw_mesh()`
+with positions in layer coordinates. Keep source and destination storage separate.
+
+Grid bounds use inclusive LVGL rectangles. A vertex at (0, 0) lies on the
+corner of the first pixel, whose center is (0.5, 0.5). Indices address up to
+65,536 vertices. Each consecutive triple makes one triangle. Either winding
+is accepted unless back-face culling is enabled. Degenerate triangles and faces
+containing an out-of-range index are skipped. Adjacent triangles share one
+edge owner, so a translucent diagonal is blended once.
+
+UV values (0, 0) and (1, 1) refer to the outer corners of the texture.
+Choose clamp, repeat or mirror independently on each axis. Nearest sampling
+is the default. Bilinear sampling weights colors by alpha. The sampler reads
+L8, A8, RGB565, byte-swapped RGB565, RGB888, XRGB8888, ARGB8888 and
+premultiplied ARGB8888. Supply decoded, CPU-readable draw buffers.
+`lv_obj_mesh_hit_test()` returns a triangle number and interpolated UV at
+a layer pixel, ignoring transparency and existing depth samples.
+
+### Projection and depth
+
+Set `inv_w` to 1 and `z` in the range 0 to 1 for screen-space geometry.
+For a perspective view, supply a camera on the clip or call `lv_mesh_project()`.
+The camera is at Z equal to minus the focal length and looks toward positive Z.
+All vertices must lie between the near and far planes. Projection rejects a
+mesh that crosses either plane. `lv_mesh_apply_depth_map()` samples a decoded
+L8 map at the vertices. Choose the Z assigned to black and white to support
+both depth and inverse-depth sources. Create the map outside LVGL.
+
+For overlapping faces use `lv_mesh_depth_init()`. The stride and capacity are
+in 16-bit samples. For example, a tight 160 by 80 area takes 25,600 bytes.
+Smaller depth wins and a tie keeps the earlier face. A widget clears the
+writable part of its depth buffer on each redraw. For several direct draws,
+clear once per frame or updated tile with `lv_mesh_depth_clear()`. Draw opaque
+geometry first. Draw translucent surfaces from back to front with
+`depth_read_only` enabled. Omit the buffer to use submission order.
+
 ## Examples
 
 ### Start animation on an event
@@ -397,4 +539,3 @@ lv_anim_timeline_start(timeline);
 ### Animation timeline
 
 <LvglExample name="lv_example_anim_timeline_1" path="anim/lv_example_anim_timeline_1" />
-

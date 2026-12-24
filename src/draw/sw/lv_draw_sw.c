@@ -57,6 +57,10 @@ static void draw_line(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_a
                       const lv_draw_line_dsc_t * dsc);
 static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                           const lv_draw_triangle_dsc_t * dsc);
+#if LV_USE_DRAW_SW_MESH
+static void draw_mesh(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_mesh_dsc_t * dsc);
+#endif
 static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_mask_rect_dsc_t * dsc);
 static void draw_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
@@ -86,6 +90,9 @@ const lv_draw_unit_draw_cbs_t lv_draw_sw_draw_cbs = {
     .draw_arc_cb = draw_arc,
     .draw_line_cb = draw_line,
     .draw_triangle_cb = draw_triangle,
+#if LV_USE_DRAW_SW_MESH
+    .draw_mesh_cb = draw_mesh,
+#endif
     .draw_mask_rect_cb = draw_mask_rect,
     .draw_blur_cb = draw_blur,
 #if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
@@ -291,6 +298,15 @@ static void draw_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
     LV_UNUSED(draw_unit);
     lv_draw_sw_triangle(layer, clip_area, dsc);
 }
+
+#if LV_USE_DRAW_SW_MESH
+static void draw_mesh(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_mesh_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    lv_draw_sw_mesh(layer, clip_area, dsc);
+}
+#endif
 
 static void draw_mask_rect(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_mask_rect_dsc_t * dsc)
