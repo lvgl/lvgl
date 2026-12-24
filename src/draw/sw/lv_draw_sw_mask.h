@@ -14,6 +14,7 @@ extern "C" {
  *      INCLUDES
  *********************/
 #include "lv_draw_sw.h"
+#include LV_STDBOOL_INCLUDE
 
 /*********************
  *      DEFINES
