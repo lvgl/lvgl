@@ -3506,6 +3506,14 @@
     #endif
 #endif
 
+#ifndef LV_SDL_HIGHDPI
+    #ifdef CONFIG_LV_SDL_HIGHDPI
+        #define LV_SDL_HIGHDPI CONFIG_LV_SDL_HIGHDPI
+    #else
+        #define LV_SDL_HIGHDPI 0
+    #endif
+#endif
+
 #ifndef LV_SDL_RENDER_MODE
     #ifdef CONFIG_LV_SDL_RENDER_MODE
         #define LV_SDL_RENDER_MODE CONFIG_LV_SDL_RENDER_MODE
@@ -5359,6 +5367,10 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_USE_GLFW && !(!LV_USE_EGL)
     #error "LV_USE_GLFW requires !LV_USE_EGL (Kconfig depends on)"
+#endif
+
+#if LV_SDL_HIGHDPI && !(LV_SDL_BACKEND == LV_SDL_BACKEND_SW && LV_USE_SDL)
+    #error "LV_SDL_HIGHDPI requires LV_SDL_BACKEND == LV_SDL_BACKEND_SW && LV_USE_SDL (Kconfig depends on)"
 #endif
 
 #if LV_SDL_FULLSCREEN && !(LV_USE_SDL)

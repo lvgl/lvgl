@@ -196,6 +196,24 @@ void lv_sdl_quit(void)
     }
 }
 
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+void lv_sdl_window_update_resolution(lv_display_t * display)
+{
+    lv_sdl_window_t * dsc = lv_display_get_driver_data(display);
+    SDL_Renderer * renderer = lv_sdl_window_get_renderer(display);
+    int w, h, pixel_w, pixel_h;
+    SDL_GetWindowSize(dsc->window, &w, &h);
+    if(w <= 0 || h <= 0 || dsc->zoom <= 0.0f) return;
+    if(SDL_GetRendererOutputSize(renderer, &pixel_w, &pixel_h) != 0 || pixel_w <= 0 || pixel_h <= 0) return;
+
+    /*SDL reports window sizes in points, but LVGL draws in pixels.*/
+    dsc->pixel_ratio = (float)pixel_w / (float)w;
+    lv_display_set_dpi(display, (int32_t)((int64_t)LV_DPI_DEF * pixel_w / w));
+    lv_display_set_resolution(display, (int32_t)((float)pixel_w / dsc->zoom),
+                              (int32_t)((float)pixel_h / dsc->zoom));
+}
+#endif
+
 void lv_sdl_backend_set_display_data(lv_display_t * display, void * backend_display_data)
 {
     LV_ASSERT(display != NULL);
@@ -256,11 +274,20 @@ static void sdl_event_handler(lv_timer_t * t)
                 case SDL_WINDOWEVENT_EXPOSED:
                     lv_sdl_backend_ops.redraw(disp);
                     break;
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+                case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+#endif
+                case SDL_WINDOWEVENT_SIZE_CHANGED:
+                    dsc->ignore_size_chg = 1;
+                    lv_sdl_window_update_resolution(disp);
+#else
                 case SDL_WINDOWEVENT_RESIZED:
                     dsc->ignore_size_chg = 1;
                     int32_t hres = (int32_t)((float)(event.window.data1) / dsc->zoom);
                     int32_t vres = (int32_t)((float)(event.window.data2) / dsc->zoom);
                     lv_display_set_resolution(disp, hres, vres);
+#endif
                     dsc->ignore_size_chg = 0;
                     lv_refr_now(disp);
                     break;
@@ -290,6 +317,10 @@ static lv_result_t window_create(lv_display_t * disp)
     dsc->zoom = 1.0;
 
     int flag = 0;
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+    dsc->pixel_ratio = 1.0f;
+    flag |= SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 #if LV_SDL_USE_EGL
     flag |= SDL_WINDOW_OPENGL;
 #endif
@@ -330,9 +361,13 @@ static void res_chg_event_cb(lv_event_t * e)
 
     lv_sdl_window_t * dsc = lv_display_get_driver_data(disp);
     if(!dsc->ignore_size_chg) {
-        SDL_SetWindowSize(dsc->window,
-                          lv_sdl_window_get_horizontal_resolution(disp),
-                          lv_sdl_window_get_vertical_resolution(disp));
+        int32_t w = lv_sdl_window_get_horizontal_resolution(disp);
+        int32_t h = lv_sdl_window_get_vertical_resolution(disp);
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+        w = (int32_t)((float)w / dsc->pixel_ratio);
+        h = (int32_t)((float)h / dsc->pixel_ratio);
+#endif
+        SDL_SetWindowSize(dsc->window, w, h);
     }
 }
 

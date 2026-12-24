@@ -2805,6 +2805,14 @@ config LV_SDL_USE_EGL
 	bool
 	select LV_USE_EGL
 
+config LV_SDL_HIGHDPI
+	bool "Render at native pixel resolution on high DPI displays"
+	depends on LV_SDL_BACKEND_SW
+	default n
+	help
+		Allow the SDL window to use high DPI mode. Match the LVGL resolution and
+		DPI to the renderer output and scale mouse input to the display.
+
 choice
 	prompt "Render mode"
 	default LV_SDL_RENDER_MODE_DIRECT

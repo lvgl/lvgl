@@ -103,6 +103,9 @@ static lv_result_t init_display(lv_display_t * display)
         return LV_RESULT_INVALID;
     }
     lv_sdl_backend_set_display_data(display, ddata);
+#if LV_SDL_HIGHDPI
+    lv_sdl_window_update_resolution(display);
+#endif
 
     int32_t hor_res = lv_sdl_window_get_horizontal_resolution(display);
     int32_t ver_res = lv_sdl_window_get_vertical_resolution(display);
