@@ -1305,6 +1305,15 @@ void test_image_cover_check_scaled(void)
     TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 100, 100, 298, 337));
     TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 100, 330, 110, 340));
 
+    /* GPUs scale the radius too, so a scaled image with a radius doesn't cover */
+    lv_image_set_scale(img, 3 * LV_SCALE_NONE);
+    lv_obj_set_size(img, 320, 260);
+    lv_obj_set_style_radius(img, 12, LV_PART_MAIN);
+    lv_obj_update_layout(img);
+    TEST_ASSERT_EQUAL(LV_COVER_RES_NOT_COVER, image_cover_check(img, 106, 106, 150, 150));
+    lv_obj_set_style_radius(img, 0, LV_PART_MAIN);
+    TEST_ASSERT_EQUAL(LV_COVER_RES_COVER, image_cover_check(img, 106, 106, 150, 150));
+
     /* Fractional scales leave partly drawn edge pixels, so they don't cover */
     lv_image_set_scale(img, LV_SCALE_NONE * 3 / 2);
     lv_obj_update_layout(img);

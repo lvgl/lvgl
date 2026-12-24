@@ -868,6 +868,8 @@ static void draw_image(lv_event_t * e)
 
         bool scaled = img->scale_x != LV_SCALE_NONE || img->scale_y != LV_SCALE_NONE;
         int32_t r = lv_obj_get_style_radius_internal(obj, LV_PART_MAIN);
+        /* GPUs scale the radius together with the image */
+        if(scaled && r != 0) return;
 
         lv_area_t image_area;
         /* The radius is applied to each tile, so tiles cover the widget only without a radius */
