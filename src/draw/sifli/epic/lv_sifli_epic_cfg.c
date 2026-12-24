@@ -41,8 +41,7 @@ static EPIC_HandleTypeDef epic_handle;
 #endif
 static bool epic_initialized = false;
 static lv_epic_cplt_cbk epic_async_cb;
-static uint32_t epic_hw_start_log_cnt;
-static uint32_t epic_irq_log_cnt;
+static volatile bool epic_cplt_called = false;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -110,6 +109,7 @@ void lv_epic_deinit(void)
     memset(&ezip_handle, 0, sizeof(ezip_handle));
 #endif
     epic_async_cb = NULL;
+    epic_cplt_called = false;
     epic_initialized = false;
 }
 
@@ -214,13 +214,8 @@ HAL_StatusTypeDef lv_epic_fill_grad(EPIC_GradCfgTypeDef * param)
 
 static void epic_xfer_cplt_callback(EPIC_HandleTypeDef * epic)
 {
-    if(epic_irq_log_cnt < 8) {
-        LV_LOG_WARN("EPIC irq done[%u]: state=%d",
-                    (unsigned int)epic_irq_log_cnt,
-                    (int)epic->State);
-        epic_irq_log_cnt++;
-    }
-
+    /* Runs in interrupt context: avoid logging here. */
+    epic_cplt_called = true;
     lv_epic_osa_thread_sync_signal_isr();
 
     if(epic_async_cb != NULL) {
@@ -234,7 +229,15 @@ static HAL_StatusTypeDef epic_wait_async_result(HAL_StatusTypeDef start_status)
 {
     if(start_status != HAL_OK) {
         LV_LOG_WARN("EPIC start failed: status=%d", (int)start_status);
-        epic_start_failed_cleanup();
+        if(epic_cplt_called) {
+            /* HAL invoked XferCpltCallback synchronously on config error */
+            lv_epic_wait();
+            epic_handle.XferCpltCallback = NULL;
+            epic_async_cb = NULL;
+        }
+        else {
+            epic_start_failed_cleanup();
+        }
         return start_status;
     }
 
@@ -254,14 +257,9 @@ static HAL_StatusTypeDef epic_prepare_start(EPIC_HandleTypeDef * epic,
     }
 
     epic_async_cb = cb;
+    epic_cplt_called = false;
     epic->XferCpltCallback = epic_xfer_cplt_callback;
     lv_epic_run();
-    if(epic_hw_start_log_cnt < 8) {
-        LV_LOG_WARN("EPIC hw start[%u]: state=%d",
-                    (unsigned int)epic_hw_start_log_cnt,
-                    (int)epic->State);
-        epic_hw_start_log_cnt++;
-    }
     return HAL_OK;
 }
 
