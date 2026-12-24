@@ -98,6 +98,107 @@ void test_anim_delete_custom(void)
     lv_test_wait(20);
     TEST_ASSERT_EQUAL(39, var);
 }
+
+void test_anim_custom_delete_and_get(void)
+{
+    int32_t var;
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &var);
+    lv_anim_set_values(&a, 0, 100);
+    lv_anim_set_custom_exec_cb(&a, custom_exec_cb);
+    lv_anim_set_duration(&a, 100);
+    lv_anim_start(&a);
+
+    lv_test_wait(20);
+    TEST_ASSERT_EQUAL(19, var);
+
+    /*The animation is found by its custom exec callback*/
+    TEST_ASSERT_NOT_NULL(lv_anim_custom_get(&a, custom_exec_cb));
+
+    /*And deleted by it*/
+    TEST_ASSERT_TRUE(lv_anim_custom_delete(&a, custom_exec_cb));
+    TEST_ASSERT_NULL(lv_anim_custom_get(&a, custom_exec_cb));
+
+    lv_test_wait(20);
+    TEST_ASSERT_EQUAL(19, var);
+}
+
+void test_anim_custom_delete_and_get_match_user_data(void)
+{
+    int32_t var;
+    int tag_a;
+    int tag_b;
+
+    /*Two animations of the same variable with the same custom exec callback,
+     *as bindings make them, told apart only by their user_data*/
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &var);
+    lv_anim_set_values(&a, 0, 100);
+    lv_anim_set_custom_exec_cb(&a, custom_exec_cb);
+    lv_anim_set_duration(&a, 100);
+    lv_anim_set_user_data(&a, &tag_a);
+    lv_anim_t * running_a = lv_anim_start(&a);
+
+    lv_anim_t b;
+    lv_anim_init(&b);
+    lv_anim_set_var(&b, &var);
+    lv_anim_set_values(&b, 0, 100);
+    lv_anim_set_custom_exec_cb(&b, custom_exec_cb);
+    lv_anim_set_duration(&b, 100);
+    lv_anim_set_user_data(&b, &tag_b);
+    lv_anim_t * running_b = lv_anim_start(&b);
+
+    TEST_ASSERT_EQUAL(2, lv_anim_count_running());
+
+    /*Each template finds its own animation*/
+    TEST_ASSERT_EQUAL_PTR(running_a, lv_anim_custom_get(&a, custom_exec_cb));
+    TEST_ASSERT_EQUAL_PTR(running_b, lv_anim_custom_get(&b, custom_exec_cb));
+
+    /*Deleting with the first template keeps the second animation*/
+    TEST_ASSERT_TRUE(lv_anim_custom_delete(&a, custom_exec_cb));
+    TEST_ASSERT_EQUAL(1, lv_anim_count_running());
+    TEST_ASSERT_NULL(lv_anim_custom_get(&a, custom_exec_cb));
+    TEST_ASSERT_EQUAL_PTR(running_b, lv_anim_custom_get(&b, custom_exec_cb));
+
+    /*NULL still matches every animation of the variable*/
+    TEST_ASSERT_TRUE(lv_anim_custom_delete(&b, NULL));
+    TEST_ASSERT_EQUAL(0, lv_anim_count_running());
+}
+
+void test_anim_custom_delete_with_the_running_animation(void)
+{
+    int32_t var;
+    int tag_a;
+    int tag_b;
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &var);
+    lv_anim_set_values(&a, 0, 100);
+    lv_anim_set_custom_exec_cb(&a, custom_exec_cb);
+    lv_anim_set_duration(&a, 100);
+    lv_anim_set_user_data(&a, &tag_a);
+    lv_anim_t * running_a = lv_anim_start(&a);
+
+    lv_anim_t b;
+    lv_anim_init(&b);
+    lv_anim_set_var(&b, &var);
+    lv_anim_set_values(&b, 0, 100);
+    lv_anim_set_custom_exec_cb(&b, custom_exec_cb);
+    lv_anim_set_duration(&b, 100);
+    lv_anim_set_user_data(&b, &tag_b);
+    lv_anim_t * running_b = lv_anim_start(&b);
+
+    /*The running animation is freed by the deletion, so its fields must be read before.
+     *The second animation is compared after the first one is freed.*/
+    TEST_ASSERT_TRUE(lv_anim_custom_delete(running_a, custom_exec_cb));
+    TEST_ASSERT_EQUAL(1, lv_anim_count_running());
+    TEST_ASSERT_EQUAL_PTR(running_b, lv_anim_custom_get(&b, custom_exec_cb));
+}
+
 void test_anim_pause(void)
 {
     int32_t var;
