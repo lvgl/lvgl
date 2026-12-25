@@ -317,7 +317,15 @@ endif()
 if(LV_BUILD_THORVG_INTERNAL)
     message(STATUS "Enabling the building of ThorVG internal")
 
-    add_library(lvgl_thorvg ${THORVG_SOURCES})
+    # ThorVG calls lv_malloc()/lv_free() from lvgl, and lvgl calls ThorVG, so a separate shared
+    # ThorVG library can't be linked on Windows and macOS, where a shared library must resolve all
+    # its symbols. In a shared build, link ThorVG statically into the lvgl shared library instead.
+    if(BUILD_SHARED_LIBS)
+        add_library(lvgl_thorvg STATIC ${THORVG_SOURCES})
+        set_target_properties(lvgl_thorvg PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    else()
+        add_library(lvgl_thorvg ${THORVG_SOURCES})
+    endif()
     add_library(lvgl::thorvg ALIAS lvgl_thorvg)
     target_include_directories(lvgl_thorvg PRIVATE ${LVGL_ROOT_DIR}/src/libs/thorvg)
     set_target_properties(lvgl_thorvg PROPERTIES COMPILE_DEFINITIONS "${COMP_DEF}")
