@@ -1161,39 +1161,68 @@ static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_
     if(res != LV_RESULT_OK) return;
 
     /*Simple layers can be subdivided into smaller layers*/
-    uint32_t max_rgb_row_height = lv_area_get_height(&layer_area_full);
-    uint32_t max_argb_row_height = lv_area_get_height(&layer_area_full);
+    uint32_t h_full = (uint32_t)lv_area_get_height(&layer_area_full);
+    uint32_t max_rgb_row_height = h_full;
+    uint32_t max_argb_row_height = h_full;
     if(layer_type == LV_LAYER_TYPE_SIMPLE) {
         int32_t w = lv_area_get_width(&layer_area_full);
         uint8_t px_size = lv_color_format_get_size(disp_refr->color_format);
-        max_rgb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / px_size;
-        max_argb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / sizeof(lv_color32_t);
+        max_rgb_row_height = (uint32_t)LV_DRAW_LAYER_SIMPLE_BUF_SIZE / (uint32_t)w / px_size;
+        max_rgb_row_height = LV_CLAMP(1U, max_rgb_row_height, h_full);
+        max_argb_row_height = (uint32_t)LV_DRAW_LAYER_SIMPLE_BUF_SIZE / (uint32_t)w / (uint32_t)sizeof(lv_color32_t);
+        max_argb_row_height = LV_CLAMP(1U, max_argb_row_height, h_full);
     }
 
     lv_area_t layer_area_act;
     layer_area_act.x1 = layer_area_full.x1;
     layer_area_act.x2 = layer_area_full.x2;
     layer_area_act.y1 = layer_area_full.y1;
-    layer_area_act.y2 = layer_area_full.y1;
 
-    while(layer_area_act.y2 < layer_area_full.y2) {
+    bool argb_oom = false;
+    while(layer_area_act.y1 <= layer_area_full.y2) {
         /* Test with an RGB layer size (which is larger than the ARGB layer size)
          * If it really doesn't need alpha use it. Else switch to the ARGB size*/
-        layer_area_act.y2 = layer_area_act.y1 + max_rgb_row_height - 1;
+        layer_area_act.y2 = layer_area_act.y1 + (int32_t)max_rgb_row_height - 1;
         if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
 
         const void * bitmap_mask_src = lv_obj_get_style_bitmap_mask_src_internal(obj, LV_PART_MAIN);
         bool area_need_alpha = bitmap_mask_src || alpha_test_area_on_obj(obj, &layer_area_act);
 
         if(area_need_alpha) {
-            layer_area_act.y2 = layer_area_act.y1 + max_argb_row_height - 1;
+            if(argb_oom) {
+                layer_area_act.y1++;
+                continue;
+            }
+            layer_area_act.y2 = layer_area_act.y1 + (int32_t)max_argb_row_height - 1;
             if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
         }
 
-        lv_layer_t * new_layer = lv_draw_layer_create(layer,
-                                                      area_need_alpha ? lv_draw_layer_get_alpha_cf(layer) : LV_COLOR_FORMAT_DEFAULT, &layer_area_act);
+        lv_color_format_t cf = area_need_alpha ? lv_draw_layer_get_alpha_cf(layer) : LV_COLOR_FORMAT_DEFAULT;
+        lv_layer_t * new_layer = lv_draw_layer_create(layer, cf, &layer_area_act);
+        if(!new_layer && layer_type == LV_LAYER_TYPE_SIMPLE) {
+            uint32_t h_act = (uint32_t)lv_area_get_height(&layer_area_act);
+            while(!new_layer && h_act > 1) {
+                h_act >>= 1;
+                layer_area_act.y2 = layer_area_act.y1 + (int32_t)h_act - 1;
+                new_layer = lv_draw_layer_create(layer, cf, &layer_area_act);
+            }
+            if(new_layer) {
+                if(area_need_alpha) max_argb_row_height = LV_MIN(max_argb_row_height, h_act);
+                else max_rgb_row_height = LV_MIN(max_rgb_row_height, h_act);
+            }
+        }
         if(!new_layer) {
-            LV_LOG_WARN("Couldn't create a layer, this part of the object is not drawn");
+            if(layer_type == LV_LAYER_TYPE_SIMPLE) {
+                LV_LOG_WARN("Couldn't create a simple layer, this part of the object is not drawn "
+                            "(consider reducing LV_DRAW_LAYER_SIMPLE_BUF_SIZE)");
+            }
+            else {
+                LV_LOG_WARN("Couldn't create a layer, this part of the object is not drawn");
+            }
+            if(!area_need_alpha || bitmap_mask_src != NULL) break;
+            argb_oom = true;
+            max_argb_row_height = 1;
+            max_rgb_row_height = 1;
             layer_area_act.y1 = layer_area_act.y2 + 1;
             continue;
         }
