@@ -1222,6 +1222,7 @@ static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_
             if(!area_need_alpha || bitmap_mask_src != NULL) break;
             argb_oom = true;
             max_argb_row_height = 1;
+            max_rgb_row_height = 1;
             layer_area_act.y1 = layer_area_act.y2 + 1;
             continue;
         }

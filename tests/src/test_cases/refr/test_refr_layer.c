@@ -28,6 +28,7 @@ static const lv_draw_buf_interface_t * orig_unit_buf_ifc;
 static const lv_draw_buf_interface_t * orig_main_ifc;
 static uint32_t layer_alloc_max_bytes;
 static uint32_t layer_alloc_fail_cnt;
+static bool layer_alloc_reject_alpha;
 #if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
     static bool oom_log_seen_requested;
     static bool oom_log_seen_hint;
@@ -41,6 +42,7 @@ void setUp(void)
     orig_main_ifc = NULL;
     layer_alloc_max_bytes = 0;
     layer_alloc_fail_cnt = 0;
+    layer_alloc_reject_alpha = false;
 #if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
     oom_log_seen_requested = false;
     oom_log_seen_hint = false;
@@ -428,7 +430,7 @@ static lv_draw_buf_t * capped_alloc_layer_cb(const lv_draw_buf_interface_t * ifc
                                              lv_color_format_t cf)
 {
     uint32_t stride = lv_draw_buf_get_stride(orig_main_ifc, w, cf);
-    if(h * stride > layer_alloc_max_bytes) {
+    if((layer_alloc_reject_alpha && lv_color_format_has_alpha(cf)) || h * stride > layer_alloc_max_bytes) {
         layer_alloc_fail_cnt++;
         return NULL;
     }
@@ -573,6 +575,30 @@ void test_refr_simple_layer_argb_oom_does_not_retry_every_row(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, layer_alloc_fail_cnt);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(8, layer_alloc_fail_cnt);
     ASSERT_PX_EQ(REFR_COLOR_BLACK, refr_screen_px(30, 30));
+}
+
+void test_refr_simple_layer_argb_oom_still_draws_opaque_rows(void)
+{
+    refr_disp_create(100, 100, LV_COLOR_FORMAT_RGB565, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 100);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    /*Top/bottom 10 px have rounded corners (need alpha); middle 40 px are opaque*/
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 10, 10, 60, 60, REFR_COLOR_WHITE);
+    lv_obj_set_style_radius(obj, 10, 0);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+
+    install_capped_layer_allocator(UINT32_MAX);
+    layer_alloc_reject_alpha = true;
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    /*Alpha rows failed once, then opaque middle rows still rendered cleanly*/
+    TEST_ASSERT_GREATER_THAN_UINT32(0, layer_alloc_fail_cnt);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(8, layer_alloc_fail_cnt);
+
+    uint32_t mid_px = refr_screen_px(40, 40);
+    ASSERT_PX_WITHIN(12, 128, (mid_px >> 16) & 0xFF);
 }
 
 #endif /*LV_BUILD_TEST*/
