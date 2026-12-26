@@ -11,12 +11,28 @@ joining type and where its presentation forms start. A letter's forms sit in
 the order isolated, final, initial, medial; the script fails if a new Unicode
 version breaks that for any letter but the ones in SPLIT_FORMS, which
 lv_text_ap.c handles by hand.
+
+Arabic Supplement (U+0750..U+077F), Arabic Extended-B (U+0870..U+089F), and
+Arabic Extended-A (U+08A0..U+08FF) have no presentation forms, so their
+non-default joining types are emitted as a compact sorted run table.
 """
 import sys
 
 FIRST, LAST = 0x0600, 0x06FF
+JOIN_ONLY_BLOCKS = (
+    (0x0750, 0x077F),  # Arabic Supplement
+    (0x0870, 0x089F),  # Arabic Extended-B
+    (0x08A0, 0x08FF),  # Arabic Extended-A
+)
 FORMS_BASE = 0xFB50
 TYPES = {"U": 0, "R": 1, "D": 2, "C": 3, "T": 4}
+TYPE_NAMES = {
+    "U": "AP_JOIN_NONE",
+    "R": "AP_JOIN_RIGHT",
+    "D": "AP_JOIN_DUAL",
+    "C": "AP_JOIN_CAUSING",
+    "T": "AP_JOIN_TRANSPARENT",
+}
 FORM_TAGS = ["<isolated>", "<final>", "<initial>", "<medial>"]
 # Letters whose initial and medial forms do not follow the final one.
 SPLIT_FORMS = {0x0649: (0xFBE8, 0xFBE9)}
@@ -82,6 +98,29 @@ def main(shaping_path, unicode_data_path, c_path):
                 sys.exit("U+%04X: form offset out of range" % cp)
             entries.append("0x%04X" % (TYPES[jt] << 13 | count << 10 | offset))
         out.append("    %s, /* U+%04X */" % (", ".join(entries), row))
+    out.append("};")
+
+    runs = []
+    for block_first, block_last in JOIN_ONLY_BLOCKS:
+        for cp in range(block_first, block_last + 1):
+            jt = joining.get(cp, "T" if cp in transparent else "U")
+            if jt not in TYPES:
+                sys.exit(f"U+{cp:04X}: unsupported joining type {jt}")
+            if jt == "U":
+                continue
+            if runs and runs[-1][1] + 1 == cp and runs[-1][2] == jt:
+                runs[-1] = (runs[-1][0], cp, jt)
+            else:
+                runs.append((cp, cp, jt))
+
+    out.append("")
+    out.append(f"#define AP_JOIN_RUNS_FIRST 0x{runs[0][0]:04X}")
+    out.append(f"#define AP_JOIN_RUNS_LAST  0x{runs[-1][1]:04X}")
+    out.append("")
+    out.append("/*Joining types for Arabic Supplement and Extended-A/B (no presentation forms)*/")
+    out.append("static const ap_join_run_t ap_join_runs[] = {")
+    for run_first, run_last, jt in runs:
+        out.append(f"    {{0x{run_first:04X}, 0x{run_last:04X}, {TYPE_NAMES[jt]}}},")
     out.append("};")
 
     with open(c_path, encoding="utf-8") as f:
