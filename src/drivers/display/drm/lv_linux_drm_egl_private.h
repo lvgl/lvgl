@@ -50,6 +50,7 @@ typedef struct {
     struct gbm_bo * gbm_bo_pending;
     struct gbm_bo * gbm_bo_flipped;
     struct gbm_bo * gbm_bo_presented;
+    lv_timer_t * pending_flip_timer;
 
     lv_linux_drm_select_mode_cb_t mode_select_cb;
     int fd;
