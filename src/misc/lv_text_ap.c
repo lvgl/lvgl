@@ -50,6 +50,12 @@ typedef struct {
     uint8_t join;
 } ap_char_t;
 
+typedef struct {
+    uint16_t first;
+    uint16_t last;
+    uint8_t join;
+} ap_join_run_t;
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -104,6 +110,41 @@ static const uint16_t ap_table[] = {
     0x8000, 0x0000, 0x8000, 0x8000, 0x8000, 0x8000, 0x2000, 0x2000, /* U+06E8 */
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, /* U+06F0 */
     0x0000, 0x0000, 0x4000, 0x4000, 0x4000, 0x0000, 0x0000, 0x4000, /* U+06F8 */
+};
+
+#define AP_JOIN_RUNS_FIRST 0x0750
+#define AP_JOIN_RUNS_LAST  0x08FF
+
+/*Joining types for Arabic Supplement and Extended-A/B (no presentation forms)*/
+static const ap_join_run_t ap_join_runs[] = {
+    {0x0750, 0x0758, AP_JOIN_DUAL},
+    {0x0759, 0x075B, AP_JOIN_RIGHT},
+    {0x075C, 0x076A, AP_JOIN_DUAL},
+    {0x076B, 0x076C, AP_JOIN_RIGHT},
+    {0x076D, 0x0770, AP_JOIN_DUAL},
+    {0x0771, 0x0771, AP_JOIN_RIGHT},
+    {0x0772, 0x0772, AP_JOIN_DUAL},
+    {0x0773, 0x0774, AP_JOIN_RIGHT},
+    {0x0775, 0x0777, AP_JOIN_DUAL},
+    {0x0778, 0x0779, AP_JOIN_RIGHT},
+    {0x077A, 0x077F, AP_JOIN_DUAL},
+    {0x0870, 0x0882, AP_JOIN_RIGHT},
+    {0x0883, 0x0885, AP_JOIN_CAUSING},
+    {0x0886, 0x0886, AP_JOIN_DUAL},
+    {0x0889, 0x088D, AP_JOIN_DUAL},
+    {0x088E, 0x088E, AP_JOIN_RIGHT},
+    {0x088F, 0x088F, AP_JOIN_DUAL},
+    {0x0897, 0x089F, AP_JOIN_TRANSPARENT},
+    {0x08A0, 0x08A9, AP_JOIN_DUAL},
+    {0x08AA, 0x08AC, AP_JOIN_RIGHT},
+    {0x08AE, 0x08AE, AP_JOIN_RIGHT},
+    {0x08AF, 0x08B0, AP_JOIN_DUAL},
+    {0x08B1, 0x08B2, AP_JOIN_RIGHT},
+    {0x08B3, 0x08B8, AP_JOIN_DUAL},
+    {0x08B9, 0x08B9, AP_JOIN_RIGHT},
+    {0x08BA, 0x08C8, AP_JOIN_DUAL},
+    {0x08CA, 0x08E1, AP_JOIN_TRANSPARENT},
+    {0x08E3, 0x08FF, AP_JOIN_TRANSPARENT},
 };
 /*End of the generated table*/
 
@@ -243,6 +284,16 @@ static void ap_char_init(ap_char_t * ch, uint32_t c)
         ch->isolated = AP_FORMS_BASE + (entry & 0x3FF);
         ch->form_cnt = (entry >> 10) & 0x7;
         ch->join = entry >> 13;
+    }
+    else if(c >= AP_JOIN_RUNS_FIRST && c <= AP_JOIN_RUNS_LAST) {
+        size_t i;
+        for(i = 0; i < sizeof(ap_join_runs) / sizeof(ap_join_runs[0]); i++) {
+            if(c < ap_join_runs[i].first) break;
+            if(c <= ap_join_runs[i].last) {
+                ch->join = ap_join_runs[i].join;
+                break;
+            }
+        }
     }
 }
 
