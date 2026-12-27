@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import re
 import logging
 import argparse
 import subprocess
@@ -352,7 +353,10 @@ def write_c_array_file(
         premultiplied: bool,
         compress: CompressMethod,
         data: bytes):
-    varname = path.basename(filename).split('.')[0].replace("-", "_").replace(".", "_") if outputname is None else outputname
+    varname = path.basename(filename).split('.')[0] if outputname is None else outputname
+    varname = re.sub(r"[^0-9a-zA-Z_]", "_", varname)
+    if varname and varname[0].isdigit():
+        varname = "_" + varname
 
     flags = "0"
     if compress is not CompressMethod.NONE:
