@@ -512,7 +512,8 @@ static void lv_buttonmatrix_event(const lv_obj_class_t * class_p, lv_event_t * e
                     }
                 }
 
-                btnm->btn_id_sel = b;
+                /*There might be no button that can be selected*/
+                btnm->btn_id_sel = b < btnm->btn_cnt ? b : LV_BUTTONMATRIX_BUTTON_NONE;
             }
             else {
                 btnm->btn_id_sel = LV_BUTTONMATRIX_BUTTON_NONE;

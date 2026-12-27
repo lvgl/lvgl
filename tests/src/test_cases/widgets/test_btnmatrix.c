@@ -589,4 +589,39 @@ void test_button_matrix_draw_task_culling(void)
     TEST_ASSERT_TRUE_MESSAGE(culled_below, "No button far below the clip area, adjust the test geometry");
 }
 
+static void test_no_selectable_button(void)
+{
+    lv_indev_t * keypad = lv_test_indev_get_indev(LV_INDEV_TYPE_KEYPAD);
+
+    lv_obj_send_event(btnm, LV_EVENT_FOCUSED, keypad);
+    TEST_ASSERT_EQUAL_UINT32(LV_BUTTONMATRIX_BUTTON_NONE, lv_buttonmatrix_get_selected_button(btnm));
+
+    /*Pressing and navigating must not use a not existing button*/
+    lv_obj_send_event(btnm, LV_EVENT_PRESSED, keypad);
+    lv_obj_send_event(btnm, LV_EVENT_RELEASED, keypad);
+
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(btnm, LV_EVENT_KEY, &key);
+}
+
+void test_button_matrix_focus_with_one_checked_and_no_checked_button(void)
+{
+    lv_buttonmatrix_set_button_ctrl_all(btnm, LV_BUTTONMATRIX_CTRL_CHECKABLE);
+    lv_buttonmatrix_set_one_checked(btnm, true);
+
+    test_no_selectable_button();
+
+    /*Navigating selects the first button*/
+    TEST_ASSERT_EQUAL_UINT32(0, lv_buttonmatrix_get_selected_button(btnm));
+}
+
+void test_button_matrix_focus_with_all_buttons_disabled(void)
+{
+    lv_buttonmatrix_set_button_ctrl_all(btnm, LV_BUTTONMATRIX_CTRL_DISABLED);
+
+    test_no_selectable_button();
+
+    TEST_ASSERT_EQUAL_UINT32(LV_BUTTONMATRIX_BUTTON_NONE, lv_buttonmatrix_get_selected_button(btnm));
+}
+
 #endif
