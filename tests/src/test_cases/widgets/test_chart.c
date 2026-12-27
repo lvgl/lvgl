@@ -589,4 +589,34 @@ void test_chart_bar_point_none_does_not_overflow(void)
     lv_refr_now(NULL);
 }
 
+void test_chart_set_type_should_keep_the_external_x_array(void)
+{
+    static int32_t x_points[4] = {10, 20, 30, 40};
+
+    lv_chart_set_type(chart, LV_CHART_TYPE_SCATTER);
+    lv_chart_set_point_count(chart, 4);
+    lv_chart_series_t * ser = lv_chart_add_series(chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_series_ext_x_array(chart, ser, x_points);
+
+    /*The array is owned by the user so it must not be freed*/
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+
+    /*It must not be replaced either*/
+    lv_chart_set_type(chart, LV_CHART_TYPE_SCATTER);
+    TEST_ASSERT_EQUAL_PTR(x_points, lv_chart_get_series_x_array(chart, ser));
+    TEST_ASSERT_EQUAL_INT32(40, x_points[3]);
+}
+
+void test_chart_external_x_array_can_be_set_before_the_scatter_type(void)
+{
+    static int32_t x_points[4] = {10, 20, 30, 40};
+
+    lv_chart_set_point_count(chart, 4);
+    lv_chart_series_t * ser = lv_chart_add_series(chart, red_color, LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_series_ext_x_array(chart, ser, x_points);
+
+    lv_chart_set_type(chart, LV_CHART_TYPE_SCATTER);
+    TEST_ASSERT_EQUAL_PTR(x_points, lv_chart_get_series_x_array(chart, ser));
+}
+
 #endif
