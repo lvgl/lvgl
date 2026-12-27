@@ -344,6 +344,26 @@ def unpack_colors(data: bytes, cf: ColorFormat, w) -> List:
     return ret
 
 
+C_KEYWORDS = {
+    "auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if",
+    "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while", "_Alignas", "_Alignof",
+    "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary", "_Noreturn",
+    "_Static_assert", "_Thread_local",
+}
+
+
+def sanitize_c_identifier(name: str) -> str:
+    varname = re.sub(r"[^0-9a-zA-Z_]", "_", name)
+    if not varname:
+        raise ParameterError("output name must not be empty")
+    if varname[0].isdigit() or varname in C_KEYWORDS:
+        varname = "_" + varname
+    return varname
+
+
 def write_c_array_file(
         w: int, h: int,
         stride: int,
@@ -354,9 +374,7 @@ def write_c_array_file(
         compress: CompressMethod,
         data: bytes):
     varname = path.basename(filename).split('.')[0] if outputname is None else outputname
-    varname = re.sub(r"[^0-9a-zA-Z_]", "_", varname)
-    if varname and varname[0].isdigit():
-        varname = "_" + varname
+    varname = sanitize_c_identifier(varname)
 
     flags = "0"
     if compress is not CompressMethod.NONE:
@@ -1428,11 +1446,25 @@ class PNGConverter:
             raise BaseException(f"Cannot specify output name when converting more than one file.")
 
         output = []
+        used_varnames = set()
+
+        def unique_outputname(f):
+            if outputname is not None:
+                return outputname
+            base = sanitize_c_identifier(path.basename(str(f)).split('.')[0])
+            candidate = base
+            suffix = 2
+            while candidate in used_varnames:
+                candidate = f"{base}_{suffix}"
+                suffix += 1
+            used_varnames.add(candidate)
+            return candidate
+
         for f in self.files:
             if self.cf in (ColorFormat.RAW, ColorFormat.RAW_ALPHA):
                 # Process RAW image explicitly
                 img = RAWImage().from_file(f, self.cf)
-                img.to_c_array(self._replace_ext(f, ".c", outputname), outputname=outputname)
+                img.to_c_array(self._replace_ext(f, ".c", outputname), outputname=unique_outputname(f))
             else:
                 img = LVGLImage().from_png(f, self.cf, background=self.background, rgb565_dither=self.rgb565_dither, nema_gfx=self.nema_gfx)
                 img.adjust_stride(align=self.align)
@@ -1446,7 +1478,7 @@ class PNGConverter:
                 elif self.ofmt == OutputFormat.C_ARRAY:
                     img.to_c_array(self._replace_ext(f, ".c", outputname),
                                    compress=self.compress,
-                                   outputname=outputname)
+                                   outputname=unique_outputname(f))
                 elif self.ofmt == OutputFormat.PNG_FILE:
                     img.to_png(self._replace_ext(f, ".png"))
 
