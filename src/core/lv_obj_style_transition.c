@@ -368,6 +368,7 @@ static void trans_anim_cb(void * _tr, int32_t v)
             case LV_STYLE_BG_GRAD_COLOR:
             case LV_STYLE_BORDER_COLOR:
             case LV_STYLE_TEXT_COLOR:
+            case LV_STYLE_ARC_COLOR:
             case LV_STYLE_SHADOW_COLOR:
             case LV_STYLE_OUTLINE_COLOR:
             case LV_STYLE_IMAGE_RECOLOR:
