@@ -814,4 +814,37 @@ void test_scale_self_size_with_translated_labels(void)
     TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, -10));
 }
 
+static int32_t get_needle_angle(int32_t min, int32_t max, int32_t value)
+{
+    lv_obj_t * scale = lv_scale_create(lv_screen_active());
+    lv_scale_set_mode(scale, LV_SCALE_MODE_ROUND_INNER);
+    lv_scale_set_rotation(scale, 0);
+    lv_scale_set_angle_range(scale, 200);
+    lv_scale_set_range(scale, min, max);
+    lv_obj_t * image = lv_image_create(scale);
+    lv_scale_set_image_needle_value(scale, image, value);
+    lv_obj_t * line = lv_line_create(scale);
+    lv_scale_set_line_needle_value(scale, line, 40, value);
+
+    const int32_t angle = lv_image_get_rotation(image) / 10;
+    lv_obj_delete(scale);
+    return angle;
+}
+
+void test_scale_needle_angle(void)
+{
+    TEST_ASSERT_EQUAL_INT32(50, get_needle_angle(0, 100, 25));
+    TEST_ASSERT_EQUAL_INT32(0, get_needle_angle(0, 100, -10));
+    TEST_ASSERT_EQUAL_INT32(200, get_needle_angle(0, 100, 110));
+
+    /*The range has a single value*/
+    TEST_ASSERT_EQUAL_INT32(0, get_needle_angle(5, 5, 5));
+
+    /*The angle multiplied by the value doesn't fit in 32 bits*/
+    TEST_ASSERT_EQUAL_INT32(100, get_needle_angle(0, 100000000, 50000000));
+
+    /*Reversed range*/
+    TEST_ASSERT_EQUAL_INT32(50, get_needle_angle(100, 0, 75));
+}
+
 #endif

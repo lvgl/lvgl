@@ -324,16 +324,7 @@ void lv_scale_set_line_needle_value(lv_obj_t * obj, lv_obj_t * needle_line, int3
         actual_needle_length = scale_width / 2 + needle_length;
     }
 
-    int32_t angle;
-    if(value < scale->range_min) {
-        angle = 0;
-    }
-    else if(value > scale->range_max) {
-        angle = scale->angle_range;
-    }
-    else {
-        angle = scale->angle_range * (value - scale->range_min) / (scale->range_max - scale->range_min);
-    }
+    const int32_t angle = lv_map(value, scale->range_min, scale->range_max, 0, (int32_t)scale->angle_range);
 
     const int32_t needle_length_x = (actual_needle_length * lv_trigo_cos(scale->rotation + angle)) >> LV_TRIGO_SHIFT;
     const int32_t needle_length_y = (actual_needle_length * lv_trigo_sin(scale->rotation + angle)) >> LV_TRIGO_SHIFT;
@@ -378,17 +369,7 @@ void lv_scale_set_image_needle_value(lv_obj_t * obj, lv_obj_t * needle_img, int3
     lv_scale_t * scale = (lv_scale_t *)obj;
     LV_CHECK_ARG(scale->mode == LV_SCALE_MODE_ROUND_INNER || scale->mode == LV_SCALE_MODE_ROUND_OUTER, return);
 
-    int32_t angle;
-
-    if(value < scale->range_min) {
-        angle = 0;
-    }
-    else if(value > scale->range_max) {
-        angle = scale->angle_range;
-    }
-    else {
-        angle = scale->angle_range * (value - scale->range_min) / (scale->range_max - scale->range_min);
-    }
+    const int32_t angle = lv_map(value, scale->range_min, scale->range_max, 0, (int32_t)scale->angle_range);
 
     lv_image_set_rotation(needle_img, (scale->rotation + angle) * 10);
     update_needle(scale, needle_img, 0, value);
