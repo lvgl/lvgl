@@ -716,10 +716,12 @@ static void lv_arc_event(const lv_obj_class_t * class_p, lv_event_t * e)
 
         angle = last_angle_rel + delta_angle; /*Apply the limited angle change*/
 
-        /*Rounding for symmetry*/
-        lv_value_precise_t round = ((bg_end - arc->bg_angle_start) * 8) / (arc->max_value - arc->min_value);
-        round = (round + 4) / 16;
-        angle += round;
+        /*Rounding for symmetry. There is nothing to round if the range has only a single value.*/
+        if(value_steps != 0) {
+            lv_value_precise_t round = (deg_range * 8) / value_steps;
+            round = (round + 4) / 16;
+            angle += round;
+        }
 
         angle += arc->bg_angle_start;  /*Make the angle absolute again*/
 

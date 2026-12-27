@@ -1099,4 +1099,22 @@ void test_arc_shrunk_to_a_point_while_dragging(void)
     TEST_ASSERT_LESS_OR_EQUAL_INT32(100, lv_arc_get_value(obj));
 }
 
+void test_arc_drag_with_a_single_value_range(void)
+{
+    lv_obj_t * obj = create_geometry_arc(100, 100);
+    lv_arc_set_range(obj, 5, 5);
+    lv_obj_update_layout(obj);
+
+    lv_test_mouse_release();
+    lv_test_mouse_move_to(115, 60);
+    lv_test_mouse_press();
+    lv_test_wait(50);
+    lv_test_mouse_move_to(125, 65);
+    lv_test_wait(50);
+    lv_test_mouse_release();
+    lv_test_wait(50);
+
+    TEST_ASSERT_EQUAL_INT32(5, lv_arc_get_value(obj));
+}
+
 #endif
