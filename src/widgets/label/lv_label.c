@@ -29,7 +29,8 @@
  *********************/
 #define MY_CLASS (&lv_label_class)
 
-#define LV_LABEL_DEF_SCROLL_SPEED   lv_anim_speed_clamped(40, 300, 10000)
+#define LV_LABEL_DEF_SCROLL_SPEED   40      /*[px/sec]*/
+#define LV_LABEL_MIN_SCROLL_TIME    300     /*[ms]*/
 #define LV_LABEL_SCROLL_DELAY       300
 #define LV_LABEL_DOT_BEGIN_INV 0xFFFFFFFF
 #define LV_LABEL_HINT_HEIGHT_LIMIT 1024 /*Enable "hint" to buffer info about labels larger than this. (Speed up drawing)*/
@@ -48,6 +49,7 @@ static void draw_main(lv_event_t * e);
 
 static void set_text_internal(lv_obj_t * obj, const char * text);
 static void remove_translation_tag(lv_obj_t * obj);
+static uint32_t get_scroll_time(lv_obj_t * obj, int32_t start, int32_t end);
 static void update_text_flow(lv_obj_t * obj);
 static void lv_label_revert_dots(lv_obj_t * label);
 static void lv_label_set_dots(lv_obj_t * label, uint32_t dot_begin);
@@ -1225,6 +1227,24 @@ static void overwrite_anim_property(lv_anim_t * dest, const lv_anim_t * src, lv_
 }
 
 /**
+ * Get the time of the scroll animation of a label
+ * @param obj       pointer to a label object
+ * @param start     the start value of the animation
+ * @param end       the end value of the animation
+ * @return          the `anim_duration` style property if set,
+ *                  else the time needed to scroll with the default speed
+ */
+static uint32_t get_scroll_time(lv_obj_t * obj, int32_t start, int32_t end)
+{
+    uint32_t anim_time = lv_obj_get_style_anim_duration_internal(obj, LV_PART_MAIN);
+    if(anim_time != 0) return anim_time;
+
+    /*`lv_anim_speed` can't store more than 10 seconds, which would make long texts scroll too fast*/
+    anim_time = lv_anim_speed_to_time(LV_LABEL_DEF_SCROLL_SPEED, start, end);
+    return LV_MAX(anim_time, LV_LABEL_MIN_SCROLL_TIME);
+}
+
+/**
  * Refresh the label with its text stored in its extended data
  * @param obj   pointer to a label object
  */
@@ -1255,8 +1275,7 @@ static void update_text_flow(lv_obj_t * obj)
     /*In scroll mode start an offset animation*/
     if(label->long_mode == LV_LABEL_LONG_MODE_SCROLL) {
         const lv_anim_t * anim_template = lv_obj_get_style_anim_internal(obj, LV_PART_MAIN);
-        uint32_t anim_time = lv_obj_get_style_anim_duration_internal(obj, LV_PART_MAIN);
-        if(anim_time == 0) anim_time = LV_LABEL_DEF_SCROLL_SPEED;
+        uint32_t anim_time;
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, obj);
@@ -1298,6 +1317,7 @@ static void update_text_flow(lv_obj_t * obj)
                 reverse_play_in_progress = anim_cur->reverse_play_in_progress;
             }
 
+            anim_time = get_scroll_time(obj, start, end);
             int32_t duration_resolved = lv_anim_resolve_speed(anim_time, start, end);
             /*To keep the old position*/
             if(act_time > duration_resolved) act_time = duration_resolved;
@@ -1332,6 +1352,7 @@ static void update_text_flow(lv_obj_t * obj)
 
         if(size.y > lv_area_get_height(&txt_coords) && hor_anim == false) {
             lv_anim_set_values(&a, 0, lv_area_get_height(&txt_coords) - size.y - (lv_font_get_line_height_internal(font)));
+            anim_time = get_scroll_time(obj, a.start_value, a.end_value);
             lv_anim_set_exec_cb(&a, set_ofs_y_anim);
 
             lv_anim_t * anim_cur = lv_anim_get(obj, set_ofs_y_anim);
@@ -1341,8 +1362,10 @@ static void update_text_flow(lv_obj_t * obj)
                 act_time = anim_cur->act_time;
                 reverse_play_in_progress = anim_cur->reverse_play_in_progress;
             }
-            if(act_time > a.duration) act_time = a.duration;
-            a.act_time = act_time;      /*To keep the old position*/
+            int32_t duration_resolved = lv_anim_resolve_speed(anim_time, a.start_value, a.end_value);
+            /*To keep the old position*/
+            if(act_time > duration_resolved) act_time = duration_resolved;
+            a.act_time = act_time;
             if(reverse_play_in_progress) {
                 a.reverse_play_in_progress = 1;
                 /*Swap the start and end values*/
@@ -1370,8 +1393,7 @@ static void update_text_flow(lv_obj_t * obj)
     /*In roll inf. mode keep the size but start offset animations*/
     else if(label->long_mode == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR) {
         const lv_anim_t * anim_template = lv_obj_get_style_anim_internal(obj, LV_PART_MAIN);
-        uint32_t anim_time = lv_obj_get_style_anim_duration_internal(obj, LV_PART_MAIN);
-        if(anim_time == 0) anim_time = LV_LABEL_DEF_SCROLL_SPEED;
+        uint32_t anim_time;
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, obj);
@@ -1400,6 +1422,7 @@ static void update_text_flow(lv_obj_t * obj)
 #else
             lv_anim_set_values(&a, 0, -size.x - lv_font_get_glyph_width(font, ' ', ' ') * LV_LABEL_WAIT_CHAR_COUNT);
 #endif
+            anim_time = get_scroll_time(obj, a.start_value, a.end_value);
             lv_anim_set_exec_cb(&a, set_ofs_x_anim);
             lv_anim_set_duration(&a, anim_time);
 
@@ -1428,6 +1451,7 @@ static void update_text_flow(lv_obj_t * obj)
 
         if(size.y > lv_area_get_height(&txt_coords) && hor_anim == false) {
             lv_anim_set_values(&a, 0, -size.y - (lv_font_get_line_height_internal(font)));
+            anim_time = get_scroll_time(obj, a.start_value, a.end_value);
             lv_anim_set_exec_cb(&a, set_ofs_y_anim);
             lv_anim_set_duration(&a, anim_time);
 
