@@ -186,7 +186,7 @@ lv_result_t lv_st_ltdc_set_rotation_mdma(lv_display_t * disp, void * hmdma, void
     uint32_t half_size = (buf_size / MDMA_BUF_COUNT) & ~31U;
     uint32_t row_size = disp->hor_res * lv_color_format_get_size(lv_display_get_color_format(disp));
     if(half_size < row_size) {
-        LV_LOG_WARN("The rotation buffer must be large enough for at least two rows of the layer");
+        LV_LOG_WARN("The rotation buffer must hold two rows of the layer, each rounded up to 32 bytes");
         return LV_RESULT_INVALID;
     }
     if(row_size > MDMA_MAX_BLOCK_SIZE) return LV_RESULT_INVALID;
@@ -458,6 +458,8 @@ static void mdma_flush(lv_display_t * disp, const lv_area_t * area, const uint8_
     lv_rotation_t rotation = lv_display_get_rotation(disp);
     int32_t px_size = lv_color_format_get_size(cf);
     int32_t fb_stride = disp->hor_res * px_size;
+    /*Rotating only moves pixels, so AL88 can be rotated as RGB565, which has the same size*/
+    lv_color_format_t rotate_cf = cf == LV_COLOR_FORMAT_AL88 ? LV_COLOR_FORMAT_RGB565 : cf;
     int32_t src_width = lv_area_get_width(area);
     int32_t src_height = lv_area_get_height(area);
     int32_t src_stride = src_width * px_size;
@@ -488,14 +490,14 @@ static void mdma_flush(lv_display_t * disp, const lv_area_t * area, const uint8_
         switch(rotation) {
             case LV_ROTATION_90:
                 lv_draw_rotate(px_map + (src_width - row - rows) * px_size, buf, rows, src_height, src_stride, row_size,
-                               rotation, cf);
+                               rotation, rotate_cf);
                 break;
             case LV_ROTATION_180:
                 lv_draw_rotate(px_map + (src_height - row - rows) * src_stride, buf, src_width, rows, src_stride,
-                               row_size, rotation, cf);
+                               row_size, rotation, rotate_cf);
                 break;
             case LV_ROTATION_270:
-                lv_draw_rotate(px_map + row * px_size, buf, rows, src_height, src_stride, row_size, rotation, cf);
+                lv_draw_rotate(px_map + row * px_size, buf, rows, src_height, src_stride, row_size, rotation, rotate_cf);
                 break;
             default:
                 lv_memcpy(buf, px_map + row * src_stride, rows * row_size);

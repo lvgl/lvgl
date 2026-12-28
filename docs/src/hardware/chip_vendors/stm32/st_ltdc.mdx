@@ -164,11 +164,14 @@ If the framebuffer is in external RAM, most of the rotation time is spent waitin
 On STM32s with MDMA, such as the STM32H7, the CPU can rotate into a buffer in internal RAM instead,
 while MDMA copies the previous result to the framebuffer. DMA2D is not used, so it remains
 available for drawing. Enable <ApiLink name="LV_ST_LTDC_USE_MDMA_ROTATE" /> in your configuration,
-and give the display an MDMA channel and a rotation buffer:
+and give the display an MDMA channel and a rotation buffer. The example is for an 800x480 layer;
+set `PX_SIZE` to the size of one pixel of the layer's pixel format:
 
 ```c
-static uint8_t render_buf[800 * 40 * 2] __attribute__((aligned(32)));
-static uint8_t rotation_buf[2 * 800 * 40 * 2] __attribute__((aligned(32)));
+#define PX_SIZE 2 /* bytes per pixel: 2 for RGB565 and AL88, 3 for RGB888, 4 for ARGB8888 */
+
+static uint8_t render_buf[800 * 40 * PX_SIZE] __attribute__((aligned(32)));
+static uint8_t rotation_buf[2 * 800 * 40 * PX_SIZE] __attribute__((aligned(32)));
 static MDMA_HandleTypeDef hmdma_rotate;
 
 void MDMA_IRQHandler(void)
@@ -194,6 +197,7 @@ lv_display_set_rotation(disp, LV_ROTATION_90);
 - One render buffer is enough, because LVGL can reuse it as soon as the area is rotated.
 - Put both buffers in internal RAM. The rotation buffer is used in two halves: the CPU rotates into one
   while MDMA copies the other. It is the fastest if each half is as large as the render buffer.
+  Each half must hold at least one row of the layer, rounded up to a multiple of 32 bytes.
 - The last area can still be on its way to the framebuffer when <ApiLink name="lv_refr_now" /> returns.
 - It has no effect while the rotation is <ApiLink name="LV_ROTATION_0" />, unless there is a second framebuffer.
 
@@ -203,7 +207,7 @@ With one framebuffer, the panel can show a frame which is only partly updated. A
 draw into the one which is not shown, and to swap them in the vertical blanking when the frame is ready:
 
 ```c
-static uint8_t second_fb[800 * 480 * 2] __attribute__((section(".sdram"), aligned(32)));
+static uint8_t second_fb[800 * 480 * PX_SIZE] __attribute__((section(".sdram"), aligned(32)));
 
 void LTDC_IRQHandler(void)
 {

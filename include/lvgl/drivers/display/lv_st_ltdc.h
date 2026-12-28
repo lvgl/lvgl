@@ -69,8 +69,10 @@ lv_display_t * lv_st_ltdc_create_partial(void * render_buf_1, void * render_buf_
  *                  The MDMA interrupt must be enabled and call `HAL_MDMA_IRQHandler` with this handle.
  * @param buf       The rotation buffer. It must be in internal RAM to be fast, and not be used for anything
  *                  else until the display is deleted. It should be aligned to the cache lines (32 bytes).
- * @param buf_size  Size of `buf` in bytes, at least two rows of the layer. It's used in two halves: the CPU rotates
- *                  into one while MDMA copies the other. Twice the size of a render buffer is the fastest.
+ * @param buf_size  Size of `buf` in bytes. It's used in two halves: the CPU rotates into one while MDMA copies
+ *                  the other. Each half is rounded down to a multiple of 32 bytes and must hold at least one row
+ *                  of the layer, so the minimum is twice the size of a row rounded up to a multiple of 32 bytes.
+ *                  Twice the size of a render buffer is the fastest.
  * @return          LV_RESULT_OK, or LV_RESULT_INVALID if an argument is invalid.
  */
 lv_result_t lv_st_ltdc_set_rotation_mdma(lv_display_t * disp, void * hmdma, void * buf, uint32_t buf_size);
