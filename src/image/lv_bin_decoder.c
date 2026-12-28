@@ -68,8 +68,12 @@ static lv_result_t load_indexed(lv_image_decoder_t * decoder, lv_image_decoder_d
 #endif
 static lv_result_t decode_alpha_only(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
 static lv_result_t decode_indexed_line(lv_color_format_t color_format, const lv_color32_t * palette, int32_t x,
-                                       int32_t w_px, const uint8_t * in, lv_color32_t * out);
+                                       int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                       uint8_t * out);
 static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+#if LV_BIN_DECODER_RAM_LOAD && LV_DRAW_SW_SUPPORT_RGB888
+    static bool indexed_palette_is_opaque(const lv_color32_t * palette, uint32_t size);
+#endif
 #if LV_BIN_DECODER_RAM_LOAD
     static lv_result_t load_decompressed(lv_image_decoder_dsc_t * dsc);
 #endif
@@ -91,6 +95,23 @@ static bool is_memory_src(lv_image_src_t src_type);
 /**********************
  *      MACROS
  **********************/
+
+/*Indexed images are expanded to a draw buffer the SW renderer can sample directly.
+ *When the palette is fully opaque the alpha channel is dead weight, so the caller can
+ *ask for RGB888 instead of ARGB8888.*/
+#define STORE_INDEXED_PIXEL(out_cf, out, idx, color) do { \
+        /*`color` may have side effects (`palette[*in++]`), so evaluate it only once*/ \
+        lv_color32_t _color = (color); \
+        if((out_cf) == LV_COLOR_FORMAT_RGB888) { \
+            uint8_t * _out_u8 = (uint8_t *)(out); \
+            _out_u8[(idx) * 3 + 0] = _color.blue; \
+            _out_u8[(idx) * 3 + 1] = _color.green; \
+            _out_u8[(idx) * 3 + 2] = _color.red; \
+        } \
+        else { \
+            ((lv_color32_t *)(out))[idx] = _color; \
+        } \
+    } while(0)
 
 /**********************
  *   GLOBAL FUNCTIONS
@@ -568,7 +589,8 @@ lv_result_t lv_bin_decoder_get_area(lv_image_decoder_t * decoder, lv_image_decod
             buf = (void *)(data + offset);
         }
 
-        decode_indexed_line(cf, dsc->palette, x_fraction, w_px, buf, (lv_color32_t *)img_data);
+        decode_indexed_line(cf, dsc->palette, x_fraction, w_px, buf, LV_COLOR_FORMAT_ARGB8888,
+                            img_data);
 
         if(dsc->src_type == LV_IMAGE_SRC_FILE) lv_free((void *)buf);
 
@@ -769,9 +791,14 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
     dsc->palette_size = LV_COLOR_INDEXED_PALETTE_SIZE(cf);
 
 #if LV_BIN_DECODER_RAM_LOAD
-    /*Convert to ARGB8888, since sw renderer cannot render it directly even it's in RAM*/
+    /*The SW renderer cannot sample indexed data, so expand it. A fully opaque palette does not
+     *need an alpha channel, but RGB888 is only an option when the renderer supports it.*/
+    lv_color_format_t decoded_cf = LV_COLOR_FORMAT_ARGB8888;
+#if LV_DRAW_SW_SUPPORT_RGB888
+    if(indexed_palette_is_opaque(dsc->palette, dsc->palette_size)) decoded_cf = LV_COLOR_FORMAT_RGB888;
+#endif
     lv_draw_buf_t * decoded = lv_draw_buf_create_image(dsc->draw_buf_ifc, dsc->header.w,
-                                                       dsc->header.h, LV_COLOR_FORMAT_ARGB8888);
+                                                       dsc->header.h, decoded_cf);
     if(decoded == NULL) {
         LV_LOG_ERROR("No memory for indexed image");
         goto exit_with_buf;
@@ -786,7 +813,7 @@ static lv_result_t decode_indexed(lv_image_decoder_t * decoder, lv_image_decoder
     const uint8_t * in = indexed_data;
     uint8_t * out = mapping.data;
     for(uint32_t y = 0; y < dsc->header.h; y++) {
-        decode_indexed_line(cf, dsc->palette, 0, dsc->header.w, in, (lv_color32_t *)out);
+        decode_indexed_line(cf, dsc->palette, 0, dsc->header.w, in, decoded_cf, out);
         in += src_stride;
         out += mapping.stride;
     }
@@ -1223,8 +1250,20 @@ static lv_result_t decode_compressed(lv_image_decoder_t * decoder, lv_image_deco
 #endif
 }
 
+#if LV_BIN_DECODER_RAM_LOAD && LV_DRAW_SW_SUPPORT_RGB888
+static bool indexed_palette_is_opaque(const lv_color32_t * palette, uint32_t size)
+{
+    for(uint32_t i = 0; i < size; i++) {
+        if(palette[i].alpha != 0xFF) return false;
+    }
+
+    return true;
+}
+#endif
+
 static lv_result_t decode_indexed_line_i1(const lv_color32_t * palette, int32_t x,
-                                          int32_t w_px, const uint8_t * in, lv_color32_t * out)
+                                          int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                          uint8_t * out)
 {
     /*8 pixels per byte, MSB first (bit 7 is the left-most pixel)*/
     in += x >> 3;
@@ -1237,7 +1276,7 @@ static lv_result_t decode_indexed_line_i1(const lv_color32_t * palette, int32_t 
     if(shift != 7) {
         uint8_t byte = *in++;
         while(shift >= 0 && i < w_px) {
-            out[i++] = palette[(byte >> shift) & 0x1];
+            STORE_INDEXED_PIXEL(out_cf, out, i++, palette[(byte >> shift) & 0x1]);
             shift--;
         }
     }
@@ -1246,14 +1285,14 @@ static lv_result_t decode_indexed_line_i1(const lv_color32_t * palette, int32_t 
      *No per-pixel branch or shift bookkeeping, so the compiler can pipeline it.*/
     for(; i + 8 <= w_px; i += 8) {
         uint8_t byte = *in++;
-        out[i + 0] = palette[(byte >> 7) & 0x1];
-        out[i + 1] = palette[(byte >> 6) & 0x1];
-        out[i + 2] = palette[(byte >> 5) & 0x1];
-        out[i + 3] = palette[(byte >> 4) & 0x1];
-        out[i + 4] = palette[(byte >> 3) & 0x1];
-        out[i + 5] = palette[(byte >> 2) & 0x1];
-        out[i + 6] = palette[(byte >> 1) & 0x1];
-        out[i + 7] = palette[(byte >> 0) & 0x1];
+        STORE_INDEXED_PIXEL(out_cf, out, i + 0, palette[(byte >> 7) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 1, palette[(byte >> 6) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 2, palette[(byte >> 5) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 3, palette[(byte >> 4) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 4, palette[(byte >> 3) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 5, palette[(byte >> 2) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 6, palette[(byte >> 1) & 0x1]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 7, palette[(byte >> 0) & 0x1]);
     }
 
     /*Tail: the remaining 1..7 pixels of the last partial byte.*/
@@ -1261,7 +1300,7 @@ static lv_result_t decode_indexed_line_i1(const lv_color32_t * palette, int32_t 
         uint8_t byte = *in;
         shift = 7;
         for(; i < w_px; i++) {
-            out[i] = palette[(byte >> shift) & 0x1];
+            STORE_INDEXED_PIXEL(out_cf, out, i, palette[(byte >> shift) & 0x1]);
             shift--;
         }
     }
@@ -1271,7 +1310,8 @@ static lv_result_t decode_indexed_line_i1(const lv_color32_t * palette, int32_t 
 
 
 static lv_result_t decode_indexed_line_i2(const lv_color32_t * palette, int32_t x,
-                                          int32_t w_px, const uint8_t * in, lv_color32_t * out)
+                                          int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                          uint8_t * out)
 {
     /*4 pixels per byte, MSB first: bits 6-7, 4-5, 2-3, 0-1.*/
     in += x >> 2;
@@ -1284,7 +1324,7 @@ static lv_result_t decode_indexed_line_i2(const lv_color32_t * palette, int32_t 
     if(shift != 6) {
         uint8_t byte = *in++;
         while(shift >= 0 && i < w_px) {
-            out[i++] = palette[(byte >> shift) & 0x3];
+            STORE_INDEXED_PIXEL(out_cf, out, i++, palette[(byte >> shift) & 0x3]);
             shift -= 2;
         }
     }
@@ -1292,10 +1332,10 @@ static lv_result_t decode_indexed_line_i2(const lv_color32_t * palette, int32_t 
     /*Body: one full byte -> 4 pixels per iteration, fully unrolled.*/
     for(; i + 4 <= w_px; i += 4) {
         uint8_t byte = *in++;
-        out[i + 0] = palette[(byte >> 6) & 0x3];
-        out[i + 1] = palette[(byte >> 4) & 0x3];
-        out[i + 2] = palette[(byte >> 2) & 0x3];
-        out[i + 3] = palette[(byte >> 0) & 0x3];
+        STORE_INDEXED_PIXEL(out_cf, out, i + 0, palette[(byte >> 6) & 0x3]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 1, palette[(byte >> 4) & 0x3]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 2, palette[(byte >> 2) & 0x3]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 3, palette[(byte >> 0) & 0x3]);
     }
 
     /*Tail: the remaining 1..3 pixels of the last partial byte.*/
@@ -1303,7 +1343,7 @@ static lv_result_t decode_indexed_line_i2(const lv_color32_t * palette, int32_t 
         uint8_t byte = *in;
         shift = 6;
         for(; i < w_px; i++) {
-            out[i] = palette[(byte >> shift) & 0x3];
+            STORE_INDEXED_PIXEL(out_cf, out, i, palette[(byte >> shift) & 0x3]);
             shift -= 2;
         }
     }
@@ -1312,7 +1352,8 @@ static lv_result_t decode_indexed_line_i2(const lv_color32_t * palette, int32_t 
 }
 
 static lv_result_t decode_indexed_line_i4(const lv_color32_t * palette, int32_t x,
-                                          int32_t w_px, const uint8_t * in, lv_color32_t * out)
+                                          int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                          uint8_t * out)
 {
     /*2 pixels per byte: high nibble (bits 4-7) is the left pixel, low nibble (bits 0-3) the right.*/
     in += x >> 1;
@@ -1321,26 +1362,27 @@ static lv_result_t decode_indexed_line_i4(const lv_color32_t * palette, int32_t 
 
     /*Head: if x is odd we start mid-byte at the low nibble; consume it to byte-align.*/
     if((x & 0x1) && i < w_px) {
-        out[i++] = palette[*in++ & 0x0F];
+        STORE_INDEXED_PIXEL(out_cf, out, i++, palette[*in++ & 0x0F]);
     }
 
     /*Body: one full byte -> 2 pixels per iteration, unrolled.*/
     for(; i + 2 <= w_px; i += 2) {
         uint8_t byte = *in++;
-        out[i + 0] = palette[byte >> 4];
-        out[i + 1] = palette[byte & 0x0F];
+        STORE_INDEXED_PIXEL(out_cf, out, i + 0, palette[byte >> 4]);
+        STORE_INDEXED_PIXEL(out_cf, out, i + 1, palette[byte & 0x0F]);
     }
 
     /*Tail: one pixel left -> high nibble of the last byte.*/
     if(i < w_px) {
-        out[i] = palette[*in >> 4];
+        STORE_INDEXED_PIXEL(out_cf, out, i, palette[*in >> 4]);
     }
 
     return LV_RESULT_OK;
 }
 
 static lv_result_t decode_indexed_line_i8(const lv_color32_t * palette, int32_t x,
-                                          int32_t w_px, const uint8_t * in, lv_color32_t * out)
+                                          int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                          uint8_t * out)
 {
     LV_ASSERT(palette != NULL);
     LV_ASSERT(in != NULL);
@@ -1348,24 +1390,25 @@ static lv_result_t decode_indexed_line_i8(const lv_color32_t * palette, int32_t 
     in += x;
 
     for(int32_t i = 0; i < w_px; i++) {
-        out[i] = palette[*in++];
+        STORE_INDEXED_PIXEL(out_cf, out, i, palette[*in++]);
     }
 
     return LV_RESULT_OK;
 }
 
 static lv_result_t decode_indexed_line(lv_color_format_t color_format, const lv_color32_t * palette, int32_t x,
-                                       int32_t w_px, const uint8_t * in, lv_color32_t * out)
+                                       int32_t w_px, const uint8_t * in, lv_color_format_t out_cf,
+                                       uint8_t * out)
 {
     switch(color_format) {
         case LV_COLOR_FORMAT_I1:
-            return decode_indexed_line_i1(palette, x, w_px, in, out);
+            return decode_indexed_line_i1(palette, x, w_px, in, out_cf, out);
         case LV_COLOR_FORMAT_I2:
-            return decode_indexed_line_i2(palette, x, w_px, in, out);
+            return decode_indexed_line_i2(palette, x, w_px, in, out_cf, out);
         case LV_COLOR_FORMAT_I4:
-            return decode_indexed_line_i4(palette, x, w_px, in, out);
+            return decode_indexed_line_i4(palette, x, w_px, in, out_cf, out);
         case LV_COLOR_FORMAT_I8:
-            return decode_indexed_line_i8(palette, x, w_px, in, out);
+            return decode_indexed_line_i8(palette, x, w_px, in, out_cf, out);
         default:
             return LV_RESULT_INVALID;
     }

@@ -588,5 +588,43 @@ void test_bin_decoder_compressed_variable_ok(void)
 #endif
 }
 
+void test_bin_decoder_opaque_palette_uses_rgb888(void)
+{
+#if LV_BIN_DECODER_RAM_LOAD == 1
+    LV_IMAGE_DECLARE(test_I8_NONE_align64);
+
+    /*The stock test image has transparent palette entries. Copy it and force every
+     *palette alpha to 0xFF so the whole image becomes opaque.*/
+    uint32_t map_len = test_I8_NONE_align64.data_size;
+    uint8_t * map = lv_malloc(map_len);
+    TEST_ASSERT_NOT_NULL(map);
+    lv_memcpy(map, test_I8_NONE_align64.data, map_len);
+    for(int32_t i = 0; i < 256; i++) {
+        map[i * 4 + 3] = 0xFF;
+    }
+
+    lv_image_dsc_t opaque = test_I8_NONE_align64;
+    opaque.data = map;
+
+    lv_image_decoder_dsc_t dsc;
+    lv_memzero(&dsc, sizeof(dsc));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_image_decoder_open(&dsc, &opaque, display_ifc(), NULL));
+    TEST_ASSERT_NOT_NULL(dsc.decoded);
+    /*No transparency, so the alpha channel is not needed*/
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_RGB888, lv_draw_buf_get_header(dsc.decoded)->cf);
+    lv_image_decoder_close(&dsc);
+    lv_image_cache_drop(&opaque);
+
+    /*The stock palette has transparent entries, so the alpha channel has to stay*/
+    lv_memzero(&dsc, sizeof(dsc));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK,
+                      lv_image_decoder_open(&dsc, &test_I8_NONE_align64, display_ifc(), NULL));
+    TEST_ASSERT_NOT_NULL(dsc.decoded);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, lv_draw_buf_get_header(dsc.decoded)->cf);
+    lv_image_decoder_close(&dsc);
+
+    lv_free(map);
+#endif
+}
 
 #endif
