@@ -150,6 +150,21 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
             return NULL;
         }
 
+        /* A packed A4 glyph with a tight A8 destination is one continuous pixel stream.
+         * Odd-width rows share a byte. Only the final pixel can have a spare nibble. */
+        if(fdsc->bpp == 4 && stride_in == 0 && mapping.stride == gdsc->box_w) {
+            uint32_t n = (uint32_t)gdsc->box_w * gdsc->box_h;
+            for(uint32_t i = 0; i < n / 2; i++) {
+                uint8_t pair = bitmap_in[i];
+                bitmap_out[2 * i] = opa4_table[pair >> 4];
+                bitmap_out[2 * i + 1] = opa4_table[pair & 15];
+            }
+            if(n & 1) bitmap_out[n - 1] = opa4_table[bitmap_in[n / 2] >> 4];
+            glyph_bitmap_release(fdsc);
+            glyph_unmap(&mapping);
+            return draw_buf;
+        }
+
         uint8_t * bitmap_out_tmp = bitmap_out;
         int32_t x, y;
         uint32_t stride_out = mapping.stride;
