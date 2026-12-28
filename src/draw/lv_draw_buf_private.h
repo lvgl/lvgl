@@ -238,6 +238,38 @@ typedef struct {
  */
 extern const lv_draw_buf_interface_t lv_draw_buf_cpu_interface;
 
+/* Internal whole-glyph view. Only data and stride are consumed by these two callers. */
+static inline lv_result_t glyph_map(lv_draw_buf_t * b, lv_draw_buf_access_t access, lv_draw_buf_mapping_t * view)
+{
+    if(!b || b->ifc != &lv_draw_buf_cpu_interface || !b->is_cpu_buf ||
+       b->header.cf != LV_COLOR_FORMAT_A8 || b->read_only) {
+        return lv_draw_buf_map(b, NULL, access, view);
+    }
+    view->data = ((lv_draw_buf_cpu_t *)b)->data;
+    view->stride = b->header.stride;
+    view->buf = b;
+    view->access = access;
+    b->map_count++;
+    if(access != LV_DRAW_BUF_ACCESS_READ) b->write_map_count++;
+    return LV_RESULT_OK;
+}
+
+static inline void glyph_unmap(lv_draw_buf_mapping_t * view)
+{
+    lv_draw_buf_t * b = view->buf;
+    if(b->ifc != &lv_draw_buf_cpu_interface) {
+        lv_draw_buf_unmap(view);
+        return;
+    }
+    b->map_count--;
+    if(view->access != LV_DRAW_BUF_ACCESS_READ) {
+        b->write_count++;
+        b->write_map_count--;
+    }
+    view->buf = NULL;
+}
+
+
 /**
  * Get a draw buffer as a `lv_draw_buf_cpu_t`.
  * @param draw_buf  pointer to a draw buffer of any interface @nullable. When NULL, it returns NULL
