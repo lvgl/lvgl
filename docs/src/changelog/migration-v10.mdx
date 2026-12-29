@@ -1240,6 +1240,9 @@ used afterwards.
 
 ### lv_canvas
 
+- For indexed canvases, <ApiLink name="lv_canvas_get_px"/> now returns the palette color and
+  opacity. Previously it always returned transparent black.
+
 - <ApiLink name="lv_canvas_set_buffer"/> takes the size of the buffer after the buffer, and returns
   `LV_RESULT_INVALID` (it returned `void`) if the buffer is too small; the Canvas then keeps its previous
   buffer. A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address, so
