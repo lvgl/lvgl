@@ -413,27 +413,34 @@ lv_anim_t * lv_anim_get(void * var, lv_anim_exec_xcb_t exec_cb);
 lv_timer_t * lv_anim_get_timer(void);
 
 /**
- * Delete an animation by getting the animated variable from `a`.
- * Only animations with `exec_cb` will be deleted.
+ * Delete the animations of the variable of `a` whose custom exec callback is `exec_cb`.
+ * If `exec_cb` is NULL, delete all the animations of the variable.
+ * When `a` and `exec_cb` are not NULL, the `user_data` of the animation must also be equal to
+ * the `user_data` of `a`. `lv_anim_start()` copies the `user_data` of its template, so
+ * pass the `lv_anim_t` that started the animation or the running animation itself.
+ * Bindings give every custom animation the same C callback and keep the real callback
+ * in `user_data`, so this check tells them apart.
  * This function exists because it's logical that all anim. functions receives an
  * `lv_anim_t` as their first parameter. It's not practical in C but might make
  * the API more consequent and makes easier to generate bindings.
  * @param a         pointer to an animation. @nullable When NULL the animations whose
  *                  variable is NULL are matched.
- * @param exec_cb   a function pointer which is animating 'var',
- *                  or NULL to ignore it and delete all the animations of 'var
+ * @param exec_cb   the custom exec callback which is animating 'var',
+ *                  or NULL to ignore it and delete all the animations of 'var'
  * @return          true: at least 1 animation is deleted, false: no animation is deleted
  */
 bool lv_anim_custom_delete(lv_anim_t * a, lv_anim_custom_exec_cb_t exec_cb);
 
 /**
- * Get the animation of a variable and its `exec_cb`.
+ * Get the animation of a variable and its custom exec callback.
+ * When `a` and `exec_cb` are not NULL, the `user_data` of the animation must also be equal to
+ * the `user_data` of `a`, as in `lv_anim_custom_delete()`.
  * This function exists because it's logical that all anim. functions receives an
  * `lv_anim_t` as their first parameter. It's not practical in C but might make
  * the API more consequent and makes easier to generate bindings.
  * @param a         pointer to an animation. @nullable When NULL the animations whose
  *                  variable is NULL are matched.
- * @param exec_cb   a function pointer which is animating 'var', or NULL to return first matching 'var'
+ * @param exec_cb   the custom exec callback which is animating 'var', or NULL to return first matching 'var'
  * @return          pointer to the animation.
  */
 lv_anim_t * lv_anim_custom_get(lv_anim_t * a, lv_anim_custom_exec_cb_t exec_cb);
