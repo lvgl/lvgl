@@ -60,11 +60,14 @@ void lv_anim_timeline_add(lv_anim_timeline_t * at, uint32_t start_time, const lv
     LV_CHECK_ARG(at != NULL, return);
     LV_CHECK_ARG(a != NULL, return);
 
-    at->anim_dsc_cnt++;
-    at->anim_dsc = lv_realloc(at->anim_dsc, at->anim_dsc_cnt * sizeof(lv_anim_timeline_dsc_t));
+    uint32_t new_cnt = at->anim_dsc_cnt + 1;
+    lv_anim_timeline_dsc_t * new_dsc = lv_realloc(at->anim_dsc, new_cnt * sizeof(lv_anim_timeline_dsc_t));
 
-    LV_ASSERT_MALLOC(at->anim_dsc);
+    LV_ASSERT_MALLOC(new_dsc);
+    if(new_dsc == NULL) return;
 
+    at->anim_dsc = new_dsc;
+    at->anim_dsc_cnt = new_cnt;
     at->anim_dsc[at->anim_dsc_cnt - 1].anim = *a;
     at->anim_dsc[at->anim_dsc_cnt - 1].start_time = start_time;
 }
