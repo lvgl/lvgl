@@ -501,6 +501,8 @@ static void lv_keyboard_update_ctrl_map(lv_obj_t * obj)
         /*Make a copy of the current control map*/
         lv_buttonmatrix_t * btnm = (lv_buttonmatrix_t *)obj;
         lv_buttonmatrix_ctrl_t * ctrl_map = lv_malloc(btnm->btn_cnt * sizeof(lv_buttonmatrix_ctrl_t));
+        LV_ASSERT_MALLOC(ctrl_map);
+        if(ctrl_map == NULL) return;
         lv_memcpy(ctrl_map, kb_ctrl[keyboard->mode], sizeof(lv_buttonmatrix_ctrl_t) * btnm->btn_cnt);
 
         /*Remove all LV_BUTTONMATRIX_CTRL_POPOVER flags*/
