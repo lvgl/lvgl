@@ -307,7 +307,12 @@ void test_spangroup_chinese_break_line(void)
     lv_span_set_text(span4, "abcdefghijklmn中英文测试");
     lv_style_set_text_color(&span4->style, lv_palette_main(LV_PALETTE_GREEN));
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz doesn't use the hinted width of the glyphs */
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_07.hb.png");
+#else
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_07.png");
+#endif
 
     lv_obj_set_style_text_font(spangroup, LV_FONT_DEFAULT, 0);
     lv_freetype_font_delete(font);
@@ -643,7 +648,12 @@ void test_spangroup_ellipsis_not_shown_when_text_fits(void)
     lv_span_t * span2 = lv_spangroup_add_span(spangroup2);
     lv_span_set_text(span2, "这是一段很长的中文文字用来测试文本溢出省略号的显示效果");
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz doesn't round the width of each dot */
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_16.hb.png");
+#else
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_16.png");
+#endif
 
     lv_obj_set_style_text_font(spangroup1, LV_FONT_DEFAULT, 0);
     lv_obj_set_style_text_font(spangroup2, LV_FONT_DEFAULT, 0);

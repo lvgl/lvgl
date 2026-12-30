@@ -50,6 +50,10 @@ struct _snippet_stack;
 struct _lv_freetype_context_t;
 #endif
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+struct _lv_typesetting_harfbuzz_t;
+#endif
+
 #if LV_USE_PROFILER && LV_USE_PROFILER_BUILTIN
 struct _lv_profiler_builtin_ctx_t;
 #endif
@@ -191,6 +195,9 @@ typedef struct _lv_global_t {
     struct _lv_freetype_context_t * ft_context;
 #endif
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    struct _lv_typesetting_harfbuzz_t * typesetting_harfbuzz;
+#endif
     uint32_t typesetting_break_chars[4];    /**< One bit for each ASCII character in `LV_TXT_BREAK_CHARS`*/
 
 #if LV_USE_SPAN != 0

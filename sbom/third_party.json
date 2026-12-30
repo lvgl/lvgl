@@ -36,6 +36,19 @@
       "supplier": {"name": "The FreeType Project", "type": "organization"}
     },
     {
+      "key": "harfbuzz",
+      "name": "HarfBuzz (Text shaping library)",
+      "paths": ["src/typesetting/lv_typesetting_harfbuzz.c", "src/typesetting/lv_typesetting_harfbuzz_font.c"],
+      "sources": [{"url": "https://github.com/harfbuzz/harfbuzz"}],
+      "note": "Only the interfaces are used; HarfBuzz itself is not part of LVGL.",
+      "version": "NOASSERTION",
+      "license": "MIT-Modern-Variant",
+      "copyright": "Copyright © 2010-2022 Google, Inc. and other HarfBuzz contributors",
+      "purl": "pkg:github/harfbuzz/harfbuzz",
+      "purpose": "library",
+      "supplier": {"name": "The HarfBuzz Project", "type": "organization"}
+    },
+    {
       "key": "liberation-sans",
       "name": "Liberation Sans (default demo font)",
       "paths": ["src/libs/freetype/LiberationSans-Regular.ttf"],

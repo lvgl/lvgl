@@ -1918,11 +1918,16 @@ choice LV_USE_TYPESETTING
 
 	config LV_TYPESETTING_BUILTIN
 		bool "Built-in (Latin, CJK, Arabic, Hebrew)"
+	config LV_TYPESETTING_HARFBUZZ
+		bool "HarfBuzz (also Thai, Devanagari and other complex scripts)"
+		select LV_TYPESETTING_HAS_BIDI
+		select LV_TYPESETTING_HAS_ARABIC
 endchoice
 
 config LV_USE_TYPESETTING
 	int
 	default 0 if LV_TYPESETTING_BUILTIN
+	default 1 if LV_TYPESETTING_HARFBUZZ
 
 config LV_TYPESETTING_BUILTIN_BIDI
 	bool "Bidirectional text"
@@ -1932,6 +1937,7 @@ config LV_TYPESETTING_BUILTIN_BIDI
 		Allows mixing Left-to-Right and Right-to-Left texts, e.g. English with Arabic or Hebrew.
 		The direction will be processed according to the Unicode Bidirectional Algorithm:
 		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
+		HarfBuzz always supports it.
 
 config LV_TYPESETTING_BUILTIN_ARABIC
 	bool "Arabic script (Arabic, Persian, Urdu, etc.)"
@@ -1940,6 +1946,7 @@ config LV_TYPESETTING_BUILTIN_ARABIC
 	help
 		In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
 		be replaced with another form based on their position in the text.
+		HarfBuzz always supports it.
 
 config LV_TYPESETTING_HAS_BIDI
 	bool

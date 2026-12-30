@@ -10,10 +10,17 @@
     #define FREETYPE_FONT_TYPE LV_FREETYPE_FONT_RENDER_MODE_BITMAP
 #endif
 
-#ifndef NON_AMD64_BUILD
-    #define EXT_NAME ".lp64.png"
+/*HarfBuzz uses the exact, not rounded, width of the glyphs*/
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    #define EXT_PREFIX ".hb"
 #else
-    #define EXT_NAME ".lp32.png"
+    #define EXT_PREFIX ""
+#endif
+
+#ifndef NON_AMD64_BUILD
+    #define EXT_NAME EXT_PREFIX ".lp64.png"
+#else
+    #define EXT_NAME EXT_PREFIX ".lp32.png"
 #endif
 
 static const char * ARCLABEL_TEXT =

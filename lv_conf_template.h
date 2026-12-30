@@ -1182,6 +1182,7 @@
 /** Turns text into positioned glyphs. LVGL breaks the lines with every engine.
  *  Possible values:
  *  - LV_TYPESETTING_BUILTIN: Built-in (Latin, CJK, Arabic, Hebrew)
+ *  - LV_TYPESETTING_HARFBUZZ: HarfBuzz (also Thai, Devanagari and other complex scripts)
  */
 #define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
 
@@ -1189,11 +1190,13 @@
 /** Allows mixing Left-to-Right and Right-to-Left texts, e.g. English with Arabic or Hebrew.
  *  The direction will be processed according to the Unicode Bidirectional Algorithm:
  *  https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
+ *  HarfBuzz always supports it.
  */
 #define LV_TYPESETTING_BUILTIN_BIDI 0
 
 /** In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
  *  be replaced with another form based on their position in the text.
+ *  HarfBuzz always supports it.
  */
 #define LV_TYPESETTING_BUILTIN_ARABIC 0
 

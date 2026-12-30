@@ -23,6 +23,9 @@ static void count_cache_errors_cb(lv_log_level_t level, const char * buf)
     #else
         #define REF_IMG_EXT ".nvg.lp32.png"
     #endif
+#elif LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz rounds the widths of the glyphs differently */
+    #define REF_IMG_EXT ".hb.png"
 #else
     #define REF_IMG_EXT ".png"
 #endif
