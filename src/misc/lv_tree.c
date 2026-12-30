@@ -114,6 +114,7 @@ lv_tree_node_t * lv_tree_node_create(const lv_tree_class_t * class_p, lv_tree_no
     LV_ASSERT_NULL(class_p);
     lv_tree_node_t * node = _lv_tree_class_create_node(class_p, parent);
     LV_ASSERT_NULL(node);
+    if(node == NULL) return NULL;
     _lv_tree_node_construct(node->class_p, node);
     return node;
 }
