@@ -62,6 +62,10 @@ You can move the cursor one character-position (or line) at a time with
 If <ApiLink name="lv_textarea_set_cursor_click_pos" display="lv_textarea_set_cursor_click_pos(textarea, true)" /> is applied, the
 cursor will jump to the position where the Text Area was clicked.
 
+In some languages several characters belong together, such as a Thai consonant and the vowel above it. The
+four functions above and the click skip them in one step. In right-to-left texts the cursor is on the right side of its
+character. See [Typesetting](/main-modules/typesetting/overview) to learn how to enable these languages.
+
 ## Hiding the cursor
 
 The cursor is normally always visible. It can be a good idea to style it
@@ -122,9 +126,10 @@ The maximum number of characters can be limited using
 
 ## Very long text
 
-For text exceeding ~20k characters, enable <ApiLink name="LV_LABEL_LONG_TXT_HINT" /> in
-`lv_conf.h` to improve scrolling and drawing performance by caching vertical
-position data. It is set to `1` by default.
+The Label of the Text Area remembers where the lines start if the text is long. It makes drawing and scrolling
+faster, and it's enabled by default. To change it, get the Label with
+<ApiLink name="lv_textarea_get_label" display="lv_textarea_get_label(textarea)" />, and see
+[Very long text](/widgets/label#very-long-text).
 
 ## Selecting text
 

@@ -14,7 +14,9 @@ bidirectional, BiDi) text rendering as well. Some examples:
 
 ![Bidi](/_static/images/bidi.png)
 
-BiDi support is enabled by setting <ApiLink name="LV_USE_BIDI" /> to a non-zero value in `lv_conf.h`.
+With the [built-in typesetting engine](/main-modules/typesetting/builtin) enable BiDi support by setting
+<ApiLink name="LV_TYPESETTING_BUILTIN_BIDI" /> to `1` in `lv_conf.h`. With the
+[HarfBuzz engine](/main-modules/typesetting/harfbuzz) it's always enabled.
 
 All text has a base direction (LTR or RTL) which determines some
 rendering rules and the default alignment of the text (left or right).
@@ -23,9 +25,13 @@ a general property which can be set for every Widget. If not set then it
 will be inherited from the parent. This means it's enough to set the
 base direction of a screen and its child Widgets will inherit it.
 
-The default base direction for screens can be set by
-<ApiLink name="LV_BIDI_BASE_DIR_DEF" /> in `lv_conf.h` and other Widgets inherit the
-base direction from their parent.
+The default is <ApiLink name="LV_BASE_DIR_AUTO" />: LVGL detects the direction of each text from its first
+letter. Digits, punctuation, and symbols before it are skipped. So an English text with an Arabic word in it is
+left-to-right, but a text that starts with an Arabic letter is right-to-left. If an Arabic text starts with an
+English word, set its base direction to <ApiLink name="LV_BASE_DIR_RTL" />.
+
+AUTO works only on texts. It doesn't change the layout of the Widgets. To mirror the layout too, set
+<ApiLink name="LV_BASE_DIR_RTL" />, for example on the screen.
 
 To set a Widget's base direction use <ApiLink name="lv_obj_set_style_base_dir" display="lv_obj_set_style_base_dir(widget, base_dir, selector)" />.
 The possible base directions are:
@@ -52,15 +58,12 @@ different form of the same letter needs to be used when it is isolated,
 at start, middle or end positions. Besides these, some conjunction rules
 should also be taken into account.
 
-LVGL supports these rules if <ApiLink name="LV_USE_ARABIC_PERSIAN_CHARS" /> is enabled
-in `lv_conf.h`.
+With the [built-in typesetting engine](/main-modules/typesetting/builtin) LVGL supports these rules if
+<ApiLink name="LV_TYPESETTING_BUILTIN_ARABIC" /> is enabled in `lv_conf.h`. The font also needs the
+[presentation forms](/main-modules/typesetting/builtin#fonts-for-arabic) of the letters.
 
-However, there are some limitations:
+With the [HarfBuzz engine](/main-modules/typesetting/harfbuzz) they are always supported. TTF fonts don't need the
+presentation forms, because HarfBuzz uses the rules in the file.
 
-- Only displaying text is supported (e.g. on labels), i.e. text inputs (e.g. Text
-  Area) do not support this feature.
-- Static text (i.e. const) is not processed. E.g. text set by <ApiLink name="lv_label_set_text" />
-  will be "Arabic processed" but <ApiLink name="lv_label_set_text_static" /> will not.
-- Text get functions (e.g. <ApiLink name="lv_label_get_text" />) will return the processed text.
-- The font needs the presentation forms of the letters in the text, which are in
-  U+FB50 to U+FBFF and U+FE70 to U+FEFF.
+All Widgets support Arabic text, also if the text is static or edited in a
+[Text Area](/widgets/textarea). Functions such as <ApiLink name="lv_label_get_text" /> return the original text.
