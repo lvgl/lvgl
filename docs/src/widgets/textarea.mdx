@@ -199,7 +199,7 @@ lv_label_bind_text(label, name_subject, NULL);
 
 The Subject's buffer limits the text length: text that doesn't fit is
 truncated, in the Text Area as well. To keep this from happening, set
-<ApiLink name="lv_textarea_set_max_length" display="lv_textarea_set_max_length(textarea, buf_size - 1)" />.
+<ApiLink name="lv_textarea_set_max_length" display="lv_textarea_set_max_length(textarea, buf_size - 1)" /> (with non-ASCII characters consider the number of characters, not the bytes).
 
 ## Events
 

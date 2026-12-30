@@ -1628,7 +1628,8 @@ static void textarea_text_changed_event_cb(lv_event_t * e)
 
     /*Skip if the Subject already holds this text, e.g. when the change was
      *caused by the Subject itself*/
-    if(lv_strcmp(txt, lv_subject_get_string(subject)) == 0) return;
+    const char * subject_txt = lv_subject_get_string(subject);
+    if(subject_txt == NULL || lv_strcmp(txt, subject_txt) == 0) return;
 
     lv_subject_set_string(subject, txt);
 }
