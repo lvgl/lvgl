@@ -1356,6 +1356,14 @@ vg_lite_error_t vg_lite_get_parameter(vg_lite_param_type_t type,
  */
 void vg_lite_tvg_set_hw_premultiply(vg_lite_uint32_t enable);
 
+/**
+ * Set whether the simulated GPU has the extended linear gradient API (gcFEATURE_BIT_VG_LINEAR_GRADIENT_EXT), as
+ * GC555 has, at run time. It starts as LV_VG_LITE_THORVG_LINEAR_GRADIENT_EXT_SUPPORT. Call it only between draws;
+ * gradients LVGL has already cached keep the API they were created for.
+ * @param enable    non-zero to support it
+ */
+void vg_lite_tvg_set_linear_grad_ext(vg_lite_uint32_t enable);
+
 #ifdef __cplusplus
 }
 #endif
