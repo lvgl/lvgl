@@ -457,18 +457,18 @@ void test_textarea_add_text_in_password_mode(void)
  * lv_textarea_delete_char() so that pwd_tmp stays valid. */
 void test_textarea_delete_char_in_password_mode(void)
 {
-    lv_textarea_set_text(textarea, "Hello World");
+    lv_textarea_set_text(textarea, "Hello World 123");
     lv_textarea_set_password_mode(textarea, true);
-    lv_textarea_set_cursor_pos(textarea, 11);
+    lv_textarea_set_cursor_pos(textarea, 15);
 
     lv_textarea_delete_char(textarea);
-    TEST_ASSERT_EQUAL_STRING("Hello Worl", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 12", lv_textarea_get_text(textarea));
 
     lv_textarea_delete_char(textarea);
-    TEST_ASSERT_EQUAL_STRING("Hello Wor", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 1", lv_textarea_get_text(textarea));
 
     lv_textarea_set_password_mode(textarea, false);
-    TEST_ASSERT_EQUAL_STRING("Hello Wor", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 1", lv_textarea_get_text(textarea));
 }
 
 void test_textarea_password_mode_hide_char(void)
@@ -679,7 +679,7 @@ void test_textarea_key_event(void)
 
     uint32_t key = LV_KEY_BACKSPACE;
     lv_obj_send_event(textarea, LV_EVENT_KEY, (void *) &key);
-    TEST_ASSERT_EQUAL_STRING("Hello Worl", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World", lv_textarea_get_text(textarea));
 
     lv_textarea_set_text(textarea, "Hello World");
     lv_textarea_set_cursor_pos(textarea, 0);
@@ -969,6 +969,48 @@ void test_textarea_add_text_should_emit_value_changed_event_only_once(void)
 
     TEST_ASSERT_EQUAL_STRING("abc", lv_textarea_get_text(textarea));
     TEST_ASSERT_EQUAL_UINT32(1U, event_count);
+}
+
+static void add_placeholder_translations(void)
+{
+    static const char * const tags[] = {"name_hint", NULL};
+    static const char * const languages[] = {"en", "de", NULL};
+    static const char * const translations[] = {"Your name", "Ihr vollständiger Name"};
+    lv_translation_add_static(languages, tags, translations);
+}
+
+void test_textarea_placeholder_text_translation_tag(void)
+{
+    add_placeholder_translations();
+    lv_translation_set_language("en");
+
+    lv_textarea_set_placeholder_text_translation_tag(textarea, "name_hint");
+    TEST_ASSERT_EQUAL_STRING("Your name", lv_textarea_get_placeholder_text(textarea));
+
+    lv_translation_set_language("de");
+    TEST_ASSERT_EQUAL_STRING("Ihr vollständiger Name", lv_textarea_get_placeholder_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("", lv_textarea_get_text(textarea));
+
+    /* Unknown language translates to the tag */
+    lv_translation_set_language("fr");
+    TEST_ASSERT_EQUAL_STRING("name_hint", lv_textarea_get_placeholder_text(textarea));
+}
+
+void test_textarea_setting_placeholder_text_disables_translation(void)
+{
+    add_placeholder_translations();
+    lv_translation_set_language("en");
+    lv_textarea_set_placeholder_text_translation_tag(textarea, "name_hint");
+
+    lv_textarea_set_placeholder_text(textarea, "Custom");
+    lv_translation_set_language("de");
+    TEST_ASSERT_EQUAL_STRING("Custom", lv_textarea_get_placeholder_text(textarea));
+
+    /* Removing the placeholder removes the tag too */
+    lv_textarea_set_placeholder_text_translation_tag(textarea, "name_hint");
+    lv_textarea_set_placeholder_text(textarea, NULL);
+    lv_translation_set_language("en");
+    TEST_ASSERT_EQUAL_STRING("", lv_textarea_get_placeholder_text(textarea));
 }
 
 #endif

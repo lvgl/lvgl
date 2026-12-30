@@ -37,6 +37,14 @@ a handy way to provide the end user with a hint about what to type there.
 Specify placeholder text using
 <ApiLink name="lv_textarea_set_placeholder_text" display="lv_textarea_set_placeholder_text(textarea, &quot;Placeholder text&quot;)" />.
 
+### Set translation tag
+
+When using LVGL's [translation module](/main-modules/translation), you can set a translation tag for the placeholder text with
+<ApiLink name="lv_textarea_set_placeholder_text_translation_tag" display="lv_textarea_set_placeholder_text_translation_tag(textarea, tag)" />.
+The placeholder text is then updated automatically when the language changes.
+
+Calling <ApiLink name="lv_textarea_set_placeholder_text" /> afterwards removes the translation tag.
+
 ## Delete character
 
 To delete the character to the left of the current cursor position, use
