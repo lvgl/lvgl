@@ -6,7 +6,7 @@ Do not edit manually. Regenerate from the GDB script root with:
 """
 
 from lvglgdb.lvgl.core.lv_obj import LVObject
-from ._helpers import safe_point, safe_string
+from ._helpers import ptr_or_none, safe_point, safe_string
 
 
 class LVLabel(LVObject):
@@ -35,6 +35,11 @@ class LVLabel(LVObject):
         return int(self._wv_lv_label_t.safe_field("max_lines", 0))
 
     @property
+    def line_cache(self):
+        """NULL if the lines are not cached, see `typesetting_cache`"""
+        return ptr_or_none(self._wv_lv_label_t.safe_field("line_cache"))
+
+    @property
     def sel_start(self):
         return int(self._wv_lv_label_t.safe_field("sel_start", 0))
 
@@ -56,6 +61,11 @@ class LVLabel(LVObject):
     def long_mode(self):
         """Determine what to do with the long texts"""
         return int(self._wv_lv_label_t.safe_field("long_mode", 0))
+
+    @property
+    def typesetting_cache(self):
+        """Determine when to cache the lines"""
+        return int(self._wv_lv_label_t.safe_field("typesetting_cache", 0))
 
     @property
     def static_txt(self):
@@ -93,11 +103,13 @@ class LVLabel(LVObject):
         d["translation_tag"] = self.translation_tag
         d["dot_begin"] = self.dot_begin
         d["max_lines"] = self.max_lines
+        d["line_cache"] = self.line_cache
         d["sel_start"] = self.sel_start
         d["sel_end"] = self.sel_end
         d["text_size_width"] = self.text_size_width
         d["offset"] = self.offset
         d["long_mode"] = self.long_mode
+        d["typesetting_cache"] = self.typesetting_cache
         d["static_txt"] = self.static_txt
         d["recolor"] = self.recolor
         d["expand"] = self.expand

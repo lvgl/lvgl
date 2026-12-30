@@ -191,6 +191,8 @@ typedef struct _lv_global_t {
     struct _lv_freetype_context_t * ft_context;
 #endif
 
+    uint32_t typesetting_break_chars[4];    /**< One bit for each ASCII character in `LV_TXT_BREAK_CHARS`*/
+
 #if LV_USE_SPAN != 0
     struct _snippet_stack * span_snippet_stack;
 #endif

@@ -71,12 +71,12 @@ void test_label_get_letter_pos_align_left(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -99,12 +99,12 @@ void test_label_get_letter_pos_align_left_on_empty_text(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(empty_label)) - 1;
 
-    lv_label_get_letter_pos(empty_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(empty_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(empty_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(empty_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -133,17 +133,17 @@ void test_label_long_text_multiline_get_letter_pos_align_left(void)
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
     const uint32_t last_letter_after_new_line = strlen(lv_label_get_text(long_label_multiline));
 
-    lv_label_get_letter_pos(long_label_multiline, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label_multiline, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.x, last_letter_after_new_line_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.y, last_letter_after_new_line_point.y);
@@ -170,12 +170,12 @@ void test_label_long_text_get_letter_pos_align_left(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(long_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -198,12 +198,12 @@ void test_label_get_letter_pos_align_right(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -226,12 +226,12 @@ void test_label_get_letter_pos_align_right_on_empty_text(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(empty_label)) - 1;
 
-    lv_label_get_letter_pos(empty_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(empty_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(empty_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(empty_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -260,17 +260,17 @@ void test_label_long_text_multiline_get_letter_pos_align_right(void)
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
     const uint32_t last_letter_after_new_line = strlen(lv_label_get_text(long_label_multiline));
 
-    lv_label_get_letter_pos(long_label_multiline, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label_multiline, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.x, last_letter_after_new_line_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.y, last_letter_after_new_line_point.y);
@@ -297,12 +297,12 @@ void test_label_long_text_get_letter_pos_align_right(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(long_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -325,12 +325,12 @@ void test_label_get_letter_pos_align_center(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -353,12 +353,12 @@ void test_label_get_letter_pos_align_center_on_empty_text(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(empty_label)) - 1;
 
-    lv_label_get_letter_pos(empty_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(empty_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(empty_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(empty_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -387,17 +387,17 @@ void test_label_long_text_multiline_get_letter_pos_align_center(void)
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label_multiline)) - 1; /* char index starts at 0 */
     const uint32_t last_letter_after_new_line = strlen(lv_label_get_text(long_label_multiline));
 
-    lv_label_get_letter_pos(long_label_multiline, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label_multiline, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
 
-    lv_label_get_letter_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
+    lv_label_get_character_pos(long_label_multiline, last_letter_after_new_line, &last_letter_after_new_line_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.x, last_letter_after_new_line_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_after_new_line_point.y, last_letter_after_new_line_point.y);
@@ -424,12 +424,12 @@ void test_label_long_text_get_letter_pos_align_center(void)
     const uint32_t first_letter_idx = 0;
     const uint32_t last_letter_idx = strlen(lv_label_get_text(long_label)) - 1; /* char index starts at 0 */
 
-    lv_label_get_letter_pos(long_label, first_letter_idx, &first_letter_point);
+    lv_label_get_character_pos(long_label, first_letter_idx, &first_letter_point);
 
     TEST_ASSERT_EQUAL(expected_first_letter_point.x, first_letter_point.x);
     TEST_ASSERT_EQUAL(expected_first_letter_point.y, first_letter_point.y);
 
-    lv_label_get_letter_pos(long_label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(long_label, last_letter_idx, &last_letter_point);
 
     TEST_ASSERT_EQUAL(expected_last_letter_point.x, last_letter_point.x);
     TEST_ASSERT_EQUAL(expected_last_letter_point.y, last_letter_point.y);
@@ -444,17 +444,17 @@ void test_label_is_char_under_pos_align_left(void)
 
     /* Getting the last letter point */
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     /* We should get true, since we know the last letter is in this coordinate */
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 
     /* If we test a move away from the last letter then we should get false */
     expected_result = false;
     last_letter_point.x += 50;
 
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 }
 
@@ -467,17 +467,17 @@ void test_label_is_char_under_pos_align_right(void)
 
     /* Getting the last letter point */
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     /* We should get true, since we know the last letter is in this coordinate */
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 
     /* If we test a move away from the last letter then we should get false */
     expected_result = false;
     last_letter_point.x -= 50;
 
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 }
 
@@ -490,17 +490,17 @@ void test_label_is_char_under_pos_align_center(void)
 
     /* Getting the last letter point */
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
     /* We should get true, since we know the last letter is in this coordinate */
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 
     /* If we test a move away from the last letter then we should get false */
     expected_result = false;
     last_letter_point.x -= 50;
 
-    result = lv_label_is_char_under_pos(label, &last_letter_point);
+    result = lv_label_is_character_under_pos_internal(label, &last_letter_point);
     TEST_ASSERT_EQUAL(expected_result, result);
 }
 
@@ -519,9 +519,9 @@ void test_label_get_letter_on_left(void)
     lv_point_t last_letter_point;
 
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
-    uint32_t letter_idx_result = lv_label_get_letter_on(label, &last_letter_point, true);
+    uint32_t letter_idx_result = lv_label_get_character_on(label, &last_letter_point, true);
 
     TEST_ASSERT_EQUAL(last_letter_idx, letter_idx_result);
 }
@@ -532,9 +532,9 @@ void test_label_get_letter_on_center(void)
     lv_point_t last_letter_point;
 
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
-    uint32_t letter_idx_result = lv_label_get_letter_on(label, &last_letter_point, true);
+    uint32_t letter_idx_result = lv_label_get_character_on(label, &last_letter_point, true);
 
     TEST_ASSERT_EQUAL(last_letter_idx, letter_idx_result);
 }
@@ -545,9 +545,9 @@ void test_label_get_letter_on_right(void)
     lv_point_t last_letter_point;
 
     const uint32_t last_letter_idx = strlen(lv_label_get_text(label)) - 1;
-    lv_label_get_letter_pos(label, last_letter_idx, &last_letter_point);
+    lv_label_get_character_pos(label, last_letter_idx, &last_letter_point);
 
-    uint32_t letter_idx_result = lv_label_get_letter_on(label, &last_letter_point, true);
+    uint32_t letter_idx_result = lv_label_get_character_on(label, &last_letter_point, true);
 
     TEST_ASSERT_EQUAL(last_letter_idx, letter_idx_result);
 }
@@ -564,8 +564,8 @@ void test_label_get_letter_on_recolor(void)
     pos.x = lv_font_get_glyph_width(lv_obj_get_style_text_font(label, LV_PART_MAIN), 'H', 'e') + 1;
     pos.y = 1;
 
-    TEST_ASSERT_EQUAL_UINT32(9, lv_label_get_letter_on(label, &pos, false));
-    TEST_ASSERT_TRUE(lv_label_is_char_under_pos(label, &pos));
+    TEST_ASSERT_EQUAL_UINT32(9, lv_label_get_character_on(label, &pos, false));
+    TEST_ASSERT_TRUE(lv_label_is_character_under_pos_internal(label, &pos));
 }
 
 void test_label_get_letter_on_recolor_last_line_ends_with_cmd(void)
@@ -583,10 +583,10 @@ void test_label_get_letter_on_recolor_last_line_ends_with_cmd(void)
     pos.x = 190;
     pos.y = line_h + line_h / 2;
 
-    const uint32_t letter_idx = lv_label_get_letter_on(label, &pos, false);
+    const uint32_t letter_idx = lv_label_get_character_on(label, &pos, false);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(lv_text_get_encoded_length(lv_label_get_text(label)), letter_idx);
 
-    lv_label_is_char_under_pos(label, &pos);
+    lv_label_is_character_under_pos_internal(label, &pos);
 }
 
 static void get_letter_on_last_line_ends_in_color_param(const char * text)
@@ -604,10 +604,10 @@ static void get_letter_on_last_line_ends_in_color_param(const char * text)
     pos.x = 190;
     pos.y = line_h + line_h / 2;
 
-    const uint32_t letter_idx = lv_label_get_letter_on(label, &pos, false);
+    const uint32_t letter_idx = lv_label_get_character_on(label, &pos, false);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(lv_text_get_encoded_length(lv_label_get_text(label)), letter_idx);
 
-    lv_label_is_char_under_pos(label, &pos);
+    lv_label_is_character_under_pos_internal(label, &pos);
 }
 
 void test_label_get_letter_on_recolor_last_line_ends_in_color_param(void)

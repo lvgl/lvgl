@@ -109,6 +109,9 @@
 #define LV_LOG_LEVEL_USER    4
 #define LV_LOG_LEVEL_NONE    5
 
+/* Typesetting engine */
+#define LV_TYPESETTING_BUILTIN   0
+
 /* Rendering backend */
 #define LV_LINUX_DRM_BACKEND_FBDEV   0
 #define LV_LINUX_DRM_BACKEND_GBM     1
@@ -1882,59 +1885,11 @@
     #endif
 #endif
 
-#ifndef LV_TXT_LINE_BREAK_LONG_LEN
-    #ifdef CONFIG_LV_TXT_LINE_BREAK_LONG_LEN
-        #define LV_TXT_LINE_BREAK_LONG_LEN CONFIG_LV_TXT_LINE_BREAK_LONG_LEN
-    #else
-        #define LV_TXT_LINE_BREAK_LONG_LEN 0
-    #endif
-#endif
-
-#ifndef LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN
-    #ifdef CONFIG_LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN
-        #define LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN CONFIG_LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN
-    #else
-        #define LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN 3
-    #endif
-#endif
-
-#ifndef LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN
-    #ifdef CONFIG_LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN
-        #define LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN CONFIG_LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN
-    #else
-        #define LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN 3
-    #endif
-#endif
-
 #ifndef LV_TXT_COLOR_CMD
     #ifdef CONFIG_LV_TXT_COLOR_CMD
         #define LV_TXT_COLOR_CMD CONFIG_LV_TXT_COLOR_CMD
     #else
         #define LV_TXT_COLOR_CMD "#"
-    #endif
-#endif
-
-#ifndef LV_USE_BIDI
-    #ifdef CONFIG_LV_USE_BIDI
-        #define LV_USE_BIDI CONFIG_LV_USE_BIDI
-    #else
-        #define LV_USE_BIDI 0
-    #endif
-#endif
-
-#ifndef LV_BIDI_BASE_DIR_DEF
-    #ifdef CONFIG_LV_BIDI_BASE_DIR_DEF
-        #define LV_BIDI_BASE_DIR_DEF CONFIG_LV_BIDI_BASE_DIR_DEF
-    #else
-        #define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-    #endif
-#endif
-
-#ifndef LV_USE_ARABIC_PERSIAN_CHARS
-    #ifdef CONFIG_LV_USE_ARABIC_PERSIAN_CHARS
-        #define LV_USE_ARABIC_PERSIAN_CHARS CONFIG_LV_USE_ARABIC_PERSIAN_CHARS
-    #else
-        #define LV_USE_ARABIC_PERSIAN_CHARS 0
     #endif
 #endif
 
@@ -2307,6 +2262,44 @@
         #define LV_TINY_TTF_CACHE_KERNING_CNT CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT
     #else
         #define LV_TINY_TTF_CACHE_KERNING_CNT 256
+    #endif
+#endif
+
+
+
+/*============================================================================
+ * TYPESETTING
+ *============================================================================*/
+
+#ifndef LV_USE_TYPESETTING
+    #ifdef CONFIG_LV_USE_TYPESETTING
+        #define LV_USE_TYPESETTING CONFIG_LV_USE_TYPESETTING
+    #else
+        #define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
+    #endif
+#endif
+
+#ifndef LV_TYPESETTING_BUILTIN_BIDI
+    #ifdef CONFIG_LV_TYPESETTING_BUILTIN_BIDI
+        #define LV_TYPESETTING_BUILTIN_BIDI CONFIG_LV_TYPESETTING_BUILTIN_BIDI
+    #else
+        #define LV_TYPESETTING_BUILTIN_BIDI 0
+    #endif
+#endif
+
+#ifndef LV_BIDI_BASE_DIR_DEF
+    #ifdef CONFIG_LV_BIDI_BASE_DIR_DEF
+        #define LV_BIDI_BASE_DIR_DEF CONFIG_LV_BIDI_BASE_DIR_DEF
+    #else
+        #define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
+    #endif
+#endif
+
+#ifndef LV_TYPESETTING_BUILTIN_ARABIC
+    #ifdef CONFIG_LV_TYPESETTING_BUILTIN_ARABIC
+        #define LV_TYPESETTING_BUILTIN_ARABIC CONFIG_LV_TYPESETTING_BUILTIN_ARABIC
+    #else
+        #define LV_TYPESETTING_BUILTIN_ARABIC 0
     #endif
 #endif
 
@@ -2848,15 +2841,11 @@
     #endif
 #endif
 
-#ifndef LV_LABEL_LONG_TXT_HINT
-    #ifdef LV_KCONFIG_PRESENT
-        #ifdef CONFIG_LV_LABEL_LONG_TXT_HINT
-            #define LV_LABEL_LONG_TXT_HINT CONFIG_LV_LABEL_LONG_TXT_HINT
-        #else
-            #define LV_LABEL_LONG_TXT_HINT 0
-        #endif
+#ifndef LV_LABEL_TYPESETTING_CACHE_MIN_LEN
+    #ifdef CONFIG_LV_LABEL_TYPESETTING_CACHE_MIN_LEN
+        #define LV_LABEL_TYPESETTING_CACHE_MIN_LEN CONFIG_LV_LABEL_TYPESETTING_CACHE_MIN_LEN
     #else
-          #define LV_LABEL_LONG_TXT_HINT LV_USE_LABEL
+        #define LV_LABEL_TYPESETTING_CACHE_MIN_LEN 256
     #endif
 #endif
 
@@ -4706,6 +4695,14 @@
     #warning LV_USE_DRAW_SDL has been removed together with LV_SDL_BACKEND_TEXTURE: the SDL driver renders in software. For GPU rendering use LV_SDL_BACKEND_EGL with LV_USE_DRAW_NANOVG. See the v10 migration guide
 #endif
 
+#ifdef LV_USE_BIDI
+    #warning LV_USE_BIDI has been renamed to LV_TYPESETTING_BUILTIN_BIDI
+#endif
+
+#ifdef LV_USE_ARABIC_PERSIAN_CHARS
+    #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
+#endif
+
 /*----------------------------------
  * End of outdated config check block
  -----------------------------------*/
@@ -4833,6 +4830,22 @@
         #define LV_DRAW_SW_ASM_USE_CUSTOM_INCLUDE 1
     #else
         #define LV_DRAW_SW_ASM_USE_CUSTOM_INCLUDE 0
+    #endif
+#endif
+
+#ifndef LV_TYPESETTING_HAS_BIDI
+    #if (LV_TYPESETTING_BUILTIN_BIDI && LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN)
+        #define LV_TYPESETTING_HAS_BIDI 1
+    #else
+        #define LV_TYPESETTING_HAS_BIDI 0
+    #endif
+#endif
+
+#ifndef LV_TYPESETTING_HAS_ARABIC
+    #if (LV_TYPESETTING_BUILTIN_ARABIC && LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN)
+        #define LV_TYPESETTING_HAS_ARABIC 1
+    #else
+        #define LV_TYPESETTING_HAS_ARABIC 0
     #endif
 #endif
 
@@ -5167,6 +5180,14 @@ LV_EXPORT_CONST_INT(LV_DRAW_BUF_ALIGN);
 
 #if LV_TINY_TTF_FILE_SUPPORT && !(LV_USE_TINY_TTF)
     #error "LV_TINY_TTF_FILE_SUPPORT requires LV_USE_TINY_TTF (Kconfig depends on)"
+#endif
+
+#if LV_TYPESETTING_BUILTIN_BIDI && !(LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN)
+    #error "LV_TYPESETTING_BUILTIN_BIDI requires LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN (Kconfig depends on)"
+#endif
+
+#if LV_TYPESETTING_BUILTIN_ARABIC && !(LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN)
+    #error "LV_TYPESETTING_BUILTIN_ARABIC requires LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN (Kconfig depends on)"
 #endif
 
 #if (LV_USE_GLTF && LV_DRAW_HAS_3D_SUPPORT) && !LV_USE_3DTEXTURE

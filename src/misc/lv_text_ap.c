@@ -10,7 +10,7 @@
 #include "lv_text_ap.h"
 #include "lv_text_private.h"
 
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
 
 /*********************
  *      DEFINES
@@ -55,7 +55,7 @@ typedef struct {
  **********************/
 static size_t ap_shape(const char * txt, char * txt_out);
 static void ap_char_init(ap_char_t * ch, uint32_t c);
-static void ap_next_joining(const char * txt, uint32_t i, ap_char_t * ch);
+static void ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch);
 static uint32_t ap_form_to_base(uint32_t c);
 static uint32_t ap_get_form(const ap_char_t * ch, ap_form_t form);
 static uint32_t ap_get_lam_alef(uint32_t alef);
@@ -131,6 +131,66 @@ void lv_text_ap_proc(const char * txt, char * txt_out)
     ap_shape(txt, txt_out);
 }
 
+void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end)
+{
+    LV_ASSERT_NULL(state);
+    LV_ASSERT_NULL(txt);
+
+    state->txt = txt;
+    state->end = end;
+    state->prev_joins = false;
+    state->alef_taken = false;
+
+    ap_char_t prev;
+    while(start > 0) {
+        ap_char_init(&prev, lv_text_encoded_prev(txt, &start));
+        if(prev.join != AP_JOIN_TRANSPARENT) {
+            state->prev_joins = prev.join == AP_JOIN_DUAL || prev.join == AP_JOIN_CAUSING;
+            break;
+        }
+    }
+}
+
+bool lv_text_ap_shape_letter(lv_text_ap_state_t * state, uint32_t * letter, uint32_t next_pos)
+{
+    LV_ASSERT_NULL(state);
+    LV_ASSERT_NULL(letter);
+
+    ap_char_t cur;
+    ap_char_t next;
+
+    ap_char_init(&cur, *letter);
+
+    /*A mark neither takes a form nor comes between the letters around it*/
+    if(cur.join == AP_JOIN_TRANSPARENT) return true;
+
+    if(state->alef_taken) {
+        state->alef_taken = false;
+        return false;
+    }
+
+    if(cur.join == AP_JOIN_NONE) {
+        state->prev_joins = false;
+        return true;
+    }
+
+    ap_next_joining(state->txt, next_pos, state->end, &next);
+
+    uint32_t lam_alef = cur.base == AP_LAM ? ap_get_lam_alef(next.base) : 0;
+    if(lam_alef) {
+        ap_char_init(&cur, lam_alef);
+        state->alef_taken = true;
+    }
+
+    bool next_joins = cur.join != AP_JOIN_RIGHT && next.join != AP_JOIN_NONE;
+    if(state->prev_joins) *letter = ap_get_form(&cur, next_joins ? AP_FORM_MEDIAL : AP_FORM_FINAL);
+    else *letter = ap_get_form(&cur, next_joins ? AP_FORM_INITIAL : AP_FORM_ISOLATED);
+
+    state->prev_joins = cur.join != AP_JOIN_RIGHT;
+
+    return true;
+}
+
 /**********************
 *   STATIC FUNCTIONS
 **********************/
@@ -145,42 +205,14 @@ static size_t ap_shape(const char * txt, char * txt_out)
 {
     size_t len = 0;
     uint32_t i = 0;
-    bool prev_joins = false;    /*The last letter joins to the one after it*/
-    bool alef_taken = false;    /*The last lam took the next alef into its ligature*/
+    lv_text_ap_state_t state;
+    lv_text_ap_state_init(&state, txt, 0, UINT32_MAX);
 
     while(txt[i] != '\0') {
         uint32_t start = i;
         uint32_t c = lv_text_encoded_next(txt, &i);
         uint32_t shaped = c;
-        ap_char_t cur;
-        ap_char_t next;
-
-        ap_char_init(&cur, c);
-        if(cur.join == AP_JOIN_TRANSPARENT) {
-            /*A mark neither takes a form nor comes between the letters around it*/
-        }
-        else if(alef_taken) {
-            alef_taken = false;
-            continue;
-        }
-        else if(cur.join == AP_JOIN_NONE) {
-            prev_joins = false;
-        }
-        else {
-            ap_next_joining(txt, i, &next);
-
-            uint32_t lam_alef = cur.base == AP_LAM ? ap_get_lam_alef(next.base) : 0;
-            if(lam_alef) {
-                ap_char_init(&cur, lam_alef);
-                alef_taken = true;
-            }
-
-            bool next_joins = cur.join != AP_JOIN_RIGHT && next.join != AP_JOIN_NONE;
-            if(prev_joins) shaped = ap_get_form(&cur, next_joins ? AP_FORM_MEDIAL : AP_FORM_FINAL);
-            else shaped = ap_get_form(&cur, next_joins ? AP_FORM_INITIAL : AP_FORM_ISOLATED);
-
-            prev_joins = cur.join != AP_JOIN_RIGHT;
-        }
+        if(!lv_text_ap_shape_letter(&state, &shaped, i)) continue;
 
         if(shaped == c) {
             /*Copy the bytes, which need not be a valid character*/
@@ -250,10 +282,10 @@ static void ap_char_init(ap_char_t * ch, uint32_t c)
  * Get the first character at or after `txt[i]` that is not transparent.
  * At the end of the text it is the '\0', which joins to nothing.
  */
-static void ap_next_joining(const char * txt, uint32_t i, ap_char_t * ch)
+static void ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch)
 {
     do {
-        ap_char_init(ch, txt[i] != '\0' ? lv_text_encoded_next(txt, &i) : 0);
+        ap_char_init(ch, i < end && txt[i] != '\0' ? lv_text_encoded_next(txt, &i) : 0);
     } while(ch->join == AP_JOIN_TRANSPARENT);
 }
 

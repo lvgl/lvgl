@@ -204,7 +204,7 @@ void lv_obj_init_draw_label_dsc(lv_obj_t * obj, lv_part_t part, lv_draw_label_ds
 
     draw_dsc->font = lv_obj_get_style_text_font_internal(obj, part);
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
     draw_dsc->bidi_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
 #endif
 

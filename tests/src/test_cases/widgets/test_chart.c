@@ -136,14 +136,9 @@ static void chart_event_cb(lv_event_t * e)
         lv_snprintf(buf, sizeof(buf), "%"LV_PRIu32, ser->y_points[base_dsc->id2]);
 
         lv_point_t text_size;
-        lv_text_attributes_t attributes = {0};
-
-        attributes.letter_space = 0;
-        attributes.line_space = 0;
-        attributes.max_width = LV_COORD_MAX;
-        attributes.text_flags = LV_TEXT_FLAG_NONE;
-
-        lv_text_get_size_attributes(&text_size, buf, LV_FONT_DEFAULT, &attributes);
+        lv_typesetting_attributes_t attributes;
+        lv_typesetting_attributes_init(&attributes);
+        lv_typesetting_get_size(&text_size, buf, LV_FONT_DEFAULT, &attributes);
 
         if(lv_draw_dsc_get_type(base_dsc) != LV_DRAW_DSC_TYPE_FILL) return;
         lv_area_t point_area = lv_draw_dsc_get_fill_dsc(base_dsc)->coords;

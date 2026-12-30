@@ -1,0 +1,53 @@
+menu "Typesetting"
+choice LV_USE_TYPESETTING
+	prompt "Typesetting engine"
+	default LV_TYPESETTING_BUILTIN
+	help
+		Turns text into positioned glyphs. LVGL breaks the lines with every engine.
+
+	config LV_TYPESETTING_BUILTIN
+		bool "Built-in (Latin, CJK, Arabic, Hebrew)"
+endchoice
+
+config LV_USE_TYPESETTING
+	int
+	default 0 if LV_TYPESETTING_BUILTIN
+
+config LV_TYPESETTING_BUILTIN_BIDI
+	bool "Bidirectional text"
+	depends on LV_TYPESETTING_BUILTIN
+	select LV_TYPESETTING_HAS_BIDI
+	help
+		Allows mixing Left-to-Right and Right-to-Left texts, e.g. English with Arabic or Hebrew.
+		The direction will be processed according to the Unicode Bidirectional Algorithm:
+		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
+
+choice LV_BIDI_BASE_DIR_DEF
+	prompt "Default base direction"
+	depends on LV_TYPESETTING_BUILTIN_BIDI
+	default LV_BASE_DIR_AUTO
+
+	config LV_BASE_DIR_LTR
+		bool "Left-to-Right"
+	config LV_BASE_DIR_RTL
+		bool "Right-to-Left"
+	config LV_BASE_DIR_AUTO
+		bool "Auto detect"
+endchoice
+
+config LV_TYPESETTING_BUILTIN_ARABIC
+	bool "Arabic script (Arabic, Persian, Urdu, etc.)"
+	depends on LV_TYPESETTING_BUILTIN
+	select LV_TYPESETTING_HAS_ARABIC
+	help
+		In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
+		be replaced with another form based on their position in the text.
+
+config LV_TYPESETTING_HAS_BIDI
+	bool
+	default n
+
+config LV_TYPESETTING_HAS_ARABIC
+	bool
+	default n
+endmenu

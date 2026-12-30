@@ -2076,7 +2076,8 @@ const lv_font_t test_font_montserrat_ascii_8bpp = {
 #else
 lv_font_t test_font_montserrat_ascii_8bpp = {
 #endif
-    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,    /*Function pointer to get glyph's data*/
+    .get_character_glyph = lv_font_get_character_glyph_fmt_txt,    /*Function pointer to get the glyph of a character*/
+    .get_glyph_box = lv_font_get_glyph_box_fmt_txt,    /*Function pointer to get glyph's size and position*/
     .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,    /*Function pointer to get glyph's bitmap*/
     .line_height = 22,          /*The maximum line height required by the font*/
     .base_line = 4,             /*Baseline measured from the bottom of the line*/
@@ -2087,7 +2088,7 @@ lv_font_t test_font_montserrat_ascii_8bpp = {
     .underline_position = -2,
     .underline_thickness = 1,
 #endif
-    .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
+    .dsc = &font_dsc,          /*The custom font data. Will be accessed by the functions above */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
     .fallback = NULL,
 #endif

@@ -40,9 +40,7 @@ typedef enum {
     LV_TEXT_FLAG_FIT       = 0x02,
 
     /** To prevent overflow, insert breaks between any two characters.
-     *  Otherwise breaks are inserted at word boundaries, as configured via LV_TXT_BREAK_CHARS
-     *  or according to LV_TXT_LINE_BREAK_LONG_LEN, LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN,
-     *  and LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN.*/
+     *  Otherwise breaks are inserted at word boundaries, as configured via LV_TXT_BREAK_CHARS.*/
     LV_TEXT_FLAG_BREAK_ALL = 0x04,
 
     /**Enable parsing of recolor command*/

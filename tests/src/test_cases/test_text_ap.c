@@ -190,9 +190,9 @@ void test_ap_proc_alef_madda_joins_to_previous(void)
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x81", out);
 }
 
-void test_ap_proc_teh_marbuta_between_letters_is_final(void)
+void test_ap_proc_the_marbuta_between_letters_is_final(void)
 {
-    /* "بةب": beh initial U+FE91, teh marbuta final U+FE94, beh isolated U+FE8F */
+    /* "بةب": beh initial U+FE91, the marbuta final U+FE94, beh isolated U+FE8F */
     char out[16] = {0};
     lv_text_ap_proc("\xD8\xA8\xD8\xA9\xD8\xA8", out);
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x94\xEF\xBA\x8F", out);
@@ -200,7 +200,7 @@ void test_ap_proc_teh_marbuta_between_letters_is_final(void)
 
 void test_ap_proc_alef_maksura_joins_to_next(void)
 {
-    /* "ىة": alef maksura initial U+FBE8, teh marbuta final U+FE94 */
+    /* "ىة": alef maksura initial U+FBE8, the marbuta final U+FE94 */
     char out[16] = {0};
     lv_text_ap_proc("\xD9\x89\xD8\xA9", out);
     TEST_ASSERT_EQUAL_STRING("\xEF\xAF\xA8\xEF\xBA\x94", out);
@@ -297,8 +297,29 @@ void test_ap_label_refreshes_its_own_text(void)
     lv_strcpy(lv_label_get_text(label), "\xD8\xA8\xD8\xA8");
     lv_label_set_text(label, NULL);
 
-    /* Beh initial U+FE91, beh final U+FE90 */
-    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x90", lv_label_get_text(label));
+    /* The letters are connected only when the text is drawn */
+    TEST_ASSERT_EQUAL_STRING("\xD8\xA8\xD8\xA8", lv_label_get_text(label));
+}
+
+void test_ap_label_keeps_the_original_text(void)
+{
+    /* "سلا" */
+    static const char * text = "\xD8\xB3\xD9\x84\xD8\xA7";
+    lv_obj_t * label = lv_label_create(lv_screen_active());
+    lv_obj_set_style_text_font(label, &lv_font_dejavu_16_persian_hebrew, 0);
+
+    lv_label_set_text(label, text);
+    TEST_ASSERT_EQUAL_STRING(text, lv_label_get_text(label));
+    lv_obj_update_layout(label);
+    int32_t width = lv_obj_get_width(label);
+
+    lv_label_set_text_fmt(label, "%s", text);
+    TEST_ASSERT_EQUAL_STRING(text, lv_label_get_text(label));
+
+    /* It is as wide as its connected forms: seen initial U+FEB3, lam-alef final U+FEFC */
+    lv_label_set_text(label, "\xEF\xBA\xB3\xEF\xBB\xBC");
+    lv_obj_update_layout(label);
+    TEST_ASSERT_EQUAL(lv_obj_get_width(label), width);
 }
 
 #endif /*LV_BUILD_TEST*/

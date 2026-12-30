@@ -26,11 +26,12 @@ typedef struct {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-static uint32_t get_glyph_dsc_id(const lv_font_t * font, uint32_t letter);
+static uint32_t get_glyph_id(const lv_font_t * font, uint32_t character);
 static int8_t get_kern_value(const lv_font_t * font, uint32_t gid_left, uint32_t gid_right);
 static int unicode_list_compare(const void * ref, const void * element);
 static int kern_pair_8_compare(const void * ref, const void * element);
 static int kern_pair_16_compare(const void * ref, const void * element);
+static uint32_t get_stride(const lv_font_fmt_txt_dsc_t * fdsc, const lv_font_fmt_txt_glyph_dsc_t * gdsc);
 static const uint8_t * glyph_bitmap_acquire(lv_font_fmt_txt_dsc_t * fdsc,
                                             const lv_font_fmt_txt_glyph_dsc_t * gdsc, uint32_t gid,
                                             uint32_t * len);
@@ -85,25 +86,22 @@ const lv_font_class_t lv_builtin_font_class = {
  *   GLOBAL FUNCTIONS
  **********************/
 
-const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+const void * lv_font_get_bitmap_fmt_txt(const lv_font_t * font, uint32_t gid, lv_font_bitmap_dsc_t * dsc,
                                         const lv_draw_buf_interface_t * ifc)
 {
-    LV_UNUSED(ifc); /*The glyph is written to `draw_buf` or returned as it is stored*/
+    LV_UNUSED(ifc); /*The glyph is written to `dsc->draw_buf` or returned as it is stored*/
     /* TODO: We can't add an arg check here because this is used in a hot path for all fonts stored as a C array
      * changing this will mean also changing the font converter so for now these assertions are an exception */
-    LV_ASSERT(g_dsc != NULL);
-
-    const lv_font_t * font = g_dsc->resolved_font;
     LV_ASSERT(font != NULL);
+    LV_ASSERT(dsc != NULL);
     lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)font->dsc;
     LV_ASSERT(fdsc != NULL);
 
-    uint32_t gid = g_dsc->gid.index;
     if(!gid) return NULL;
 
     const lv_font_fmt_txt_glyph_dsc_t * gdsc = &fdsc->glyph_dsc[gid];
 
-    if(g_dsc->req_raw_bitmap) {
+    if(dsc->raw) {
         /*With a loader the bitmap is read into a scratch buffer which is overwritten by the next
          *glyph, so the returned pointer is only valid until then. Such fonts have
          *`static_bitmap == 0` which tells the draw units not to hold on to the pointer.*/
@@ -116,6 +114,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
         return raw;
     }
 
+    lv_draw_buf_t * draw_buf = dsc->draw_buf;
     LV_ASSERT(draw_buf != NULL);
     int32_t gsize = (int32_t) gdsc->box_w * gdsc->box_h;
     if(gsize == 0) return NULL;
@@ -127,8 +126,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
     }
     uint8_t * bitmap_out = mapping.data;
 
-    uint32_t stride_in = g_dsc->stride;
-
+    uint32_t stride_in = get_stride(fdsc, gdsc);
 
     if(fdsc->bitmap_format == LV_FONT_FMT_TXT_PLAIN) {
         LV_ASSERT_FORMAT_MSG(fdsc->bpp == 1 || fdsc->bpp == 2 || fdsc->bpp == 4 || fdsc->bpp == 8, "bpp was %d", fdsc->bpp);
@@ -246,32 +244,50 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
     return NULL;
 }
 
-bool lv_font_get_glyph_dsc_fmt_txt(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t unicode_letter,
-                                   uint32_t unicode_letter_next)
+void lv_font_get_glyph_box_fmt_txt(const lv_font_t * font, uint32_t gid, lv_font_glyph_box_t * box)
+{
+    /*An exception from the arg checks for the same reason as in `lv_font_get_bitmap_fmt_txt`*/
+    LV_ASSERT(font != NULL);
+    LV_ASSERT(box != NULL);
+    const lv_font_fmt_txt_dsc_t * fdsc = (const lv_font_fmt_txt_dsc_t *)font->dsc;
+    LV_ASSERT(fdsc != NULL);
+
+    if(!gid) return;
+
+    const lv_font_fmt_txt_glyph_dsc_t * gdsc = &fdsc->glyph_dsc[gid];
+    box->box_w = gdsc->box_w;
+    box->box_h = gdsc->box_h;
+    box->ofs_x = gdsc->ofs_x;
+    box->ofs_y = gdsc->ofs_y;
+    box->stride = get_stride(fdsc, gdsc);
+    box->format = (lv_font_glyph_format_t)fdsc->bpp;
+}
+
+bool lv_font_get_character_glyph_fmt_txt(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                         uint32_t character_next)
 {
     /* TODO: We can't add an arg check here because this is used in a hot path for all fonts stored as a C array
      * changing this will mean also changing the font converter so for now these assertions are an exception */
     LV_ASSERT(font != NULL);
-    LV_ASSERT(dsc_out != NULL);
+    LV_ASSERT(out != NULL);
     /*It fixes a strange compiler optimization issue: https://github.com/lvgl/lvgl/issues/4370*/
-    bool is_tab = unicode_letter == '\t';
+    bool is_tab = character == '\t';
     if(is_tab) {
-        unicode_letter = ' ';
+        character = ' ';
     }
     lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)font->dsc;
     LV_ASSERT(fdsc != NULL);
-    uint32_t gid = get_glyph_dsc_id(font, unicode_letter);
+    uint32_t gid = get_glyph_id(font, character);
     if(!gid) return false;
 
     int8_t kvalue = 0;
     if(fdsc->kern_dsc) {
-        uint32_t gid_next = get_glyph_dsc_id(font, unicode_letter_next);
+        uint32_t gid_next = get_glyph_id(font, character_next);
         if(gid_next) {
             kvalue = get_kern_value(font, gid, gid_next);
         }
     }
 
-    /*Put together a glyph dsc*/
     const lv_font_fmt_txt_glyph_dsc_t * gdsc = &fdsc->glyph_dsc[gid];
 
     int32_t kv = ((int32_t)((int32_t)kvalue * fdsc->kern_scale) >> 4);
@@ -282,28 +298,9 @@ bool lv_font_get_glyph_dsc_fmt_txt(const lv_font_t * font, lv_font_glyph_dsc_t *
     adv_w = (uint32_t)LV_CLAMP(0, (int32_t)adv_w + kv, INT32_MAX);
     adv_w  = (adv_w + (1 << 3)) >> 4;
 
-    dsc_out->adv_w = adv_w;
-    dsc_out->box_h = gdsc->box_h;
-    dsc_out->box_w = gdsc->box_w;
-    dsc_out->ofs_x = gdsc->ofs_x;
-    dsc_out->ofs_y = gdsc->ofs_y;
-
-    if(fdsc->stride == 0) dsc_out->stride = 0;
-    else {
-        /*E.g. w = 5, bpp = 2, means 2 bytes/line*/
-        uint32_t bit_count = dsc_out->box_w * fdsc->bpp;
-        uint32_t width_in_bytes = (bit_count + 7) >> 3; /*No division round up*/
-
-        /*E.g. font_dsc stride == 4 means align to 4 byte boundary.
-         *In glyph_dsc store the actual line length in bytes*/
-        dsc_out->stride = LV_ROUND_UP(width_in_bytes, fdsc->stride);
-    }
-
-    dsc_out->format = (uint8_t)fdsc->bpp;
-    dsc_out->is_placeholder = false;
-    dsc_out->gid.index = gid;
-
-    if(is_tab) dsc_out->box_w = dsc_out->box_w * 2;
+    out->adv_w = adv_w;
+    out->is_placeholder = false;
+    out->glyph_id = gid;
 
     return true;
 }
@@ -311,6 +308,24 @@ bool lv_font_get_glyph_dsc_fmt_txt(const lv_font_t * font, lv_font_glyph_dsc_t *
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+/**
+ * Get the length of a line in the bitmap of a glyph.
+ * @param fdsc      the font descriptor
+ * @param gdsc      the descriptor of the glyph
+ * @return          line length in bytes, 0: the lines are packed without padding
+ */
+static uint32_t get_stride(const lv_font_fmt_txt_dsc_t * fdsc, const lv_font_fmt_txt_glyph_dsc_t * gdsc)
+{
+    if(fdsc->stride == 0) return 0;
+
+    /*E.g. w = 5, bpp = 2, means 2 bytes/line*/
+    uint32_t bit_count = gdsc->box_w * fdsc->bpp;
+    uint32_t width_in_bytes = (bit_count + 7) >> 3; /*No division round up*/
+
+    /*E.g. font_dsc stride == 4 means align to 4 byte boundary.*/
+    return LV_ROUND_UP(width_in_bytes, fdsc->stride);
+}
 
 /**
  * Get the raw bitmap of a glyph.
@@ -365,10 +380,10 @@ static void glyph_bitmap_release(lv_font_fmt_txt_dsc_t * fdsc)
     lv_mutex_unlock(&loader->lock);
 }
 
-static uint32_t get_glyph_dsc_id(const lv_font_t * font, uint32_t letter)
+static uint32_t get_glyph_id(const lv_font_t * font, uint32_t character)
 {
     LV_ASSERT(font != NULL);
-    if(letter == '\0') return 0;
+    if(character == '\0') return 0;
 
     lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)font->dsc;
 
@@ -376,7 +391,7 @@ static uint32_t get_glyph_dsc_id(const lv_font_t * font, uint32_t letter)
     for(i = 0; i < fdsc->cmap_num; i++) {
 
         /*Relative code point*/
-        uint32_t rcp = letter - fdsc->cmaps[i].range_start;
+        uint32_t rcp = character - fdsc->cmaps[i].range_start;
         if(rcp >= fdsc->cmaps[i].range_length) continue;
         uint32_t glyph_id = 0;
         if(fdsc->cmaps[i].type == LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY) {
@@ -387,7 +402,7 @@ static uint32_t get_glyph_dsc_id(const lv_font_t * font, uint32_t letter)
             /* The first character is always valid and should have offset = 0
              * However if a character is missing it also has offset=0.
              * So if there is a 0 not on the first position then it's a missing character */
-            if(gid_ofs_8[rcp] == 0 && letter != fdsc->cmaps[i].range_start) continue;
+            if(gid_ofs_8[rcp] == 0 && character != fdsc->cmaps[i].range_start) continue;
             glyph_id = fdsc->cmaps[i].glyph_id_start + gid_ofs_8[rcp];
         }
         else if(fdsc->cmaps[i].type == LV_FONT_FMT_TXT_CMAP_SPARSE_TINY) {

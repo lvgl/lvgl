@@ -61,7 +61,7 @@ def run(output_path, lv_conf_file, output_to_stdout, target_header, filter_priva
                         'LV_USE_OBJ_ID',
                         'LV_USE_OBJ_ID_BUILTIN',
                         'LV_USE_FLOAT',
-                        'LV_USE_BIDI',
+                        'LV_TYPESETTING_BUILTIN_BIDI',
                         'LV_USE_LODEPNG',
                         'LV_USE_LIBPNG',
                         'LV_USE_BMP',

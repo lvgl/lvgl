@@ -10,7 +10,7 @@
 #include "lv_bidi_private.h"
 #include "lv_text_private.h"
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
 
 /*********************
  *      DEFINES
@@ -18,8 +18,8 @@
 #define LV_BIDI_BRACKET_DEPTH   4
 
 // Highest bit of the 16-bit pos_conv value specifies whether this pos is RTL or not
-#define GET_POS(x) ((x) & 0x7FFF)
-#define IS_RTL_POS(x) (((x) & 0x8000) != 0)
+#define GET_POS(x) LV_BIDI_GET_POS(x)
+#define IS_RTL_POS(x) LV_BIDI_IS_RTL_POS(x)
 #define SET_RTL_POS(x, is_rtl) (GET_POS(x) | ((is_rtl)? 0x8000: 0))
 
 /**********************
@@ -40,7 +40,6 @@ typedef struct {
  **********************/
 
 static uint32_t lv_bidi_get_next_paragraph(const char * txt);
-static lv_base_dir_t lv_bidi_get_letter_dir(uint32_t letter);
 static bool lv_bidi_letter_is_weak(uint32_t letter);
 static bool lv_bidi_is_digit_separator(const char * txt, uint32_t pos, uint32_t letter, uint32_t next_letter);
 static bool lv_bidi_letter_is_rtl(uint32_t letter);
@@ -51,7 +50,6 @@ static lv_base_dir_t get_next_run(lv_bidi_ctx_t * ctx, const char * txt, lv_base
                                   uint16_t  * pos_conv_len);
 static void rtl_reverse(char * dest, const char * src, uint32_t len, uint16_t * pos_conv_out, uint16_t pos_conv_rd_base,
                         uint16_t pos_conv_len);
-static uint32_t char_change_to_pair(uint32_t letter);
 static lv_base_dir_t bracket_process(lv_bidi_ctx_t * ctx, const char * txt, uint32_t next_pos, uint32_t len,
                                      uint32_t letter,
                                      lv_base_dir_t base_dir);
@@ -101,14 +99,18 @@ void lv_bidi_process(const char * str_in, char * str_out, lv_base_dir_t base_dir
 
 lv_base_dir_t lv_bidi_detect_base_dir(const char * txt)
 {
-    uint32_t i = 0;
-    uint32_t letter;
-    bool found_ltr = false;
-    while(txt[i] != '\0') {
-        letter = lv_text_encoded_next(txt, &i);
+    return lv_bidi_detect_base_dir_n(txt, UINT32_MAX, false);
+}
 
-        lv_base_dir_t dir;
-        dir = lv_bidi_get_letter_dir(letter);
+lv_base_dir_t lv_bidi_detect_base_dir_n(const char * txt, uint32_t len, bool recolor)
+{
+    lv_text_cmd_state_t cmd_state = LV_TEXT_CMD_STATE_WAIT;
+    uint32_t i = 0;
+    bool found_ltr = false;
+    while(i < len && txt[i] != '\0') {
+        const uint32_t letter = lv_text_encoded_next(txt, &i);
+        if(recolor && lv_text_is_cmd(&cmd_state, letter)) continue;
+        const lv_base_dir_t dir = lv_bidi_get_letter_dir(letter);
         if(dir == LV_BASE_DIR_RTL) return LV_BASE_DIR_RTL;
         if(dir == LV_BASE_DIR_LTR) found_ltr = true;
     }
@@ -281,6 +283,29 @@ void lv_bidi_set_custom_neutrals_static(const char * neutrals)
     custom_neutrals = neutrals;
 }
 
+lv_base_dir_t lv_bidi_get_letter_dir(uint32_t letter)
+{
+    if(lv_bidi_letter_is_rtl(letter)) return LV_BASE_DIR_RTL;
+    if(lv_bidi_letter_is_neutral(letter)) return LV_BASE_DIR_NEUTRAL;
+    if(lv_bidi_letter_is_weak(letter)) return LV_BASE_DIR_WEAK;
+
+    return LV_BASE_DIR_LTR;
+}
+
+uint32_t lv_bidi_get_mirrored(uint32_t letter)
+{
+    uint8_t i;
+    for(i = 0; bracket_left[i] != '\0'; i++) {
+        if(letter == bracket_left[i]) return bracket_right[i];
+    }
+
+    for(i = 0; bracket_right[i] != '\0'; i++) {
+        if(letter == bracket_right[i]) return bracket_left[i];
+    }
+
+    return letter;
+}
+
 /**********************
  *   STATIC FUNCTIONS
  **********************/
@@ -303,19 +328,6 @@ static uint32_t lv_bidi_get_next_paragraph(const char * txt)
     return i;
 }
 
-/**
- * Get the direction of a character
- * @param letter a Unicode character
- * @return `LV_BASE_DIR_RTL/LTR/WEAK/NEUTRAL`
- */
-static lv_base_dir_t lv_bidi_get_letter_dir(uint32_t letter)
-{
-    if(lv_bidi_letter_is_rtl(letter)) return LV_BASE_DIR_RTL;
-    if(lv_bidi_letter_is_neutral(letter)) return LV_BASE_DIR_NEUTRAL;
-    if(lv_bidi_letter_is_weak(letter)) return LV_BASE_DIR_WEAK;
-
-    return LV_BASE_DIR_LTR;
-}
 /**
  * Tell whether a character is weak or not
  * @param letter a Unicode character
@@ -564,7 +576,7 @@ static void rtl_reverse(char * dest, const char * src, uint32_t len, uint16_t * 
 
             /*Swap arithmetical symbols*/
             if(letter_size == 1) {
-                uint32_t new_letter = char_change_to_pair(letter);
+                uint32_t new_letter = lv_bidi_get_mirrored(letter);
                 if(dest) dest[wr] = (uint8_t)new_letter;
                 if(pos_conv_out) pos_conv_out[pos_conv_wr] = SET_RTL_POS(pos_conv_rd_base + pos_conv_letter, true);
                 wr++;
@@ -579,21 +591,6 @@ static void rtl_reverse(char * dest, const char * src, uint32_t len, uint16_t * 
             }
         }
     }
-}
-
-static uint32_t char_change_to_pair(uint32_t letter)
-{
-
-    uint8_t i;
-    for(i = 0; bracket_left[i] != '\0'; i++) {
-        if(letter == bracket_left[i]) return bracket_right[i];
-    }
-
-    for(i = 0; bracket_right[i] != '\0'; i++) {
-        if(letter == bracket_right[i]) return bracket_left[i];
-    }
-
-    return letter;
 }
 
 static lv_base_dir_t bracket_process(lv_bidi_ctx_t * ctx, const char * txt, uint32_t next_pos, uint32_t len,
@@ -675,4 +672,4 @@ static lv_base_dir_t bracket_process(lv_bidi_ctx_t * ctx, const char * txt, uint
     return LV_BASE_DIR_NEUTRAL;
 }
 
-#endif /*LV_USE_BIDI*/
+#endif /*LV_TYPESETTING_HAS_BIDI*/

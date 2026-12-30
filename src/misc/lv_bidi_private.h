@@ -15,11 +15,16 @@ extern "C" {
  *********************/
 
 #include "../lvgl_public.h"
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
 
 /*********************
  *      DEFINES
  *********************/
+
+/*The items of `pos_conv_out` store the logical position and the direction of a character*/
+#define LV_BIDI_POS_MAX         0x7FFF
+#define LV_BIDI_GET_POS(x)      ((x) & 0x7FFF)
+#define LV_BIDI_IS_RTL_POS(x)   (((x) & 0x8000) != 0)
 
 /**********************
  *      TYPEDEFS
@@ -48,6 +53,29 @@ void lv_bidi_process(const char * str_in, char * str_out, lv_base_dir_t base_dir
  * @return `LV_BASE_DIR_LTR` or `LV_BASE_DIR_RTL`
  */
 lv_base_dir_t lv_bidi_detect_base_dir(const char * txt);
+
+/**
+ * Same as `lv_bidi_detect_base_dir()` but checks only the first `len` bytes
+ * @param txt the text to process
+ * @param len the number of bytes to check
+ * @param recolor true: skip the recolor commands, e.g. "#ff0000 "
+ * @return `LV_BASE_DIR_LTR` or `LV_BASE_DIR_RTL`
+ */
+lv_base_dir_t lv_bidi_detect_base_dir_n(const char * txt, uint32_t len, bool recolor);
+
+/**
+ * Get the direction of a character
+ * @param letter a Unicode character
+ * @return `LV_BASE_DIR_RTL/LTR/WEAK/NEUTRAL`
+ */
+lv_base_dir_t lv_bidi_get_letter_dir(uint32_t letter);
+
+/**
+ * Get the pair of a bracket, which is used if the bracket is in a right to left text
+ * @param letter a Unicode character
+ * @return the opposite bracket, or `letter` if it is not a bracket
+ */
+uint32_t lv_bidi_get_mirrored(uint32_t letter);
 
 /**
  * Get the logical position of a character in a line
@@ -94,19 +122,19 @@ void lv_bidi_process_paragraph(const char * str_in, char * str_out, uint32_t len
 
 
 
-#endif /*LV_USE_BIDI*/
+#endif /*LV_TYPESETTING_HAS_BIDI*/
 
 /**
  * Internal implementation of @ref lv_bidi_calculate_align
  */
 static inline void lv_bidi_calculate_align_internal(lv_text_align_t * align, lv_base_dir_t * base_dir,
-                                                    const char * txt)
+                                                    const char * txt, bool recolor)
 {
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
     LV_ASSERT(align != NULL);
     LV_ASSERT(base_dir != NULL);
     LV_ASSERT(txt != NULL);
-    if(*base_dir == LV_BASE_DIR_AUTO) *base_dir = lv_bidi_detect_base_dir(txt);
+    if(*base_dir == LV_BASE_DIR_AUTO) *base_dir = lv_bidi_detect_base_dir_n(txt, UINT32_MAX, recolor);
 
     if(*align == LV_TEXT_ALIGN_AUTO) {
         if(*base_dir == LV_BASE_DIR_RTL) *align = LV_TEXT_ALIGN_RIGHT;
@@ -114,6 +142,7 @@ static inline void lv_bidi_calculate_align_internal(lv_text_align_t * align, lv_
     }
 #else
     LV_UNUSED(txt);
+    LV_UNUSED(recolor);
     LV_UNUSED(base_dir);
     LV_ASSERT(align != NULL);
     if(*align == LV_TEXT_ALIGN_AUTO) * align = LV_TEXT_ALIGN_LEFT;

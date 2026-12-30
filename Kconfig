@@ -1636,56 +1636,10 @@ config LV_TXT_BREAK_CHARS
 	string "Characters to break (wrap) text on"
 	default " ,.;:-_)]}"
 
-config LV_TXT_LINE_BREAK_LONG_LEN
-	int "Line break long length"
-	default 0
-	help
-		If a word is at least this long, will break wherever 'prettiest'.
-		To disable, set to a value <= 0.
-
-config LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN
-	int "Min num chars before break"
-	default 3
-	depends on LV_TXT_LINE_BREAK_LONG_LEN > 0
-	help
-		Minimum number of characters in a long word to put on a line before a break.
-
-config LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN
-	int "Min num chars after break"
-	default 3
-	depends on LV_TXT_LINE_BREAK_LONG_LEN > 0
-	help
-		Minimum number of characters in a long word to put on a line after a break
-
 config LV_TXT_COLOR_CMD
 	string "Text recoloring control character"
 	default "\#"
 
-config LV_USE_BIDI
-	bool "Bidirectional text"
-	help
-		Allows mixing Left-to-Right and Right-to-Left texts.
-		The direction will be processed according to the Unicode Bidirectional Algorithm:
-		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
-
-choice LV_BIDI_BASE_DIR_DEF
-	prompt "Default base direction"
-	depends on LV_USE_BIDI
-	default LV_BASE_DIR_AUTO
-
-	config LV_BASE_DIR_LTR
-		bool "Left-to-Right"
-	config LV_BASE_DIR_RTL
-		bool "Right-to-Left"
-	config LV_BASE_DIR_AUTO
-		bool "Auto detect"
-endchoice
-
-config LV_USE_ARABIC_PERSIAN_CHARS
-	bool "Arabic/Persian character shaping"
-	help
-		In these languages characters should be replaced with
-		another form based on their position in the text.
 menu "Built-in Fonts"
 	config LV_FONT_MONTSERRAT_8
 		bool "Montserrat 8"
@@ -1954,6 +1908,59 @@ config LV_TINY_TTF_CACHE_KERNING_CNT
 	int "Kerning cache size (entries)"
 	default 256
 endif #LV_USE_TINY_TTF
+endmenu
+menu "Typesetting"
+choice LV_USE_TYPESETTING
+	prompt "Typesetting engine"
+	default LV_TYPESETTING_BUILTIN
+	help
+		Turns text into positioned glyphs. LVGL breaks the lines with every engine.
+
+	config LV_TYPESETTING_BUILTIN
+		bool "Built-in (Latin, CJK, Arabic, Hebrew)"
+endchoice
+
+config LV_USE_TYPESETTING
+	int
+	default 0 if LV_TYPESETTING_BUILTIN
+
+config LV_TYPESETTING_BUILTIN_BIDI
+	bool "Bidirectional text"
+	depends on LV_TYPESETTING_BUILTIN
+	select LV_TYPESETTING_HAS_BIDI
+	help
+		Allows mixing Left-to-Right and Right-to-Left texts, e.g. English with Arabic or Hebrew.
+		The direction will be processed according to the Unicode Bidirectional Algorithm:
+		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
+
+choice LV_BIDI_BASE_DIR_DEF
+	prompt "Default base direction"
+	depends on LV_TYPESETTING_BUILTIN_BIDI
+	default LV_BASE_DIR_AUTO
+
+	config LV_BASE_DIR_LTR
+		bool "Left-to-Right"
+	config LV_BASE_DIR_RTL
+		bool "Right-to-Left"
+	config LV_BASE_DIR_AUTO
+		bool "Auto detect"
+endchoice
+
+config LV_TYPESETTING_BUILTIN_ARABIC
+	bool "Arabic script (Arabic, Persian, Urdu, etc.)"
+	depends on LV_TYPESETTING_BUILTIN
+	select LV_TYPESETTING_HAS_ARABIC
+	help
+		In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
+		be replaced with another form based on their position in the text.
+
+config LV_TYPESETTING_HAS_BIDI
+	bool
+	default n
+
+config LV_TYPESETTING_HAS_ARABIC
+	bool
+	default n
 endmenu
 menu "Widgets"
 
@@ -2242,11 +2249,15 @@ config LV_LABEL_TEXT_SELECTION
 	bool "Text selection"
 	default y
 
-config LV_LABEL_LONG_TXT_HINT
-	bool "Long text draw hint"
-	default y
+config LV_LABEL_TYPESETTING_CACHE_MIN_LEN
+	int "Cache the lines of texts from this length (bytes)"
+	default 256
 	help
-		Stores 12 extra bytes per label to speed up drawing of very long texts.
+		With `LV_LABEL_TYPESETTING_CACHE_AUTO` (the default of the labels) remember
+		where the lines start if the text is at least this long.
+		It makes drawing and scrolling long texts faster, and needs
+		8 bytes per line. English letters are 1 byte, others are 2-4 bytes.
+		0: cache the lines of all texts.
 
 config LV_LABEL_WAIT_CHAR_COUNT
 	int "Circular scroll gap (characters)"

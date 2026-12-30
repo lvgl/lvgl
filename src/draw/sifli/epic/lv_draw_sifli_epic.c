@@ -108,7 +108,7 @@ static bool _epic_label_has_vector_glyph(const lv_draw_label_dsc_t * draw_dsc)
         return false;
     }
 
-    lv_font_glyph_dsc_t glyph_dsc;
+    lv_font_character_glyph_t glyph;
     uint32_t txt_ofs = 0;
     uint32_t letter = lv_text_encoded_next(draw_dsc->text, &txt_ofs);
 
@@ -116,9 +116,10 @@ static bool _epic_label_has_vector_glyph(const lv_draw_label_dsc_t * draw_dsc)
         return false;
     }
 
-    if(lv_font_get_glyph_dsc(draw_dsc->font, &glyph_dsc, letter, '\0') &&
-       glyph_dsc.format == LV_FONT_GLYPH_FORMAT_VECTOR) {
-        return true;
+    if(lv_font_get_character_glyph(draw_dsc->font, &glyph, letter, '\0')) {
+        lv_font_glyph_box_t box;
+        lv_font_get_glyph_box(glyph.resolved_font, glyph.glyph_id, &box);
+        return box.format == LV_FONT_GLYPH_FORMAT_VECTOR;
     }
 #else
     LV_UNUSED(draw_dsc);

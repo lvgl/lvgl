@@ -28,6 +28,7 @@ ROOT_FILES = [
     "src/layouts/Kconfig",
     "src/image/Kconfig",
     "src/font/Kconfig",
+    "src/typesetting/Kconfig",
     "src/widgets/Kconfig",
     "src/drivers/Kconfig",
     "src/fs/Kconfig",

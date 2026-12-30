@@ -58,14 +58,17 @@ static void ttf_cb_stream_seek_and_read(ttf_cb_stream_t * stream, size_t positio
 
 typedef struct ttf_font_desc {
     lv_cache_t * glyph_cache;
+    lv_cache_t * box_cache;
     lv_cache_t * draw_data_cache;
     lv_cache_t * kerning_cache;
     stbtt_fontinfo info;
     lv_fs_file_t file;
+    char * path;    /*Set only if the font is loaded from a file*/
 #if LV_TINY_TTF_FILE_SUPPORT != 0
     ttf_cb_stream_t stream;
 #else
     const uint8_t * stream;
+    size_t data_size;
 #endif
     float scale;
     int ascent;
@@ -75,10 +78,15 @@ typedef struct ttf_font_desc {
 } ttf_font_desc_t;
 
 typedef struct _tiny_ttf_glyph_cache_data_t {
-    lv_font_glyph_dsc_t glyph_dsc;
-    uint32_t unicode;
-    int adv_w;
+    lv_font_character_glyph_t glyph;    /**< The glyph of the character with its width without kerning*/
+    uint32_t unicode;                   /**< The key: Unicode code point of the character*/
+    int adv_w;                          /**< The width in the units of the TTF file, to calculate it with kerning*/
 } tiny_ttf_glyph_cache_data_t;
+
+typedef struct {
+    uint32_t glyph_index;       /**< The key: index of the glyph in the TTF file*/
+    lv_font_glyph_box_t box;    /**< Size, position and format of the glyph*/
+} tiny_ttf_box_cache_data_t;
 
 typedef struct  {
     int glyph1_idx;
@@ -101,11 +109,12 @@ typedef struct _lv_tiny_ttf_cache_data_t {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t unicode_letter,
-                                 uint32_t unicode_letter_next);
-static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static bool ttf_get_character_glyph_cb(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                       uint32_t character_next);
+static void ttf_get_glyph_box_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box);
+static const void * ttf_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc_out,
                                             const lv_draw_buf_interface_t * ifc);
-static void ttf_release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc);
+static void ttf_release_glyph_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc);
 static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size_t data_size,
                                       int32_t font_size, lv_font_kerning_t kerning,
                                       size_t cache_size);
@@ -114,6 +123,11 @@ static bool tiny_ttf_glyph_cache_create_cb(tiny_ttf_glyph_cache_data_t * node, v
 static void tiny_ttf_glyph_cache_free_cb(tiny_ttf_glyph_cache_data_t * node, void * user_data);
 static lv_cache_compare_res_t tiny_ttf_glyph_cache_compare_cb(const tiny_ttf_glyph_cache_data_t * lhs,
                                                               const tiny_ttf_glyph_cache_data_t * rhs);
+
+static bool tiny_ttf_box_cache_create_cb(tiny_ttf_box_cache_data_t * node, void * user_data);
+static void tiny_ttf_box_cache_free_cb(tiny_ttf_box_cache_data_t * node, void * user_data);
+static lv_cache_compare_res_t tiny_ttf_box_cache_compare_cb(const tiny_ttf_box_cache_data_t * lhs,
+                                                            const tiny_ttf_box_cache_data_t * rhs);
 
 static bool tiny_ttf_draw_data_cache_create_cb(tiny_ttf_cache_data_t * node, void * user_data);
 static void tiny_ttf_draw_data_cache_free_cb(tiny_ttf_cache_data_t * node, void * user_data);
@@ -177,6 +191,11 @@ void lv_tiny_ttf_set_size(lv_font_t * font, int32_t font_size)
         dsc->glyph_cache = NULL;
     }
 
+    if(dsc->box_cache) {
+        lv_cache_destroy(dsc->box_cache, NULL);
+        dsc->box_cache = NULL;
+    }
+
     if(dsc->draw_data_cache) {
         lv_cache_destroy(dsc->draw_data_cache, NULL);
         dsc->draw_data_cache = NULL;
@@ -187,11 +206,30 @@ void lv_tiny_ttf_set_size(lv_font_t * font, int32_t font_size)
     }
 
     lv_tiny_ttf_cache_create(dsc);
+
+    lv_font_ttf_src_t ttf_src;
+    lv_font_ttf_src_init(&ttf_src);
+    ttf_src.path = dsc->path;
+    ttf_src.size = font_size;
+#if LV_TINY_TTF_FILE_SUPPORT != 0
+    ttf_src.data = dsc->stream.data;
+    ttf_src.data_size = dsc->stream.size;
+#else
+    ttf_src.data = dsc->stream;
+    ttf_src.data_size = dsc->data_size;
+#endif
+    lv_typesetting_engine_deinit_font(font);
+    if(lv_typesetting_engine_init_font(font, &ttf_src) != LV_RESULT_OK) {
+        /*It still works with `get_character_glyph`, like the bitmap fonts*/
+        LV_LOG_WARN("The typesetting engine can't process the font");
+    }
 }
 
 void lv_tiny_ttf_destroy(lv_font_t * font)
 {
     if(font == NULL) return;
+
+    lv_typesetting_engine_deinit_font(font);
 
     if(font->dsc != NULL) {
         ttf_font_desc_t * ttf = (ttf_font_desc_t *)font->dsc;
@@ -204,8 +242,10 @@ void lv_tiny_ttf_destroy(lv_font_t * font)
         lv_mutex_delete(&ttf->stream.mutex);
 #endif
         lv_cache_destroy(ttf->glyph_cache, NULL);
+        lv_cache_destroy(ttf->box_cache, NULL);
         lv_cache_destroy(ttf->draw_data_cache, NULL);
         lv_cache_destroy(ttf->kerning_cache, NULL);
+        lv_free(ttf->path);
         lv_free(ttf);
         font->dsc = NULL;
     }
@@ -297,26 +337,22 @@ static uint16_t ttf_get_glyph_pair_kerning_width(const ttf_font_desc_t * dsc, ui
     return adv_w16;
 }
 
-static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t unicode_letter,
-                                 uint32_t unicode_letter_next)
+static bool ttf_get_character_glyph_cb(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                       uint32_t character_next)
 {
-    if(unicode_letter < 0x20 ||
-       unicode_letter == 0xf8ff || /*LV_SYMBOL_DUMMY*/
-       unicode_letter == 0x200c) { /*ZERO WIDTH NON-JOINER*/
-        dsc_out->box_w = 0;
-        dsc_out->adv_w = 0;
-        dsc_out->box_h = 0; /*height of the bitmap in [px]*/
-        dsc_out->ofs_x = 0; /*X offset of the bitmap in [pf]*/
-        dsc_out->ofs_y = 0; /*Y offset of the bitmap in [pf]*/
-        dsc_out->format = LV_FONT_GLYPH_FORMAT_NONE;
-        dsc_out->is_placeholder = false;
+    if(character < 0x20 ||
+       character == 0xf8ff || /*LV_SYMBOL_DUMMY*/
+       character == 0x200c) { /*ZERO WIDTH NON-JOINER*/
+        out->adv_w = 0;
+        out->glyph_id = LV_FONT_GLYPH_ID_NONE;
+        out->is_placeholder = false;
         return true;
     }
 
     ttf_font_desc_t * dsc = (ttf_font_desc_t *)font->dsc;
 
     tiny_ttf_glyph_cache_data_t search_key = {
-        .unicode = unicode_letter,
+        .unicode = character,
     };
 
 
@@ -325,24 +361,23 @@ static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * d
 
     if(entry == NULL) {
         if(!dsc->cache_size) {  /* no cache, do everything directly */
-            int g1 = stbtt_FindGlyphIndex(&dsc->info, (int)unicode_letter);
+            int g1 = stbtt_FindGlyphIndex(&dsc->info, (int)character);
             if(g1 == 0) {
                 return false;
             }
             tiny_ttf_glyph_cache_create_cb(&search_key, dsc);
-            *dsc_out = search_key.glyph_dsc;
+            *out = search_key.glyph;
             adv_w = search_key.adv_w;
 
             /*Kerning correction*/
             if(font->kerning == LV_FONT_KERNING_NORMAL &&
-               unicode_letter_next != 0) {
-                int g2 = stbtt_FindGlyphIndex(&dsc->info, (int)unicode_letter_next); /* not using cache, only do glyph id lookup */
+               character_next != 0) {
+                int g2 = stbtt_FindGlyphIndex(&dsc->info, (int)character_next); /* not using cache, only do glyph id lookup */
                 if(g2) {
-                    dsc_out->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, g2, adv_w);
+                    out->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, g2, adv_w);
                 }
             }
 
-            dsc_out->entry = NULL;
             return true;
         }
         LV_LOG_ERROR("cache not allocated");
@@ -350,49 +385,72 @@ static bool ttf_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * d
     }
 
     tiny_ttf_glyph_cache_data_t * data = lv_cache_entry_get_data(entry);
-    *dsc_out = data->glyph_dsc;
+    *out = data->glyph;
     adv_w = data->adv_w;
     lv_cache_release(dsc->glyph_cache, entry, NULL);
 
-    if(dsc_out->gid.index == 0) {
+    if(out->glyph_id == 0) {
         return false;
     }
 
     /*Kerning correction*/
     if(font->kerning == LV_FONT_KERNING_NORMAL &&
-       unicode_letter_next != 0) { /* check if we need to do any kerning calculations */
-        uint32_t g1 = dsc_out->gid.index;
+       character_next != 0) { /* check if we need to do any kerning calculations */
+        uint32_t g1 = out->glyph_id;
 
         int g2 = 0;
-        search_key.unicode = unicode_letter_next; /* reuse search key */
+        search_key.unicode = character_next; /* reuse search key */
         lv_cache_entry_t * entry_next = lv_cache_acquire_or_create(dsc->glyph_cache, &search_key, (void *)dsc);
 
         if(entry_next == NULL) {
-            g2 = stbtt_FindGlyphIndex(&dsc->info, (int)unicode_letter_next);
+            g2 = stbtt_FindGlyphIndex(&dsc->info, (int)character_next);
         }
         else {
             tiny_ttf_glyph_cache_data_t * data_next = lv_cache_entry_get_data(entry_next);
-            g2 = data_next->glyph_dsc.gid.index;
+            g2 = data_next->glyph.glyph_id;
             lv_cache_release(dsc->glyph_cache, entry_next, NULL);
         }
         if(g2) {
-            dsc_out->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, g2, adv_w);
+            out->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, g2, adv_w);
         }
     }
 
-    dsc_out->entry = NULL;
     return true; /*true: glyph found; false: glyph was not found*/
 }
 
-static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static void ttf_get_glyph_box_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box)
+{
+    if(glyph_id == 0) return;
+
+    ttf_font_desc_t * dsc = (ttf_font_desc_t *)font->dsc;
+
+    tiny_ttf_box_cache_data_t search_key = {
+        .glyph_index = glyph_id,
+    };
+
+    lv_cache_entry_t * entry = lv_cache_acquire_or_create(dsc->box_cache, &search_key, (void *)dsc);
+    if(entry == NULL) {
+        if(dsc->cache_size) {
+            LV_LOG_ERROR("cache not allocated");
+            return;
+        }
+        /* no cache, do everything directly */
+        tiny_ttf_box_cache_create_cb(&search_key, dsc);
+        *box = search_key.box;
+        return;
+    }
+
+    tiny_ttf_box_cache_data_t * data = lv_cache_entry_get_data(entry);
+    *box = data->box;
+    lv_cache_release(dsc->box_cache, entry, NULL);
+}
+
+static const void * ttf_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc_out,
                                             const lv_draw_buf_interface_t * ifc)
 {
-    LV_UNUSED(draw_buf);
-    uint32_t glyph_index = g_dsc->gid.index;
-    const lv_font_t * font = g_dsc->resolved_font;
     ttf_font_desc_t * dsc = (ttf_font_desc_t *)font->dsc;
     tiny_ttf_cache_data_t search_key = {
-        .glyph_index = glyph_index,
+        .glyph_index = glyph_id,
         .size = font->line_height,
         .ifc = ifc,
     };
@@ -402,8 +460,8 @@ static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw
         if(!dsc->cache_size) {  /* no cache, do everything directly */
             if(tiny_ttf_draw_data_cache_create_cb(&search_key, (void *)font->dsc)) {
                 /* use the cache entry to store the buffer if no cache specified */
-                g_dsc->entry = (lv_cache_entry_t *)search_key.draw_buf;
-                return g_dsc->entry;
+                dsc_out->cache_entry = (lv_cache_entry_t *)search_key.draw_buf;
+                return dsc_out->cache_entry;
             }
             else {
                 return NULL;
@@ -413,29 +471,29 @@ static const void * ttf_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw
         return NULL;
     }
 
-    g_dsc->entry = entry;
+    dsc_out->cache_entry = entry;
     tiny_ttf_cache_data_t * cached_data = lv_cache_entry_get_data(entry);
     return cached_data->draw_buf;
 }
 
-static void ttf_release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc)
+static void ttf_release_glyph_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc)
 {
     LV_ASSERT_NULL(font);
-    if(!g_dsc) {
+    if(!bitmap_dsc) {
         return;
     }
 
     ttf_font_desc_t * dsc = (ttf_font_desc_t *)font->dsc;
     if(!dsc->cache_size) {  /* no cache, do everything directly */
-        lv_draw_buf_destroy((lv_draw_buf_t *)g_dsc->entry);
+        lv_draw_buf_destroy((lv_draw_buf_t *)bitmap_dsc->cache_entry);
     }
     else {
-        if(g_dsc->entry == NULL) {
+        if(bitmap_dsc->cache_entry == NULL) {
             return;
         }
-        lv_cache_release(dsc->draw_data_cache, g_dsc->entry, NULL);
+        lv_cache_release(dsc->draw_data_cache, bitmap_dsc->cache_entry, NULL);
     }
-    g_dsc->entry = NULL;
+    bitmap_dsc->cache_entry = NULL;
 }
 
 static void lv_tiny_ttf_cache_create(ttf_font_desc_t * dsc)
@@ -448,6 +506,14 @@ static void lv_tiny_ttf_cache_create(ttf_font_desc_t * dsc)
         .free_cb = (lv_cache_free_cb_t)tiny_ttf_glyph_cache_free_cb
     });
     lv_cache_set_name(dsc->glyph_cache, "TINY_TTF_GLYPH");
+
+    dsc->box_cache = lv_cache_create(&lv_cache_class_lru_rb_count, sizeof(tiny_ttf_box_cache_data_t), dsc->cache_size,
+    (lv_cache_ops_t) {
+        .compare_cb = (lv_cache_compare_cb_t)tiny_ttf_box_cache_compare_cb,
+        .create_cb = (lv_cache_create_cb_t)tiny_ttf_box_cache_create_cb,
+        .free_cb = (lv_cache_free_cb_t)tiny_ttf_box_cache_free_cb,
+    });
+    lv_cache_set_name(dsc->box_cache, "TINY_TTF_BOX");
 
     dsc->draw_data_cache = lv_cache_create(&lv_cache_class_lru_rb_count, sizeof(tiny_ttf_cache_data_t), dsc->cache_size,
     (lv_cache_ops_t) {
@@ -498,7 +564,7 @@ static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size
     }
 
 #else
-    LV_UNUSED(data_size);
+    dsc->data_size = data_size;
     dsc->stream = (const uint8_t *)data;
     if(0 == stbtt_InitFont(&dsc->info, dsc->stream, stbtt_GetFontOffsetForIndex(dsc->stream, 0))) {
         lv_free(dsc);
@@ -526,10 +592,15 @@ static lv_font_t * lv_tiny_ttf_create(const char * path, const void * data, size
     dsc->kerning = kerning;
     out_font->kerning = kerning;
 
-    out_font->get_glyph_dsc = ttf_get_glyph_dsc_cb;
+    out_font->get_character_glyph = ttf_get_character_glyph_cb;
+    out_font->get_glyph_box = ttf_get_glyph_box_cb;
     out_font->get_glyph_bitmap = ttf_get_glyph_bitmap_cb;
     out_font->release_glyph = ttf_release_glyph_cb;
     out_font->dsc = dsc;
+    if(path != NULL) {
+        dsc->path = lv_strdup(path);
+        if(dsc->path == NULL) LV_LOG_WARN("tiny_ttf: out of memory, the font can't be used with a shaping engine");
+    }
     lv_tiny_ttf_set_size(out_font, font_size);
     return out_font;
 }
@@ -579,40 +650,29 @@ static bool tiny_ttf_glyph_cache_create_cb(tiny_ttf_glyph_cache_data_t * node, v
     LV_ASSERT(node != NULL);
     LV_ASSERT(user_data != NULL);
     ttf_font_desc_t * dsc = (ttf_font_desc_t *)user_data;
-    lv_font_glyph_dsc_t * dsc_out = &node->glyph_dsc;
+    lv_font_character_glyph_t * glyph = &node->glyph;
 
-    uint32_t unicode_letter = node->unicode;
-
-    int g1 = stbtt_FindGlyphIndex(&dsc->info, (int)unicode_letter);
+    int g1 = stbtt_FindGlyphIndex(&dsc->info, (int)node->unicode);
     if(g1 == 0) {
         /* Glyph not found */
-        lv_memzero(dsc_out, sizeof(*dsc_out));
+        lv_memzero(glyph, sizeof(*glyph));
         node->adv_w = 0;
-        dsc_out->gid.index = 0;
         return true;
     }
-    int x1, y1, x2, y2;
-
-    stbtt_GetGlyphBitmapBox(&dsc->info, g1, dsc->scale, dsc->scale, &x1, &y1, &x2, &y2);
 
     int advw;
     int lsb;
     stbtt_GetGlyphHMetrics(&dsc->info, g1, &advw, &lsb);
     if(dsc->kerning != LV_FONT_KERNING_NORMAL) { /* calculate default advance */
-        dsc_out->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, 0, advw);
+        glyph->adv_w = ttf_get_glyph_pair_kerning_width(dsc, g1, 0, advw);
     }
     else {
-        dsc_out->adv_w = ttf_calculate_kerning_width(dsc->scale, advw, 0);
+        glyph->adv_w = ttf_calculate_kerning_width(dsc->scale, advw, 0);
     }
     /* precalculate no kerning value */
     node->adv_w = advw;
-    dsc_out->box_w = (x2 - x1 + 1);         /*width of the bitmap in [px]*/
-    dsc_out->box_h = (y2 - y1 + 1);         /*height of the bitmap in [px]*/
-    dsc_out->ofs_x = x1;                    /*X offset of the bitmap in [pf]*/
-    dsc_out->ofs_y = -y2;                   /*Y offset of the bitmap measured from the as line*/
-    dsc_out->format = LV_FONT_GLYPH_FORMAT_A8;
-    dsc_out->is_placeholder = false;
-    dsc_out->gid.index = (uint32_t)g1;
+    glyph->is_placeholder = false;
+    glyph->glyph_id = (uint32_t)g1;
 
     return true;
 }
@@ -630,6 +690,44 @@ static lv_cache_compare_res_t tiny_ttf_glyph_cache_compare_cb(const tiny_ttf_gly
     LV_ASSERT(rhs != NULL);
     if(lhs->unicode != rhs->unicode) {
         return lhs->unicode > rhs->unicode ? 1 : -1;
+    }
+
+    return 0;
+}
+
+static bool tiny_ttf_box_cache_create_cb(tiny_ttf_box_cache_data_t * node, void * user_data)
+{
+    LV_ASSERT(node != NULL);
+    LV_ASSERT(user_data != NULL);
+    ttf_font_desc_t * dsc = (ttf_font_desc_t *)user_data;
+    lv_font_glyph_box_t * box = &node->box;
+
+    int x1, y1, x2, y2;
+    stbtt_GetGlyphBitmapBox(&dsc->info, (int)node->glyph_index, dsc->scale, dsc->scale, &x1, &y1, &x2, &y2);
+
+    lv_memzero(box, sizeof(*box));
+    box->box_w = (x2 - x1 + 1);         /*width of the bitmap in [px]*/
+    box->box_h = (y2 - y1 + 1);         /*height of the bitmap in [px]*/
+    box->ofs_x = x1;                    /*X offset of the bitmap in [pf]*/
+    box->ofs_y = -y2;                   /*Y offset of the bitmap measured from the as line*/
+    box->format = LV_FONT_GLYPH_FORMAT_A8;
+
+    return true;
+}
+
+static void tiny_ttf_box_cache_free_cb(tiny_ttf_box_cache_data_t * node, void * user_data)
+{
+    LV_UNUSED(node);
+    LV_UNUSED(user_data);
+}
+
+static lv_cache_compare_res_t tiny_ttf_box_cache_compare_cb(const tiny_ttf_box_cache_data_t * lhs,
+                                                            const tiny_ttf_box_cache_data_t * rhs)
+{
+    LV_ASSERT(lhs != NULL);
+    LV_ASSERT(rhs != NULL);
+    if(lhs->glyph_index != rhs->glyph_index) {
+        return lhs->glyph_index > rhs->glyph_index ? 1 : -1;
     }
 
     return 0;

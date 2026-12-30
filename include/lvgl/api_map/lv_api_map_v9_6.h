@@ -54,6 +54,9 @@ typedef lv_draw_dsc_type_t lv_draw_task_type_t;
 #define LV_DRAW_TASK_TYPE_VECTOR         LV_DRAW_DSC_TYPE_VECTOR
 #define LV_DRAW_TASK_TYPE_3D             LV_DRAW_DSC_TYPE_3D
 
+#define lv_label_get_letter_pos          lv_label_get_character_pos
+#define lv_label_get_letter_on           lv_label_get_character_on
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

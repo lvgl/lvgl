@@ -244,6 +244,19 @@ lv_font_t * lv_freetype_font_create_with_info(const lv_font_info_t * font_info)
     font->underline_position = FT_F26DOT6_TO_INT(FT_MulFix(scale, face->underline_position));
     font->underline_thickness = thickness < 1 ? 1 : thickness;
 
+    lv_font_ttf_src_t ttf_src;
+    lv_font_ttf_src_init(&ttf_src);
+    ttf_src.path = pathname;
+    ttf_src.is_os_path = !LV_FREETYPE_USE_LVGL_PORT;
+    ttf_src.face_index = font_info->face_index;
+    ttf_src.size = font_info->size;
+    ttf_src.weight = search_key.weight;
+    const bool is_ttf = FT_IS_SFNT(face) && FT_IS_SCALABLE(face);
+    if(lv_typesetting_engine_init_font(font, is_ttf ? &ttf_src : NULL) != LV_RESULT_OK) {
+        /*It still works with the glyph info from FreeType, like the bitmap fonts*/
+        LV_LOG_WARN("The typesetting engine can't process '%s'", pathname);
+    }
+
     return font;
 }
 
@@ -271,6 +284,8 @@ void lv_freetype_font_delete(lv_font_t * font)
     }
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)(font->dsc);
     LV_ASSERT_FREETYPE_FONT_DSC(dsc);
+
+    lv_typesetting_engine_deinit_font(font);
 
     lv_cache_release(ctx->cache_node_cache, dsc->cache_node_entry, NULL);
     if(lv_cache_entry_get_ref(dsc->cache_node_entry) == 0) {

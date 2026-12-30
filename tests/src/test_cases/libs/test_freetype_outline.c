@@ -151,17 +151,21 @@ void test_freetype_outline_sizes_available_on_create(void)
      * Do NOT render (lv_refr_now) because the SW draw unit would try to use
      * our dummy outline object as a real lv_vector_path_t.
      */
-    lv_font_glyph_dsc_t g_dsc;
-    bool found = lv_font_get_glyph_dsc(font, &g_dsc, 'A', '\0');
+    lv_font_character_glyph_t glyph;
+    bool found = lv_font_get_character_glyph(font, &glyph, 'A', '\0');
     TEST_ASSERT_TRUE(found);
-    TEST_ASSERT_EQUAL(LV_FONT_GLYPH_FORMAT_VECTOR, g_dsc.format);
+    lv_font_glyph_box_t box;
+    lv_font_get_glyph_box(font, glyph.glyph_id, &box);
+    TEST_ASSERT_EQUAL(LV_FONT_GLYPH_FORMAT_VECTOR, box.format);
 
     /* get_glyph_bitmap triggers outline_create -> our event callback */
-    const void * bitmap = lv_font_get_glyph_bitmap(&g_dsc, NULL, lv_draw_buf_get_cpu_interface());
+    lv_font_bitmap_dsc_t bitmap_dsc = {0};
+    const void * bitmap = lv_font_get_glyph_bitmap(font, glyph.glyph_id, &bitmap_dsc,
+                                                   lv_draw_buf_get_cpu_interface());
     TEST_ASSERT_NOT_NULL(bitmap);
 
     /* Release the glyph (decrements cache ref count) */
-    lv_font_glyph_release_draw_data(&g_dsc);
+    lv_font_glyph_release_draw_data(font, &bitmap_dsc);
 
     /* Deleting the font destroys the cache, triggering LV_EVENT_DELETE */
     lv_freetype_font_delete(font);

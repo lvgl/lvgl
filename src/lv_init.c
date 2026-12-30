@@ -23,6 +23,7 @@
 #include "layouts/lv_layout_private.h"
 #include "fs/lv_fs_private.h"
 #include "osal/lv_os_private.h"
+#include "typesetting/lv_typesetting_private.h"
 #include "debugging/sysmon/lv_sysmon_private.h"
 #include "drivers/wayland/lv_wayland_private.h"
 
@@ -205,6 +206,9 @@ void lv_init(void)
     lv_anim_core_init();
 
     lv_group_init();
+
+    lv_typesetting_break_init();
+    lv_typesetting_engine_init();
 
 #if LV_USE_FREETYPE
     /* Since the drawing unit needs to register the freetype event,
@@ -432,6 +436,8 @@ void lv_deinit(void)
 #if LV_USE_FREETYPE
     lv_freetype_uninit();
 #endif
+
+    lv_typesetting_engine_deinit();
 
 #if LV_USE_THEME_DEFAULT
     lv_theme_default_deinit();

@@ -58,6 +58,7 @@ COMPONENT_SRCDIRS := . \
                   src/themes/default \
                   src/themes/mono \
                   src/themes/simple \
+                  src/typesetting \
                   src/widgets \
                   src/widgets/animimg \
                   src/widgets/arc \

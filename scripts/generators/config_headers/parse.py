@@ -72,6 +72,7 @@ MEMBER_IS_TOKEN: set[str] = {
     "LV_VG_LITE_GPU",  # LV_VG_LITE_GPU_* defined into lv_conf_internal.h; the
     # VG-Lite options dispatch header compares against these tokens
     "LV_DCACHE_PROVIDER",  # LV_DCACHE_* defined into lv_conf_internal.h
+    "LV_USE_TYPESETTING",  # LV_TYPESETTING_* defined into lv_conf_internal.h
 }
 
 # Symbols that must never appear in the lv_conf_template.h

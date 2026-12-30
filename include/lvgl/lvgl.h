@@ -162,6 +162,7 @@
 #include "themes/lv_theme_mono.h"
 #include "themes/lv_theme_simple.h"
 #include "tick/lv_tick.h"
+#include "typesetting/lv_typesetting.h"
 #include "widgets/lv_3dtexture.h"
 #include "widgets/lv_animimage.h"
 #include "widgets/lv_arc.h"

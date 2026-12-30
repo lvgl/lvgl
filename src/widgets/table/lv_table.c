@@ -16,7 +16,6 @@
 #include "../../core/lv_obj_class_private.h"
 #include "../../lvgl_public.h"
 #include "../../misc/lv_text_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../draw/lv_draw_private.h"
 #include "../../font/lv_font_private.h"
 #include "../../core/lv_obj_style_internal.h"
@@ -167,30 +166,6 @@ void lv_table_set_cell_value_fmt(lv_obj_t * obj, uint32_t row, uint32_t col, con
     uint32_t len = lv_vsnprintf(NULL, 0, fmt, ap);
     va_end(ap);
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    /*Put together the text according to the format string*/
-    char * raw_txt = lv_malloc(len + 1);
-    LV_ASSERT_MALLOC(raw_txt);
-    if(raw_txt == NULL) {
-        va_end(ap2);
-        return;
-    }
-
-    lv_vsnprintf(raw_txt, len + 1, fmt, ap2);
-
-    /*Get the size of the Arabic text and process it*/
-    size_t len_ap = lv_text_ap_strlen(raw_txt) + 1;
-    lv_table_cell_t * cell_data = lv_realloc(table->cell_data[cell], sizeof(lv_table_cell_t) + len_ap);
-    LV_ASSERT_MALLOC(cell_data);
-    if(!cell_data) {
-        va_end(ap2);
-        return;
-    }
-    table->cell_data[cell] = cell_data;
-    lv_text_ap_proc(raw_txt, table->cell_data[cell]->txt);
-
-    lv_free(raw_txt);
-#else
     table->cell_data[cell] = lv_realloc(table->cell_data[cell],
                                         sizeof(lv_table_cell_t) + len + 1); /*+1: trailing '\0; */
     LV_ASSERT_MALLOC(table->cell_data[cell]);
@@ -202,7 +177,6 @@ void lv_table_set_cell_value_fmt(lv_obj_t * obj, uint32_t row, uint32_t col, con
     table->cell_data[cell]->txt[len] = 0; /*Ensure NULL termination*/
 
     lv_vsnprintf(table->cell_data[cell]->txt, len + 1, fmt, ap2);
-#endif
 
     va_end(ap2);
 
@@ -832,8 +806,8 @@ static void draw_main(lv_event_t * e)
                 const int32_t cell_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_ITEMS);
                 const int32_t cell_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_ITEMS);
 
-                lv_text_attributes_t attributes = {0};
-                attributes.text_flags = LV_TEXT_FLAG_NONE;
+                lv_typesetting_attributes_t attributes;
+                lv_typesetting_attributes_init(&attributes);
                 attributes.letter_space = label_dsc_act.letter_space;
                 attributes.line_space = label_dsc_act.line_space;
 
@@ -848,11 +822,11 @@ static void draw_main(lv_event_t * e)
                 /*Align the content to the middle if not cropped*/
                 bool crop = ctrl & LV_TABLE_CELL_CTRL_TEXT_CROP;
                 if(crop) {
-                    attributes.text_flags = LV_TEXT_FLAG_EXPAND;
+                    attributes.flags = LV_TEXT_FLAG_EXPAND;
                     label_dsc_act.flag |= LV_TEXT_FLAG_EXPAND;
                 }
 
-                lv_text_get_size_attributes(&txt_size, table->cell_data[cell]->txt, label_dsc_def.font, &attributes);
+                lv_typesetting_get_size(&txt_size, table->cell_data[cell]->txt, label_dsc_def.font, &attributes);
 
                 /*Align the content to the middle if not cropped*/
                 if(!crop) {
@@ -956,10 +930,10 @@ static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t *
     /* Calculate the cell_data index where to start */
     uint32_t row_start = row_id * table->col_cnt;
 
-    lv_text_attributes_t attributes = {0};
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
     attributes.letter_space = letter_space;
     attributes.line_space = line_space;
-    attributes.text_flags = LV_TEXT_FLAG_NONE;
 
     /* Traverse the cells in the row_id row */
     uint32_t cell;
@@ -1003,7 +977,7 @@ static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t *
             lv_point_t txt_size;
             attributes.max_width -= cell_left + cell_right;
 
-            lv_text_get_size_attributes(&txt_size, table->cell_data[cell]->txt, font, &attributes);
+            lv_typesetting_get_size(&txt_size, table->cell_data[cell]->txt, font, &attributes);
 
             h_max = LV_MAX(txt_size.y + cell_top + cell_bottom, h_max);
             /*Skip until one element after the last merged column*/
@@ -1089,15 +1063,7 @@ static lv_result_t get_pressed_cell(lv_obj_t * obj, uint32_t * row, uint32_t * c
 static size_t get_cell_txt_len(const char * txt)
 {
     LV_ASSERT(txt != NULL);
-    size_t retval = 0;
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    retval = sizeof(lv_table_cell_t) + lv_text_ap_strlen(txt) + 1;
-#else
-    retval = sizeof(lv_table_cell_t) + lv_strlen(txt) + 1;
-#endif
-
-    return retval;
+    return sizeof(lv_table_cell_t) + lv_strlen(txt) + 1;
 }
 
 /* Copy txt into dst skipping the format byte */
@@ -1106,11 +1072,7 @@ static void copy_cell_txt(lv_table_cell_t * dst, const char * txt)
     LV_ASSERT(dst != NULL);
     LV_ASSERT(dst->txt != NULL);
     LV_ASSERT(txt != NULL);
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    lv_text_ap_proc(txt, dst->txt);
-#else
     lv_strcpy(dst->txt, txt);
-#endif
 }
 
 static void get_cell_area(lv_obj_t * obj, uint32_t row, uint32_t col, lv_area_t * area)

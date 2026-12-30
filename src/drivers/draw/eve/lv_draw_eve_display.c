@@ -121,14 +121,14 @@ void lv_draw_eve_pre_upload_font_range(lv_display_t * disp, const lv_font_t * fo
     }
 
     for(uint32_t i = unicode_range_start; i <= unicode_range_end; i++) {
-        lv_font_glyph_dsc_t glyph_dsc;
-        bool found = lv_font_get_glyph_dsc_fmt_txt(font, &glyph_dsc, i, '\0');
+        lv_font_character_glyph_t glyph;
+        bool found = lv_font_get_character_glyph_fmt_txt(font, &glyph, i, '\0');
         if(!found) {
             LV_LOG_INFO("Could not pre-upload glyph with unicode code point '0x%"LV_PRIX32"' "
                         "because it is not part of the font", i);
             continue;
         }
-        uint32_t ramg_addr = lv_draw_eve_label_upload_glyph(false, font->dsc, glyph_dsc.gid.index);
+        uint32_t ramg_addr = lv_draw_eve_label_upload_glyph(false, font->dsc, glyph.glyph_id);
         if(ramg_addr == LV_DRAW_EVE_RAMG_OUT_OF_RAMG) {
             LV_LOG_WARN("Could not pre-upload glyph because space could not be allocated in RAM_G.");
             /* don't return in case there are smaller glyphs that there is space for */
@@ -151,14 +151,14 @@ void lv_draw_eve_pre_upload_font_text(lv_display_t * disp, const lv_font_t * fon
         uint32_t unicode_letter;
         uint32_t unicode_letter_next;
         lv_text_encoded_letter_next_2(text, &unicode_letter, &unicode_letter_next, &i);
-        lv_font_glyph_dsc_t glyph_dsc;
-        bool found = lv_font_get_glyph_dsc_fmt_txt(font, &glyph_dsc, unicode_letter, unicode_letter_next);
+        lv_font_character_glyph_t glyph;
+        bool found = lv_font_get_character_glyph_fmt_txt(font, &glyph, unicode_letter, unicode_letter_next);
         if(!found) {
             LV_LOG_INFO("Could not pre-upload glyph with unicode code point '0x%"LV_PRIX32"' "
                         "because it is not part of the font", unicode_letter);
             continue;
         }
-        uint32_t ramg_addr = lv_draw_eve_label_upload_glyph(false, font->dsc, glyph_dsc.gid.index);
+        uint32_t ramg_addr = lv_draw_eve_label_upload_glyph(false, font->dsc, glyph.glyph_id);
         if(ramg_addr == LV_DRAW_EVE_RAMG_OUT_OF_RAMG) {
             LV_LOG_WARN("Could not pre-upload glyph because space could not be allocated in RAM_G.");
             /* don't return in case there are smaller glyphs that there is space for */

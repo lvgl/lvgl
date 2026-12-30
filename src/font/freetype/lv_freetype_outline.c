@@ -37,9 +37,10 @@ typedef struct _lv_freetype_outline_node_t {
 static lv_freetype_outline_t outline_create(lv_freetype_context_t * ctx, FT_Face face, FT_UInt glyph_index,
                                             uint32_t size, uint32_t strength);
 static lv_result_t outline_delete(lv_freetype_context_t * ctx, lv_freetype_outline_t outline);
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static const void * freetype_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id,
+                                                 lv_font_bitmap_dsc_t * bitmap_dsc,
                                                  const lv_draw_buf_interface_t * ifc);
-static void freetype_release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc);
+static void freetype_release_glyph_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc);
 
 static lv_cache_entry_t * lv_freetype_outline_lookup(lv_freetype_font_dsc_t * dsc, FT_UInt glyph_index);
 
@@ -168,42 +169,42 @@ static lv_cache_compare_res_t freetype_glyph_outline_cmp_cb(const lv_freetype_ou
     return node_a->glyph_index > node_b->glyph_index ? 1 : -1;
 }
 
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static const void * freetype_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id,
+                                                 lv_font_bitmap_dsc_t * bitmap_dsc,
                                                  const lv_draw_buf_interface_t * ifc)
 {
-    LV_ASSERT(g_dsc != NULL);
-    LV_UNUSED(draw_buf);
+    LV_ASSERT(font != NULL);
+    LV_ASSERT(bitmap_dsc != NULL);
     LV_UNUSED(ifc); /*The glyph is an outline, not a draw buffer*/
 
-    const lv_font_t * font = g_dsc->resolved_font;
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
     LV_ASSERT_FREETYPE_FONT_DSC(dsc);
 
-    lv_cache_entry_t * entry = lv_freetype_outline_lookup(dsc, (FT_UInt)g_dsc->gid.index);
+    lv_cache_entry_t * entry = lv_freetype_outline_lookup(dsc, (FT_UInt)glyph_id);
 
     if(entry == NULL) {
         return NULL;
     }
     lv_freetype_outline_node_t * node = lv_cache_entry_get_data(entry);
 
-    g_dsc->entry = entry;
+    bitmap_dsc->cache_entry = entry;
 
     return node ? node->outline : NULL;
 }
 
-static void freetype_release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc)
+static void freetype_release_glyph_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc)
 {
     LV_ASSERT(font != NULL);
-    if(!g_dsc) {
+    if(!bitmap_dsc) {
         return;
     }
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
 
-    if(g_dsc->entry == NULL) {
+    if(bitmap_dsc->cache_entry == NULL) {
         return;
     }
-    lv_cache_release(dsc->cache_node->draw_data_cache, g_dsc->entry, NULL);
-    g_dsc->entry = NULL;
+    lv_cache_release(dsc->cache_node->draw_data_cache, bitmap_dsc->cache_entry, NULL);
+    bitmap_dsc->cache_entry = NULL;
 }
 
 static lv_cache_entry_t * lv_freetype_outline_lookup(lv_freetype_font_dsc_t * dsc, FT_UInt glyph_index)

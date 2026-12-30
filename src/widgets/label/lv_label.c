@@ -17,8 +17,9 @@
 #include "../../lvgl_public.h"
 #include "../../draw/lv_draw_private.h"
 #include "../../misc/lv_bidi_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../misc/lv_text_private.h"
+#include "../../typesetting/lv_typesetting_private.h"
+#include "../../typesetting/lv_typesetting_line_cache.h"
 #include "../../core/lv_observer_private.h"
 #include "../../core/lv_refr_private.h"
 #include "../../font/lv_font_private.h"
@@ -32,11 +33,18 @@
 #define LV_LABEL_DEF_SCROLL_SPEED   lv_anim_speed_clamped(40, 300, 10000)
 #define LV_LABEL_SCROLL_DELAY       300
 #define LV_LABEL_DOT_BEGIN_INV 0xFFFFFFFF
-#define LV_LABEL_HINT_HEIGHT_LIMIT 1024 /*Enable "hint" to buffer info about labels larger than this. (Speed up drawing)*/
 
 /**********************
  *      TYPEDEFS
  **********************/
+
+/** A line of the label. Free it with `lv_typesetting_shape_end(&ts)`*/
+typedef struct {
+    lv_typesetting_shape_state_t ts;    /**< The typesetting state which has the glyphs of the line*/
+    lv_typesetting_line_t line;         /**< The line*/
+    int32_t x;                          /**< Left side of the line in the content area*/
+    int32_t y;                          /**< Top of the line in the content area*/
+} label_line_t;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -54,11 +62,12 @@ static void lv_label_set_dots(lv_obj_t * label, uint32_t dot_begin);
 
 static void set_ofs_x_anim(void * obj, int32_t v);
 static void set_ofs_y_anim(void * obj, int32_t v);
-static size_t get_text_length(const char * text);
-static void copy_text_to_label(lv_label_t * label, const char * text);
-static lv_text_flag_t get_label_flags(lv_label_t * label);
-static void calculate_x_coordinate(int32_t * x, const lv_text_align_t align, const char * txt,
-                                   uint32_t length, const lv_font_t * font, lv_area_t * txt_coords, lv_text_attributes_t * attributes);
+static lv_text_flag_t get_label_flags(const lv_label_t * label);
+static void get_typesetting_attributes(const lv_obj_t * obj, lv_typesetting_attributes_t * attributes);
+static void create_or_delete_line_cache(lv_label_t * label);
+static const lv_typesetting_line_cache_t * get_line_cache(const lv_obj_t * obj,
+                                                          const lv_typesetting_attributes_t * attributes);
+static void find_line(const lv_obj_t * obj, uint32_t byte_id, int32_t y, label_line_t * res);
 #if LV_USE_OBSERVER
     static void label_text_observer_cb(lv_observer_t * observer, lv_subject_t * subject);
 #endif
@@ -153,6 +162,8 @@ static void request_text_flow_update(lv_obj_t * obj)
     lv_obj_mark_layout_as_dirty(obj);
     label->text_flow_invalid = 1;
     label->self_size_invalid = 1;
+    lv_typesetting_line_cache_invalidate(label->line_cache);
+    create_or_delete_line_cache(label);
     lv_obj_invalidate(obj);
 }
 
@@ -296,6 +307,17 @@ void lv_label_set_recolor(lv_obj_t * obj, bool en)
     request_text_flow_update(obj);
 }
 
+void lv_label_set_typesetting_cache(lv_obj_t * obj, lv_label_typesetting_cache_t cache)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return);
+    LV_CHECK_ARG(cache == LV_LABEL_TYPESETTING_CACHE_AUTO || cache == LV_LABEL_TYPESETTING_CACHE_OFF ||
+                 cache == LV_LABEL_TYPESETTING_CACHE_ON, return);
+
+    lv_label_t * label = (lv_label_t *)obj;
+    label->typesetting_cache = cache;
+    create_or_delete_line_cache(label);
+}
+
 void lv_label_set_offset_x(lv_obj_t * obj, int32_t x)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
@@ -332,6 +354,13 @@ lv_label_long_mode_t lv_label_get_long_mode(const lv_obj_t * obj)
     return label->long_mode;
 }
 
+lv_label_typesetting_cache_t lv_label_get_typesetting_cache(const lv_obj_t * obj)
+{
+    LV_CHECK_OBJ(obj, MY_CLASS, return LV_LABEL_TYPESETTING_CACHE_AUTO);
+    const lv_label_t * label = (const lv_label_t *)obj;
+    return label->typesetting_cache;
+}
+
 int32_t lv_label_get_max_lines(const lv_obj_t * obj)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return 0);
@@ -339,126 +368,49 @@ int32_t lv_label_get_max_lines(const lv_obj_t * obj)
     return label->max_lines;
 }
 
-void lv_label_get_letter_pos(const lv_obj_t * obj, uint32_t char_id, lv_point_t * pos)
+void lv_label_get_character_pos(const lv_obj_t * obj, uint32_t char_id, lv_point_t * pos)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
     LV_CHECK_ARG(pos != NULL, return);
 
-    lv_label_t * label = (lv_label_t *)obj;
-    const char * txt = lv_label_get_text(obj);
-    const lv_text_align_t align = lv_obj_calculate_style_text_align_internal(obj, LV_PART_MAIN, txt);
+    bool is_rtl;
+    lv_area_t box;
+    lv_label_get_character_box_internal(obj, char_id, &box, &is_rtl);
+    pos->x = is_rtl ? box.x2 + 1 : box.x1;
+    pos->y = box.y1;
+}
 
-    if(txt[0] == '\0') {
-        pos->y = 0;
-        switch(align) {
-            case LV_TEXT_ALIGN_LEFT:
-                pos->x = 0;
-                break;
-            case LV_TEXT_ALIGN_RIGHT:
-                pos->x = lv_obj_get_content_width(obj);
-                break;
-            case LV_TEXT_ALIGN_CENTER:
-                pos->x = lv_obj_get_content_width(obj) / 2;
-                break;
-            default:
-                pos->x = 0;
-                break;
-        }
-        return;
-    }
+void lv_label_get_character_box_internal(const lv_obj_t * obj, uint32_t char_id, lv_area_t * box, bool * is_rtl)
+{
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(box != NULL);
+    LV_ASSERT(is_rtl != NULL);
 
+    const lv_label_t * label = (const lv_label_t *)obj;
+    const uint32_t byte_id = lv_text_encoded_get_byte_id(label->text, char_id);
 
-    const uint32_t byte_id = lv_text_encoded_get_byte_id(txt, char_id);
-    /*Search the line of the index letter*/
-    lv_text_attributes_t attributes = {0};
-    attributes.text_flags = get_label_flags(label);
-    attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
-    attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
+    label_line_t line;
+    lv_typesetting_character_pos_t pos;
+    find_line(obj, byte_id, INT32_MAX, &line);
+    lv_typesetting_line_get_character_pos(&line.ts, &line.line, byte_id, &pos);
+    lv_typesetting_shape_end(&line.ts);
+
+    box->x1 = line.x + pos.x;
+    box->x2 = box->x1 + pos.width - 1;
+    box->y1 = line.y;
+    *is_rtl = pos.is_rtl;
 
     const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-    const int32_t letter_height = lv_font_get_line_height_internal(font);
-
-    lv_area_t txt_coords;
-    lv_obj_get_content_coords(obj, &txt_coords);
-    const int32_t max_h = lv_area_get_height(&txt_coords);
-
-    attributes.max_width = lv_area_get_width(&txt_coords);
-
-    int32_t y = 0;
-    uint32_t line_start = 0;
-    uint32_t new_line_start = 0;
-    while(txt[new_line_start] != '\0') {
-        bool last_line = y + letter_height + attributes.line_space + letter_height > max_h;
-        if(last_line && label->long_mode == LV_LABEL_LONG_MODE_DOTS) attributes.text_flags |= LV_TEXT_FLAG_BREAK_ALL;
-
-        new_line_start += lv_text_get_next_line(&txt[line_start], LV_TEXT_LEN_MAX, font, NULL, &attributes);
-
-        if(byte_id < new_line_start || txt[new_line_start] == '\0')
-            break; /*The line of 'index' letter begins at 'line_start'*/
-
-        y += letter_height + attributes.line_space;
-        line_start = new_line_start;
-    }
-
-    /*If the last character is line break then go to the next line*/
-    if(byte_id > 0) {
-        if((txt[byte_id - 1] == '\n' || txt[byte_id - 1] == '\r') && txt[byte_id] == '\0') {
-            y += letter_height + attributes.line_space;
-            line_start = byte_id;
-        }
-    }
-
-    const char * bidi_txt;
-    uint32_t visual_byte_pos;
-#if LV_USE_BIDI
-    lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
-    if(base_dir == LV_BASE_DIR_AUTO) base_dir = lv_bidi_detect_base_dir(txt);
-
-    char * mutable_bidi_txt = NULL;
-    /*Handle Bidi*/
-    if(new_line_start == byte_id) {
-        visual_byte_pos = base_dir == LV_BASE_DIR_RTL ? 0 : byte_id - line_start;
-        bidi_txt = &txt[line_start];
-    }
-    else {
-        uint32_t line_char_id = lv_text_encoded_get_char_id(&txt[line_start], byte_id - line_start);
-
-        bool is_rtl;
-        uint32_t visual_char_pos = lv_bidi_get_visual_pos(&txt[line_start], &mutable_bidi_txt, new_line_start - line_start,
-                                                          base_dir, line_char_id, &is_rtl);
-        bidi_txt = mutable_bidi_txt;
-        if(is_rtl) visual_char_pos++;
-
-        visual_byte_pos = lv_text_encoded_get_byte_id(bidi_txt, visual_char_pos);
-    }
-#else
-    bidi_txt = &txt[line_start];
-    visual_byte_pos = byte_id - line_start;
-#endif
-
-    /*Calculate the x coordinate*/
-    int32_t x = lv_text_get_width(bidi_txt, visual_byte_pos, font, &attributes);
-    if(char_id != line_start) x += attributes.letter_space;
-
-    uint32_t length = new_line_start - line_start;
-    calculate_x_coordinate(&x, align, bidi_txt, length, font, &txt_coords, &attributes);
-    pos->x = x;
-    pos->y = y;
-
     lv_text_leading_trim_t leading_trim_mode =
         lv_obj_get_style_text_leading_trim_internal(obj, LV_PART_MAIN);
     if(leading_trim_mode != LV_TEXT_LEADING_TRIM_NONE) {
-        pos->y -= lv_font_get_top_trim_internal(font, leading_trim_mode);
+        box->y1 -= lv_font_get_top_trim_internal(font, leading_trim_mode);
     }
-
-#if LV_USE_BIDI
-    if(mutable_bidi_txt) lv_free(mutable_bidi_txt);
-#endif
+    box->y2 = box->y1 + lv_font_get_line_height_internal(font) - 1;
 }
 
-uint32_t lv_label_get_letter_on(const lv_obj_t * obj, lv_point_t * pos_in, bool bidi)
+uint32_t lv_label_get_character_on(const lv_obj_t * obj, lv_point_t * pos_in, bool bidi)
 {
-    LV_UNUSED(bidi);
     LV_CHECK_OBJ(obj, MY_CLASS, return 0);
     LV_CHECK_ARG(pos_in != NULL, return 0);
     lv_label_t * label = (lv_label_t *)obj;
@@ -467,222 +419,48 @@ uint32_t lv_label_get_letter_on(const lv_obj_t * obj, lv_point_t * pos_in, bool 
     pos.x = pos_in->x - lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
     pos.y = pos_in->y - lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN);
 
-    lv_area_t txt_coords;
-    lv_obj_get_content_coords(obj, &txt_coords);
-    const char * txt         = lv_label_get_text(obj);
-    uint32_t line_start      = 0;
-    uint32_t new_line_start  = 0;
-    int32_t max_h = lv_area_get_height(&txt_coords);
-    const lv_font_t * font   = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-
     lv_text_leading_trim_t leading_trim_mode =
         lv_obj_get_style_text_leading_trim_internal(obj, LV_PART_MAIN);
     if(leading_trim_mode != LV_TEXT_LEADING_TRIM_NONE) {
+        const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
         pos.y += lv_font_get_top_trim_internal(font, leading_trim_mode);
     }
 
-    const int32_t letter_height = lv_font_get_line_height_internal(font);
-    int32_t y = 0;
+    label_line_t line;
+    bool is_rtl;
+    find_line(obj, UINT32_MAX, pos.y, &line);
+    int32_t x = pos.x - line.x;
+    if(!bidi) x = lv_typesetting_line_text_order_to_x(&line.ts, x);
+    uint32_t byte_id = lv_typesetting_line_get_index_at(&line.ts, &line.line, x, &is_rtl);
 
-    lv_text_attributes_t attributes = {0};
-    attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-    attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
-    attributes.text_flags = get_label_flags(label);
-    attributes.max_width = lv_area_get_width(&txt_coords);
-
-    /*Search the line of the index letter*/;
-    while(txt[line_start] != '\0') {
-        /*If dots will be shown, break the last visible line anywhere,
-         *not only at word boundaries.*/
-        bool last_line = y + letter_height + attributes.line_space + letter_height > max_h;
-        if(last_line && label->long_mode == LV_LABEL_LONG_MODE_DOTS) attributes.text_flags |= LV_TEXT_FLAG_BREAK_ALL;
-
-        new_line_start += lv_text_get_next_line(&txt[line_start], LV_TEXT_LEN_MAX, font, NULL, &attributes);
-
-        if(pos.y <= y + letter_height) {
-            /*The line is found (stored in 'line_start')*/
-            /*Include the NULL terminator in the last line*/
-            uint32_t tmp = new_line_start;
-            uint32_t letter;
-            letter = lv_text_encoded_prev(txt, &tmp);
-            if(letter != '\n' && txt[new_line_start] == '\0') new_line_start++;
-            break;
-        }
-        y += letter_height + attributes.line_space;
-
-        line_start = new_line_start;
+    /*The left side of a right to left character is after the character*/
+    if(bidi && is_rtl && x < line.line.width) {
+        const uint32_t line_end = lv_typesetting_line_get_end(&line.ts, &line.line);
+        const uint32_t next = lv_typesetting_get_next_cursor_pos(label->text, byte_id);
+        const char end_char = label->text[line_end];
+        /*The end of a wrapped line would be the start of the next line*/
+        if(next < line_end || end_char == '\0' || end_char == '\n' || end_char == '\r') byte_id = next;
     }
+    lv_typesetting_shape_end(&line.ts);
 
-    char * bidi_txt;
-
-#if LV_USE_BIDI
-    uint32_t txt_len = 0;
-    if(bidi) {
-        bidi_txt = lv_malloc(new_line_start - line_start + 1);
-        txt_len = new_line_start - line_start;
-        if(new_line_start > 0 && txt[new_line_start - 1] == '\0' && txt_len > 0) txt_len--;
-        lv_bidi_process_paragraph(txt + line_start, bidi_txt, txt_len, lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN),
-                                  NULL, 0);
-    }
-    else
-#endif
-    {
-        bidi_txt = (char *)txt + line_start;
-    }
-
-    /*Calculate the x coordinate*/
-    int32_t x = 0;
-    const lv_text_align_t align = lv_obj_calculate_style_text_align_internal(obj, LV_PART_MAIN, label->text);
-    uint32_t length = new_line_start - line_start;
-    calculate_x_coordinate(&x, align, bidi_txt, length, font, &txt_coords, &attributes);
-
-    lv_text_cmd_state_t cmd_state = LV_TEXT_CMD_STATE_WAIT;
-
-    uint32_t i = 0;
-    uint32_t i_act = i;
-
-    if(new_line_start > 0) {
-        while(i + line_start < new_line_start) {
-            uint32_t letter;
-            uint32_t letter_next;
-            /*Get the current letter and the next letter for kerning*/
-            /*Be careful 'i' already points to the next character*/
-            const uint32_t i_prev = i;
-            lv_text_encoded_letter_next_2(bidi_txt, &letter, &letter_next, &i);
-            /*`i` doesn't move on the terminating '\0', so stop to avoid an endless loop*/
-            if(i == i_prev) {
-                i = i_act;
-                break;
-            }
-
-            if((attributes.text_flags & LV_TEXT_FLAG_RECOLOR) != 0) {
-                if(lv_text_is_cmd(&cmd_state, letter) != false) {
-                    continue; /*Skip the letter if it is part of a command*/
-                }
-            }
-
-            int32_t gw = lv_font_get_glyph_width(font, letter, letter_next);
-
-            /*Finish if the x position or the last char of the next line is reached*/
-            if(pos.x < x + gw || i + line_start == new_line_start ||  txt[i_act + line_start] == '\0') {
-                i = i_act;
-                break;
-            }
-            x += gw;
-            x += attributes.letter_space;
-            i_act = i;
-        }
-    }
-
-    uint32_t logical_pos;
-#if LV_USE_BIDI
-    if(bidi) {
-        /*Handle Bidi*/
-        uint32_t cid = lv_text_encoded_get_char_id(bidi_txt, i);
-        if(txt[line_start + i] == '\0') {
-            logical_pos = i;
-        }
-        else {
-            bool is_rtl;
-            logical_pos = lv_bidi_get_logical_pos(&txt[line_start], NULL,
-                                                  txt_len, lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN), cid, &is_rtl);
-            if(is_rtl) logical_pos++;
-        }
-        lv_free(bidi_txt);
-    }
-    else
-#endif
-    {
-        logical_pos = lv_text_encoded_get_char_id(bidi_txt, i);
-    }
-
-    return  logical_pos + lv_text_encoded_get_char_id(txt, line_start);
+    return lv_text_encoded_get_char_id(label->text, byte_id);
 }
 
-bool lv_label_is_char_under_pos(const lv_obj_t * obj, lv_point_t * pos)
+bool lv_label_is_character_under_pos_internal(const lv_obj_t * obj, const lv_point_t * pos)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return false);
-    LV_CHECK_ARG(pos != NULL, return false);
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(pos != NULL);
 
-    lv_area_t txt_coords;
-    lv_obj_get_content_coords(obj, &txt_coords);
-    lv_text_attributes_t attributes = {0};
-    const char * txt         = lv_label_get_text(obj);
-    lv_label_t * label     = (lv_label_t *)obj;
-    uint32_t line_start      = 0;
-    uint32_t new_line_start  = 0;
-    const lv_font_t * font   = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-    const int32_t letter_height = lv_font_get_line_height_internal(font);
-    const int32_t max_h = lv_area_get_height(&txt_coords);
+    label_line_t line;
+    lv_typesetting_character_pos_t character_pos;
+    find_line(obj, UINT32_MAX, pos->y, &line);
+    const int32_t x = pos->x - line.x;
+    const uint32_t byte_id = lv_typesetting_line_get_index_at(&line.ts, &line.line, x, NULL);
+    lv_typesetting_line_get_character_pos(&line.ts, &line.line, byte_id, &character_pos);
+    const int32_t letter_space = line.ts.attributes.letter_space;
+    lv_typesetting_shape_end(&line.ts);
 
-    attributes.max_width = lv_area_get_width(&txt_coords);
-    attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
-    attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-    attributes.text_flags = get_label_flags(label);
-
-    /*Search the line of the index letter*/
-    int32_t y = 0;
-    while(txt[line_start] != '\0') {
-        bool last_line = y + letter_height + attributes.line_space + letter_height > max_h;
-        if(last_line && label->long_mode == LV_LABEL_LONG_MODE_DOTS) attributes.text_flags |= LV_TEXT_FLAG_BREAK_ALL;
-
-        new_line_start += lv_text_get_next_line(&txt[line_start], LV_TEXT_LEN_MAX, font, NULL, &attributes);
-
-        if(pos->y <= y + letter_height) break; /*The line is found (stored in 'line_start')*/
-        y += letter_height + attributes.line_space;
-
-        line_start = new_line_start;
-    }
-
-    /*Calculate the x coordinate*/
-    const lv_text_align_t align = lv_obj_calculate_style_text_align_internal(obj, LV_PART_MAIN, label->text);
-
-    int32_t x = 0;
-    if(align == LV_TEXT_ALIGN_CENTER) {
-        const int32_t line_w = lv_text_get_line_width(&txt[line_start], new_line_start - line_start, font, &attributes);
-        x += lv_area_get_width(&txt_coords) / 2 - line_w / 2;
-    }
-    else if(align == LV_TEXT_ALIGN_RIGHT) {
-        const int32_t line_w = lv_text_get_line_width(&txt[line_start], new_line_start - line_start, font, &attributes);
-        x += lv_area_get_width(&txt_coords) - line_w;
-    }
-
-    lv_text_cmd_state_t cmd_state = LV_TEXT_CMD_STATE_WAIT;
-
-    int32_t last_x = 0;
-    uint32_t i           = line_start;
-    uint32_t i_current   = i;
-    uint32_t letter = '\0';
-    uint32_t letter_next = '\0';
-
-    if(new_line_start > 0) {
-        while(i <= new_line_start - 1) {
-            /*Get the current letter and the next letter for kerning*/
-            /*Be careful 'i' already points to the next character*/
-            const uint32_t i_prev = i;
-            lv_text_encoded_letter_next_2(txt, &letter, &letter_next, &i);
-            /*`i` doesn't move on the terminating '\0', so stop to avoid an endless loop*/
-            if(i == i_prev) break;
-
-            if((attributes.text_flags & LV_TEXT_FLAG_RECOLOR) != 0) {
-                if(lv_text_is_cmd(&cmd_state, letter) != false) {
-                    continue; /*Skip the letter if it is part of a command*/
-                }
-            }
-
-            last_x = x;
-            x += lv_font_get_glyph_width(font, letter, letter_next);
-            if(pos->x < x) {
-                i = i_current;
-                break;
-            }
-            x += attributes.letter_space;
-            i_current = i;
-        }
-    }
-
-    const int32_t max_diff = lv_font_get_glyph_width(font, letter, letter_next) + attributes.letter_space + 1;
-    return (pos->x >= (last_x - attributes.letter_space) && pos->x <= (last_x + max_diff));
+    return x >= character_pos.x - letter_space && x <= character_pos.x + character_pos.width + letter_space + 1;
 }
 
 uint32_t lv_label_get_text_selection_start(const lv_obj_t * obj)
@@ -837,13 +615,8 @@ static void lv_label_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     label->self_size_invalid = 1;
     label->dot_begin  = LV_LABEL_DOT_BEGIN_INV;
     label->long_mode  = LV_LABEL_LONG_MODE_WRAP;
+    label->typesetting_cache = LV_LABEL_TYPESETTING_CACHE_AUTO;
     lv_point_set(&label->offset, 0, 0);
-
-#if LV_LABEL_LONG_TXT_HINT
-    label->hint.line_start = -1;
-    label->hint.coord_y    = 0;
-    label->hint.y          = 0;
-#endif
 
 #if LV_LABEL_TEXT_SELECTION
     label->sel_start = LV_DRAW_LABEL_NO_TXT_SEL;
@@ -865,6 +638,8 @@ static void lv_label_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 
     if(!label->static_txt) lv_free(label->text);
     label->text = NULL;
+    lv_typesetting_line_cache_delete(label->line_cache);
+    label->line_cache = NULL;
 #if LV_USE_TRANSLATION
     if(label->translation_tag) lv_free(label->translation_tag);
     label->translation_tag = NULL;
@@ -901,18 +676,19 @@ static void update_self_size(lv_obj_t * obj)
     uint32_t dot_begin = label->dot_begin;
     lv_label_revert_dots(obj);
 
-    lv_text_flag_t flag = LV_TEXT_FLAG_NONE;
-    if(label->recolor != 0) flag |= LV_TEXT_FLAG_RECOLOR;
-    if(label->expand != 0) flag |= LV_TEXT_FLAG_EXPAND;
-
-    lv_text_attributes_t attributes = {0};
-    attributes.letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_MAIN);;
-    attributes.line_space = lv_obj_get_style_text_line_space(obj, LV_PART_MAIN);;
-    attributes.text_flags = flag;
+    lv_typesetting_attributes_t attributes;
+    get_typesetting_attributes(obj, &attributes);
+    attributes.flags &= ~LV_TEXT_FLAG_FIT;
     attributes.max_width = w;
 
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    lv_text_get_size_attributes(&label->text_size, label->text, font, &attributes);
+    const lv_typesetting_line_cache_t * line_cache = get_line_cache(obj, &attributes);
+    if(line_cache) {
+        lv_typesetting_line_cache_get_size(line_cache, &label->text_size);
+    }
+    else {
+        const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+        lv_typesetting_get_size(&label->text_size, label->text, font, &attributes);
+    }
     lv_label_set_dots(obj, dot_begin);
 }
 
@@ -1029,17 +805,16 @@ static void draw_main(lv_event_t * e)
     label_draw_dsc.ofs_x = label->offset.x;
     label_draw_dsc.ofs_y = label->offset.y;
     label_draw_dsc.text_size = label->text_size;
-#if LV_LABEL_LONG_TXT_HINT
-    if(label->long_mode != LV_LABEL_LONG_MODE_SCROLL_CIRCULAR &&
-       lv_area_get_height(&txt_coords) >= LV_LABEL_HINT_HEIGHT_LIMIT) {
-        label_draw_dsc.hint = &label->hint;
+    if(label->line_cache) {
+        lv_typesetting_attributes_t attributes;
+        get_typesetting_attributes(obj, &attributes);
+        label_draw_dsc.line_cache = get_line_cache(obj, &attributes);
     }
-#endif
 
     label_draw_dsc.flag = flag;
     label_draw_dsc.base.layer = layer;
     lv_obj_init_draw_label_dsc(obj, LV_PART_MAIN, &label_draw_dsc);
-    lv_bidi_calculate_align_internal(&label_draw_dsc.align, &label_draw_dsc.bidi_dir, label->text);
+    lv_bidi_calculate_align_internal(&label_draw_dsc.align, &label_draw_dsc.bidi_dir, label->text, label->recolor);
 
     label_draw_dsc.sel_start = lv_label_get_text_selection_start(obj);
     label_draw_dsc.sel_end = lv_label_get_text_selection_end(obj);
@@ -1060,9 +835,11 @@ static void draw_main(lv_event_t * e)
        (label_draw_dsc.align == LV_TEXT_ALIGN_CENTER || label_draw_dsc.align == LV_TEXT_ALIGN_RIGHT)) {
         lv_point_t size = label->text_size;
         if(size.x > lv_area_get_width(&txt_coords)) {
-#if LV_USE_BIDI
-            const lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
-            label_draw_dsc.align = base_dir == LV_BASE_DIR_RTL ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+#if LV_TYPESETTING_HAS_BIDI
+            /*The offset of the scroll animations is measured from here*/
+            const bool from_right = label->long_mode == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR &&
+                                    label_draw_dsc.bidi_dir == LV_BASE_DIR_RTL;
+            label_draw_dsc.align = from_right ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
 #else
             label_draw_dsc.align = LV_TEXT_ALIGN_LEFT;
 #endif
@@ -1145,24 +922,13 @@ static void set_text_internal(lv_obj_t * obj, const char * text)
     }
 
     lv_label_revert_dots(obj); /*In case text == label->text*/
-    const size_t text_len = get_text_length(text);
+    const size_t text_len = lv_strlen(text) + 1;
 
     /*If set its own text then reallocate it (maybe its size changed)*/
     if(label->text == text && label->static_txt == 0) {
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        /*The shaped text can be longer than the text it is read from*/
-        char * shaped = lv_malloc(text_len);
-        LV_ASSERT_MALLOC(shaped);
-        if(shaped == NULL) return;
-
-        lv_text_ap_proc(text, shaped);
-        lv_free(label->text);
-        label->text = shaped;
-#else
         label->text = lv_realloc(label->text, text_len);
         LV_ASSERT_MALLOC(label->text);
         if(label->text == NULL) return;
-#endif
     }
     else {
         /*Free the old text*/
@@ -1175,7 +941,7 @@ static void set_text_internal(lv_obj_t * obj, const char * text)
         LV_ASSERT_MALLOC(label->text);
         if(label->text == NULL) return;
 
-        copy_text_to_label(label, text);
+        lv_strcpy(label->text, text);
 
         /*Now the text is dynamically allocated*/
         label->static_txt = 0;
@@ -1234,20 +1000,13 @@ static void update_text_flow(lv_obj_t * obj)
     lv_label_t * label = (lv_label_t *)obj;
     if(label->text == NULL) return;
 
-#if LV_LABEL_LONG_TXT_HINT
-    label->hint.line_start = -1; /*The hint is invalid if the text changes*/
-#endif
-
     update_self_size(obj);
 
     lv_area_t txt_coords;
-    lv_text_attributes_t attributes = {0};
     lv_obj_get_content_coords(obj, &txt_coords);
     const lv_font_t * font   = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-    attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
-    attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-    attributes.text_flags = get_label_flags(label);
-    attributes.max_width = lv_area_get_width(&txt_coords);
+    lv_typesetting_attributes_t attributes;
+    get_typesetting_attributes(obj, &attributes);
 
     /*Calc. the height and longest line*/
     lv_point_t size = label->text_size;
@@ -1269,11 +1028,11 @@ static void update_text_flow(lv_obj_t * obj)
             int32_t start = 0;
             int32_t end = 0;
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
             lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
 
             if(base_dir == LV_BASE_DIR_AUTO)
-                base_dir = lv_bidi_detect_base_dir(label->text);
+                base_dir = lv_bidi_detect_base_dir_n(label->text, UINT32_MAX, label->recolor);
 
             if(base_dir == LV_BASE_DIR_RTL) {
                 start = lv_area_get_width(&txt_coords) - size.x;
@@ -1380,12 +1139,12 @@ static void update_text_flow(lv_obj_t * obj)
         bool hor_anim = false;
 
         if(size.x > lv_area_get_width(&txt_coords)) {
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
             int32_t start, end;
             lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
 
             if(base_dir == LV_BASE_DIR_AUTO)
-                base_dir = lv_bidi_detect_base_dir(label->text);
+                base_dir = lv_bidi_detect_base_dir_n(label->text, UINT32_MAX, label->recolor);
 
             if(base_dir == LV_BASE_DIR_RTL) {
                 start = -size.x - lv_font_get_glyph_width(font, ' ', ' ') * LV_LABEL_WAIT_CHAR_COUNT;
@@ -1473,17 +1232,18 @@ static void update_text_flow(lv_obj_t * obj)
                 p.y -= attributes.line_space;
             }
 
-            uint32_t letter_id = lv_label_get_letter_on(obj, &p, false);
+            uint32_t character_id = lv_label_get_character_on(obj, &p, false);
 
             /*Be sure there is space for the dots*/
             size_t txt_len = lv_strlen(label->text);
-            uint32_t byte_id     = lv_text_encoded_get_byte_id(label->text, letter_id);
+            uint32_t byte_id     = lv_text_encoded_get_byte_id(label->text, character_id);
             while(byte_id + LV_LABEL_DOT_NUM > txt_len) {
                 lv_text_encoded_prev(label->text, &byte_id);
-                letter_id--;
+                character_id--;
             }
+            byte_id = lv_typesetting_get_unit_start(label->text, byte_id);
 
-            /*Save letters under the dots and replace them with dots*/
+            /*Save characters under the dots and replace them with dots*/
             lv_label_set_dots(obj, byte_id);
         }
     }
@@ -1500,6 +1260,7 @@ static void lv_label_revert_dots(lv_obj_t * obj)
         for(int i = 0; i < LV_LABEL_DOT_NUM + 1 && label->dot[i]; i++) {
             label->text[label->dot_begin + i] = label->dot[i];
         }
+        lv_typesetting_line_cache_invalidate(label->line_cache);
     }
     label->dot_begin = LV_LABEL_DOT_BEGIN_INV;
 }
@@ -1526,6 +1287,7 @@ static void lv_label_set_dots(lv_obj_t * obj, uint32_t dot_begin)
             label->text[dot_begin + i] = '.';
         }
         label->text[dot_begin + i] = '\0';
+        lv_typesetting_line_cache_invalidate(label->line_cache);
     }
 }
 
@@ -1553,31 +1315,7 @@ static void set_ofs_y_anim(void * obj, int32_t v)
     }
 }
 
-static size_t get_text_length(const char * text)
-{
-    LV_ASSERT(text != NULL);
-    size_t len = 0;
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    len = lv_text_ap_strlen(text) + 1;
-#else
-    len = lv_strlen(text) + 1;
-#endif
-
-    return len;
-}
-
-static void copy_text_to_label(lv_label_t * label, const char * text)
-{
-    LV_ASSERT(label != NULL);
-    LV_ASSERT(text != NULL);
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    lv_text_ap_proc(text, label->text);
-#else
-    lv_strcpy(label->text, text);
-#endif
-}
-
-static lv_text_flag_t get_label_flags(lv_label_t * label)
+static lv_text_flag_t get_label_flags(const lv_label_t * label)
 {
     LV_ASSERT(label != NULL);
     lv_text_flag_t flag = LV_TEXT_FLAG_NONE;
@@ -1585,7 +1323,7 @@ static lv_text_flag_t get_label_flags(lv_label_t * label)
     if(label->recolor) flag |= LV_TEXT_FLAG_RECOLOR;
     if(label->expand) flag |= LV_TEXT_FLAG_EXPAND;
 
-    lv_obj_t * obj = (lv_obj_t *) label;
+    const lv_obj_t * obj = (const lv_obj_t *) label;
     if(lv_obj_get_style_width_internal(obj, LV_PART_MAIN) == LV_SIZE_CONTENT &&
        lv_obj_get_style_max_width_internal(obj, LV_PART_MAIN) == LV_COORD_MAX &&
        !obj->w_layout_controlled) {
@@ -1595,25 +1333,117 @@ static lv_text_flag_t get_label_flags(lv_label_t * label)
     return flag;
 }
 
-/* Function created because of this pattern be used in multiple functions */
-static void calculate_x_coordinate(int32_t * x, const lv_text_align_t align, const char * txt, uint32_t length,
-                                   const lv_font_t * font, lv_area_t * txt_coords, lv_text_attributes_t * attributes)
+/**
+ * Get how the text is laid out in the current content area
+ */
+static void get_typesetting_attributes(const lv_obj_t * obj, lv_typesetting_attributes_t * attributes)
 {
-    LV_ASSERT(x != NULL);
-    LV_ASSERT(txt != NULL);
-    LV_ASSERT(font != NULL);
-    LV_ASSERT(txt_coords != NULL);
-    if(align == LV_TEXT_ALIGN_CENTER) {
-        const int32_t line_w = lv_text_get_line_width(txt, length, font, attributes);
-        *x += lv_area_get_width(txt_coords) / 2 - line_w / 2;
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(attributes != NULL);
+    const lv_label_t * label = (const lv_label_t *)obj;
+
+    lv_typesetting_attributes_init(attributes);
+    attributes->letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
+    attributes->line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
+    attributes->max_width = lv_obj_get_content_width(obj);
+    attributes->flags = get_label_flags(label);
+    attributes->align = lv_obj_get_style_text_align_internal(obj, LV_PART_MAIN);
+    attributes->base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
+    lv_bidi_calculate_align_internal(&attributes->align, &attributes->base_dir, label->text, label->recolor);
+}
+
+/**
+ * Have a line cache only if the mode and the length of the text need it.
+ * The cache is only created here, it is filled when it's first used.
+ */
+static void create_or_delete_line_cache(lv_label_t * label)
+{
+    LV_ASSERT(label != NULL);
+
+    bool is_needed = label->typesetting_cache == LV_LABEL_TYPESETTING_CACHE_ON;
+    if(label->typesetting_cache == LV_LABEL_TYPESETTING_CACHE_AUTO) {
+        /*The text is cut at the dots now, so its real length is not known. It was checked when the text was set.*/
+        const bool has_dots = label->dot_begin != LV_LABEL_DOT_BEGIN_INV && !label->static_txt;
+        if(has_dots && label->line_cache) return;
+        is_needed = label->text && lv_strlen(label->text) + 1 > LV_LABEL_TYPESETTING_CACHE_MIN_LEN;
     }
-    else if(align == LV_TEXT_ALIGN_RIGHT) {
-        const int32_t line_w = lv_text_get_line_width(txt, length, font, attributes);
-        *x += lv_area_get_width(txt_coords) - line_w;
+
+    if(!is_needed) {
+        lv_typesetting_line_cache_delete(label->line_cache);
+        label->line_cache = NULL;
     }
-    else {
-        /* Nothing to do */
+    else if(label->line_cache == NULL) {
+        label->line_cache = lv_typesetting_line_cache_create();
+        if(label->line_cache == NULL) LV_LOG_WARN("Not enough memory for the cache, the label will be slower");
     }
+}
+
+/**
+ * Get the up to date cache of the lines
+ * @return the cache or NULL if it is not enabled or there is not enough memory
+ */
+static const lv_typesetting_line_cache_t * get_line_cache(const lv_obj_t * obj,
+                                                          const lv_typesetting_attributes_t * attributes)
+{
+    LV_ASSERT(obj != NULL);
+    const lv_label_t * label = (const lv_label_t *)obj;
+    if(label->line_cache == NULL || label->text == NULL) return NULL;
+
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    lv_result_t res = lv_typesetting_line_cache_update(label->line_cache, label->text, font, attributes);
+    return res == LV_RESULT_OK ? label->line_cache : NULL;
+}
+
+/**
+ * Find the line of a character or the line at a vertical position
+ * @param byte_id       byte index of the character or UINT32_MAX to search by `y`
+ * @param y             vertical position in the text or INT32_MAX to search by `byte_id`
+ * @param res           store the line here. If not found it is the last line.
+ */
+static void find_line(const lv_obj_t * obj, uint32_t byte_id, int32_t y, label_line_t * res)
+{
+    const lv_label_t * label = (const lv_label_t *)obj;
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    const int32_t line_height = lv_font_get_line_height_internal(font);
+    const int32_t max_h = lv_obj_get_content_height(obj);
+
+    lv_typesetting_attributes_t attributes;
+    get_typesetting_attributes(obj, &attributes);
+    const int32_t line_step = line_height + attributes.line_space;
+
+    lv_typesetting_shape_begin(&res->ts, label->text, font, &attributes);
+    res->y = 0;
+
+    /*Start directly from the searched line if possible*/
+    const lv_typesetting_line_cache_t * line_cache = NULL;
+    if(label->long_mode != LV_LABEL_LONG_MODE_DOTS && line_step > 0) line_cache = get_line_cache(obj, &attributes);
+    if(line_cache) {
+        uint32_t line_index = 0;
+        if(byte_id != UINT32_MAX) line_index = lv_typesetting_line_cache_find(line_cache, byte_id);
+        else if(y > line_height) line_index = (uint32_t)(y - line_height + line_step - 1) / line_step;
+
+        line_index = LV_MIN(line_index, line_cache->line_cnt - 1);
+        lv_typesetting_shape_go_to(&res->ts, line_cache->lines[line_index].text_start);
+        res->y = (int32_t)line_index * line_step;
+    }
+
+    while(true) {
+        /*If dots will be shown, break the last visible line anywhere,
+         *not only at word boundaries.*/
+        bool last_line = res->y + line_step + line_height > max_h;
+        if(last_line && label->long_mode == LV_LABEL_LONG_MODE_DOTS) {
+            res->ts.attributes.flags |= LV_TEXT_FLAG_BREAK_ALL;
+        }
+
+        if(!lv_typesetting_shape_line(&res->ts, &res->line)) break;
+        if(byte_id < res->line.text_start + res->line.text_len) break;
+        if(y <= res->y + line_height) break;
+        if(res->ts.finished) break;
+
+        res->y += line_step;
+    }
+
+    res->x = lv_typesetting_align_line(attributes.align, attributes.max_width, res->line.width);
 }
 
 #if LV_USE_OBSERVER

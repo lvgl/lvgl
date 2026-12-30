@@ -222,27 +222,37 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_font_class_t lv_builtin_font_class;
  **********************/
 
 /**
- * Used as `get_glyph_bitmap` callback in lvgl's native font format if the font is uncompressed.
- * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index and format.
- * @param draw_buf      a draw buffer that can be used to store the bitmap of the glyph.
- *                      @nullable It's OK not to use it.
- * @param ifc           the interface to create the glyph's draw buffer with. Not used.
- * @return pointer to an A8 bitmap (not necessarily bitmap_out) or NULL if `unicode_letter` not found
+ * Used as `get_character_glyph` callback in lvgl's native font format.
+ * @param font              pointer to font
+ * @param out               store the result here
+ * @param character         a Unicode code point
+ * @param character_next    the next character after `character`, or 0 if there is none
+ * @return true: the result is successfully loaded into `out`.
+ *         false: the character was not found, no data is loaded to `out`.
  */
-const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
-                                        const lv_draw_buf_interface_t * ifc);
+bool lv_font_get_character_glyph_fmt_txt(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                         uint32_t character_next);
 
 /**
- * Used as `get_glyph_dsc` callback in lvgl's native font format if the font is uncompressed.
- * @param font pointer to font
- * @param dsc_out store the result descriptor here
- * @param unicode_letter a UNICODE letter code
- * @param unicode_letter_next the unicode letter succeeding the letter under test
- * @return true: descriptor is successfully loaded into `dsc_out`.
- *         false: the letter was not found, no data is loaded to `dsc_out`.
+ * Used as `get_glyph_box` callback in lvgl's native font format.
+ * @param font          pointer to font
+ * @param glyph_id      index of the glyph in `lv_font_fmt_txt_dsc_t.glyph_dsc`
+ * @param box           store the size, position and format of the glyph here
  */
-bool lv_font_get_glyph_dsc_fmt_txt(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t unicode_letter,
-                                   uint32_t unicode_letter_next);
+void lv_font_get_glyph_box_fmt_txt(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box);
+
+/**
+ * Used as `get_glyph_bitmap` callback in lvgl's native font format.
+ * @param font          pointer to font
+ * @param glyph_id      index of the glyph in `lv_font_fmt_txt_dsc_t.glyph_dsc`
+ * @param dsc           the bitmap descriptor
+ * @param ifc           the interface to create the glyph's draw buffer with. Not used.
+ *                      @nullable
+ * @return              the stored bitmap if `dsc->raw` is set, else `dsc->draw_buf` with the A8 bitmap in it.
+ *                      NULL if there is nothing to draw.
+ */
+const void * lv_font_get_bitmap_fmt_txt(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
+                                        const lv_draw_buf_interface_t * ifc);
 
 /**********************
  *      MACROS

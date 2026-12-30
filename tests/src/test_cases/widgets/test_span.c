@@ -681,7 +681,7 @@ void test_spangroup_ellipsis_multiline_truncated(void)
 /**
  * Issue #10493: white space hangs only where the line actually breaks. A space
  * which ends a span in the middle of a line is really used, so the next span
- * has to start after it. lv_text_get_next_line() cannot see the next span, so
+ * has to start after it. The typesetting cannot see the next span, so
  * it only lets the space hang when the line was broken by wrapping.
  */
 void test_spangroup_keeps_the_space_which_ends_a_span(void)
@@ -717,6 +717,29 @@ void test_spangroup_keeps_the_space_which_ends_a_span(void)
 
     lv_obj_delete(with_space);
     lv_obj_delete(without_space);
+}
+
+void test_spangroup_should_keep_the_original_arabic_text(void)
+{
+    static const char * text = "مرحبا بكم";
+
+    active_screen = lv_screen_active();
+    lv_obj_t * group = lv_spangroup_create(active_screen);
+    lv_obj_set_style_text_font(group, &lv_font_dejavu_16_persian_hebrew, 0);
+
+    lv_span_t * span = lv_spangroup_add_span(group);
+    lv_span_set_text(span, text);
+    TEST_ASSERT_EQUAL_STRING(text, lv_span_get_text(span));
+
+    /*The characters are joined when the text is measured, the same way as in a label*/
+    lv_obj_t * label = lv_label_create(active_screen);
+    lv_obj_set_style_text_font(label, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_label_set_text(label, text);
+    lv_obj_update_layout(active_screen);
+    TEST_ASSERT_EQUAL_UINT32(lv_obj_get_content_width(label), lv_spangroup_get_expand_width(group, 0));
+
+    lv_span_set_text_static(span, text);
+    TEST_ASSERT_EQUAL_PTR(text, lv_span_get_text(span));
 }
 
 #endif

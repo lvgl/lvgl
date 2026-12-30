@@ -49,6 +49,12 @@
  *      TYPEDEFS
  **********************/
 
+/** A glyph to release when the GPU has finished drawing it*/
+typedef struct {
+    const lv_font_t * font;             /**< The font that has the glyph*/
+    lv_font_bitmap_dsc_t bitmap_dsc;    /**< Its `cache_entry` keeps the bitmap in the memory until the release*/
+} pending_glyph_t;
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -64,7 +70,7 @@ static void bitmap_cache_release_cb(void * entry, void * user_data);
 static void outline_iter_cb(void * user_data, uint8_t op_code, const float * data, uint32_t len);
 static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * clip_area,
                                 const lv_draw_glyph_dsc_t * dsc);
-static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, lv_font_glyph_dsc_t * g_dsc);
+static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, const lv_draw_glyph_dsc_t * dsc);
 
 #if LV_USE_FREETYPE
     static void freetype_outline_event_cb(lv_event_t * e);
@@ -92,7 +98,7 @@ void lv_draw_vg_lite_label_init(struct _lv_draw_vg_lite_unit_t * u)
 #endif /* LV_USE_FREETYPE */
 
     lv_vg_lite_bitmap_font_cache_init(u, LV_VG_LITE_BITMAP_FONT_CACHE_CNT);
-    u->letter_pending = lv_vg_lite_pending_create(sizeof(lv_font_glyph_dsc_t), 8);
+    u->letter_pending = lv_vg_lite_pending_create(sizeof(pending_glyph_t), 8);
     lv_vg_lite_pending_set_free_cb(u->letter_pending, bitmap_cache_release_cb, NULL);
 }
 
@@ -127,9 +133,9 @@ void lv_draw_vg_lite_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     },
     dsc->font, dsc->unicode, draw_letter_cb, draw_unit);
 
-    if(glyph_dsc._draw_buf) {
-        lv_draw_buf_destroy(glyph_dsc._draw_buf);
-        glyph_dsc._draw_buf = NULL;
+    if(glyph_dsc.shared_draw_buf) {
+        lv_draw_buf_destroy(glyph_dsc.shared_draw_buf);
+        glyph_dsc.shared_draw_buf = NULL;
     }
 
     LV_PROFILER_DRAW_END;
@@ -159,20 +165,20 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
             case LV_FONT_GLYPH_FORMAT_A3:
             case LV_FONT_GLYPH_FORMAT_A4:
             case LV_FONT_GLYPH_FORMAT_A8: {
-                    const lv_font_t * resolved_font = glyph_draw_dsc->g->resolved_font;
+                    const lv_font_t * font = glyph_draw_dsc->font;
                     vg_lite_buffer_t src_buf;
-                    if(lv_font_has_static_bitmap_internal(resolved_font) && init_buffer_from_glyph_dsc(&src_buf, glyph_draw_dsc->g)) {
+                    if(lv_font_has_static_bitmap_internal(font) && init_buffer_from_glyph_dsc(&src_buf, glyph_draw_dsc)) {
                     }
                     else {
-                        if(resolved_font->release_glyph) {
+                        if(font->release_glyph) {
                             /* For dynamic fonts, its internal implementation already supports cache management. */
-                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
-                                                                                           glyph_draw_dsc->_draw_buf,
-                                                                                           &u->buf_ifc);
+                            glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(font, glyph_draw_dsc->glyph_id,
+                                                                                           glyph_draw_dsc->bitmap_dsc, &u->buf_ifc);
                         }
                         else {
                             /* For non-cached unaligned fonts, we need to manage the cache manually. */
-                            glyph_draw_dsc->glyph_data = lv_vg_lite_bitmap_font_cache_get(u, glyph_draw_dsc->g);
+                            glyph_draw_dsc->glyph_data = lv_vg_lite_bitmap_font_cache_get(u, font, glyph_draw_dsc->glyph_id,
+                                                                                          glyph_draw_dsc->glyph_box);
                         }
 
                         if(!glyph_draw_dsc->glyph_data) {
@@ -192,9 +198,9 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
                 break;
 
             case LV_FONT_GLYPH_FORMAT_IMAGE: {
-                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
-                                                                                   glyph_draw_dsc->_draw_buf,
-                                                                                   &u->buf_ifc);
+                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->font,
+                                                                                   glyph_draw_dsc->glyph_id,
+                                                                                   glyph_draw_dsc->bitmap_dsc, &u->buf_ifc);
                     if(!glyph_draw_dsc->glyph_data) {
                         return;
                     }
@@ -206,7 +212,7 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
                     image_dsc.rotation = glyph_draw_dsc->rotation;
                     image_dsc.pivot = glyph_draw_dsc->pivot;
                     lv_draw_vg_lite_img(draw_unit, layer, clip_area, &image_dsc,
-                                        glyph_draw_dsc->letter_coords, false);
+                                        glyph_draw_dsc->glyph_coords, false);
                 }
                 break;
 
@@ -241,9 +247,10 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
     }
 }
 
-static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, lv_font_glyph_dsc_t * g_dsc)
+static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, const lv_draw_glyph_dsc_t * dsc)
 {
-    const void * glyph_bitmap = lv_font_get_glyph_static_bitmap_internal(g_dsc);
+    const lv_font_glyph_box_t * box = dsc->glyph_box;
+    const void * glyph_bitmap = lv_font_get_glyph_static_bitmap_internal(dsc->font, dsc->glyph_id);
     if(!glyph_bitmap) {
         return false;
     }
@@ -253,19 +260,19 @@ static inline bool init_buffer_from_glyph_dsc(vg_lite_buffer_t * buffer, lv_font
         return false;
     }
 
-    if(g_dsc->stride == 0 || !LV_VG_LITE_IS_ALIGNED(g_dsc->stride, 16)) {
-        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", (uint32_t)g_dsc->stride);
+    if(box->stride == 0 || !LV_VG_LITE_IS_ALIGNED(box->stride, 16)) {
+        LV_LOG_WARN("Glyph stride %" LV_PRIu32 " is not aligned to 16 bytes", (uint32_t)box->stride);
         return false;
     }
 
-    lv_vg_lite_buffer_init(buffer, glyph_bitmap, g_dsc->box_w, g_dsc->box_h, g_dsc->stride, VG_LITE_A8, false);
+    lv_vg_lite_buffer_init(buffer, glyph_bitmap, box->box_w, box->box_h, box->stride, VG_LITE_A8, false);
     return true;
 }
 
 
 static inline void convert_letter_matrix(vg_lite_matrix_t * matrix, const lv_draw_glyph_dsc_t * dsc)
 {
-    vg_lite_translate(dsc->letter_coords->x1, dsc->letter_coords->y1, matrix);
+    vg_lite_translate(dsc->glyph_coords->x1, dsc->glyph_coords->y1, matrix);
 
     if(!dsc->rotation) {
         return;
@@ -273,7 +280,7 @@ static inline void convert_letter_matrix(vg_lite_matrix_t * matrix, const lv_dra
 
     const lv_point_t pivot = {
         .x = dsc->pivot.x,
-        .y = dsc->g->box_h + dsc->g->ofs_y
+        .y = dsc->glyph_box->box_h + dsc->glyph_box->ofs_y
     };
     vg_lite_translate(pivot.x, pivot.y, matrix);
     vg_lite_rotate(dsc->rotation / 10.0f, matrix);
@@ -283,23 +290,23 @@ static inline void convert_letter_matrix(vg_lite_matrix_t * matrix, const lv_dra
 static bool draw_letter_clip_areas(const lv_area_t * clip_area, const lv_draw_glyph_dsc_t * dsc,
                                    lv_area_t * letter_area, lv_area_t * clipped_area)
 {
-    *letter_area = *dsc->letter_coords;
+    *letter_area = *dsc->glyph_coords;
 
     if(dsc->rotation) {
         const lv_point_t pivot = {
             .x = dsc->pivot.x,
-            .y = dsc->g->box_h + dsc->g->ofs_y
+            .y = dsc->glyph_box->box_h + dsc->glyph_box->ofs_y
         };
 
         lv_image_buf_get_transformed_area(
             letter_area,
-            lv_area_get_width(dsc->letter_coords),
-            lv_area_get_height(dsc->letter_coords),
+            lv_area_get_width(dsc->glyph_coords),
+            lv_area_get_height(dsc->glyph_coords),
             dsc->rotation,
             LV_SCALE_NONE,
             LV_SCALE_NONE,
             &pivot);
-        lv_area_move(letter_area, dsc->letter_coords->x1, dsc->letter_coords->y1);
+        lv_area_move(letter_area, dsc->glyph_coords->x1, dsc->glyph_coords->y1);
     }
 
     if(!lv_area_intersect(clipped_area, clip_area, letter_area)) {
@@ -395,10 +402,11 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
     }
 
     /* Check if the data has cache and add it to the pending list */
-    if(dsc->g->entry) {
+    if(dsc->bitmap_dsc->cache_entry) {
         /* Increment the cache reference count */
-        lv_cache_entry_acquire_data(dsc->g->entry);
-        lv_vg_lite_pending_add(u->letter_pending, dsc->g);
+        lv_cache_entry_acquire_data(dsc->bitmap_dsc->cache_entry);
+        pending_glyph_t pending_glyph = { .font = dsc->font, .bitmap_dsc = *dsc->bitmap_dsc };
+        lv_vg_lite_pending_add(u->letter_pending, &pending_glyph);
     }
 
     LV_PROFILER_DRAW_END;
@@ -407,8 +415,8 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
 static void bitmap_cache_release_cb(void * entry, void * user_data)
 {
     LV_UNUSED(user_data);
-    lv_font_glyph_dsc_t * g_dsc = entry;
-    lv_font_glyph_release_draw_data_internal(g_dsc);
+    pending_glyph_t * pending_glyph = entry;
+    lv_font_glyph_release_draw_data_internal(pending_glyph->font, &pending_glyph->bitmap_dsc);
 }
 
 
@@ -432,14 +440,14 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
 
     lv_vg_lite_path_t * outline = (void *)dsc->glyph_data;
     const lv_point_t glyph_pos = {
-        dsc->letter_coords->x1 - dsc->g->ofs_x,
-        dsc->letter_coords->y1 + dsc->g->box_h + dsc->g->ofs_y
+        dsc->glyph_coords->x1 - dsc->glyph_box->ofs_x,
+        dsc->glyph_coords->y1 + dsc->glyph_box->box_h + dsc->glyph_box->ofs_y
     };
     /* scale size */
     float scale = 1.0;
 #if LV_USE_FREETYPE
-    if(lv_freetype_is_outline_font(dsc->g->resolved_font)) {
-        scale = FT_F26DOT6_TO_PATH_SCALE(lv_freetype_outline_get_scale(dsc->g->resolved_font));
+    if(lv_freetype_is_outline_font(dsc->font)) {
+        scale = FT_F26DOT6_TO_PATH_SCALE(lv_freetype_outline_get_scale(dsc->font));
     }
 #endif
     const bool has_rotation_with_clipped = dsc->rotation && !lv_area_is_in(&letter_area, clip_area, false);
@@ -485,8 +493,8 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
          */
         vg_lite_matrix_t internal_matrix;
         vg_lite_identity(&internal_matrix);
-        const float pivot_x = (dsc->pivot.x + dsc->g->ofs_x) / scale;
-        const float pivot_y = dsc->g->box_h + dsc->g->ofs_y;
+        const float pivot_x = (dsc->pivot.x + dsc->glyph_box->ofs_x) / scale;
+        const float pivot_y = dsc->glyph_box->box_h + dsc->glyph_box->ofs_y;
         vg_lite_translate(pivot_x, pivot_y, &internal_matrix);
         vg_lite_rotate(dsc->rotation / 10.0f, &internal_matrix);
         vg_lite_translate(-pivot_x, -pivot_y, &internal_matrix);
@@ -513,10 +521,10 @@ static void draw_letter_outline(lv_draw_unit_t * draw_unit, const lv_area_t * cl
     if(dsc->rotation) {
         /* The bounding rectangle before scaling relative to the original coordinates of the path */
         lv_area_t box_area;
-        box_area.x1 = dsc->g->ofs_x - stroke_width_scaled;
-        box_area.y1 = -dsc->g->box_h - dsc->g->ofs_y - stroke_width_scaled;
-        lv_area_set_width(&box_area, dsc->g->box_w + stroke_width_scaled * 2);
-        lv_area_set_height(&box_area, dsc->g->box_h + stroke_width_scaled * 2);
+        box_area.x1 = dsc->glyph_box->ofs_x - stroke_width_scaled;
+        box_area.y1 = -dsc->glyph_box->box_h - dsc->glyph_box->ofs_y - stroke_width_scaled;
+        lv_area_set_width(&box_area, dsc->glyph_box->box_w + stroke_width_scaled * 2);
+        lv_area_set_height(&box_area, dsc->glyph_box->box_h + stroke_width_scaled * 2);
 
         /* Workaround for loss of rotation precision */
         lv_area_increase(&box_area, 5, 5);

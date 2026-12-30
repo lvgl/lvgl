@@ -272,13 +272,10 @@ static void draw_event_cb(lv_event_t * e)
             label_draw_dsc->text = tmp_buffer;
 
             lv_point_t size;
-            lv_text_attributes_t attributes = {0};
-            attributes.letter_space = 0;
-            attributes.line_space = 0;
+            lv_typesetting_attributes_t attributes;
+            lv_typesetting_attributes_init(&attributes);
             attributes.max_width = 1000;
-            attributes.text_flags = LV_TEXT_FLAG_NONE;
-
-            lv_text_get_size_attributes(&size, label_draw_dsc->text, label_draw_dsc->font, &attributes);
+            lv_typesetting_get_size(&size, label_draw_dsc->text, label_draw_dsc->font, &attributes);
             int32_t new_w = size.x;
             int32_t old_w = lv_area_get_width(&label_draw_dsc->coords);
 
@@ -393,7 +390,7 @@ void test_scale_custom_labels_count(void)
     TEST_ASSERT_EQUAL(2U, scale_widget->custom_label_cnt);
 }
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
+#if LV_TYPESETTING_HAS_ARABIC
 static char drawn_label[32];
 
 static void capture_label_cb(lv_event_t * e)
@@ -407,7 +404,7 @@ static void capture_label_cb(lv_event_t * e)
     }
 }
 
-void test_scale_custom_labels_are_shaped(void)
+void test_scale_custom_labels_are_drawn_unchanged(void)
 {
     lv_obj_t * scale = lv_scale_create(lv_screen_active());
     lv_obj_set_size(scale, 200, 60);
@@ -416,7 +413,7 @@ void test_scale_custom_labels_are_shaped(void)
     lv_scale_set_total_tick_count(scale, 2);
     lv_scale_set_major_tick_every(scale, 1);
 
-    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    /* "سلا": the letters are connected when the draw task lays out the text */
     static const char * labels[] = {"\xD8\xB3\xD9\x84\xD8\xA7", NULL};
     lv_scale_set_text_src(scale, labels);
 
@@ -424,7 +421,7 @@ void test_scale_custom_labels_are_shaped(void)
     lv_obj_set_send_draw_dsc_events(scale, true);
     lv_refr_now(NULL);
 
-    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", drawn_label);
+    TEST_ASSERT_EQUAL_STRING("\xD8\xB3\xD9\x84\xD8\xA7", drawn_label);
 }
 #endif
 

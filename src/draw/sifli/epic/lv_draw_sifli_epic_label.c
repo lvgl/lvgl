@@ -128,12 +128,12 @@ static void draw_placeholder_border(lv_draw_unit_t * draw_unit, lv_layer_t * lay
 
 static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_glyph_dsc_t * glyph_draw_dsc)
 {
-    if(glyph_draw_dsc->opa <= LV_OPA_MIN || glyph_draw_dsc->g == NULL || glyph_draw_dsc->letter_coords == NULL) {
+    if(glyph_draw_dsc->opa <= LV_OPA_MIN || glyph_draw_dsc->bitmap_dsc == NULL || glyph_draw_dsc->glyph_coords == NULL) {
         return;
     }
 
-    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g,
-                                                          glyph_draw_dsc->_draw_buf,
+    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->font, glyph_draw_dsc->glyph_id,
+                                                          glyph_draw_dsc->bitmap_dsc,
                                                           lv_display_get_draw_buf_interface(layer->display));
     if(glyph_draw_dsc->glyph_data == NULL) {
         return;
@@ -150,7 +150,7 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
     EPIC_LayerConfigTypeDef output_layer;
 
     if(lv_epic_setup_layers(&bg_layer, &output_layer, layer, clip_area,
-                            glyph_draw_dsc->letter_coords)) {
+                            glyph_draw_dsc->glyph_coords)) {
         return;
     }
 
@@ -163,8 +163,8 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
     input_layers[1].width = glyph_buf->header.w;
     input_layers[1].height = glyph_buf->header.h;
     input_layers[1].total_width = lv_epic_stride_to_width(glyph_buf->header.stride, glyph_buf->header.cf);
-    input_layers[1].x_offset = glyph_draw_dsc->letter_coords->x1;
-    input_layers[1].y_offset = glyph_draw_dsc->letter_coords->y1;
+    input_layers[1].x_offset = glyph_draw_dsc->glyph_coords->x1;
+    input_layers[1].y_offset = glyph_draw_dsc->glyph_coords->y1;
     input_layers[1].alpha = glyph_draw_dsc->opa;
     input_layers[1].color_en = true;
     input_layers[1].color_r = glyph_draw_dsc->color.red;
@@ -178,12 +178,12 @@ static void draw_bitmap_glyph(lv_layer_t * layer, const lv_area_t * clip_area, l
 static void draw_glyph_as_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                                 lv_draw_glyph_dsc_t * glyph_draw_dsc)
 {
-    if(glyph_draw_dsc->opa <= LV_OPA_MIN || glyph_draw_dsc->g == NULL || glyph_draw_dsc->letter_coords == NULL) {
+    if(glyph_draw_dsc->opa <= LV_OPA_MIN || glyph_draw_dsc->bitmap_dsc == NULL || glyph_draw_dsc->glyph_coords == NULL) {
         return;
     }
 
-    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->g,
-                                                          glyph_draw_dsc->_draw_buf,
+    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap(glyph_draw_dsc->font, glyph_draw_dsc->glyph_id,
+                                                          glyph_draw_dsc->bitmap_dsc,
                                                           lv_display_get_draw_buf_interface(layer->display));
     if(glyph_draw_dsc->glyph_data == NULL) {
         return;
@@ -198,10 +198,11 @@ static void draw_glyph_as_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, 
     img_dsc.src = glyph_draw_dsc->glyph_data;
     img_dsc.recolor = glyph_draw_dsc->color;
     img_dsc.pivot.x = glyph_draw_dsc->pivot.x;
-    img_dsc.pivot.y = glyph_draw_dsc->g ? (glyph_draw_dsc->g->box_h + glyph_draw_dsc->g->ofs_y) : 0;
+    img_dsc.pivot.y = glyph_draw_dsc->glyph_box ? (glyph_draw_dsc->glyph_box->box_h + glyph_draw_dsc->glyph_box->ofs_y) :
+                      0;
 
     lv_draw_sifli_epic_img(draw_unit, layer, clip_area, &img_dsc,
-                           glyph_draw_dsc->letter_coords);
+                           glyph_draw_dsc->glyph_coords);
 }
 
 static void draw_fill_part(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,

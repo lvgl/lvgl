@@ -99,12 +99,9 @@ typedef struct {
     /**Indicate that the text is constant and its pointer can be safely saved e.g. in a cache.*/
     uint8_t text_static : 1;
 
-    /**1: already executed lv_bidi_process_paragraph.
-     * 0: has not been executed lv_bidi_process_paragraph.*/
-    uint8_t has_bided : 1;
-
-    /**Pointer to an externally stored struct where some data can be cached to speed up rendering*/
-    lv_draw_label_hint_t * hint;
+    /**The lines of the text to find the visible ones quickly, or NULL if they are not known.
+     * Set by the label, see `lv_label_set_typesetting_cache()`.*/
+    const lv_typesetting_line_cache_t * line_cache;
 
     /* Properties of the letter outlines */
     lv_color_t outline_stroke_color;
@@ -200,16 +197,6 @@ void lv_draw_glyph_dsc_init(lv_draw_glyph_dsc_t * dsc);
  */
 void /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_label(lv_layer_t * layer, const lv_draw_label_dsc_t * dsc,
                                                const lv_area_t * coords);
-
-/**
- * Create a draw task to render a single character
- * @param layer          pointer to a layer
- * @param dsc            pointer to draw descriptor
- * @param point          position of the label
- * @param unicode_letter the letter to draw
- */
-void /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_character(lv_layer_t * layer, lv_draw_label_dsc_t * dsc,
-                                                   const lv_point_t * point, uint32_t unicode_letter);
 
 /**
  * Draw a single letter
