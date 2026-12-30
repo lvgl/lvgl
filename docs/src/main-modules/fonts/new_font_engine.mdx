@@ -35,17 +35,21 @@ the font's bitmap and read them when the library needs them. FreeType can be use
 To add a new font engine, a custom <ApiLink name="lv_font_t" /> variable needs to be created:
 
 ```c
+static lv_font_t my_font;                                       /* Static, so the fields not set below are zero */
+
 /* Describe the properties of a font */
-static lv_font_t my_font;                                   /* Static, so the fields not set here are zero */
-my_font.get_character_glyph = my_get_character_glyph_cb;    /* Tells which glyph belongs to a character */
-my_font.get_glyph_box = my_get_glyph_box_cb;                /* Tells the size and position of a glyph */
-my_font.get_glyph_bitmap = my_get_glyph_bitmap_cb;          /* Gives the bitmap of a glyph */
-my_font.release_glyph = my_release_glyph_cb;                /* Releases a glyph after use. Can be NULL */
-my_font.line_height = height;                               /* The real line height where any text fits */
-my_font.base_line = base_line;                              /* Base line measured from the bottom of line_height */
-my_font.dsc = something_required;                           /* Store any implementation specific data here */
-my_font.user_data = user_data;                              /* Optionally some extra user data */
-lv_typesetting_engine_init_font(&my_font, NULL);            /* See "Typesetting" below */
+void my_font_init(void)
+{
+    my_font.get_character_glyph = my_get_character_glyph_cb;    /* Tells which glyph belongs to a character */
+    my_font.get_glyph_box = my_get_glyph_box_cb;                /* Tells the size and position of a glyph */
+    my_font.get_glyph_bitmap = my_get_glyph_bitmap_cb;          /* Gives the bitmap of a glyph */
+    my_font.release_glyph = my_release_glyph_cb;                /* Releases a glyph after use. Can be NULL */
+    my_font.line_height = height;                               /* The real line height where any text fits */
+    my_font.base_line = base_line;                              /* Base line measured from the bottom of line_height */
+    my_font.dsc = something_required;                           /* Store any implementation specific data here */
+    my_font.user_data = user_data;                              /* Optionally some extra user data */
+    lv_typesetting_engine_init_font(&my_font, NULL);            /* See "Typesetting" below */
+}
 
 ...
 
@@ -91,9 +95,11 @@ void my_get_glyph_box_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_glyp
 const void * my_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                     const lv_draw_buf_interface_t * ifc)
 {
-    /* Your code here */
+    if(dsc->raw) return stored_bitmap;  /* The bitmap of the glyph as it is stored in the font */
 
-    return dsc->draw_buf;           /* Or NULL if not found */
+    /* Your code here to write the A8 bitmap into `dsc->draw_buf` */
+
+    return dsc->draw_buf;               /* Or NULL if not found */
 }
 
 /* Release the glyph after LVGL drew it.

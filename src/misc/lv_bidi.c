@@ -115,6 +115,7 @@ lv_base_dir_t lv_bidi_get_first_strong_dir(const char * txt, uint32_t len, bool 
     uint32_t i = 0;
     while(i < len && txt[i] != '\0') {
         const uint32_t letter = lv_text_encoded_next(txt, &i);
+        if(i > len) break;  /*Only a part of the last character is in the text*/
         if(recolor && lv_text_is_cmd(&cmd_state, letter)) continue;
         const lv_base_dir_t dir = lv_bidi_get_letter_dir(letter);
         if(dir == LV_BASE_DIR_RTL) return LV_BASE_DIR_RTL;
@@ -413,6 +414,8 @@ static bool lv_bidi_letter_is_symbol(uint32_t letter)
     if(letter < 0xC0) return letter != 0xAA && letter != 0xB5 && letter != 0xBA;   /*Keep the letters: ª µ º*/
 
     return letter == 0xD7 || letter == 0xF7 ||          /*Multiplication and division signs*/
+           (letter >= 0x0300 && letter <= 0x036F) ||    /*Combining marks*/
+           (letter >= 0xFE00 && letter <= 0xFE0F) ||    /*Variation selectors, e.g. after an emoji*/
            (letter >= 0x2000 && letter <= 0x2BFF) ||    /*Punctuation, arrows, math and other symbols*/
            (letter >= 0x3000 && letter <= 0x3003) ||    /*CJK space and punctuation*/
            (letter >= 0x3008 && letter <= 0x3020) ||    /*CJK brackets*/

@@ -77,6 +77,7 @@ typedef struct {
  **********************/
 
 static void lv_arclabel_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
+static void lv_arclabel_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
 static void arclabel_draw_main(lv_event_t * e);
 static void lv_arclabel_event(const lv_obj_class_t * class_p, lv_event_t * e);
 static int32_t calc_radius(lv_obj_t * obj);
@@ -93,6 +94,7 @@ static lv_value_precise_t rad_to_deg(lv_value_precise_t rad, int32_t radius);
  **********************/
 const lv_obj_class_t lv_arclabel_class  = {
     .constructor_cb = lv_arclabel_constructor,
+    .destructor_cb = lv_arclabel_destructor,
     .event_cb = lv_arclabel_event,
     .instance_size = sizeof(lv_arclabel_t),
     .editable = LV_OBJ_CLASS_EDITABLE_FALSE,
@@ -432,6 +434,16 @@ static void lv_arclabel_constructor(const lv_obj_class_t * class_p, lv_obj_t * o
     LV_TRACE_OBJ_CREATE("finished");
 }
 
+static void lv_arclabel_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
+{
+    LV_UNUSED(class_p);
+    LV_ASSERT(obj != NULL);
+
+    lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
+    if(!arclabel->static_txt) lv_free(arclabel->text);
+    arclabel->text = NULL;
+}
+
 static void lv_arclabel_event(const lv_obj_class_t * class_p, lv_event_t * e)
 {
     LV_UNUSED(class_p);
@@ -609,10 +621,10 @@ static void collect_glyphs(lv_obj_t * obj, arc_layout_t * layout)
         if(!lv_array_resize(&layout->glyphs, lv_array_size(&layout->glyphs) + line.glyph_cnt)) break;
 
         /*Spaces can hang out on both sides*/
-        int32_t line_left = INT32_MAX;
-        int32_t line_right = INT32_MIN;
+        int32_t line_left = line.glyphs[0].x_64;
+        int32_t line_right = line_left + line.glyphs[0].adv_w_64;
         uint32_t i;
-        for(i = 0; i < line.glyph_cnt; i++) {
+        for(i = 1; i < line.glyph_cnt; i++) {
             line_left = LV_MIN(line_left, line.glyphs[i].x_64);
             line_right = LV_MAX(line_right, line.glyphs[i].x_64 + line.glyphs[i].adv_w_64);
         }

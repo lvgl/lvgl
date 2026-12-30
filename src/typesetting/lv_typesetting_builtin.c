@@ -84,7 +84,7 @@ lv_result_t lv_typesetting_engine_shape_part(lv_typesetting_shape_state_t * ts, 
 
 #if LV_TYPESETTING_BUILTIN_ARABIC
     lv_text_ap_state_t ap_state;
-    lv_text_ap_state_init(&ap_state, part->text, part->start, part->text_end);
+    lv_text_ap_state_init(&ap_state, part->text, part->start, end, part->text_end);
 #endif
 
     uint32_t next = i;

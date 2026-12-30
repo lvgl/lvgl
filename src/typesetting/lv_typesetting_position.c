@@ -80,7 +80,7 @@ void lv_typesetting_get_size(lv_point_t * size, const char * text, const lv_font
     int64_t height = 0;
     lv_typesetting_shape_begin(&ts, text, font, attributes);
     while(lv_typesetting_shape_line(&ts, &line)) {
-        if(height > 0) height += attributes->line_space;
+        if(line.text_start > 0) height += attributes->line_space;
         height += line_height;
         size->x = LV_MAX(size->x, line.width);
 

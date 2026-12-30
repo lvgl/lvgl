@@ -459,6 +459,11 @@
         "SCROLL",
         "CLIP",
         "SCROLL_CIRCULAR"
+      ],
+      "typesetting_cache": [
+        "AUTO",
+        "OFF",
+        "ON"
       ]
     }
   },

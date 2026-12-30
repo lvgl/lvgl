@@ -82,7 +82,7 @@ static void lv_snippet_push(lv_snippet_t * item);
 static lv_snippet_t * lv_get_snippet(uint32_t index);
 static int32_t convert_indent_pct(lv_obj_t * spans, int32_t width);
 #if LV_TYPESETTING_HAS_BIDI
-    static bool has_rtl_character(const char * txt);
+    static bool has_rtl_character(const char * txt, uint32_t len);
 #endif
 
 static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_span_t * curr_span, int32_t width,
@@ -1265,7 +1265,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         int32_t first_txt_pos_x = txt_pos.x;
         bool is_draw_rtl = false;
         lv_snippet_t * pinfo0 = lv_get_snippet(0);
-        if(base_dir == LV_BASE_DIR_RTL && has_rtl_character(pinfo0->txt)) {
+        if(base_dir == LV_BASE_DIR_RTL && has_rtl_character(pinfo0->txt, pinfo0->bytes)) {
             is_draw_rtl = true;
             if(align == LV_TEXT_ALIGN_LEFT || align == LV_TEXT_ALIGN_CENTER) {
                 txt_pos.x = coords.x2 - align_ofs;
@@ -1435,10 +1435,10 @@ static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_s
 
 #if LV_TYPESETTING_HAS_BIDI
 
-static bool has_rtl_character(const char * txt)
+static bool has_rtl_character(const char * txt, uint32_t len)
 {
     uint32_t i = 0;
-    while(txt[i] != '\0') {
+    while(i < len && txt[i] != '\0') {
         if(lv_bidi_get_letter_dir(lv_text_encoded_next(txt, &i)) == LV_BASE_DIR_RTL) return true;
     }
     return false;

@@ -783,8 +783,11 @@ static bool auto_looks_like(lv_obj_t * group, lv_base_dir_t base_dir)
     return same;
 }
 
+#endif /*LV_TYPESETTING_HAS_BIDI*/
+
 void test_spangroup_first_letter_chooses_the_direction(void)
 {
+#if LV_TYPESETTING_HAS_BIDI
     active_screen = lv_screen_active();
     lv_obj_t * group = lv_spangroup_create(active_screen);
     lv_obj_set_style_text_font(group, &lv_font_dejavu_16_persian_hebrew, 0);
@@ -802,8 +805,7 @@ void test_spangroup_first_letter_chooses_the_direction(void)
     lv_span_set_text(first, "12. ");
     TEST_ASSERT_TRUE(auto_looks_like(group, LV_BASE_DIR_RTL));
     TEST_ASSERT_FALSE(auto_looks_like(group, LV_BASE_DIR_LTR));
+#endif
 }
-
-#endif /*LV_TYPESETTING_HAS_BIDI*/
 
 #endif

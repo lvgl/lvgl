@@ -85,6 +85,7 @@ static void lv_draw_dave2d_draw_letter_cb(lv_layer_t * layer, const lv_area_t * 
                                                                                    glyph_draw_dsc->glyph_id,
                                                                                    glyph_draw_dsc->bitmap_dsc, &unit->buf_ifc);
                     const lv_draw_buf_t * glyph_buf = glyph_draw_dsc->glyph_data;
+                    if(glyph_buf == NULL) break;
                     lv_area_t mask_area = glyph_coords;
                     mask_area.x2 = mask_area.x1 + (int32_t)glyph_buf->header.stride - 1;
                     //            lv_draw_sw_blend_dsc_t blend_dsc;

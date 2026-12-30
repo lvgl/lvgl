@@ -30,7 +30,8 @@ extern "C" {
 /** State of shaping a text letter by letter*/
 typedef struct {
     const char * txt;       /**< The whole text*/
-    uint32_t end;           /**< Don't look at the text from this byte index*/
+    uint32_t end;           /**< Only the letters before this byte index are shaped*/
+    uint32_t txt_end;       /**< Don't look at the text from this byte index*/
     bool prev_joins;        /**< The last letter joins to the one after it*/
     bool alef_taken;        /**< The last lam took the next alef into its ligature*/
 } lv_text_ap_state_t;
@@ -74,9 +75,11 @@ void lv_text_ap_proc(const char * txt, char * txt_out);
  * @param state    the state to initialize
  * @param txt      the whole text
  * @param start    byte index of the first letter to shape. The letters before it can join to it.
- * @param end      byte index where the text ends, or `UINT32_MAX` to use it until the '\0'
+ * @param end      byte index after the last letter to shape. The letters after it can join to it.
+ * @param txt_end  byte index where the text ends. `end` and `txt_end` can be `UINT32_MAX` to use it until the '\0'
  */
-void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end);
+void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end,
+                           uint32_t txt_end);
 
 /**
  * Shape the next letter. Must be called for each letter one after the other.

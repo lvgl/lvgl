@@ -83,7 +83,7 @@ static const character_range_t extending[] = {
  *      MACROS
  **********************/
 
-#define IS_IN_RANGES(character, ranges)    is_in_ranges(character, ranges, sizeof(ranges) / sizeof(ranges[0]))
+#define IS_IN_RANGES(character, ranges)    is_in_ranges(character, ranges, sizeof(ranges) / sizeof((ranges)[0]))
 #define IS_ASCII_BREAK_CHAR(character)     ((break_chars[(character) >> 5] >> ((character) & 0x1F)) & 1)
 
 /**********************

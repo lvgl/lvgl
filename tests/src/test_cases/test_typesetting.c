@@ -142,11 +142,43 @@ void test_typesetting_new_lines(void)
 {
     TEST_ASSERT_EQUAL_STRING("one\n|two\n|", get_lines("one\ntwo\n", FONT));
     TEST_ASSERT_EQUAL_STRING("\n|\n|a", get_lines("\n\na", FONT));
+    TEST_ASSERT_EQUAL_STRING("one\r\n|\r\n|two\r|a", get_lines("one\r\n\r\ntwo\ra", FONT));
 
     lv_point_t size;
+    const int32_t line_height = lv_font_get_line_height(FONT);
     attributes.line_space = 5;
     lv_typesetting_get_size(&size, "one\ntwo\n", FONT, &attributes);
-    TEST_ASSERT_EQUAL(3 * lv_font_get_line_height(FONT) + 2 * 5, size.y);
+    TEST_ASSERT_EQUAL(3 * line_height + 2 * 5, size.y);
+
+    /*The line space counts even if the height is not positive*/
+    attributes.line_space = -2 * line_height;
+    lv_typesetting_get_size(&size, "one\ntwo\n", FONT, &attributes);
+    TEST_ASSERT_EQUAL(-1 * line_height, size.y);
+}
+
+void test_typesetting_invalid_text_is_not_overlapped(void)
+{
+    /*0xff is not a valid UTF-8 byte*/
+    static const char * texts[] = {"\xff", "\xff" "abc", "abc \xff שלום def", "שלום \xff abc"};
+    static const lv_base_dir_t dirs[] = {LV_BASE_DIR_LTR, LV_BASE_DIR_RTL};
+
+    for(uint32_t t = 0; t < sizeof(texts) / sizeof(texts[0]); t++) {
+        for(uint32_t d = 0; d < 2; d++) {
+            attributes.base_dir = dirs[d];
+            lv_typesetting_shape_state_t ts;
+            lv_typesetting_line_t line;
+            lv_typesetting_shape_begin(&ts, texts[t], FONT, &attributes);
+            TEST_ASSERT_TRUE(lv_typesetting_shape_line(&ts, &line));
+            for(uint32_t i = 0; i < line.glyph_cnt; i++) {
+                for(uint32_t j = 0; j < i; j++) {
+                    const lv_typesetting_glyph_t * a = &line.glyphs[i];
+                    const lv_typesetting_glyph_t * b = &line.glyphs[j];
+                    TEST_ASSERT_TRUE(a->x_64 + a->adv_w_64 <= b->x_64 || b->x_64 + b->adv_w_64 <= a->x_64);
+                }
+            }
+            lv_typesetting_shape_end(&ts);
+        }
+    }
 }
 
 void test_typesetting_wrap(void)

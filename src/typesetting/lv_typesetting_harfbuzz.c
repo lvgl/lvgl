@@ -290,7 +290,12 @@ static bool shape_segment(lv_typesetting_shape_state_t * ts, const lv_typesettin
     hb_buffer_t * buffer = lv_typesetting_engine_hb_get_state()->buffer;
     hb_buffer_clear_contents(buffer);
     /*Give the whole text because the characters around the segment can affect it*/
-    hb_buffer_add_utf8(buffer, part->text, (int)part->text_end, segment->start, (int)(segment->end - segment->start));
+    const int segment_len = (int)(segment->end - segment->start);
+#if LV_TXT_ENC == LV_TXT_ENC_ASCII
+    hb_buffer_add_latin1(buffer, (const uint8_t *)part->text, (int)part->text_end, segment->start, segment_len);
+#else
+    hb_buffer_add_utf8(buffer, part->text, (int)part->text_end, segment->start, segment_len);
+#endif
     hb_buffer_set_direction(buffer, part->is_rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
     hb_buffer_set_script(buffer, segment->script);
 

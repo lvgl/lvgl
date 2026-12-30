@@ -152,6 +152,32 @@ void test_typesetting_builtin_lam_alef(void)
 #endif
 }
 
+void test_typesetting_builtin_lam_alef_is_not_duplicated_in_the_next_line(void)
+{
+#if LV_TYPESETTING_BUILTIN_BIDI && LV_TYPESETTING_BUILTIN_ARABIC
+    /*Lam + alef, but only one letter fits into a line*/
+    static const char * text = "لا";
+    lv_font_character_glyph_t lam_initial;
+    lv_font_character_glyph_t alef_final;
+    lv_font_get_character_glyph(FONT, &lam_initial, 0xFEDF, 0);
+    lv_font_get_character_glyph(FONT, &alef_final, 0xFE8E, 0);
+    attributes.max_width = 1;
+
+    lv_typesetting_shape_state_t ts;
+    lv_typesetting_line_t line;
+    lv_typesetting_shape_begin(&ts, text, FONT, &attributes);
+    TEST_ASSERT_TRUE(lv_typesetting_shape_line(&ts, &line));
+    TEST_ASSERT_EQUAL(2, line.text_len);
+    TEST_ASSERT_EQUAL(1, line.glyph_cnt);
+    TEST_ASSERT_EQUAL(lam_initial.glyph_id, line.glyphs[0].glyph_id);
+    TEST_ASSERT_TRUE(lv_typesetting_shape_line(&ts, &line));
+    TEST_ASSERT_EQUAL(1, line.glyph_cnt);
+    TEST_ASSERT_EQUAL(alef_final.glyph_id, line.glyphs[0].glyph_id);
+    TEST_ASSERT_FALSE(lv_typesetting_shape_line(&ts, &line));
+    lv_typesetting_shape_end(&ts);
+#endif
+}
+
 void test_typesetting_builtin_letters_join_across_lines_and_parts(void)
 {
 #if LV_TYPESETTING_BUILTIN_BIDI && LV_TYPESETTING_BUILTIN_ARABIC

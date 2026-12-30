@@ -124,11 +124,12 @@ static bool place_runs_bidi(lv_typesetting_shape_state_t * ts, uint32_t line_sta
             run_start += ts->runs[run_index].text_len;
             run_index++;
         }
-        uint32_t i_prev = i;
-        lv_text_encoded_next(line_text, &i);
-        if(i == i_prev) break;
+        /*`lv_bidi_process_paragraph()` stops at the first invalid character too*/
+        if(lv_text_encoded_next(line_text, &i) == 0) break;
         char_cnt++;
     }
+    /*The order won't have these runs, they are placed at the end*/
+    for(; run_index < ts->run_cnt; run_index++) ts->runs[run_index].char_start = UINT32_MAX;
 
     uint16_t * order = char_cnt <= LV_BIDI_POS_MAX ? lv_malloc(char_cnt * sizeof(uint16_t)) : NULL;
     if(order == NULL) {

@@ -197,6 +197,8 @@
 #include "stdlib/builtin/lv_tlsf_private.h"
 #include "themes/lv_theme_private.h"
 #include "tick/lv_tick_private.h"
+#include "typesetting/lv_typesetting_harfbuzz_private.h"
+#include "typesetting/lv_typesetting_line_cache.h"
 #include "typesetting/lv_typesetting_private.h"
 #include "widgets/3dtexture/lv_3dtexture_private.h"
 #include "widgets/animimage/lv_animimage_private.h"

@@ -55,7 +55,7 @@ typedef struct {
  **********************/
 static size_t ap_shape(const char * txt, char * txt_out);
 static void ap_char_init(ap_char_t * ch, uint32_t c);
-static void ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch);
+static uint32_t ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch);
 static uint32_t ap_form_to_base(uint32_t c);
 static uint32_t ap_get_form(const ap_char_t * ch, ap_form_t form);
 static uint32_t ap_get_lam_alef(uint32_t alef);
@@ -131,13 +131,15 @@ void lv_text_ap_proc(const char * txt, char * txt_out)
     ap_shape(txt, txt_out);
 }
 
-void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end)
+void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end,
+                           uint32_t txt_end)
 {
     LV_ASSERT_NULL(state);
     LV_ASSERT_NULL(txt);
 
     state->txt = txt;
     state->end = end;
+    state->txt_end = txt_end;
     state->prev_joins = false;
     state->alef_taken = false;
 
@@ -174,9 +176,10 @@ bool lv_text_ap_shape_letter(lv_text_ap_state_t * state, uint32_t * letter, uint
         return true;
     }
 
-    ap_next_joining(state->txt, next_pos, state->end, &next);
+    const uint32_t next_end = ap_next_joining(state->txt, next_pos, state->txt_end, &next);
 
-    uint32_t lam_alef = cur.base == AP_LAM ? ap_get_lam_alef(next.base) : 0;
+    /*An alef after the end is shaped separately, e.g. in the next line, so the lam can't take it*/
+    uint32_t lam_alef = cur.base == AP_LAM && next_end <= state->end ? ap_get_lam_alef(next.base) : 0;
     if(lam_alef) {
         ap_char_init(&cur, lam_alef);
         state->alef_taken = true;
@@ -206,7 +209,7 @@ static size_t ap_shape(const char * txt, char * txt_out)
     size_t len = 0;
     uint32_t i = 0;
     lv_text_ap_state_t state;
-    lv_text_ap_state_init(&state, txt, 0, UINT32_MAX);
+    lv_text_ap_state_init(&state, txt, 0, UINT32_MAX, UINT32_MAX);
 
     while(txt[i] != '\0') {
         uint32_t start = i;
@@ -281,12 +284,15 @@ static void ap_char_init(ap_char_t * ch, uint32_t c)
 /**
  * Get the first character at or after `txt[i]` that is not transparent.
  * At the end of the text it is the '\0', which joins to nothing.
+ * @return  byte index after the character
  */
-static void ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch)
+static uint32_t ap_next_joining(const char * txt, uint32_t i, uint32_t end, ap_char_t * ch)
 {
     do {
         ap_char_init(ch, i < end && txt[i] != '\0' ? lv_text_encoded_next(txt, &i) : 0);
     } while(ch->join == AP_JOIN_TRANSPARENT);
+
+    return i;
 }
 
 /**

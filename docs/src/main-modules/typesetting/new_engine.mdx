@@ -131,7 +131,7 @@ This is the main function. `part` describes what to shape:
 | Field | Description |
 | --- | --- |
 | `font` | The font to use. If it doesn't have a character, try its `fallback` fonts. |
-| `text`, `text_end` | The whole text and its length in bytes. The characters around the part can affect the shape of the glyphs. |
+| `text`, `text_end` | The whole text and the byte index of its end. The characters around the part can affect the shape of the glyphs. |
 | `start`, `len` | The bytes to shape in `text`. |
 | `is_rtl` | `true` if all the characters of the part are right to left. |
 | `is_line_end` | `true` if the next character is in the next line, so there must be no kerning with it. |

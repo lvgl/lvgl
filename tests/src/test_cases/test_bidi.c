@@ -880,6 +880,7 @@ void test_bidi_first_letter_chooses_the_base_direction(void)
     TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xe2\x80\xa2 \xd7\x90 abc"));
     TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(LV_SYMBOL_OK " \xd7\x90 abc"));
     TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xf0\x9f\x98\x80 \xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xe2\x9d\xa4\xef\xb8\x8f \xd7\x90 abc")); /*With U+FE0F*/
 
     /*No letters*/
     TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir(""));
@@ -888,6 +889,7 @@ void test_bidi_first_letter_chooses_the_base_direction(void)
 
     /*Only the first `len` bytes count*/
     TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("1 \xd7\x90", 2, false));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("1 \xd7\x90", 3, false));     /*Half of the "א"*/
 
     /*The recolor commands don't count*/
     TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("#ff0000 \xd7\x90#", UINT32_MAX, false));

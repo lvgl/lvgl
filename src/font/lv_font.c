@@ -106,6 +106,8 @@ const void * lv_font_get_glyph_static_bitmap_internal(const lv_font_t * font, ui
 
     /*A static bitmap is not copied to a draw buffer*/
     lv_font_bitmap_dsc_t dsc = { .raw = true };
+    /*The bitmap is in the font, `dsc` has no part of it*/
+    /* cppcheck-suppress returnDanglingLifetime */
     return font->get_glyph_bitmap(font, glyph_id, &dsc, lv_draw_buf_get_cpu_interface());
 }
 

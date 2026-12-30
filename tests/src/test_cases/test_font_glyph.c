@@ -117,7 +117,6 @@ void test_font_glyph_raw_bitmap(void)
 
 void test_font_glyph_tiny_ttf(void)
 {
-#if LV_USE_TINY_TTF
     extern const uint8_t test_ubuntu_font[];
     extern size_t test_ubuntu_font_size;
     const size_t cache_sizes[] = {0, 1, 128};
@@ -131,9 +130,6 @@ void test_font_glyph_tiny_ttf(void)
         check_missing_glyph(font);
         lv_tiny_ttf_destroy(font);
     }
-#else
-    TEST_IGNORE();
-#endif
 }
 
 void test_font_glyph_freetype(void)

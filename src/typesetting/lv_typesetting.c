@@ -294,7 +294,7 @@ static add_result_t lay_out_line(lv_typesetting_shape_state_t * ts, uint32_t sta
 
     while(pos < end) {
         if(IS_NEW_LINE(text[pos])) {
-            if(pos == start && text[pos] == '\r' && pos + 1 < end && text[pos + 1] == '\n') pos++;
+            if(text[pos] == '\r' && pos + 1 < end && text[pos + 1] == '\n') pos++;
             pos++;
             explicit_new_line = true;
             break;

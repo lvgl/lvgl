@@ -19,7 +19,6 @@ extern "C" {
 #if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
 
 #include "../osal/lv_os_private.h"
-#include <hb.h>
 
 /*********************
  *      DEFINES
@@ -34,17 +33,23 @@ extern "C" {
 
 struct _lv_hb_face_t;
 
+/*HarfBuzz's types. `hb.h` is not included, so that the users of `lvgl_private.h` don't need it.*/
+struct hb_buffer_t;
+struct hb_face_t;
+struct hb_font_funcs_t;
+struct hb_font_t;
+
 /** `lv_font_t::typeset_data` of the fonts made from a TTF file*/
 typedef struct {
     struct _lv_hb_face_t * face;    /**< The parsed TTF file. It can be shared with other fonts*/
-    hb_font_t * hb_font;            /**< The face with the size and the weight of this font*/
+    struct hb_font_t * hb_font;     /**< The face with the size and the weight of this font*/
 } lv_hb_ttf_font_t;
 
 /** The state of the HarfBuzz engine*/
 struct _lv_typesetting_harfbuzz_t {
     lv_mutex_t lock;                /**< The draw threads can lay out texts too*/
-    hb_buffer_t * buffer;           /**< HarfBuzz gets the text and returns the glyphs in it. Reused for all texts*/
-    hb_font_funcs_t * character_funcs; /**< To shape the fonts without a TTF file*/
+    struct hb_buffer_t * buffer;    /**< HarfBuzz gets the text and returns the glyphs in it. Reused for all texts*/
+    struct hb_font_funcs_t * character_funcs;   /**< To shape the fonts without a TTF file*/
     lv_ll_t faces;                  /**< The parsed TTF files, shared by the fonts with different sizes*/
     lv_ll_t character_fonts;        /**< The fonts without a TTF file. Built-in fonts are constant, so
                                       *  they can't store it in `typeset_data`*/
@@ -84,13 +89,13 @@ void lv_typesetting_engine_hb_face_release(struct _lv_hb_face_t * face);
  * @param face      the face
  * @return          the HarfBuzz face
  */
-hb_face_t * lv_typesetting_engine_hb_face_get(const struct _lv_hb_face_t * face);
+struct hb_face_t * lv_typesetting_engine_hb_face_get(const struct _lv_hb_face_t * face);
 
 /**
  * Create the functions which make HarfBuzz use `lv_font_t::get_character_glyph`
  * @return          the functions
  */
-hb_font_funcs_t * lv_typesetting_engine_hb_character_funcs_create(void);
+struct hb_font_funcs_t * lv_typesetting_engine_hb_character_funcs_create(void);
 
 /**
  * Get the HarfBuzz font of a font. The caller has to hold the lock while using it.
@@ -98,7 +103,7 @@ hb_font_funcs_t * lv_typesetting_engine_hb_character_funcs_create(void);
  * @return          the HarfBuzz font or NULL if out of memory. Without a TTF file its glyph IDs are the
  *                  Unicode characters
  */
-hb_font_t * lv_typesetting_engine_hb_get_font(const lv_font_t * font);
+struct hb_font_t * lv_typesetting_engine_hb_get_font(const lv_font_t * font);
 
 /**
  * Forget a font without a TTF file. The caller has to hold the lock.

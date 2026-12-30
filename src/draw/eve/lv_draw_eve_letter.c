@@ -135,6 +135,7 @@ static void lv_draw_eve_letter_cb(lv_layer_t * layer, const lv_area_t * clip_are
         return;  /* Important */
 
     const lv_font_t * font = glyph_draw_dsc->font;
+    if(font == NULL) return;    /*No font has the character*/
 
     if(!lv_draw_eve_label_font_check(font)) {
         return;

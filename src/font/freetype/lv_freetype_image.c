@@ -124,6 +124,8 @@ static void freetype_image_release_cb(const lv_font_t * font, lv_font_bitmap_dsc
 {
     LV_ASSERT(font != NULL);
     LV_ASSERT(bitmap_dsc != NULL);
+    if(bitmap_dsc->cache_entry == NULL) return;
+
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
     lv_cache_release(dsc->cache_node->draw_data_cache, bitmap_dsc->cache_entry, NULL);
     bitmap_dsc->cache_entry = NULL;

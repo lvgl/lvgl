@@ -12,6 +12,7 @@
 #if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
 
 #include "../font/lv_font_private.h"
+#include <hb.h>
 
 /*********************
  *      DEFINES

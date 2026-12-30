@@ -22,7 +22,8 @@ direction, radius, alignment, and color.
 - Static text can be set with <ApiLink name="lv_arclabel_set_text_static" display="lv_arclabel_set_text_static(arclabel, static_text)" />, which avoids dynamic memory allocation.
 
 The Arc Label supports the same languages as the selected [typesetting engine](/main-modules/typesetting/overview),
-for example right-to-left texts. The characters are rotated one by one. So on a small arc there can be small gaps or
+for example right-to-left texts. The characters are rotated one by one. Only the glyphs which belong together, such as a letter
+and its marks, are rotated as one. So on a small arc there can be small gaps or
 overlaps between connected letters, for example in Arabic and Devanagari texts. Use a larger radius to make them less
 visible.
 
