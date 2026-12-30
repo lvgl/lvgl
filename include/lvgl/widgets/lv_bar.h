@@ -75,6 +75,11 @@ lv_obj_t * lv_bar_create(lv_obj_t * parent);
  * @param obj           pointer to a bar object
  * @param value         new value
  * @param anim          LV_ANIM_ON: set the value with an animation; LV_ANIM_OFF: change the value immediately
+ * @note                Values outside the min/max range are stored as they are and limited only
+ *                      during rendering.
+ * @note                In `LV_BAR_MODE_RANGE`, if the start value is greater than the current value,
+ *                      the start is drawn at the current value (i.e. the indicator is empty).
+ *                      Both stored values remain unchanged.
  */
 void lv_bar_set_value(lv_obj_t * obj, int32_t value, lv_anim_enable_t anim);
 
@@ -83,6 +88,11 @@ void lv_bar_set_value(lv_obj_t * obj, int32_t value, lv_anim_enable_t anim);
  * @param obj             pointer to a bar object
  * @param start_value     new start value
  * @param anim            LV_ANIM_ON: set the value with an animation; LV_ANIM_OFF: change the value immediately
+ * @note                  Values outside the min/max range are stored as they are and limited only
+ *                        during rendering.
+ * @note                  In `LV_BAR_MODE_RANGE`, if the start value is greater than the current value,
+ *                        the start is drawn at the current value (i.e. the indicator is empty).
+ *                        Both stored values remain unchanged.
  */
 void lv_bar_set_start_value(lv_obj_t * obj, int32_t start_value, lv_anim_enable_t anim);
 
