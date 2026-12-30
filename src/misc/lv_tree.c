@@ -88,13 +88,23 @@ static lv_tree_node_t * _lv_tree_class_create_node(const lv_tree_class_t * class
     node->parent = parent;
     node->child_cap = INIT_CHILDREN_CAP;
     node->children = lv_malloc(sizeof(lv_tree_node_t *) * node->child_cap);
+    if(node->children == NULL) {
+        lv_free(node);
+        return NULL;
+    }
     if(parent != NULL) {
-        parent->child_cnt++;
-        if(parent->child_cnt == parent->child_cap) {
-            parent->child_cap <<= 1;
-            parent->children = lv_realloc(parent->children, sizeof(lv_tree_node_t *) * parent->child_cap);
+        if(parent->child_cnt + 1 >= parent->child_cap) {
+            uint32_t new_cap = parent->child_cap << 1;
+            lv_tree_node_t ** new_children = lv_realloc(parent->children, sizeof(lv_tree_node_t *) * new_cap);
+            if(new_children == NULL) {
+                lv_free(node->children);
+                lv_free(node);
+                return NULL;
+            }
+            parent->children = new_children;
+            parent->child_cap = new_cap;
         }
-        parent->children[parent->child_cnt - 1] = node;
+        parent->children[parent->child_cnt++] = node;
     }
     return node;
 }
@@ -104,6 +114,7 @@ lv_tree_node_t * lv_tree_node_create(const lv_tree_class_t * class_p, lv_tree_no
     LV_ASSERT_NULL(class_p);
     lv_tree_node_t * node = _lv_tree_class_create_node(class_p, parent);
     LV_ASSERT_NULL(node);
+    if(node == NULL) return NULL;
     _lv_tree_node_construct(node->class_p, node);
     return node;
 }
