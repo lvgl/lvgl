@@ -31,8 +31,7 @@ Width and height pick orientation by default. Override with
 
 Values outside the range are stored as they are and limited only when drawing,
 so <ApiLink name="lv_bar_get_value" /> always returns the value that was set, even
-after the range is changed. In `RANGE` mode a start value larger than the end value
-is drawn at the end value.
+after the range is changed.
 
 ## Modes
 
@@ -45,7 +44,8 @@ Set with <ApiLink name="lv_bar_set_mode" display="lv_bar_set_mode(bar, LV_BAR_MO
   values pull the indicator in opposite directions. Needs a range that
   crosses zero (e.g. `[-100..100]`).
 - `RANGE` — fills between `start` and `value`. Set the start with
-  <ApiLink name="lv_bar_set_start_value" display="lv_bar_set_start_value(bar, v, LV_ANIM_ON/OFF)" />. Start must be ≤ end.
+  <ApiLink name="lv_bar_set_start_value" display="lv_bar_set_start_value(bar, v, LV_ANIM_ON/OFF)" />. A start larger than `value` is
+  stored as it is, but the indicator is drawn empty until start ≤ `value` again.
 
 ## Styling
 
