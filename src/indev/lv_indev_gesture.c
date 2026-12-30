@@ -524,7 +524,7 @@ void lv_indev_gesture_detect_two_fingers_swipe(lv_indev_gesture_recognizer_t * r
                 /* The gesture is now recognized, and will stay recognized
                 until a finger is lifted */
                 gesture_calculate_factors(r->info, 2);
-                r->distance = (float) sqrt(SQUARE_SUM(r->info->delta_x, r->info->delta_y));
+                r->distance = sqrtf(SQUARE_SUM(r->info->delta_x, r->info->delta_y));
                 r->two_fingers_swipe_dir = calculate_swipe_dir(r);
                 r->type = LV_INDEV_GESTURE_TWO_FINGERS_SWIPE;
                 break;
