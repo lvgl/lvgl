@@ -455,18 +455,18 @@ void test_textarea_add_text_in_password_mode(void)
  * lv_textarea_delete_char() so that pwd_tmp stays valid. */
 void test_textarea_delete_char_in_password_mode(void)
 {
-    lv_textarea_set_text(textarea, "Hello World");
+    lv_textarea_set_text(textarea, "Hello World 123");
     lv_textarea_set_password_mode(textarea, true);
-    lv_textarea_set_cursor_pos(textarea, 11);
+    lv_textarea_set_cursor_pos(textarea, 15);
 
     lv_textarea_delete_char(textarea);
-    TEST_ASSERT_EQUAL_STRING("Hello World", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 12", lv_textarea_get_text(textarea));
 
     lv_textarea_delete_char(textarea);
-    TEST_ASSERT_EQUAL_STRING("Hello Wor", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 1", lv_textarea_get_text(textarea));
 
     lv_textarea_set_password_mode(textarea, false);
-    TEST_ASSERT_EQUAL_STRING("Hello Wor", lv_textarea_get_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("Hello World 1", lv_textarea_get_text(textarea));
 }
 
 void test_textarea_password_mode_hide_char(void)
