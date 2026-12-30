@@ -56,6 +56,7 @@ def test_outdated_options_show_a_warning(generated):
     for old, message in (
         ("LV_USE_BIDI", "renamed to LV_TYPESETTING_BUILTIN_BIDI"),
         ("LV_USE_ARABIC_PERSIAN_CHARS", "renamed to LV_TYPESETTING_BUILTIN_ARABIC"),
+        ("LV_BIDI_BASE_DIR_DEF", "removed"),
     ):
         check = f"#ifdef {old}\n    #warning {old} has been {message}"
         assert check in generated["template"]

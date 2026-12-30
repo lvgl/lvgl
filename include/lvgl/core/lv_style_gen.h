@@ -998,7 +998,7 @@ void lv_style_set_blend_mode(lv_style_t * style, lv_blend_mode_t value);
 void lv_style_set_layout(lv_style_t * style, uint16_t value);
 
 /**
- * Set base direction of Widget. Possible values are `LV_BIDI_DIR_LTR/RTL/AUTO`.
+ * Set base direction of Widget. Possible values are `LV_BASE_DIR_LTR/RTL/AUTO`.
  * Default: `LV_BASE_DIR_AUTO`, inherited: Yes, layout: Yes, ext. draw: No.
  * @param  style   Pointer to style
  * @param  value   Value to submit
@@ -2354,7 +2354,7 @@ void lv_style_set_grid_cell_row_span(lv_style_t * style, int32_t value);
     }
 
 /**
- * Set base direction of Widget. Possible values are `LV_BIDI_DIR_LTR/RTL/AUTO`.
+ * Set base direction of Widget. Possible values are `LV_BASE_DIR_LTR/RTL/AUTO`.
  * Default: `LV_BASE_DIR_AUTO`, inherited: Yes, layout: Yes, ext. draw: No.
  * @param  val   Value to submit
  */

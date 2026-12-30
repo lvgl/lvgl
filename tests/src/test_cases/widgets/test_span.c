@@ -742,4 +742,58 @@ void test_spangroup_should_keep_the_original_arabic_text(void)
     TEST_ASSERT_EQUAL_PTR(text, lv_span_get_text(span));
 }
 
+#if LV_TYPESETTING_HAS_BIDI
+
+/*Tell whether the span group looks the same with AUTO and with `base_dir`*/
+static bool auto_looks_like(lv_obj_t * group, lv_base_dir_t base_dir)
+{
+    lv_obj_set_style_base_dir(group, LV_BASE_DIR_AUTO, 0);
+    lv_draw_buf_t * auto_buf = lv_snapshot_take(group, LV_COLOR_FORMAT_ARGB8888);
+    lv_obj_set_style_base_dir(group, base_dir, 0);
+    lv_draw_buf_t * expected_buf = lv_snapshot_take(group, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(auto_buf);
+    TEST_ASSERT_NOT_NULL(expected_buf);
+
+    lv_draw_buf_mapping_t auto_map;
+    lv_draw_buf_mapping_t expected_map;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(auto_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &auto_map));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(expected_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &expected_map));
+
+    bool same = true;
+    uint32_t y;
+    for(y = 0; y < auto_buf->header.h && same; y++) {
+        same = lv_memcmp(&auto_map.data[y * auto_map.stride], &expected_map.data[y * expected_map.stride],
+                         auto_buf->header.w * 4) == 0;
+    }
+
+    lv_draw_buf_unmap(&auto_map);
+    lv_draw_buf_unmap(&expected_map);
+    lv_draw_buf_destroy(auto_buf);
+    lv_draw_buf_destroy(expected_buf);
+    return same;
+}
+
+void test_spangroup_first_letter_chooses_the_direction(void)
+{
+    active_screen = lv_screen_active();
+    lv_obj_t * group = lv_spangroup_create(active_screen);
+    lv_obj_set_style_text_font(group, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_obj_set_width(group, 300);
+
+    lv_span_t * first = lv_spangroup_add_span(group);
+    lv_span_t * second = lv_spangroup_add_span(group);
+
+    lv_span_set_text(first, "abc ");
+    lv_span_set_text(second, "שלום");
+    TEST_ASSERT_TRUE(auto_looks_like(group, LV_BASE_DIR_LTR));
+    TEST_ASSERT_FALSE(auto_looks_like(group, LV_BASE_DIR_RTL));
+
+    /*There are no letters in the first span*/
+    lv_span_set_text(first, "12. ");
+    TEST_ASSERT_TRUE(auto_looks_like(group, LV_BASE_DIR_RTL));
+    TEST_ASSERT_FALSE(auto_looks_like(group, LV_BASE_DIR_LTR));
+}
+
+#endif /*LV_TYPESETTING_HAS_BIDI*/
+
 #endif

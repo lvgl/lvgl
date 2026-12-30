@@ -264,6 +264,33 @@ void test_label_rtl_letter_pos(void)
 #endif
 }
 
+void test_label_base_dir_is_detected_by_default(void)
+{
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_AUTO, lv_obj_get_style_base_dir(label, 0));
+
+    lv_obj_set_style_text_font(label, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_obj_set_width(label, 200);
+    lv_obj_update_layout(label);
+    lv_point_t pos;
+
+    lv_label_set_text(label, "ab");
+    lv_label_get_character_pos(label, 0, &pos);
+    TEST_ASSERT_EQUAL(0, pos.x);
+
+#if LV_TYPESETTING_HAS_BIDI
+    /*"אב"*/
+    lv_label_set_text(label, "\xD7\x90\xD7\x91");
+    lv_label_get_character_pos(label, 0, &pos);
+    TEST_ASSERT_EQUAL(200, pos.x);
+
+    /*The parent can still set it*/
+    lv_obj_set_style_base_dir(lv_screen_active(), LV_BASE_DIR_LTR, 0);
+    lv_label_get_character_pos(label, 1, &pos);
+    TEST_ASSERT_LESS_THAN(100, pos.x);
+    lv_obj_remove_local_style_prop(lv_screen_active(), LV_STYLE_BASE_DIR, 0);
+#endif
+}
+
 void test_label_rtl_recolor_does_not_move_the_letters(void)
 {
 #if LV_TYPESETTING_HAS_BIDI

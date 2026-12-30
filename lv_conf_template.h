@@ -1192,20 +1192,6 @@
  */
 #define LV_TYPESETTING_BUILTIN_BIDI 0
 
-#endif /*LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN*/
-
-#if LV_TYPESETTING_BUILTIN_BIDI
-/** Default base direction
- *  Possible values:
- *  - LV_BASE_DIR_LTR: Left-to-Right
- *  - LV_BASE_DIR_RTL: Right-to-Left
- *  - LV_BASE_DIR_AUTO: Auto detect
- */
-#define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-
-#endif /*LV_TYPESETTING_BUILTIN_BIDI*/
-
-#if LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN
 /** In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
  *  be replaced with another form based on their position in the text.
  */
@@ -2620,6 +2606,10 @@
 
 #ifdef LV_USE_ARABIC_PERSIAN_CHARS
     #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
+#endif
+
+#ifdef LV_BIDI_BASE_DIR_DEF
+    #warning LV_BIDI_BASE_DIR_DEF has been removed: the direction is detected from the text. To set it use lv_obj_set_style_base_dir()
 #endif
 
 /*--END OF LV_CONF_H--*/

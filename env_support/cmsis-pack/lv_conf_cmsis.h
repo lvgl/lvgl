@@ -922,17 +922,6 @@
  */
 #define LV_TYPESETTING_BUILTIN_BIDI 0
 
-#if LV_TYPESETTING_BUILTIN_BIDI
-/** Default base direction
- *  Possible values:
- *  - LV_BASE_DIR_LTR: Left-to-Right
- *  - LV_BASE_DIR_RTL: Right-to-Left
- *  - LV_BASE_DIR_AUTO: Auto detect
- */
-#define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-
-#endif /*LV_TYPESETTING_BUILTIN_BIDI*/
-
 /** In these languages characters should be replaced with
  *  another form based on their position in the text.
  */

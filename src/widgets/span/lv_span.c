@@ -81,6 +81,9 @@ static uint32_t lv_get_snippet_count(void);
 static void lv_snippet_push(lv_snippet_t * item);
 static lv_snippet_t * lv_get_snippet(uint32_t index);
 static int32_t convert_indent_pct(lv_obj_t * spans, int32_t width);
+#if LV_TYPESETTING_HAS_BIDI
+    static bool has_rtl_character(const char * txt);
+#endif
 
 static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_span_t * curr_span, int32_t width,
                                          lv_area_t padding, int32_t indent);
@@ -1092,7 +1095,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
 #if LV_TYPESETTING_HAS_BIDI
     lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
     if(base_dir == LV_BASE_DIR_AUTO) {
-        base_dir = lv_bidi_detect_base_dir(cur_txt) == LV_BASE_DIR_RTL ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO;
+        base_dir = lv_bidi_get_first_strong_dir(cur_txt, UINT32_MAX, false);
     }
 
     while(cur_span) {
@@ -1102,7 +1105,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         SPAN_TEXT_CHECK(&cur_txt);
 
         if(base_dir == LV_BASE_DIR_AUTO) {
-            base_dir = lv_bidi_detect_base_dir(cur_txt) == LV_BASE_DIR_RTL ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO;
+            base_dir = lv_bidi_get_first_strong_dir(cur_txt, UINT32_MAX, false);
         }
     }
     cur_span = lv_ll_get_head(&spans->child_ll);
@@ -1262,7 +1265,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         int32_t first_txt_pos_x = txt_pos.x;
         bool is_draw_rtl = false;
         lv_snippet_t * pinfo0 = lv_get_snippet(0);
-        if(base_dir == LV_BASE_DIR_RTL && lv_bidi_detect_base_dir(pinfo0->txt) == LV_BASE_DIR_RTL) {
+        if(base_dir == LV_BASE_DIR_RTL && has_rtl_character(pinfo0->txt)) {
             is_draw_rtl = true;
             if(align == LV_TEXT_ALIGN_LEFT || align == LV_TEXT_ALIGN_CENTER) {
                 txt_pos.x = coords.x2 - align_ofs;
@@ -1429,6 +1432,19 @@ static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_s
 
     return coords;
 }
+
+#if LV_TYPESETTING_HAS_BIDI
+
+static bool has_rtl_character(const char * txt)
+{
+    uint32_t i = 0;
+    while(txt[i] != '\0') {
+        if(lv_bidi_get_letter_dir(lv_text_encoded_next(txt, &i)) == LV_BASE_DIR_RTL) return true;
+    }
+    return false;
+}
+
+#endif /*LV_TYPESETTING_HAS_BIDI*/
 
 #if LV_USE_OBSERVER
 

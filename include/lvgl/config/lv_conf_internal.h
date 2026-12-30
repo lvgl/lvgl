@@ -2287,14 +2287,6 @@
     #endif
 #endif
 
-#ifndef LV_BIDI_BASE_DIR_DEF
-    #ifdef CONFIG_LV_BIDI_BASE_DIR_DEF
-        #define LV_BIDI_BASE_DIR_DEF CONFIG_LV_BIDI_BASE_DIR_DEF
-    #else
-        #define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-    #endif
-#endif
-
 #ifndef LV_TYPESETTING_BUILTIN_ARABIC
     #ifdef CONFIG_LV_TYPESETTING_BUILTIN_ARABIC
         #define LV_TYPESETTING_BUILTIN_ARABIC CONFIG_LV_TYPESETTING_BUILTIN_ARABIC
@@ -4701,6 +4693,10 @@
 
 #ifdef LV_USE_ARABIC_PERSIAN_CHARS
     #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
+#endif
+
+#ifdef LV_BIDI_BASE_DIR_DEF
+    #warning LV_BIDI_BASE_DIR_DEF has been removed: the direction is detected from the text. To set it use lv_obj_set_style_base_dir()
 #endif
 
 /*----------------------------------

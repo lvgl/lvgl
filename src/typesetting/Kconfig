@@ -22,19 +22,6 @@ config LV_TYPESETTING_BUILTIN_BIDI
 		The direction will be processed according to the Unicode Bidirectional Algorithm:
 		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
 
-choice LV_BIDI_BASE_DIR_DEF
-	prompt "Default base direction"
-	depends on LV_TYPESETTING_BUILTIN_BIDI
-	default LV_BASE_DIR_AUTO
-
-	config LV_BASE_DIR_LTR
-		bool "Left-to-Right"
-	config LV_BASE_DIR_RTL
-		bool "Right-to-Left"
-	config LV_BASE_DIR_AUTO
-		bool "Auto detect"
-endchoice
-
 config LV_TYPESETTING_BUILTIN_ARABIC
 	bool "Arabic script (Arabic, Persian, Urdu, etc.)"
 	depends on LV_TYPESETTING_BUILTIN

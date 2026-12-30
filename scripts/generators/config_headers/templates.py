@@ -48,6 +48,10 @@ TEMPLATE_FOOTER = """\
     #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
 #endif
 
+#ifdef LV_BIDI_BASE_DIR_DEF
+    #warning LV_BIDI_BASE_DIR_DEF has been removed: the direction is detected from the text. To set it use lv_obj_set_style_base_dir()
+#endif
+
 /*--END OF LV_CONF_H--*/
 
 #endif /*LV_CONF_H*/
@@ -177,6 +181,10 @@ INTERNAL_OUTDATED_CONFIG_CHECK_BLOCK = r"""
 
 #ifdef LV_USE_ARABIC_PERSIAN_CHARS
     #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
+#endif
+
+#ifdef LV_BIDI_BASE_DIR_DEF
+    #warning LV_BIDI_BASE_DIR_DEF has been removed: the direction is detected from the text. To set it use lv_obj_set_style_base_dir()
 #endif
 
 /*----------------------------------

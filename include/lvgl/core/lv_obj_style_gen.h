@@ -1099,7 +1099,7 @@ lv_blend_mode_t lv_obj_get_style_blend_mode(const lv_obj_t * obj, lv_part_t part
 uint16_t lv_obj_get_style_layout(const lv_obj_t * obj, lv_part_t part);
 
 /**
- * Get base direction of Widget. Possible values are `LV_BIDI_DIR_LTR/RTL/AUTO`.
+ * Get base direction of Widget. Possible values are `LV_BASE_DIR_LTR/RTL/AUTO`.
  * Default: `LV_BASE_DIR_AUTO`, inherited: Yes, layout: Yes, ext. draw: No.
  * @param  obj    Pointer to Widget
  * @param  part   One of the `LV_PART_...` enum values
@@ -2788,7 +2788,7 @@ void lv_obj_set_style_blend_mode(lv_obj_t * obj, lv_blend_mode_t value, lv_style
 void lv_obj_set_style_layout(lv_obj_t * obj, uint16_t value, lv_style_selector_t selector);
 
 /**
- * Set base direction of Widget. Possible values are `LV_BIDI_DIR_LTR/RTL/AUTO`.
+ * Set base direction of Widget. Possible values are `LV_BASE_DIR_LTR/RTL/AUTO`.
  * Default: `LV_BASE_DIR_AUTO`, inherited: Yes, layout: Yes, ext. draw: No.
  * @param  obj        Pointer to Widget
  * @param  value      Value to submit

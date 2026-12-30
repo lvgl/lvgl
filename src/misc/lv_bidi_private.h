@@ -44,11 +44,9 @@ extern "C" {
 void lv_bidi_process(const char * str_in, char * str_out, lv_base_dir_t base_dir);
 
 /**
- * Auto-detect the base direction of a text by scanning all strong characters.
- * RTL takes priority: if any RTL strong character is found, `LV_BASE_DIR_RTL` is returned
- * immediately. Otherwise, `LV_BASE_DIR_LTR` is returned if any LTR strong character is found.
- * If no strong character is present, falls back to `LV_BIDI_BASE_DIR_DEF`. When
- * `LV_BIDI_BASE_DIR_DEF` is `LV_BASE_DIR_AUTO`, this function returns `LV_BASE_DIR_LTR`.
+ * Auto-detect the base direction of a text.
+ * It's the direction of the first letter. Digits, punctuation and symbols are skipped.
+ * If there are no letters it's `LV_BASE_DIR_LTR`.
  * @param txt the text to process
  * @return `LV_BASE_DIR_LTR` or `LV_BASE_DIR_RTL`
  */
@@ -62,6 +60,15 @@ lv_base_dir_t lv_bidi_detect_base_dir(const char * txt);
  * @return `LV_BASE_DIR_LTR` or `LV_BASE_DIR_RTL`
  */
 lv_base_dir_t lv_bidi_detect_base_dir_n(const char * txt, uint32_t len, bool recolor);
+
+/**
+ * Same as `lv_bidi_detect_base_dir_n()` but also tells if there are no letters
+ * @param txt the text to process
+ * @param len the number of bytes to check
+ * @param recolor true: skip the recolor commands, e.g. "#ff0000 "
+ * @return `LV_BASE_DIR_LTR` or `LV_BASE_DIR_RTL`, or `LV_BASE_DIR_AUTO` if there are no letters
+ */
+lv_base_dir_t lv_bidi_get_first_strong_dir(const char * txt, uint32_t len, bool recolor);
 
 /**
  * Get the direction of a character

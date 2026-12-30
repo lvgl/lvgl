@@ -129,17 +129,6 @@ extern "C" {
 #endif
 
 /*******************
- * LV_BIDI_BASE_DIR_DEF
- *******************/
-#ifdef CONFIG_LV_BASE_DIR_LTR
-#  define CONFIG_LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_LTR
-#elif defined(CONFIG_LV_BASE_DIR_RTL)
-#  define CONFIG_LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_RTL
-#elif defined(CONFIG_LV_BASE_DIR_AUTO)
-#  define CONFIG_LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-#endif
-
-/*******************
  * LV_LINUX_FBDEV_RENDER_MODE
  *******************/
 #ifdef CONFIG_LV_LINUX_FBDEV_RENDER_MODE_PARTIAL
