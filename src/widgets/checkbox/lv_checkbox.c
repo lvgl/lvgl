@@ -97,11 +97,13 @@ void lv_checkbox_set_text(lv_obj_t * obj, const char * txt)
         len = lv_strlen(txt) + 1;
 #endif
 
-        if(!cb->static_txt) cb->txt = lv_realloc(cb->txt, len);
-        else cb->txt = lv_malloc(len);
+        char * new_txt;
+        if(!cb->static_txt) new_txt = lv_realloc(cb->txt, len);
+        else new_txt = lv_malloc(len);
 
-        LV_ASSERT_MALLOC(cb->txt);
-        if(NULL == cb->txt) return;
+        LV_ASSERT_MALLOC(new_txt);
+        if(NULL == new_txt) return;
+        cb->txt = new_txt;
 
 #if LV_USE_ARABIC_PERSIAN_CHARS
         lv_text_ap_proc(txt, cb->txt);
