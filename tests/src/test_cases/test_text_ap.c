@@ -301,4 +301,28 @@ void test_ap_label_refreshes_its_own_text(void)
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x90", lv_label_get_text(label));
 }
 
+void test_ap_proc_hamza_isolated(void)
+{
+    /* Standalone hamza U+0621 maps to isolated presentation form U+FE80 */
+    char out[32] = {0};
+    char twice[32] = {0};
+    TEST_ASSERT_EQUAL_SIZE_T(3, lv_text_ap_strlen("\xD8\xA1"));
+    lv_text_ap_proc("\xD8\xA1", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x80", out);
+
+    /* Already-shaped U+FE80 stays U+FE80 */
+    lv_text_ap_proc(out, twice);
+    TEST_ASSERT_EQUAL_STRING(out, twice);
+
+    /* "بء": beh isolated U+FE8F + hamza isolated U+FE80 */
+    TEST_ASSERT_EQUAL_SIZE_T(6, lv_text_ap_strlen("\xD8\xA8\xD8\xA1"));
+    lv_text_ap_proc("\xD8\xA8\xD8\xA1", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x8F\xEF\xBA\x80", out);
+
+    /* "شيء": sheen initial U+FEB7, yeh final U+FEF2, hamza isolated U+FE80 */
+    TEST_ASSERT_EQUAL_SIZE_T(9, lv_text_ap_strlen("\xD8\xB4\xD9\x8A\xD8\xA1"));
+    lv_text_ap_proc("\xD8\xB4\xD9\x8A\xD8\xA1", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB7\xEF\xBB\xB2\xEF\xBA\x80", out);
+}
+
 #endif /*LV_BUILD_TEST*/

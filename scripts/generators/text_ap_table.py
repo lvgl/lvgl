@@ -64,8 +64,8 @@ def main(shaping_path, unicode_data_path, c_path):
         for cp in range(row, row + 8):
             jt = joining.get(cp, "T" if cp in transparent else "U")
             got = forms.get(cp, {})
-            # A non-joining letter is never reshaped, so its isolated form is of no use.
-            if jt in ("U", "T"):
+            # Transparent marks are never reshaped; non-joining letters can still have an isolated form (e.g. U+0621).
+            if jt == "T":
                 got = {}
             if cp in SPLIT_FORMS:
                 if (got.pop(2), got.pop(3)) != SPLIT_FORMS[cp]:
@@ -75,7 +75,7 @@ def main(shaping_path, unicode_data_path, c_path):
                 sys.exit("U+%04X: forms %s have a gap" % (cp, sorted(got)))
             if any(got[i] != got[0] + i for i in got):
                 sys.exit("U+%04X: forms are not consecutive" % cp)
-            if count > {"R": 2, "D": 4}.get(jt, 0):
+            if count > {"U": 1, "R": 2, "D": 4}.get(jt, 0):
                 sys.exit("U+%04X: %d forms for joining type %s" % (cp, count, jt))
             offset = got[0] - FORMS_BASE if count else 0
             if not 0 <= offset < 1 << 10:
