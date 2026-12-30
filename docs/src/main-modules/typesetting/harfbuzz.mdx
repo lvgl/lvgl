@@ -1,0 +1,97 @@
+---
+title: HarfBuzz Engine
+description: "Use the HarfBuzz library in LVGL to show Thai, Devanagari, and other complex scripts, and how to add HarfBuzz to a CMake or a custom build."
+---
+
+## Overview
+
+[HarfBuzz](https://harfbuzz.github.io/) is an open source text shaping library. It reads the shaping
+rules from the TTF file, so it can show every script that the font supports.
+
+Compared to the [built-in engine](/main-modules/typesetting/builtin) it adds:
+
+- Thai, Devanagari, and other complex scripts
+- Ligatures, marks placed exactly, and kerning from the TTF file
+- Exact glyph widths. The built-in engine rounds each of them to whole pixels.
+
+Right-to-left text and Arabic are always enabled with HarfBuzz.
+
+HarfBuzz doesn't draw. You still need a font engine, such as the[FreeType](/libs/font_support/freetype) or
+[Tiny TTF](/libs/font_support/tiny_ttf).
+
+## Which Fonts Work
+
+| Font | What you get |
+| --- | --- |
+| TTF or OTF file opened with FreeType or Tiny TTF | Everything above |
+| Built-in, [binfont](/main-modules/fonts/binfont_loader), and [image fonts](/main-modules/fonts/imgfont) | About the same as with the built-in engine, as these fonts don't have shaping rules |
+
+You can mix them with [fallback fonts](/main-modules/fonts/overview).
+
+## Enabling
+
+Select the engine in `lv_conf.h`, and enable a font engine that opens TTF files:
+
+```c
+#define LV_USE_TYPESETTING LV_TYPESETTING_HARFBUZZ
+#define LV_USE_TINY_TTF 1    /* or LV_USE_FREETYPE */
+```
+
+Then create a font as usual. Nothing else is needed:
+
+```c
+lv_font_t * font = lv_tiny_ttf_create_data(noto_sans_thai, noto_sans_thai_size, 24);
+lv_obj_set_style_text_font(label, font, 0);
+lv_label_set_text(label, "ภาษาไทย");
+```
+
+## Adding HarfBuzz to the Build
+
+HarfBuzz is not part of the LVGL repository. LVGL needs version HarfBuzz v7.1 or newer.
+
+### CMake
+
+LVGL's CMake files find HarfBuzz on the system, or download it if it's not installed. If you use Kconfig, there
+is nothing to do. If you use `lv_conf.h`, enable `LV_BUILD_SET_CONFIG_OPTS`, so that CMake can read your
+configuration:
+
+```cmake
+set(LV_BUILD_SET_CONFIG_OPTS ON)
+add_subdirectory(lvgl)
+```
+
+When you cross-compile, don't use the HarfBuzz of your PC. These options make LVGL always download it:
+
+```bash
+cmake -DLV_USE_FIND_PACKAGE_HARFBUZZ=OFF -DLV_USE_PKG_CONFIG_HARFBUZZ=OFF ..
+```
+
+See [Dependency Management](/integration/building/cmake) for more options.
+
+### Other Build Systems
+
+HarfBuzz can be compiled from a single file:
+
+1. Download the source of a [HarfBuzz release](https://github.com/harfbuzz/harfbuzz/releases).
+2. Add `harfbuzz/src` to the include paths of LVGL.
+3. Compile `harfbuzz/src/harfbuzz.cc` with a C++11 compiler. It includes all the other files that are needed.
+4. Link the C++ standard library too.
+
+For example in a `Makefile`:
+
+```make
+CFLAGS += -Iharfbuzz/src
+LDLIBS += -lstdc++
+
+harfbuzz.o: harfbuzz/src/harfbuzz.cc
+	$(CXX) -std=c++11 -Os -fno-exceptions -fno-rtti -c $< -o $@
+```
+
+## Memory
+
+- **Flash**: HarfBuzz is a large library. The file above is about 900 kB when it's compiled with `-Os` for a
+  64-bit PC. HarfBuzz has [options to make it smaller](https://github.com/harfbuzz/harfbuzz/blob/main/CONFIG.md).
+  LVGL is not tested with them.
+- **RAM**: HarfBuzz allocates with the `malloc()` of the C library, not with <ApiLink name="lv_malloc" />, so
+  <ApiLink name="LV_MEM_SIZE" /> doesn't limit it. Fonts made from the same TTF file share its data. If the font
+  is opened from an LVGL file system path, only the tables that HarfBuzz needs are loaded.

@@ -1,0 +1,112 @@
+---
+title: Overview
+description: "Typesetting turns a text into positioned glyphs. Learn what the typesetting engine does, how it differs from the font engines and the draw units, and how to choose one."
+---
+
+## What is Typesetting?
+
+Typesetting decides **which glyphs** to draw for a text, and **where** to draw them. A *glyph* is an
+image in a font.
+
+In English this is simple: each character has one glyph, and the glyphs follow each other from left to
+right. Other languages need more:
+
+- In Arabic, the shape of a letter depends on the letters next to it, and the text runs from right to left.
+- In Thai, vowels and tone marks go above or below the consonants.
+- In Devanagari (used for example in Hindi), several characters can become one glyph, and some vowels move
+  before their consonant.
+
+The widgets call the typesetting engine automatically. In most projects you only choose the engine in the
+configuration.
+
+## Typesetting and Rendering Are Different
+
+Three parts of LVGL work together to show a text. You choose each of them separately:
+
+| Part | Question it answers | Examples |
+| --- | --- | --- |
+| **Typesetting engine** | Which glyphs are needed, and where? | [Built-in](/main-modules/typesetting/builtin), [HarfBuzz](/main-modules/typesetting/harfbuzz) |
+| **[Font engine](/main-modules/fonts/overview)** | What does a glyph look like? | Built-in fonts, [FreeType](/libs/font_support/freetype), [Tiny TTF](/libs/font_support/tiny_ttf) |
+| **[Draw unit](/main-modules/draw/draw_units)** | How do the pixels get into the buffer? | Software renderer, GPUs |
+
+So HarfBuzz doesn't replace FreeType. HarfBuzz only selects and places the glyphs of a TTF file, and FreeType
+or Tiny TTF makes their images. Both typesetting engines work with all the font engines.
+
+## Choosing an Engine
+
+A built-in engine is part of LVGL. Select it with <ApiLink name="LV_USE_TYPESETTING" /> in `lv_conf.h`:
+
+```c
+#define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
+```
+
+To use HarfBuzz you need to link it your applicatoin and enable it by:
+```c
+#define LV_USE_TYPESETTING LV_TYPESETTING_HARFBUZZ
+```
+
+This is how they compare:
+
+| | Built-in | HarfBuzz |
+| --- | --- | --- |
+| Latin, Greek, Cyrillic, Chinese, Japanese, Korean | Yes | Yes |
+| Hebrew, Arabic, Persian | Yes, if enabled | Yes |
+| Thai, Devanagari, and other complex scripts | No | Yes, with TTF fonts |
+| Ligatures and other features of a TTF file | No | Yes, with TTF fonts |
+| External library | Not needed | HarfBuzz (C++) |
+
+Start with the built-in engine. Change to HarfBuzz if you need a language that the built-in engine can't show.
+
+## What is the Same with Every Engine
+
+LVGL does these itself, so they don't depend on the engine:
+
+- **Line breaking**: Lines break at spaces and at the other characters of <ApiLink name="LV_TXT_BREAK_CHARS" />.
+  Chinese and Japanese text can break between most characters, but for example a line never starts with a full stop.
+  Thai has no spaces between the words. Add a zero width space (`U+200B`, `"\u200B"`) where a line may break.
+- **Direction**: Left-to-right and right-to-left text can be mixed. See
+  [Bidirectional Support](/main-modules/fonts/rtl).
+- **Cursor**: The cursor of a [Text Area](/widgets/textarea) doesn't stop between characters that belong
+  together, such as a Thai consonant and its vowel.
+- **Stored text**: The widgets keep the text as you set it. Functions such as <ApiLink name="lv_label_get_text" />
+  return the original text.
+
+## Using it Directly
+
+You need this only if you draw texts yourself. To get the size of a text:
+
+```c
+lv_typesetting_attributes_t attributes;
+lv_typesetting_attributes_init(&attributes);
+attributes.max_width = 200;     /* Break the lines at 200 px */
+
+lv_point_t size;
+lv_typesetting_get_size(&size, "Hello world", &lv_font_montserrat_14, &attributes);
+```
+
+To get the glyphs line by line:
+
+```c
+lv_typesetting_shape_state_t state;
+lv_typesetting_line_t line;
+
+lv_typesetting_shape_begin(&state, text, font, &attributes);
+while(lv_typesetting_shape_line(&state, &line)) {
+    uint32_t i;
+    for(i = 0; i < line.glyph_cnt; i++) {
+        const lv_typesetting_glyph_t * glyph = &line.glyphs[i];
+        int32_t x = lv_typesetting_64_to_px(glyph->x_64);
+        /* Use `x`, `glyph->font` and `glyph->glyph_id` */
+    }
+}
+lv_typesetting_shape_end(&state);
+```
+
+- The fields ending with `_64` are in 1/64 pixels. <ApiLink name="lv_typesetting_64_to_px" /> converts them to pixels.
+- `line.glyphs` is valid only until the next `lv_typesetting_...` call.
+- `glyph->font` can be a [fallback font](/main-modules/fonts/overview), or `NULL` if no font has the character.
+
+Use <ApiLink name="lv_typesetting_get_character_box" /> to find where a character is, and
+<ApiLink name="lv_typesetting_get_index_at" /> to find which character is at a point.
+
+<ApiLinkList items={["lv_typesetting"]} />

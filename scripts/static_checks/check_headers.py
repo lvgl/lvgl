@@ -171,6 +171,8 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "gst/video/video.h",
     "hal/color_hal.h",
     "hal_data.h",
+    "hb-ot.h",
+    "hb.h",
     "include/lv_mp_mem_custom_include.h",
     "intrin.h",
     "jpeglib.h",

@@ -25,33 +25,42 @@ static void event_handler(lv_event_t * e)
     }
 }
 
-static bool test_font_get_glyph_dsc(const lv_font_t * font,
-                                    lv_font_glyph_dsc_t * dsc_out,
-                                    uint32_t unicode_letter,
-                                    uint32_t unicode_letter_next)
+static bool test_font_get_character_glyph(const lv_font_t * font,
+                                          lv_font_character_glyph_t * out,
+                                          uint32_t character,
+                                          uint32_t character_next)
 {
     LV_UNUSED(font);
-    LV_UNUSED(unicode_letter_next);
-    if(unicode_letter >= 0x20 && unicode_letter <= 0x7E) {
-        dsc_out->adv_w = 10;
-        dsc_out->box_w = 8;
-        dsc_out->box_h = 12;
+    LV_UNUSED(character_next);
+    if(character >= 0x20 && character <= 0x7E) {
+        out->adv_w = 10;
+        out->glyph_id = character;
         return true;
     }
     return false;
 }
 
-const void * test_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static void test_font_get_glyph_box(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box)
+{
+    LV_UNUSED(font);
+    LV_UNUSED(glyph_id);
+    box->box_w = 8;
+    box->box_h = 12;
+}
+
+const void * test_font_get_glyph_bitmap(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                         const lv_draw_buf_interface_t * ifc)
 {
-    LV_UNUSED(g_dsc);
-    LV_UNUSED(draw_buf);
+    LV_UNUSED(font);
+    LV_UNUSED(glyph_id);
+    LV_UNUSED(dsc);
     LV_UNUSED(ifc);
     return NULL;
 }
 
 static lv_font_t test_font_no_bullet = {
-    .get_glyph_dsc = test_font_get_glyph_dsc,
+    .get_character_glyph = test_font_get_character_glyph,
+    .get_glyph_box = test_font_get_glyph_box,
     .get_glyph_bitmap = test_font_get_glyph_bitmap,
     .line_height = 14,
     .base_line = 12,
@@ -159,11 +168,11 @@ void test_textarea_should_update_placeholder_text(void)
     TEST_ASSERT_EQUAL_STRING("", lv_textarea_get_placeholder_text(textarea));
 }
 
-void test_textarea_placeholder_text_is_shaped(void)
+void test_textarea_placeholder_text_is_stored_unchanged(void)
 {
-    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    /* "سلا": the letters are connected only when the text is drawn */
     lv_textarea_set_placeholder_text(textarea, "\xD8\xB3\xD9\x84\xD8\xA7");
-    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", lv_textarea_get_placeholder_text(textarea));
+    TEST_ASSERT_EQUAL_STRING("\xD8\xB3\xD9\x84\xD8\xA7", lv_textarea_get_placeholder_text(textarea));
 }
 
 void test_textarea_should_keep_only_accepted_chars(void)

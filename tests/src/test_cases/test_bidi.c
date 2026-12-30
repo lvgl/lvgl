@@ -867,6 +867,36 @@ void test_bidi_digits_do_not_choose_rtl_base_direction(void)
     }
 }
 
+void test_bidi_first_letter_chooses_the_base_direction(void)
+{
+    /*"א" is the RTL letter*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir("abc \xd7\x90"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir("\xe4\xbd\xa0 \xd7\x90"));      /*"你 א"*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir("\xc3\xa9 \xd7\x90"));          /*"é א"*/
+
+    /*Digits, punctuation, bullets, icons and emojis don't count*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("12. (+*_ \xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xe2\x80\xa2 \xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(LV_SYMBOL_OK " \xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xf0\x9f\x98\x80 \xd7\x90 abc"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir("\xe2\x9d\xa4\xef\xb8\x8f \xd7\x90 abc")); /*With U+FE0F*/
+
+    /*No letters*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir(""));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir("12:45 " LV_SYMBOL_OK));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_AUTO, lv_bidi_get_first_strong_dir("12:45 " LV_SYMBOL_OK, UINT32_MAX, false));
+
+    /*Only the first `len` bytes count*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("1 \xd7\x90", 2, false));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("1 \xd7\x90", 3, false));     /*Half of the "א"*/
+
+    /*The recolor commands don't count*/
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("#ff0000 \xd7\x90#", UINT32_MAX, false));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir_n("#ff0000 \xd7\x90#", UINT32_MAX, true));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_LTR, lv_bidi_detect_base_dir_n("#ff0000 a# \xd7\x90", UINT32_MAX, true));
+}
+
 void test_bidi_truncated_multibyte_digit_run(void)
 {
     const char input[] = "\xd8\xb9\xdb\xb1\xdb\xb5";

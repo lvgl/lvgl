@@ -41,7 +41,7 @@ void lv_bidi_calculate_align(lv_text_align_t * align, lv_base_dir_t * base_dir, 
     LV_CHECK_ARG(align != NULL, return);
     LV_CHECK_ARG(base_dir != NULL, return);
     LV_CHECK_ARG(txt != NULL, return);
-    lv_bidi_calculate_align_internal(align, base_dir, txt);
+    lv_bidi_calculate_align_internal(align, base_dir, txt, false);
 }
 
 /**********************

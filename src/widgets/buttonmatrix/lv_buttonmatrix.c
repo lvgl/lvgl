@@ -13,7 +13,6 @@
 #include "../../core/lv_obj_private.h"
 #include "../../core/lv_obj_class_private.h"
 #include "../../misc/lv_text_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../core/lv_obj_style_internal.h"
 
 /*********************
@@ -688,10 +687,6 @@ static void draw_main(lv_event_t * e)
     col_gap = LV_MAX(col_gap, dpi_margin);
     int32_t clip_margin = LV_MAX(row_gap, col_gap);
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    char txt_ap[256];
-#endif
-
     for(btn_i = 0; btn_i < btnm->btn_cnt; btn_i++, txt_i++) {
         /*Search the next valid text in the map*/
         while(lv_strcmp(btnm->map_p[txt_i], "\n") == 0) {
@@ -782,22 +777,15 @@ static void draw_main(lv_event_t * e)
         int32_t line_space = draw_label_dsc_act.line_space;
         const char * txt = btnm->map_p[txt_i];
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        /*Get the size of the Arabic text and process it*/
-        size_t len_ap = lv_text_ap_strlen(txt) + 1;
-        if(len_ap < sizeof(txt_ap)) {
-            lv_text_ap_proc(txt, txt_ap);
-            txt = txt_ap;
-        }
-#endif
-        lv_text_attributes_t attributes = {0};
+        lv_typesetting_attributes_t attributes;
+        lv_typesetting_attributes_init(&attributes);
         attributes.letter_space = letter_space;
         attributes.line_space = line_space;
-        attributes.text_flags = draw_label_dsc_act.flag;
+        attributes.flags = draw_label_dsc_act.flag;
         attributes.max_width = lv_area_get_width(&area_obj);
 
         lv_point_t txt_size;
-        lv_text_get_size_attributes(&txt_size, txt, font, &attributes);
+        lv_typesetting_get_size(&txt_size, txt, font, &attributes);
 
         btn_area.x1 += (lv_area_get_width(&btn_area) - txt_size.x) / 2;
         btn_area.y1 += (lv_area_get_height(&btn_area) - txt_size.y) / 2;

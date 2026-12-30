@@ -32,9 +32,11 @@ typedef struct {
     lv_draw_nanovg_unit_t * u;
 
     /* key */
-    lv_font_glyph_dsc_t g_dsc;
+    const lv_font_t * font;
+    uint32_t glyph_id;
 
     /* value */
+    lv_font_glyph_box_t box;
     int image_handle;
 } letter_item_t;
 
@@ -113,14 +115,11 @@ void lv_draw_nanovg_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const
     glyph_dsc.rotation = dsc->rotation;
     glyph_dsc.pivot = dsc->pivot;
 
-    lv_draw_unit_draw_letter_internal(layer, clip_area, &glyph_dsc, &(lv_point_t) {
-        .x = coords->x1, .y = coords->y1
-    },
-    dsc->font, dsc->unicode, draw_letter_cb, draw_unit);
+    lv_draw_unit_draw_letter_dsc_internal(layer, clip_area, &glyph_dsc, dsc, coords, draw_letter_cb, draw_unit);
 
-    if(glyph_dsc._draw_buf) {
-        lv_draw_buf_destroy(glyph_dsc._draw_buf);
-        glyph_dsc._draw_buf = NULL;
+    if(glyph_dsc.shared_draw_buf) {
+        lv_draw_buf_destroy(glyph_dsc.shared_draw_buf);
+        glyph_dsc.shared_draw_buf = NULL;
     }
 
     LV_PROFILER_DRAW_END;
@@ -141,23 +140,23 @@ void lv_draw_nanovg_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const 
 static bool draw_letter_clip_areas(const lv_area_t * clip_area, const lv_draw_glyph_dsc_t * dsc,
                                    lv_area_t * letter_area, lv_area_t * clipped_area)
 {
-    *letter_area = *dsc->letter_coords;
+    *letter_area = *dsc->glyph_coords;
 
     if(dsc->rotation) {
         const lv_point_t pivot = {
             .x = dsc->pivot.x,
-            .y = dsc->g->box_h + dsc->g->ofs_y
+            .y = dsc->glyph_box->box_h + dsc->glyph_box->ofs_y
         };
 
         lv_image_buf_get_transformed_area(
             letter_area,
-            lv_area_get_width(dsc->letter_coords),
-            lv_area_get_height(dsc->letter_coords),
+            lv_area_get_width(dsc->glyph_coords),
+            lv_area_get_height(dsc->glyph_coords),
             dsc->rotation,
             LV_SCALE_NONE,
             LV_SCALE_NONE,
             &pivot);
-        lv_area_move(letter_area, dsc->letter_coords->x1, dsc->letter_coords->y1);
+        lv_area_move(letter_area, dsc->glyph_coords->x1, dsc->glyph_coords->y1);
     }
 
     if(!lv_area_intersect(clipped_area, clip_area, letter_area)) {
@@ -182,10 +181,10 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
     lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)draw_unit;
 
     if(!dsc->rotation) {
-        float x = dsc->letter_coords->x1;
-        float y = dsc->letter_coords->y1;
-        float w = lv_area_get_width(dsc->letter_coords);
-        float h = lv_area_get_height(dsc->letter_coords);
+        float x = dsc->glyph_coords->x1;
+        float y = dsc->glyph_coords->y1;
+        float w = lv_area_get_width(dsc->glyph_coords);
+        float h = lv_area_get_height(dsc->glyph_coords);
 
         NVGpaint paint = nvgImagePattern(u->vg, x, y, w, h, 0, image_handle, 1.0f);
         paint.innerColor = paint.outerColor = nvgRGBA(dsc->color.red, dsc->color.green, dsc->color.blue, dsc->opa);
@@ -202,13 +201,15 @@ static void draw_letter_bitmap(lv_draw_unit_t * draw_unit, const lv_area_t * cli
     LV_PROFILER_DRAW_END;
 }
 
-static inline int letter_get_image_handle(lv_draw_nanovg_unit_t * u, lv_font_glyph_dsc_t * g_dsc)
+static inline int letter_get_image_handle(lv_draw_nanovg_unit_t * u, const lv_draw_glyph_dsc_t * dsc)
 {
     LV_PROFILER_DRAW_BEGIN;
 
     letter_item_t search_key = { 0 };
     search_key.u = u;
-    search_key.g_dsc = *g_dsc;
+    search_key.font = dsc->font;
+    search_key.glyph_id = dsc->glyph_id;
+    search_key.box = *dsc->glyph_box;
 
     lv_cache_entry_t * cache_node_entry = lv_cache_acquire_or_create(u->letter_cache, &search_key, NULL);
     if(cache_node_entry == NULL && lv_cache_get_free_size(u->letter_cache, NULL) == 0) {
@@ -243,10 +244,9 @@ static bool letter_create_cb(letter_item_t * item, void * user_data)
 {
     LV_PROFILER_DRAW_BEGIN;
     LV_UNUSED(user_data);
-    lv_font_glyph_dsc_t * g_dsc = &item->g_dsc;
 
-    const uint32_t w = g_dsc->box_w;
-    const uint32_t h = g_dsc->box_h;
+    const uint32_t w = item->box.box_w;
+    const uint32_t h = item->box.box_h;
 
     lv_draw_buf_t * image_buf = lv_nanovg_reshape_global_image(item->u, LV_COLOR_FORMAT_A8, w, h);
     if(!image_buf) {
@@ -254,8 +254,10 @@ static bool letter_create_cb(letter_item_t * item, void * user_data)
         return false;
     }
 
-    const lv_draw_buf_t * bitmap_draw_buf = (const lv_draw_buf_t *)lv_font_get_glyph_bitmap_internal(g_dsc,
-                                                                                                     image_buf,
+    lv_font_bitmap_dsc_t bitmap_dsc = { .draw_buf = image_buf };
+    const lv_draw_buf_t * bitmap_draw_buf = (const lv_draw_buf_t *)lv_font_get_glyph_bitmap_internal(item->font,
+                                                                                                     item->glyph_id,
+                                                                                                     &bitmap_dsc,
                                                                                                      &item->u->buf_ifc);
     if(!bitmap_draw_buf) {
         LV_PROFILER_DRAW_END;
@@ -264,7 +266,7 @@ static bool letter_create_cb(letter_item_t * item, void * user_data)
 
     lv_draw_buf_mapping_t mapping;
     if(lv_draw_buf_map((lv_draw_buf_t *)bitmap_draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
-        lv_font_glyph_release_draw_data_internal(g_dsc);
+        lv_font_glyph_release_draw_data_internal(item->font, &bitmap_dsc);
         LV_PROFILER_DRAW_END;
         return false;
     }
@@ -274,7 +276,7 @@ static bool letter_create_cb(letter_item_t * item, void * user_data)
     LV_PROFILER_DRAW_END_TAG("nvgCreateImage");
     lv_draw_buf_unmap(&mapping);
 
-    lv_font_glyph_release_draw_data_internal(g_dsc);
+    lv_font_glyph_release_draw_data_internal(item->font, &bitmap_dsc);
 
     /* nvgCreateImage() returns 0 on failure, so a created image always has handle > 0 */
     if(item->image_handle <= 0) {
@@ -300,7 +302,7 @@ static void letter_free_cb(letter_item_t * item, void * user_data)
 
 static lv_cache_compare_res_t letter_compare_cb(const letter_item_t * lhs, const letter_item_t * rhs)
 {
-    return lv_font_glyph_dsc_compare(&lhs->g_dsc, &rhs->g_dsc);
+    return lv_font_glyph_compare(lhs->font, lhs->glyph_id, rhs->font, rhs->glyph_id);
 }
 
 
@@ -317,7 +319,7 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
             case LV_FONT_GLYPH_FORMAT_A3:
             case LV_FONT_GLYPH_FORMAT_A4:
             case LV_FONT_GLYPH_FORMAT_A8: {
-                    int image_handle = letter_get_image_handle(u, glyph_draw_dsc->g);
+                    int image_handle = letter_get_image_handle(u, glyph_draw_dsc);
                     if(image_handle < 0) {
                         return;
                     }
@@ -328,7 +330,7 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
 
 #if LV_USE_FREETYPE
             case LV_FONT_GLYPH_FORMAT_VECTOR: {
-                    if(lv_freetype_is_outline_font(glyph_draw_dsc->g->resolved_font)) {
+                    if(lv_freetype_is_outline_font(glyph_draw_dsc->font)) {
                         if(!glyph_draw_dsc->glyph_data) {
                             return;
                         }
@@ -340,9 +342,9 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
 #endif /* LV_USE_FREETYPE */
 
             case LV_FONT_GLYPH_FORMAT_IMAGE: {
-                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->g,
-                                                                                   glyph_draw_dsc->_draw_buf,
-                                                                                   &u->buf_ifc);
+                    glyph_draw_dsc->glyph_data = lv_font_get_glyph_bitmap_internal(glyph_draw_dsc->font,
+                                                                                   glyph_draw_dsc->glyph_id,
+                                                                                   glyph_draw_dsc->bitmap_dsc, &u->buf_ifc);
                     if(!glyph_draw_dsc->glyph_data) {
                         return;
                     }
@@ -353,7 +355,7 @@ static void draw_letter_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_d
                     image_dsc.src = glyph_draw_dsc->glyph_data;
                     image_dsc.rotation = glyph_draw_dsc->rotation;
                     lv_draw_nanovg_image(draw_unit, layer, clip_area,
-                                         &image_dsc, glyph_draw_dsc->letter_coords, -1);
+                                         &image_dsc, glyph_draw_dsc->glyph_coords, -1);
                 }
                 break;
 

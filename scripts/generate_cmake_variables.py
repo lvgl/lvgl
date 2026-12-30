@@ -89,7 +89,15 @@ def generate_cmake_variables(path_input: str, path_output: str, kconfig: bool, d
 
     # Using the expanded lv_conf_internal, we don't have to deal with regexp,
     # as all the #define will be aligned on the left with a single space before the value
-    for line in fin.read().splitlines():
+    lines = fin.read().splitlines()
+    defines = dict(re.findall(r'^#define +(\w+) +(\w+) *$', "\n".join(lines), re.M))
+
+    for line in lines:
+        # lv_conf.h selects the typesetting engine by name, Kconfig by number, and
+        # CMake needs the number: `LV_TYPESETTING_HARFBUZZ` is 1
+        if not kconfig:
+            line = re.sub(r'^(#define +LV_USE_TYPESETTING +)(\w+) *$',
+                          lambda m: m[1] + defines.get(m[2], m[2]), line)
 
         # For the rest of the configs, simply add CONFIG_ and write the name of the define
         # all LV_USE_* or LV_BUILD_* configs where the value is 0 or 1,

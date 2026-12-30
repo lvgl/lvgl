@@ -642,7 +642,7 @@ void test_roller_main_font_change_keeps_the_selected_option_centered(void)
 
 void test_roller_arabic_set_selected_str(void)
 {
-#if LV_USE_ARABIC_PERSIAN_CHARS
+#if LV_TYPESETTING_HAS_ARABIC
     lv_obj_t * obj = lv_roller_create(lv_screen_active());
     /* "بب", then "سلا" */
     lv_roller_set_options(obj, "\xD8\xA8\xD8\xA8\n\xD8\xB3\xD9\x84\xD8\xA7", LV_ROLLER_MODE_NORMAL);

@@ -23,6 +23,9 @@ static void count_cache_errors_cb(lv_log_level_t level, const char * buf)
     #else
         #define REF_IMG_EXT ".nvg.lp32.png"
     #endif
+#elif LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz rounds the widths of the glyphs differently */
+    #define REF_IMG_EXT ".hb.png"
 #else
     #define REF_IMG_EXT ".png"
 #endif
@@ -118,9 +121,9 @@ void test_tiny_ttf_missing_glyph_uses_fallback(void)
         TEST_ASSERT_NOT_NULL(font);
         font->fallback = &lv_font_montserrat_14;
 
-        lv_font_glyph_dsc_t glyph_dsc;
-        TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &glyph_dsc, 0xf55a, 0));
-        TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_14, glyph_dsc.resolved_font);
+        lv_font_character_glyph_t glyph;
+        TEST_ASSERT_TRUE(lv_font_get_character_glyph(font, &glyph, 0xf55a, 0));
+        TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_14, glyph.resolved_font);
 
         lv_tiny_ttf_destroy(font);
     }

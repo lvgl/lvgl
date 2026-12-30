@@ -40,55 +40,17 @@ typedef enum {
     LV_TEXT_CMD_STATE_IN,   /**< Processing the command*/
 } lv_text_cmd_state_t;
 
+/** Tells the color of a recolored text at `pos`. Initialize it to zero.*/
 typedef struct {
-    int32_t letter_space;   /**< Letter space between letters*/
-    int32_t line_space;     /**< Space between lines of text*/
-    int32_t max_width;      /**< Max width of the text (break the lines to fit this size). Set COORD_MAX to avoid*/
-    lv_text_flag_t text_flags;
-} lv_text_attributes_t;
-
+    lv_text_cmd_state_t cmd_state;  /**< Tells which part of a recolor command is at `pos`, if any*/
+    uint32_t pos;                   /**< Byte index in the text. The commands before it are already processed*/
+    uint32_t param_start;           /**< Byte index of the color code of the current command*/
+    lv_color_t color;               /**< Valid only in the `LV_TEXT_CMD_STATE_IN` state*/
+} lv_text_recolor_t;
 
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
-
-/**
- * Initialize the text attributes descriptor
- * @param attributes the text attributes descriptor to initialize
- */
-void lv_text_attributes_init(lv_text_attributes_t * attributes);
-
-/**
- * Get size of a text
- * @param size_res pointer to a 'point_t' variable to store the result
- * @param text pointer to a text
- * @param font pointer to font of the text
- * @param attributes the text attributes, flags for line break behaviour, spacing etc
- */
-void lv_text_get_size_attributes(lv_point_t * size_res, const char * text, const lv_font_t * font,
-                                 lv_text_attributes_t * attributes);
-/**
- * Give the length of a text with a given font with text flags
- * @param txt a '\0' terminate string
- * @param length length of 'txt' in byte count and not characters (Á is 1 character but 2 bytes in
- * UTF-8)
- * @param font pointer to font of the text
- * @param attributes the text attributes, flags for line break behaviour, spacing etc
- * @return length of a char_num long text
- */
-int32_t lv_text_get_width(const char * txt, uint32_t length, const lv_font_t * font,
-                          const lv_text_attributes_t * attributes);
-
-/**
- * Same as lv_text_get_width() but without the trailing white space of the line.
- * @param txt a '\0' terminate string
- * @param length length of 'txt' in byte count and not characters
- * @param font pointer to font of the text
- * @param attributes the text attributes, flags for line break behaviour, spacing etc
- * @return visible width of the line
- */
-int32_t lv_text_get_line_width(const char * txt, uint32_t length, const lv_font_t * font,
-                               const lv_text_attributes_t * attributes);
 
 /**
  * Check if c is command state
@@ -99,18 +61,15 @@ int32_t lv_text_get_line_width(const char * txt, uint32_t length, const lv_font_
 bool lv_text_is_cmd(lv_text_cmd_state_t * state, uint32_t c);
 
 /**
- * Get the next line of text. Check line length and break chars too.
- * @param txt a '\0' terminated string
- * @param len length of 'txt' in bytes
- * @param font pointer to a font
- * @param used_width When used_width != NULL, save the width of this line if
- * flag == LV_TEXT_FLAG_NONE, otherwise save -1.
- * @param attributes text attributes, flags to control line break behaviour, spacing etc
- * @return the index of the first char of the new line
- *         (in byte index not letter index. With UTF-8  they are different)
+ * Process the recolor commands before a character. Right to left letters come in reversed order,
+ * but there are no commands between them, so it's not a problem that this function can't go back.
+ * @param recolor       the state of the recoloring
+ * @param text          the text
+ * @param text_index    byte index of the character
+ * @param default_color the color to use if the color code of a command is invalid
  */
-uint32_t lv_text_get_next_line(const char * txt, uint32_t len, const lv_font_t * font, int32_t * used_width,
-                               lv_text_attributes_t * attributes);
+void lv_text_recolor_go_to(lv_text_recolor_t * recolor, const char * text, uint32_t text_index,
+                           lv_color_t default_color);
 
 /**
  * Insert a string into another
@@ -177,16 +136,6 @@ static inline bool lv_text_is_break_char(uint32_t letter)
 }
 
 /**
- * Test if char is white space which may hang out of the end of a line
- * @param letter a letter
- * @return false: 'letter' is not hangable white space
- */
-static inline bool lv_text_is_hanging_space(uint32_t letter)
-{
-    return letter == ' ' || letter == '\n' || letter == '\r';
-}
-
-/**
  * Test if char is break char or not (a text can broken here or not)
  * @param letter a letter
  * @return false: 'letter' is not break char
@@ -198,6 +147,16 @@ static inline bool lv_text_is_a_word(uint32_t letter)
 
     /*CJK Unified Ideographs*/
     if(letter >= 0x4E00 && letter <= 0x9FFF) {
+        return true;
+    }
+
+    /*CJK Unified Ideographs Extension A*/
+    if(letter >= 0x3400 && letter <= 0x4DBF) {
+        return true;
+    }
+
+    /*CJK Unified Ideographs Extension B and the later ones*/
+    if(letter >= 0x20000 && letter <= 0x3FFFF) {
         return true;
     }
 
@@ -249,6 +208,9 @@ static inline bool lv_text_is_a_word(uint32_t letter)
 static inline bool lv_text_is_marker(uint32_t letter)
 {
     if(letter < 0x20) return true;
+
+    /*Latin, Greek, Cyrillic, etc. are the most common and have no markers*/
+    if(letter < 0x061C) return false;
 
     /*U+061C ARABIC LETTER MARK, see https://www.compart.com/en/unicode/block/U+0600*/
     if(letter == 0x061C) return true;

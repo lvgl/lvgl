@@ -8,14 +8,21 @@
     && LV_USE_FREETYPE \
     && LV_USE_TINY_TTF && LV_TINY_TTF_FILE_SUPPORT
 
+/* HarfBuzz doesn't use the hinted width of the glyphs */
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    #define EXT_PREFIX ".hb"
+#else
+    #define EXT_PREFIX ""
+#endif
+
 /**
  * There are some differences between the rendering of FreeType in 64-bit and 32-bit,
  * so we compare them separately here.
  */
 #ifndef NON_AMD64_BUILD
-    #define EXT_NAME ".lp64.png"
+    #define EXT_NAME EXT_PREFIX ".lp64.png"
 #else
-    #define EXT_NAME ".lp32.png"
+    #define EXT_NAME EXT_PREFIX ".lp32.png"
 #endif
 
 static lv_font_manager_t * g_font_manager = NULL;

@@ -6,10 +6,17 @@
 
 #if LV_USE_FREETYPE
 
-#ifndef NON_AMD64_BUILD
-    #define EXT_NAME ".lp64.png"
+/* HarfBuzz doesn't use the hinted width of the glyphs */
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    #define EXT_PREFIX ".hb"
 #else
-    #define EXT_NAME ".lp32.png"
+    #define EXT_PREFIX ""
+#endif
+
+#ifndef NON_AMD64_BUILD
+    #define EXT_NAME EXT_PREFIX ".lp64.png"
+#else
+    #define EXT_NAME EXT_PREFIX ".lp32.png"
 #endif
 
 static const char * UNIVERSAL_DECLARATION_OF_HUMAN_RIGHTS_CN =
@@ -224,7 +231,7 @@ void test_freetype_render_outline(void)
 /**
  * Test kerning functionality with scalable FreeType fonts.
  * This test covers the FT_IS_SCALABLE and FT_Set_Pixel_Sizes code path
- * in freetype_get_glyph_dsc_cb when getting kerning information.
+ * in freetype_get_character_glyph_cb when getting kerning information.
  */
 void test_freetype_kerning(void)
 {
@@ -365,10 +372,12 @@ void test_freetype_colr_glyph_rendered_once(void)
                                                LV_FREETYPE_FONT_STYLE_NORMAL);
     TEST_ASSERT_NOT_NULL(font);
 
-    lv_font_glyph_dsc_t g_dsc;
-    TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &g_dsc, 'A', '\0'));
+    lv_font_character_glyph_t glyph;
+    TEST_ASSERT_TRUE(lv_font_get_character_glyph(font, &glyph, 'A', '\0'));
+    lv_font_bitmap_dsc_t bitmap_dsc = {0};
     /*Mapping counts live mappings in the buffer, so it takes a non-const one*/
-    lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(&g_dsc, NULL, lv_draw_buf_get_cpu_interface());
+    lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(font, glyph.glyph_id, &bitmap_dsc,
+                                                                         lv_draw_buf_get_cpu_interface());
     TEST_ASSERT_NOT_NULL(draw_buf);
     const lv_draw_buf_header_t * header = lv_draw_buf_get_header(draw_buf);
     TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);
@@ -396,7 +405,7 @@ void test_freetype_colr_glyph_rendered_once(void)
 
     FT_Done_Face(face);
     FT_Done_FreeType(library);
-    lv_font_glyph_release_draw_data(&g_dsc);
+    lv_font_glyph_release_draw_data(font, &bitmap_dsc);
     lv_freetype_font_delete(font);
 }
 

@@ -43,94 +43,107 @@
  *   GLOBAL FUNCTIONS
  **********************/
 
-const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+void lv_font_get_glyph_box(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box)
+{
+    LV_CHECK_ARG(font != NULL, return);
+    LV_CHECK_ARG(box != NULL, return);
+
+    lv_font_get_glyph_box_internal(font, glyph_id, box);
+}
+
+void lv_font_get_glyph_box_internal(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box)
+{
+    LV_ASSERT(font != NULL);
+    LV_ASSERT(box != NULL);
+
+    /*Called for each glyph, and it's faster than `lv_memzero`*/
+    *box = (lv_font_glyph_box_t) {
+        0
+    };
+    if(glyph_id == LV_FONT_GLYPH_ID_NONE) return;
+
+    font->get_glyph_box(font, glyph_id, box);
+}
+
+const void * lv_font_get_glyph_bitmap(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                       const lv_draw_buf_interface_t * ifc)
 {
-    LV_CHECK_ARG(g_dsc != NULL, return NULL);
-    LV_CHECK_ARG(g_dsc->resolved_font != NULL, return NULL);
+    LV_CHECK_ARG(font != NULL, return NULL);
+    LV_CHECK_ARG(dsc != NULL, return NULL);
     LV_CHECK_ARG(ifc != NULL, return NULL);
 
-    return lv_font_get_glyph_bitmap_internal(g_dsc, draw_buf, ifc);
+    return lv_font_get_glyph_bitmap_internal(font, glyph_id, dsc, ifc);
 }
 
-const void * lv_font_get_glyph_bitmap_internal(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+const void * lv_font_get_glyph_bitmap_internal(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                                const lv_draw_buf_interface_t * ifc)
 {
-    LV_ASSERT(g_dsc != NULL);
-    LV_ASSERT(g_dsc->resolved_font != NULL);
+    LV_ASSERT(font != NULL);
+    LV_ASSERT(dsc != NULL);
     LV_ASSERT(ifc != NULL);
 
-    const lv_font_t * font_p = g_dsc->resolved_font;
+    if(glyph_id == LV_FONT_GLYPH_ID_NONE) return NULL;
 
-    const uint8_t save_req = g_dsc->req_raw_bitmap;
-    g_dsc->req_raw_bitmap = 0;
-    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, draw_buf, ifc);
-    g_dsc->req_raw_bitmap = save_req;
-
-    return bitmap;
+    return font->get_glyph_bitmap(font, glyph_id, dsc, ifc);
 }
 
-const void * lv_font_get_glyph_static_bitmap(lv_font_glyph_dsc_t * g_dsc)
+const void * lv_font_get_glyph_static_bitmap(const lv_font_t * font, uint32_t glyph_id)
 {
-    LV_CHECK_ARG(g_dsc != NULL, return NULL);
-    return lv_font_get_glyph_static_bitmap_internal(g_dsc);
-
+    LV_CHECK_ARG(font != NULL, return NULL);
+    return lv_font_get_glyph_static_bitmap_internal(font, glyph_id);
 }
-const void * lv_font_get_glyph_static_bitmap_internal(lv_font_glyph_dsc_t * g_dsc)
+
+const void * lv_font_get_glyph_static_bitmap_internal(const lv_font_t * font, uint32_t glyph_id)
 {
-    LV_ASSERT(g_dsc != NULL);
-    LV_ASSERT(g_dsc->resolved_font != NULL);
+    LV_ASSERT(font != NULL);
 
-    const lv_font_t * font_p = g_dsc->resolved_font;
-
-    if(font_p->static_bitmap == 0) {
-        LV_LOG_WARN("Requesting static bitmap of a non-static bitmap of %p font", (void *)font_p);
+    if(font->static_bitmap == 0) {
+        LV_LOG_WARN("Requesting static bitmap of a non-static bitmap of %p font", (void *)font);
         return NULL;
     }
 
-    const uint8_t save_req = g_dsc->req_raw_bitmap;
-    g_dsc->req_raw_bitmap = 1;
+    if(glyph_id == LV_FONT_GLYPH_ID_NONE) return NULL;
+
     /*A static bitmap is not copied to a draw buffer*/
-    const void * bitmap = font_p->get_glyph_bitmap(g_dsc, NULL, lv_draw_buf_get_cpu_interface());
-    g_dsc->req_raw_bitmap = save_req;
-
-    return bitmap;
+    lv_font_bitmap_dsc_t dsc = { .raw = true };
+    /*The bitmap is in the font, `dsc` has no part of it*/
+    /* cppcheck-suppress returnDanglingLifetime */
+    return font->get_glyph_bitmap(font, glyph_id, &dsc, lv_draw_buf_get_cpu_interface());
 }
 
-void lv_font_glyph_release_draw_data(lv_font_glyph_dsc_t * g_dsc)
+void lv_font_glyph_release_draw_data(const lv_font_t * font, lv_font_bitmap_dsc_t * dsc)
 {
-    LV_CHECK_ARG(g_dsc != NULL, return);
-    lv_font_glyph_release_draw_data_internal(g_dsc);
+    LV_CHECK_ARG(font != NULL, return);
+    LV_CHECK_ARG(dsc != NULL, return);
+    lv_font_glyph_release_draw_data_internal(font, dsc);
 }
 
-void lv_font_glyph_release_draw_data_internal(lv_font_glyph_dsc_t * g_dsc)
+void lv_font_glyph_release_draw_data_internal(const lv_font_t * font, lv_font_bitmap_dsc_t * dsc)
 {
-    LV_ASSERT(g_dsc != NULL);
-    if(!g_dsc->entry) {
+    LV_ASSERT(dsc != NULL);
+    if(!dsc->cache_entry) {
         return;
     }
 
-    const lv_font_t * font = g_dsc->resolved_font;
-
     if(font != NULL && font->release_glyph) {
-        font->release_glyph(font, g_dsc);
+        font->release_glyph(font, dsc);
     }
 }
 
-bool lv_font_get_glyph_dsc(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t letter,
-                           uint32_t letter_next)
+bool lv_font_get_character_glyph(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                 uint32_t character_next)
 {
 
-    LV_CHECK_ARG(dsc_out != NULL, return false);
+    LV_CHECK_ARG(out != NULL, return false);
     LV_CHECK_ARG(font != NULL, return false);
-    return lv_font_get_glyph_dsc_internal(font, dsc_out, letter, letter_next);
+    return lv_font_get_character_glyph_internal(font, out, character, character_next);
 }
 
-bool lv_font_get_glyph_dsc_internal(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t letter,
-                                    uint32_t letter_next)
+bool lv_font_get_character_glyph_internal(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                          uint32_t character_next)
 {
 
-    LV_ASSERT(dsc_out != NULL);
+    LV_ASSERT(out != NULL);
     LV_ASSERT(font != NULL);
 
 #if LV_USE_FONT_PLACEHOLDER
@@ -139,14 +152,17 @@ bool lv_font_get_glyph_dsc_internal(const lv_font_t * font, lv_font_glyph_dsc_t 
     const lv_font_t * f = font;
     const bool has_kerning = f->kerning != LV_FONT_KERNING_NONE;
 
-    lv_memzero(dsc_out, sizeof(lv_font_glyph_dsc_t));
+    /*Called for each character, and it's faster than `lv_memzero`*/
+    *out = (lv_font_character_glyph_t) {
+        0
+    };
 
     while(f) {
-        bool found = f->get_glyph_dsc(f, dsc_out, letter,
-                                      has_kerning ? letter_next : 0);
+        bool found = f->get_character_glyph(f, out, character,
+                                            has_kerning ? character_next : 0);
         if(found) {
-            if(!dsc_out->is_placeholder) {
-                dsc_out->resolved_font = f;
+            if(!out->is_placeholder) {
+                out->resolved_font = f;
                 return true;
             }
 #if LV_USE_FONT_PLACEHOLDER
@@ -160,47 +176,41 @@ bool lv_font_get_glyph_dsc_internal(const lv_font_t * font, lv_font_glyph_dsc_t 
 
 #if LV_USE_FONT_PLACEHOLDER
     if(placeholder_font != NULL) {
-        placeholder_font->get_glyph_dsc(placeholder_font, dsc_out, letter,
-                                        has_kerning ? letter_next : 0);
-        dsc_out->resolved_font = placeholder_font;
+        placeholder_font->get_character_glyph(placeholder_font, out, character,
+                                              has_kerning ? character_next : 0);
+        out->resolved_font = placeholder_font;
         return true;
     }
 #endif
 
 #if LV_USE_FONT_PLACEHOLDER
-    dsc_out->box_w = font->line_height / 2;
-    dsc_out->adv_w = dsc_out->box_w + 2;
+    out->adv_w = font->line_height / 2 + 2;
 #else
-    dsc_out->box_w = 0;
-    dsc_out->adv_w = 0;
+    out->adv_w = 0;
 #endif
 
-    dsc_out->stride = 0;
-    dsc_out->resolved_font = NULL;
-    dsc_out->box_h = font->line_height;
-    dsc_out->ofs_x = 0;
-    dsc_out->ofs_y = 0;
-    dsc_out->format = LV_FONT_GLYPH_FORMAT_A1;
-    dsc_out->is_placeholder = true;
+    out->resolved_font = NULL;
+    out->glyph_id = LV_FONT_GLYPH_ID_NONE;
+    out->is_placeholder = true;
 
     return false;
 }
 
-uint16_t lv_font_get_glyph_width(const lv_font_t * font, uint32_t letter, uint32_t letter_next)
+uint16_t lv_font_get_glyph_width(const lv_font_t * font, uint32_t character, uint32_t character_next)
 {
     LV_CHECK_ARG(font != NULL, return 0);
-    return lv_font_get_glyph_width_internal(font, letter, letter_next);
+    return lv_font_get_glyph_width_internal(font, character, character_next);
 }
 
-uint16_t lv_font_get_glyph_width_internal(const lv_font_t * font, uint32_t letter, uint32_t letter_next)
+uint16_t lv_font_get_glyph_width_internal(const lv_font_t * font, uint32_t character, uint32_t character_next)
 {
     LV_ASSERT(font != NULL);
-    lv_font_glyph_dsc_t g;
+    lv_font_character_glyph_t g;
 
-    /*Return zero if letter is marker*/
-    if(lv_text_is_marker(letter)) return 0;
+    /*Return zero if the character is a marker*/
+    if(lv_text_is_marker(character)) return 0;
 
-    lv_font_get_glyph_dsc_internal(font, &g, letter, letter_next);
+    lv_font_get_character_glyph_internal(font, &g, character, character_next);
 
     return g.adv_w;
 }
@@ -246,30 +256,23 @@ bool lv_font_has_static_bitmap(const lv_font_t * font)
     return lv_font_has_static_bitmap_internal(font);
 }
 
-int32_t lv_font_glyph_dsc_compare(const lv_font_glyph_dsc_t * lhs, const lv_font_glyph_dsc_t * rhs)
+void lv_font_ttf_src_init(lv_font_ttf_src_t * src)
 {
-    LV_ASSERT(lhs != NULL);
-    LV_ASSERT(rhs != NULL);
-    if(lhs->resolved_font != rhs->resolved_font) {
-        return (lv_uintptr_t)lhs->resolved_font > (lv_uintptr_t)rhs->resolved_font ? 1 : -1;
+    LV_CHECK_ARG(src != NULL, return);
+    lv_memzero(src, sizeof(lv_font_ttf_src_t));
+}
+
+int32_t lv_font_glyph_compare(const lv_font_t * font_lhs, uint32_t glyph_id_lhs,
+                              const lv_font_t * font_rhs, uint32_t glyph_id_rhs)
+{
+    if(font_lhs != font_rhs) {
+        return (lv_uintptr_t)font_lhs > (lv_uintptr_t)font_rhs ? 1 : -1;
     }
 
-    int32_t ret = lhs->format - rhs->format;
-    if(ret != 0) {
-        return ret;
-    }
-
-    if(lhs->format == LV_FONT_GLYPH_FORMAT_IMAGE) {
-        if(lhs->gid.src == rhs->gid.src) {
-            return 0;
-        }
-        return (lv_uintptr_t)lhs->gid.src > (lv_uintptr_t)rhs->gid.src ? 1 : -1;
-    }
-
-    if(lhs->gid.index == rhs->gid.index) {
+    if(glyph_id_lhs == glyph_id_rhs) {
         return 0;
     }
-    return lhs->gid.index > rhs->gid.index ? 1 : -1;
+    return glyph_id_lhs > glyph_id_rhs ? 1 : -1;
 }
 
 /**********************

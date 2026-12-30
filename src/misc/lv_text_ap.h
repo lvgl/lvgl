@@ -16,7 +16,7 @@ extern "C" {
 
 #include "../lvgl_public.h"
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
+#if LV_TYPESETTING_HAS_ARABIC
 
 /*********************
  *      DEFINES
@@ -26,6 +26,15 @@ extern "C" {
 /**********************
  *      TYPEDEFS
  **********************/
+
+/** State of shaping a text letter by letter*/
+typedef struct {
+    const char * txt;       /**< The whole text*/
+    uint32_t end;           /**< Only the letters before this byte index are shaped*/
+    uint32_t txt_end;       /**< Don't look at the text from this byte index*/
+    bool prev_joins;        /**< The last letter joins to the one after it*/
+    bool alef_taken;        /**< The last lam took the next alef into its ligature*/
+} lv_text_ap_state_t;
 
 /**********************
  * GLOBAL PROTOTYPES
@@ -61,11 +70,31 @@ size_t lv_text_ap_strlen(const char * txt);
  */
 void lv_text_ap_proc(const char * txt, char * txt_out);
 
+/**
+ * Prepare for shaping a text letter by letter with `lv_text_ap_shape_letter()`
+ * @param state    the state to initialize
+ * @param txt      the whole text
+ * @param start    byte index of the first letter to shape. The letters before it can join to it.
+ * @param end      byte index after the last letter to shape. The letters after it can join to it.
+ * @param txt_end  byte index where the text ends. `end` and `txt_end` can be `UINT32_MAX` to use it until the '\0'
+ */
+void lv_text_ap_state_init(lv_text_ap_state_t * state, const char * txt, uint32_t start, uint32_t end,
+                           uint32_t txt_end);
+
+/**
+ * Shape the next letter. Must be called for each letter one after the other.
+ * @param state     the state of the shaping
+ * @param letter    the letter from the text. It will be replaced with its form.
+ * @param next_pos  byte index after the letter
+ * @return          false: the letter is already part of the previous one (lam-alef), so skip it
+ */
+bool lv_text_ap_shape_letter(lv_text_ap_state_t * state, uint32_t * letter, uint32_t next_pos);
+
 /**********************
  *      MACROS
  **********************/
 
-#endif // LV_USE_ARABIC_PERSIAN_CHARS
+#endif // LV_TYPESETTING_HAS_ARABIC
 
 #ifdef __cplusplus
 } /*extern "C"*/

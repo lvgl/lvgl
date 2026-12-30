@@ -8,13 +8,12 @@
  *********************/
 
 #include "lv_text_private.h"
-#include "lv_text_ap.h"
 #include "../font/lv_font_private.h"
 
 /*********************
  *      DEFINES
  *********************/
-#define NO_BREAK_FOUND UINT32_MAX
+#define RECOLOR_PAR_LENGTH 6
 
 /**********************
  *      TYPEDEFS
@@ -23,6 +22,8 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+
+static uint8_t hex_char_to_num(char hex);
 
 #if LV_TXT_ENC == LV_TXT_ENC_UTF8
     static uint8_t lv_text_utf8_size(const char * str);
@@ -84,11 +85,6 @@
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-void lv_text_attributes_init(lv_text_attributes_t * attributes)
-{
-    lv_memzero(attributes, sizeof(lv_text_attributes_t));
-}
-
 void lv_text_get_size(lv_point_t * size_res, const char * text, const lv_font_t * font, int32_t letter_space,
                       int32_t line_space, int32_t max_width, lv_text_flag_t flag)
 {
@@ -104,67 +100,13 @@ void lv_text_get_size_internal(lv_point_t * size_res, const char * text, const l
     LV_ASSERT(text != NULL);
     LV_ASSERT(font != NULL);
 
-    lv_text_attributes_t attrs;
-    lv_text_attributes_init(&attrs);
-    attrs.line_space = line_space;
-    attrs.max_width = max_width;
-    attrs.text_flags = flag;
-    attrs.letter_space = letter_space;
-    lv_text_get_size_attributes(size_res, text, font, &attrs);
-}
-
-void lv_text_get_size_attributes(lv_point_t * size_res, const char * text, const lv_font_t * font,
-                                 lv_text_attributes_t * attributes)
-{
-    uint32_t line_start     = 0;
-    uint32_t new_line_start = 0;
-    uint16_t letter_height  = 0;
-    size_res->x = 0;
-    size_res->y = 0;
-
-    LV_ASSERT_NULL(attributes);
-    LV_ASSERT_NULL(font);
-    LV_ASSERT_NULL(text);
-
-    letter_height = lv_font_get_line_height_internal(font);
-
-    if(attributes->text_flags & LV_TEXT_FLAG_EXPAND) {
-        attributes->max_width = LV_COORD_MAX;
-    }
-
-    /*Calc. the height and longest line*/
-    while(text[line_start] != '\0') {
-        new_line_start += lv_text_get_next_line(
-                              &text[line_start], LV_TEXT_LEN_MAX, font, NULL, attributes);
-
-        if((unsigned long)size_res->y +
-           (unsigned long)letter_height + (unsigned long)attributes->line_space > LV_MAX_OF(int32_t)) {
-            LV_LOG_WARN("integer overflow while calculating text height");
-            return;
-        }
-        else {
-            size_res->y += letter_height;
-            size_res->y += attributes->line_space;
-        }
-
-        /*Calculate the longest line*/
-        int32_t act_line_length = lv_text_get_line_width(
-                                      &text[line_start], new_line_start - line_start, font, attributes);
-
-        size_res->x = LV_MAX(act_line_length, size_res->x);
-        line_start  = new_line_start;
-    }
-
-    /*Make the text one line taller if the last character is '\n' or '\r'*/
-    if((line_start != 0) && (text[line_start - 1] == '\n' || text[line_start - 1] == '\r')) {
-        size_res->y += letter_height + attributes->line_space;
-    }
-
-    /*Correction with the last line space or set the height manually if the text is empty*/
-    if(size_res->y == 0)
-        size_res->y = letter_height;
-    else
-        size_res->y -= attributes->line_space;
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
+    attributes.letter_space = letter_space;
+    attributes.line_space = line_space;
+    attributes.max_width = max_width;
+    attributes.flags = flag;
+    lv_typesetting_get_size(size_res, text, font, &attributes);
 }
 
 bool lv_text_is_cmd(lv_text_cmd_state_t * state, uint32_t c)
@@ -198,330 +140,34 @@ bool lv_text_is_cmd(lv_text_cmd_state_t * state, uint32_t c)
     return ret;
 }
 
-/**
- * Get the next word of text. A word is delimited by break characters.
- *
- * If the word cannot fit in the max_width space, obey LV_TXT_LINE_BREAK_LONG_* rules.
- *
- * If the next word cannot fit anything, return 0.
- *
- * If the first character is a break character, returns the next index.
- *
- * Example calls from lv_text_get_next_line() assuming sufficient max_width and
- * txt = "Test text\n"
- *        0123456789
- *
- * Calls would be as follows:
- *     1. Return i=4, pointing at breakchar ' ', for the string "Test"
- *     2. Return i=5, since i=4 was a breakchar.
- *     3. Return i=9, pointing at breakchar '\n'
- *     4. Parenting lv_text_get_next_line() would detect subsequent '\0'
- *
- * TODO: Returned word_w_ptr may overestimate the returned word's width when
- * max_width is reached. In current usage, this has no impact.
- *
- * @param txt a '\0' terminated string
- * @param font pointer to a font
- * @param letter_space letter space
- * @param max_width max width of the text (break the lines to fit this size). Set COORD_MAX to avoid line breaks
- * @param flag  settings for the text from 'txt_flag_type' enum
- * @param[out] word_w_ptr width (in pixels) of the parsed word. May be NULL.
- * @param cmd_state Pointer to a lv_text_cmd_state_t variable which stored the current state of command processing
- * @return the index of the first char of the next word (in byte index not letter index. With UTF-8 they are different)
- */
-static uint32_t lv_text_get_next_word(const char * txt, const lv_font_t * font,
-                                      int32_t letter_space, int32_t max_width,
-                                      lv_text_flag_t flag, uint32_t * word_w_ptr,
-                                      lv_text_cmd_state_t * cmd_state)
+void lv_text_recolor_go_to(lv_text_recolor_t * recolor, const char * text, uint32_t text_index,
+                           lv_color_t default_color)
 {
-    if(txt == NULL || txt[0] == '\0') return 0;
-    if(font == NULL) return 0;
+    while(recolor->pos < text_index) {
+        const uint32_t letter_index = recolor->pos;
+        const uint32_t letter = lv_text_encoded_next(text, &recolor->pos);
+        if(recolor->pos == letter_index) break;
 
-    if(flag & LV_TEXT_FLAG_EXPAND) max_width = LV_COORD_MAX;
+        const lv_text_cmd_state_t state_prev = recolor->cmd_state;
+        lv_text_is_cmd(&recolor->cmd_state, letter);
+        if(recolor->cmd_state == state_prev) continue;
 
-    uint32_t i = 0, i_next = 0, i_next_next = 0;  /*Iterating index into txt*/
-    uint32_t letter = 0;      /*Letter at i*/
-    uint32_t letter_next = 0; /*Letter at i_next*/
-    int32_t letter_w;
-    int32_t cur_w = 0;  /*Pixel Width of traversed string*/
-    uint32_t word_len = 0;   /*Number of characters in the traversed word*/
-    uint32_t break_index = NO_BREAK_FOUND; /*only used for "long" words*/
-    uint32_t break_letter_count = 0; /*Number of characters up to the long word break point*/
-
-    letter = lv_text_encoded_next(txt, &i_next);
-    i_next_next = i_next;
-
-    /*Obtain the full word, regardless if it fits or not in max_width*/
-    while(txt[i] != '\0') {
-        letter_next = lv_text_encoded_next(txt, &i_next_next);
-        word_len++;
-
-        /*Handle the recolor command*/
-        if((flag & LV_TEXT_FLAG_RECOLOR) != 0) {
-            if(lv_text_is_cmd(cmd_state, letter)) {
-                i = i_next;
-                i_next = i_next_next;
-                letter = letter_next;
-                continue;   /*Skip the letter if it is part of a command*/
+        if(recolor->cmd_state == LV_TEXT_CMD_STATE_PAR) {
+            recolor->param_start = recolor->pos;
+        }
+        else if(recolor->cmd_state == LV_TEXT_CMD_STATE_IN) {
+            if(letter_index - recolor->param_start == RECOLOR_PAR_LENGTH) {
+                const char * param = &text[recolor->param_start];
+                uint8_t r = (hex_char_to_num(param[0]) << 4) + hex_char_to_num(param[1]);
+                uint8_t g = (hex_char_to_num(param[2]) << 4) + hex_char_to_num(param[3]);
+                uint8_t b = (hex_char_to_num(param[4]) << 4) + hex_char_to_num(param[5]);
+                recolor->color = lv_color_make(r, g, b);
+            }
+            else {
+                recolor->color = default_color;
             }
         }
-
-        letter_w = lv_font_get_glyph_width(font, letter, letter_next);
-        cur_w += letter_w;
-
-        if(letter_w > 0) {
-            cur_w += letter_space;
-        }
-
-        const bool is_break = (letter == '\n' || letter == '\r' || lv_text_is_break_char(letter));
-
-        /*Test if this character fits within max_width*/
-        if(!lv_text_is_hanging_space(letter) && break_index == NO_BREAK_FOUND &&
-           (cur_w - letter_space) > max_width) {
-            break_index = i;
-            break_letter_count = word_len - 1;
-            if(flag & LV_TEXT_FLAG_BREAK_ALL) {
-                break;
-            }
-            /*break_index is now pointing at the character that doesn't fit*/
-        }
-
-        /*Check for new line chars and breakchars*/
-        if(is_break) {
-            /*Update the output width on the first character if it fits.
-             *Must do this here in case first letter is a break character.*/
-            if(i == 0 && break_index == NO_BREAK_FOUND && word_w_ptr != NULL) *word_w_ptr = cur_w;
-            word_len--;
-            break;
-        }
-        else if(lv_text_is_a_word(letter_next) || lv_text_is_a_word(letter)) {
-            /*Found a word for single letter, usually true for CJK*/
-            *word_w_ptr = cur_w;
-            i = i_next;
-            break;
-        }
-
-        /*Update the output width*/
-        if(word_w_ptr != NULL && break_index == NO_BREAK_FOUND) *word_w_ptr = cur_w;
-
-        i = i_next;
-        i_next = i_next_next;
-        letter = letter_next;
     }
-
-    /*Entire Word fits in the provided space*/
-    if(break_index == NO_BREAK_FOUND) {
-        if(word_len == 0 || (letter == '\r' && letter_next == '\n')) i = i_next;
-        return i;
-    }
-
-#if LV_TXT_LINE_BREAK_LONG_LEN > 0
-    /*Word doesn't fit in provided space, but isn't "long"*/
-    if(word_len < LV_TXT_LINE_BREAK_LONG_LEN) {
-        if(flag & LV_TEXT_FLAG_BREAK_ALL) return break_index;
-        if(word_w_ptr != NULL) *word_w_ptr = 0; /*Return no word*/
-        return 0;
-    }
-
-    /*Word is "long," but insufficient amounts can fit in provided space*/
-    if(break_letter_count < LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN) {
-        if(flag & LV_TEXT_FLAG_BREAK_ALL) return break_index;
-        if(word_w_ptr != NULL) *word_w_ptr = 0;
-        return 0;
-    }
-
-    /*Word is a "long", but letters may need to be better distributed*/
-    {
-        i = break_index;
-        int32_t n_move = LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN - (word_len - break_letter_count);
-        /*Move pointer "i" backwards*/
-        for(; n_move > 0; n_move--) {
-            lv_text_encoded_prev(txt, &i);
-            /**
-             * TODO: it would be appropriate to update the returned
-             * word width hereHowever, in current usage, this doesn't impact anything.
-             */
-        }
-    }
-    return i;
-#else
-    if(flag & LV_TEXT_FLAG_BREAK_ALL) return break_index;
-    if(word_w_ptr != NULL) *word_w_ptr = 0; /*Return no word*/
-    (void) break_letter_count;
-    return 0;
-#endif
-}
-
-/**
- * Tell whether a consumed run of text is nothing but spaces.
- * (Non-rendered soft break opportunity)
- */
-static bool is_space_run(const char * txt, uint32_t len)
-{
-    LV_ASSERT(txt);
-
-    if(len == 0) return false;
-
-    for(uint32_t i = 0; i < len; i++) {
-        if(txt[i] != ' ') return false;
-    }
-
-    return true;
-}
-
-int32_t lv_text_get_line_width(const char * txt, uint32_t length, const lv_font_t * font,
-                               const lv_text_attributes_t * attributes)
-{
-    LV_ASSERT(txt);
-
-    /*length may reach past the end of the string, so find the real end first*/
-    uint32_t len = 0;
-    while(len < length && txt[len] != '\0') len++;
-
-    while(len > 0 && lv_text_is_hanging_space((uint8_t)txt[len - 1])) len--;
-
-    return lv_text_get_width(txt, len, font, attributes);
-}
-
-uint32_t lv_text_get_next_line(const char * txt, uint32_t len,
-                               const lv_font_t * font, int32_t * used_width, lv_text_attributes_t * attributes)
-{
-
-    if(used_width) *used_width = 0;
-
-    if(txt == NULL) return 0;
-    if(txt[0] == '\0') return 0;
-    if(font == NULL) return 0;
-
-    int32_t line_w = 0;
-
-    /*If max_width doesn't matter simply find the new line character
-     *without thinking about word wrapping*/
-    if((attributes->text_flags & LV_TEXT_FLAG_EXPAND) ||
-       (attributes->text_flags & LV_TEXT_FLAG_FIT)) {
-
-        uint32_t i;
-        for(i = 0; i < len && txt[i] != '\n' && txt[i] != '\r' && txt[i] != '\0'; i++) {
-            /*Just find the new line chars or string ends by incrementing `i`*/
-        }
-        if(i < len && txt[i] != '\0') i++;    /*To go beyond `\n`*/
-        if(used_width) *used_width = -1;
-        return i;
-    }
-
-    if(attributes->text_flags & LV_TEXT_FLAG_EXPAND) {
-        attributes->max_width = LV_COORD_MAX;
-    }
-    lv_text_cmd_state_t cmd_state = LV_TEXT_CMD_STATE_WAIT;
-
-    uint32_t i = 0;                                        /*Iterating index into txt*/
-    uint32_t max_width = attributes->max_width;
-    bool explicit_new_line = false;
-    uint32_t hanging_w = 0;   /*Width of the white space which may hang out of the line*/
-
-    while(i < len && txt[i] != '\0' && max_width > hanging_w) {
-        lv_text_flag_t word_flag = attributes->text_flags;
-
-        if(i == 0) word_flag |= LV_TEXT_FLAG_BREAK_ALL;
-
-        uint32_t word_w = 0;
-        uint32_t advance = lv_text_get_next_word(&txt[i], font, attributes->letter_space,
-                                                 max_width - hanging_w, word_flag, &word_w, &cmd_state);
-
-        if(advance == 0) {
-            break;
-        }
-
-        /*A space is only charged to the line if a word follows it on the same line*/
-        if(is_space_run(&txt[i], advance)) {
-            hanging_w += word_w;
-        }
-        else {
-            max_width -= word_w + hanging_w;
-            line_w += word_w + hanging_w;
-            hanging_w = 0;
-        }
-
-        i += advance;
-
-        if(txt[0] == '\n' || txt[0] == '\r') {
-            explicit_new_line = true;
-            break;
-        }
-
-        if(txt[i] == '\n' || txt[i] == '\r') {
-            i++;  /*Include the following newline in the current line*/
-            explicit_new_line = true;
-            break;
-        }
-    }
-
-    /*The text ran out, not the line: lv_spangroup continues it with the next span*/
-    if(i >= len || txt[i] == '\0') {
-        line_w += hanging_w;
-    }
-
-    /*Always step at least one to avoid infinite loops*/
-    if(i == 0) {
-        uint32_t letter = lv_text_encoded_next(txt, &i);
-        if(used_width != NULL) {
-            line_w = lv_font_get_glyph_width(font, letter, '\0');
-        }
-    }
-
-    if(used_width != NULL) {
-        *used_width = line_w;
-    }
-
-    /*Skip leading spaces of the next line only for automatic word wrapping*/
-    if(!explicit_new_line) {
-        while(i < len && txt[i] == ' ') {
-            i++;
-        }
-    }
-
-    return i;
-}
-
-int32_t lv_text_get_width(const char * txt, uint32_t length, const lv_font_t * font,
-                          const lv_text_attributes_t * attributes)
-{
-    if(txt == NULL) return 0;
-    if(font == NULL) return 0;
-    if(txt[0] == '\0') return 0;
-
-    uint32_t i                = 0;
-    int32_t width             = 0;
-    lv_text_cmd_state_t cmd_state = LV_TEXT_CMD_STATE_WAIT;
-
-    if(length != 0) {
-        while(txt[i] != '\0' && i < length) {
-
-            uint32_t letter;
-            uint32_t letter_next;
-
-            lv_text_encoded_letter_next_2(txt, &letter, &letter_next, &i);
-
-            if((attributes->text_flags & LV_TEXT_FLAG_RECOLOR) != 0) {
-                if(lv_text_is_cmd(&cmd_state, letter) != false) {
-                    continue;
-                }
-            }
-
-            int32_t char_width = lv_font_get_glyph_width(font, letter, letter_next);
-            if(char_width > 0) {
-                width += char_width;
-                width += attributes->letter_space;
-            }
-        }
-
-        if(width > 0) {
-            width -= attributes->letter_space; /*Trim the last letter space. Important if the text is center
-                                      aligned*/
-        }
-    }
-
-    return width;
 }
 
 void lv_text_ins(char * txt_buf, uint32_t pos, const char * ins_txt)
@@ -572,36 +218,13 @@ char * lv_text_set_text_vfmt(const char * fmt, va_list ap)
     uint32_t len = lv_vsnprintf(NULL, 0, fmt, ap_copy);
     va_end(ap_copy);
 
-    char * text = 0;
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    /*Put together the text according to the format string*/
-    char * raw_txt = lv_malloc(len + 1);
-    LV_ASSERT_MALLOC(raw_txt);
-    if(raw_txt == NULL) {
-        return NULL;
-    }
-
-    lv_vsnprintf(raw_txt, len + 1, fmt, ap);
-
-    /*Get the size of the Arabic text and process it*/
-    size_t len_ap = lv_text_ap_strlen(raw_txt);
-    text = lv_malloc(len_ap + 1);
-    LV_ASSERT_MALLOC(text);
-    if(text == NULL) {
-        return NULL;
-    }
-    lv_text_ap_proc(raw_txt, text);
-
-    lv_free(raw_txt);
-#else
-    text = lv_malloc(len + 1);
+    char * text = lv_malloc(len + 1);
     LV_ASSERT_MALLOC(text);
     if(text == NULL) {
         return NULL;
     }
 
     lv_vsnprintf(text, len + 1, fmt, ap);
-#endif
 
     return text;
 }
@@ -610,6 +233,18 @@ void lv_text_encoded_letter_next_2(const char * txt, uint32_t * letter, uint32_t
 {
     *letter = lv_text_encoded_next(txt, ofs);
     *letter_next = *letter != '\0' ? lv_text_encoded_next(&txt[*ofs], NULL) : 0;
+}
+
+/**
+ * Convert a hexadecimal characters to a number (0..15)
+ * @param hex a hexadecimal character (0..9, A..F)
+ * @return the numerical value of `hex` or 0 on error
+ */
+static uint8_t hex_char_to_num(char hex)
+{
+    if(hex >= '0' && hex <= '9') return hex - '0';
+    if(hex >= 'a') hex -= 'a' - 'A'; /*Convert to upper case*/
+    return 'A' <= hex && hex <= 'F' ? hex - 'A' + 10 : 0;
 }
 
 int32_t lv_font_get_bottom_trim(const lv_font_t * font, lv_text_leading_trim_t trim)

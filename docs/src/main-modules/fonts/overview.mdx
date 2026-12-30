@@ -58,26 +58,22 @@ If all works well, a '✓' character should be displayed.
 
 ## Typesetting
 
-Although LVGL can decode and display any Unicode characters
-(assuming the font supports them), LVGL cannot correctly render
-all complex languages.
+A font engine only makes the images of the glyphs. Selecting the glyphs of a text and
+finding their place is the job of the [typesetting engine](/main-modules/typesetting/overview).
 
-The standard Latin-based languages (e.g., English, Spanish, German)
-and East Asian languages such as Chinese, Japanese, and Korean (CJK)
-are relatively straightforward, as their characters are simply
-written from left to right.
+Latin-based languages (e.g., English, Spanish, German) and East Asian languages such as Chinese,
+Japanese, and Korean (CJK) work by default.
 
 Languages like Arabic, Persian, and Hebrew, which use Right-to-Left
 (RTL) or mixed writing directions, are also supported in LVGL.
 Learn more [here](/main-modules/fonts/rtl).
 
+Complex languages where the characters are combined into one glyph (e.g., Devanagari) or placed above each
+other (e.g., Thai) need the [HarfBuzz engine](/main-modules/typesetting/harfbuzz).
+
 For characters such as 'é', 'ü', 'õ', 'Á', and 'Ũ',
 it is recommended to use the single Unicode format (NFC) rather than decomposing them
 into a base letter and diacritics (e.g. `u` + ¨).
-
-Complex languages where subsequent characters combine into a single glyph
-and where the resulting glyph has no individual Unicode representation
-(e.g., Devanagari), have limited support in LVGL.
 
 ## Kerning
 
@@ -87,8 +83,10 @@ characters.
 - The [Online converter](https://lvgl.io/tools/fontconverter) generates kerning tables.
 - The [Offline converter](https://github.com/lvgl/lv_font_conv/) generates kerning tables unless `--no-kerning` is
   specified.
-- FreeType integration does not currently support kerning.
+- FreeType uses the kerning of the font if the `kerning` field of <ApiLink name="lv_font_info_t" /> is
+  <ApiLink name="LV_FONT_KERNING_NORMAL" />.
 - The Tiny TTF font engine supports GPOS (Glyph Positioning) and Kern tables.
+- With the [HarfBuzz engine](/main-modules/typesetting/harfbuzz) the kerning of TTF fonts is read by HarfBuzz.
 
 To configure kerning at runtime, use <ApiLink name="lv_font_set_kerning" />.
 

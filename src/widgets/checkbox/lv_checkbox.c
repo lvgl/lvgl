@@ -14,7 +14,6 @@
 #include "../../core/lv_obj_private.h"
 #include "../../core/lv_obj_class_private.h"
 #include "../../misc/lv_text_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../font/lv_font_private.h"
 #include "../../core/lv_obj_style_internal.h"
 
@@ -89,13 +88,7 @@ void lv_checkbox_set_text(lv_obj_t * obj, const char * txt)
     lv_checkbox_t * cb = (lv_checkbox_t *)obj;
 
     if(NULL != txt) {
-        size_t len;
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        len = lv_text_ap_strlen(txt) + 1;
-#else
-        len = lv_strlen(txt) + 1;
-#endif
+        size_t len = lv_strlen(txt) + 1;
 
         if(!cb->static_txt) cb->txt = lv_realloc(cb->txt, len);
         else cb->txt = lv_malloc(len);
@@ -103,11 +96,7 @@ void lv_checkbox_set_text(lv_obj_t * obj, const char * txt)
         LV_ASSERT_MALLOC(cb->txt);
         if(NULL == cb->txt) return;
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        lv_text_ap_proc(txt, cb->txt);
-#else
         lv_strcpy(cb->txt, txt);
-#endif
 
         cb->static_txt = 0;
     }
@@ -205,16 +194,14 @@ static void lv_checkbox_event(const lv_obj_class_t * class_p, lv_event_t * e)
 
         const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
         int32_t font_h = lv_font_get_line_height_internal(font);
-        lv_text_attributes_t attributes = {0};
-
+        lv_typesetting_attributes_t attributes;
+        lv_typesetting_attributes_init(&attributes);
         attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
         attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-        attributes.max_width = LV_COORD_MAX;
-        attributes.text_flags = LV_TEXT_FLAG_NONE;
 
         lv_point_t txt_size;
 
-        lv_text_get_size_attributes(&txt_size, cb->txt, font, &attributes);
+        lv_typesetting_get_size(&txt_size, cb->txt, font, &attributes);
 
         int32_t bg_colp = lv_obj_get_style_pad_column_internal(obj, LV_PART_MAIN);
         int32_t marker_leftp = lv_obj_get_style_pad_left_internal(obj, LV_PART_INDICATOR);
@@ -287,14 +274,13 @@ static void lv_checkbox_draw(lv_event_t * e)
 
     lv_draw_rect(layer, &indic_dsc, &marker_area_transf);
 
-    lv_text_attributes_t attributes = {0};
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
     attributes.line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
     attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-    attributes.text_flags = LV_TEXT_FLAG_NONE;
-    attributes.max_width = LV_COORD_MAX;
 
     lv_point_t txt_size;
-    lv_text_get_size_attributes(&txt_size, cb->txt, font, &attributes);
+    lv_typesetting_get_size(&txt_size, cb->txt, font, &attributes);
 
     lv_draw_label_dsc_t txt_dsc;
     lv_draw_label_dsc_init(&txt_dsc);

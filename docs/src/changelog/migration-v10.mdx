@@ -374,6 +374,30 @@ set each one). The old struct macro still works (with a `#warning`):
 /* rules / variant / options default to "" */
 ```
 
+#### Typesetting
+
+The text options moved to the new [typesetting engine](/main-modules/typesetting/overview). The old names in the first
+three rows have no effect and give a `#warning`.
+
+| Removed | Replacement |
+|---|---|
+| `LV_USE_BIDI` | `LV_TYPESETTING_BUILTIN_BIDI`. Always enabled with HarfBuzz. |
+| `LV_USE_ARABIC_PERSIAN_CHARS` | `LV_TYPESETTING_BUILTIN_ARABIC`. Always enabled with HarfBuzz. |
+| `LV_BIDI_BASE_DIR_DEF` | The direction is detected from the text. To set it, use <ApiLink name="lv_obj_set_style_base_dir"/>, for example on the screen. |
+| `LV_LABEL_LONG_TXT_HINT` | <ApiLink name="lv_label_set_typesetting_cache"/> and `LV_LABEL_TYPESETTING_CACHE_MIN_LEN` |
+| `LV_TXT_LINE_BREAK_LONG_LEN`, `LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN`, `LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN` | None. A word is cut only if it's longer than a line. |
+
+```c
+/* Before */
+#define LV_USE_BIDI 1
+#define LV_USE_ARABIC_PERSIAN_CHARS 1
+
+/* After */
+#define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
+#define LV_TYPESETTING_BUILTIN_BIDI 1
+#define LV_TYPESETTING_BUILTIN_ARABIC 1
+```
+
 ### Macros that can't be set from Kconfig
 
 Some configuration values are function-like or expression macros — for example
@@ -716,24 +740,37 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
 - The `text_local` field of <ApiLink name="lv_draw_label_dsc_t"/> has been removed: the text is no longer copied,
   it only has to be valid during the `lv_draw_label()` call (see "Draw functions"). Remove the lines that set it.
 
-- <ApiLink name="lv_font_get_glyph_bitmap"/> and the `get_glyph_bitmap` callback of <ApiLink name="lv_font_t"/> take
-  the draw buffer interface of the glyph as a new `ifc` parameter. A font engine that creates a draw buffer for the
-  glyph must create it with this interface. If the font engine keeps a glyph cache, it must keep one entry for each
-  interface of the same glyph. If a display draws the glyph, give
-  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads it, give
-  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+- The `hint` and `has_bided` fields of <ApiLink name="lv_draw_label_dsc_t"/>, and `lv_draw_label_hint_t` have been
+  removed. Remove the lines that set them.
+
+- `lv_draw_character()` has been removed. Use <ApiLink name="lv_draw_letter"/> instead:
 
    ```c
    /* Before */
-   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
-
-   lv_font_get_glyph_bitmap(&g_dsc, draw_buf);
+   lv_draw_character(layer, &label_dsc, &point, 'A');
 
    /* After */
-   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
-                                    const lv_draw_buf_interface_t * ifc);
+   lv_draw_letter_dsc_t letter_dsc;
+   lv_draw_letter_dsc_init(&letter_dsc);
+   letter_dsc.unicode = 'A';
+   letter_dsc.font = font;
+   letter_dsc.color = color;
+   lv_draw_letter(layer, &letter_dsc, &point);
+   ```
 
-   lv_font_get_glyph_bitmap(&g_dsc, draw_buf, lv_display_get_draw_buf_interface(display));
+- <ApiLink name="lv_draw_letter_dsc_t"/> has a new `glyph_id` field, to draw a glyph by its ID in the font. Always
+  initialize the descriptor with <ApiLink name="lv_draw_letter_dsc_init"/>. If the descriptor is only zeroed, glyph 0 is
+  drawn instead of the character in `unicode`.
+- Custom draw units: in the private `lv_draw_glyph_dsc_t` the `g` field is replaced by `font`, `glyph_id`,
+  `glyph_box` and `bitmap_dsc`, and `_draw_buf` is renamed to `shared_draw_buf`. The glyph callback gets the bitmap like
+  this:
+
+   ```c
+   /* Before */
+   dsc->glyph_data = lv_font_get_glyph_bitmap(dsc->g, dsc->_draw_buf, ifc);
+
+   /* After */
+   dsc->glyph_data = lv_font_get_glyph_bitmap(dsc->font, dsc->glyph_id, dsc->bitmap_dsc, ifc);
    ```
 
 ### Custom draw units
@@ -792,6 +829,104 @@ The SDL draw unit is removed, together with the SDL driver's texture backend tha
 - <ApiLink name="lv_draw_layer_create"/> and <ApiLink name="lv_draw_layer_init"/> must have a parent layer. Without
   a parent layer, they return `NULL` and `LV_RESULT_INVALID`. The draw unit of the parent's display draws the new layer.
 
+
+---
+
+## Fonts and Text
+
+### Typesetting engine
+
+A new [typesetting engine](/main-modules/typesetting/overview) selects and places the glyphs of the texts. The built-in
+engine is the default, and [HarfBuzz](/main-modules/typesetting/harfbuzz) can be used instead.
+
+- The widgets store the text as you set it. With `LV_USE_ARABIC_PERSIAN_CHARS`, functions such as
+  <ApiLink name="lv_label_get_text"/> returned the connected forms of the Arabic letters. Now they return the original
+  text. Static texts and the [Text Area](/widgets/textarea) support Arabic too.
+- The default of the `base_dir` style property is really <ApiLink name="LV_BASE_DIR_AUTO"/> now. The documentation
+  already said this, but it was `LV_BASE_DIR_LTR`. If bidirectional text is enabled, a text that starts with a
+  right-to-left letter is aligned to the right by default. To get the old behavior:
+
+  ```c
+  lv_obj_set_style_base_dir(lv_screen_active(), LV_BASE_DIR_LTR, 0);
+  ```
+
+- <ApiLink name="LV_BASE_DIR_AUTO"/> uses the direction of the first letter of the text. Before, one right-to-left
+  character anywhere made the whole text right-to-left. If a right-to-left text starts with a Latin word, set its base
+  direction to <ApiLink name="LV_BASE_DIR_RTL"/>.
+- Lines of Chinese and Japanese texts no longer start with a character such as a full stop, or end with an opening
+  bracket. So some texts wrap at another place.
+- These private functions have been removed:
+
+  | Removed | Replacement |
+  |---|---|
+  | `lv_text_attributes_t`, `lv_text_attributes_init()` | <ApiLink name="lv_typesetting_attributes_t"/>, <ApiLink name="lv_typesetting_attributes_init"/> |
+  | `lv_text_get_size_attributes()`, `lv_text_get_width()`, `lv_text_get_line_width()` | <ApiLink name="lv_typesetting_get_size"/> |
+  | `lv_text_get_next_line()` | <ApiLink name="lv_typesetting_shape_line"/> |
+
+### Converted fonts
+
+The fonts converted to C files use new callbacks. Change these lines at the end of the font's C file:
+
+```c
+/* Before */
+.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,
+.get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
+
+/* After */
+.get_character_glyph = lv_font_get_character_glyph_fmt_txt,
+.get_glyph_box = lv_font_get_glyph_box_fmt_txt,
+.get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
+```
+
+Binary fonts loaded with <ApiLink name="lv_binfont_create"/> don't need any change.
+
+### Custom font engines
+
+The callbacks of <ApiLink name="lv_font_t"/> are split by their purpose. A glyph is identified by its `glyph_id`,
+because it can come from the typesetting engine too. See
+[Adding a New Font Engine](/main-modules/fonts/new_font_engine) for an example.
+
+| Removed | Replacement |
+|---|---|
+| `get_glyph_dsc` callback | `get_character_glyph` (the ID and the width of the glyph) and `get_glyph_box` (the size and position of its image) |
+| `lv_font_glyph_dsc_t` | <ApiLink name="lv_font_character_glyph_t"/>, <ApiLink name="lv_font_glyph_box_t"/> and <ApiLink name="lv_font_bitmap_dsc_t"/> |
+| `lv_font_get_glyph_dsc()` | <ApiLink name="lv_font_get_character_glyph"/> and <ApiLink name="lv_font_get_glyph_box"/> |
+| `gid.index` and `gid.src` fields | `glyph_id` |
+| `entry` field | `cache_entry` of <ApiLink name="lv_font_bitmap_dsc_t"/> |
+| `req_raw_bitmap` field | `raw` of <ApiLink name="lv_font_bitmap_dsc_t"/> |
+
+- Call <ApiLink name="lv_typesetting_engine_init_font"/> after you create a font, and
+  <ApiLink name="lv_typesetting_engine_deinit_font"/> before you delete it.
+- <ApiLink name="lv_font_get_glyph_bitmap"/> and the `get_glyph_bitmap` callback get the draw buffer in the `draw_buf`
+  field of the descriptor. Initialize the descriptor to zero.
+- They also take the draw buffer interface of the glyph as a new `ifc` parameter. A font engine that creates a draw
+  buffer for the glyph must create it with this interface. If the font engine keeps a glyph cache, it must keep one
+  entry for each interface of the same glyph. If a display draws the glyph, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads it, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+- `release_glyph`, <ApiLink name="lv_font_glyph_release_draw_data"/> and
+  <ApiLink name="lv_font_get_glyph_static_bitmap"/> take the font as a new first parameter.
+
+```c
+/* Before */
+lv_font_glyph_dsc_t g_dsc;
+lv_font_get_glyph_dsc(font, &g_dsc, 'A', '\0');
+const void * bitmap = lv_font_get_glyph_bitmap(&g_dsc, draw_buf);
+lv_font_glyph_release_draw_data(&g_dsc);
+
+/* After */
+lv_font_character_glyph_t glyph;
+lv_font_get_character_glyph(font, &glyph, 'A', '\0');
+
+lv_font_glyph_box_t box;    /* The size and the format of the image */
+lv_font_get_glyph_box(glyph.resolved_font, glyph.glyph_id, &box);
+
+lv_font_bitmap_dsc_t bitmap_dsc = {0};
+bitmap_dsc.draw_buf = draw_buf;
+const void * bitmap = lv_font_get_glyph_bitmap(glyph.resolved_font, glyph.glyph_id, &bitmap_dsc,
+                                               lv_display_get_draw_buf_interface(display));
+lv_font_glyph_release_draw_data(glyph.resolved_font, &bitmap_dsc);
+```
 
 ---
 
@@ -1200,6 +1335,14 @@ used afterwards.
 
 ## Widgets
 
+### lv_arclabel
+
+- The [Arc Label](/widgets/arclabel) uses the [typesetting engine](/main-modules/typesetting/overview) too, so it
+  supports the same languages as the other Widgets.
+- The `text_letter_space` style property is applied fully. Before, only half of it was used. To get the old look, set
+  half of the old value.
+- Centered and trailing texts are placed exactly. Before, they were shifted by a few pixels if recoloring was not enabled.
+
 ### lv_qrcode
 
 - No API change, but a behavioral one: `lv_qrcode_set_size()` and
@@ -1275,6 +1418,21 @@ used afterwards.
   static uint8_t buf[LV_DRAW_BUF_SIZE(64, 64, LV_COLOR_FORMAT_ARGB8888)];
   lv_lottie_set_buffer(lottie, buf, sizeof(buf), 64, 64);
   ```
+
+### lv_label
+
+- Some functions have been renamed. The old names can still be used via LVGL's v9.6 API map:
+
+  | Removed | Replacement |
+  |---|---|
+  | `lv_label_get_letter_pos()` | <ApiLink name="lv_label_get_character_pos"/> |
+  | `lv_label_get_letter_on()` | <ApiLink name="lv_label_get_character_on"/> |
+
+- `lv_label_is_char_under_pos()` has been removed. <ApiLink name="lv_label_get_character_on"/> gives the closest
+  character to a point.
+
+- For long texts the label remembers where the lines start. Change it with
+  <ApiLink name="lv_label_set_typesetting_cache"/>. See [Very long text](/widgets/label#very-long-text).
 
 ### lv_span
 
@@ -1404,7 +1562,7 @@ used afterwards.
 
 Draw buffers global handlers have been removed. Instead each draw buffer is now created with its own interface.
 The interfaces are provided by the draw units. A buffer can be a larger object that the interface allocates,
-so it can no longer live in a caller-provided struct or a static variable. Access the pixels through 
+so it can no longer live in a caller-provided struct or a static variable. Access the pixels through
 <ApiLink name="lv_draw_buf_map"/> and <ApiLink name="lv_draw_buf_unmap"/>, which also do any cache maintenance the memory needs.
 
 | Removed | Replacement |

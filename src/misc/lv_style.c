@@ -485,6 +485,10 @@ lv_style_value_t lv_style_prop_get_default(lv_style_prop_t prop)
             return (lv_style_value_t) {
                 .num = 256
             };
+        case LV_STYLE_BASE_DIR:
+            return (lv_style_value_t) {
+                .num = LV_BASE_DIR_AUTO
+            };
         case LV_STYLE_DROP_SHADOW_QUALITY:
             return (lv_style_value_t) {
                 .num = LV_BLUR_QUALITY_PRECISION

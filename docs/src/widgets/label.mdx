@@ -90,9 +90,20 @@ Note that this has a visible effect only if:
 
 ## Very long text
 
-LVGL can efficiently handle very long (e.g. > 40k characters) Labels by
-saving some extra data (~12 bytes) to speed up drawing. To enable this
-feature, set <ApiLink name="LV_LABEL_LONG_TXT_HINT" /> to `1` in `lv_conf.h`.
+A Label can remember where the lines of its text start. This makes drawing and scrolling long texts much
+faster, and needs 8 bytes for each line. Set it with
+<ApiLink name="lv_label_set_typesetting_cache" display="lv_label_set_typesetting_cache(label, mode)" />:
+
+| Mode | Behaviour |
+|---|---|
+| <ApiLink name="LV_LABEL_TYPESETTING_CACHE_AUTO" /> (default) | Remember the lines if the text is at least <ApiLink name="LV_LABEL_TYPESETTING_CACHE_MIN_LEN" /> bytes long (256 by default). |
+| <ApiLink name="LV_LABEL_TYPESETTING_CACHE_ON" /> | Always remember the lines. |
+| <ApiLink name="LV_LABEL_TYPESETTING_CACHE_OFF" /> | Never remember the lines. It needs no extra memory. |
+
+## Languages
+
+Labels show Latin, Chinese, Japanese, and Korean texts by default. For Arabic, Hebrew, Thai, Devanagari, and
+others see [Typesetting](/main-modules/typesetting/overview).
 
 ## Custom scrolling animations
 

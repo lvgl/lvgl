@@ -5,7 +5,7 @@
       "type": "CreationInfo",
       "@id": "_:creationinfo",
       "specVersion": "3.0.1",
-      "created": "2026-09-16T14:26:38Z",
+      "created": "2026-12-29T17:52:34Z",
       "createdBy": [
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-LVGL-Kft"
       ],
@@ -84,6 +84,12 @@
     },
     {
       "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_Modern_Variant",
+      "creationInfo": "_:creationinfo",
+      "simplelicensing_licenseExpression": "MIT-Modern-Variant"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
       "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MPL_2.0",
       "creationInfo": "_:creationinfo",
       "simplelicensing_licenseExpression": "MPL-2.0"
@@ -157,6 +163,26 @@
           "type": "ExternalIdentifier",
           "externalIdentifierType": "packageUrl",
           "identifier": "pkg:github/freetype/freetype"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz",
+      "creationInfo": "_:creationinfo",
+      "name": "HarfBuzz (Text shaping library)",
+      "software_packageVersion": "NOASSERTION",
+      "software_copyrightText": "Copyright © 2010-2022 Google, Inc. and other HarfBuzz contributors",
+      "software_primaryPurpose": "library",
+      "comment": "In-tree path: src/typesetting/lv_typesetting_harfbuzz.c, src/typesetting/lv_typesetting_harfbuzz_font.c | Only the interfaces are used; HarfBuzz itself is not part of LVGL.",
+      "suppliedBy": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-HarfBuzz-Project",
+      "software_downloadLocation": "https://github.com/harfbuzz/harfbuzz",
+      "software_homePage": "https://github.com/harfbuzz/harfbuzz",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:github/harfbuzz/harfbuzz"
         }
       ]
     },
@@ -498,6 +524,36 @@
       "relationshipType": "hasConcludedLicense",
       "to": [
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-FTL_OR_GPL_2.0_or_later"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-harfbuzz",
+      "creationInfo": "_:creationinfo",
+      "from": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lvgl",
+      "relationshipType": "contains",
+      "to": [
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-harfbuzz",
+      "creationInfo": "_:creationinfo",
+      "from": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_Modern_Variant"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-harfbuzz",
+      "creationInfo": "_:creationinfo",
+      "from": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_Modern_Variant"
       ]
     },
     {
@@ -960,6 +1016,12 @@
     },
     {
       "type": "Organization",
+      "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-HarfBuzz-Project",
+      "creationInfo": "_:creationinfo",
+      "name": "The HarfBuzz Project"
+    },
+    {
+      "type": "Organization",
       "spdxId": "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Red-Hat-Inc",
       "creationInfo": "_:creationinfo",
       "name": "Red Hat, Inc."
@@ -1063,12 +1125,14 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_AND_BSD_3_Clause",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_OR_Unlicense",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_Modern_Variant",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MPL_2.0",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-OFL_1.1",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-Zlib",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lvgl",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-barcode",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-freetype",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lodepng",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lz4",
@@ -1089,6 +1153,9 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-freetype",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-freetype",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-freetype",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-harfbuzz",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-harfbuzz",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-harfbuzz",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-liberation-sans",
@@ -1136,6 +1203,7 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-LVGL-Kft",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-LKC-Technologies-Inc",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-FreeType-Project",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-HarfBuzz-Project",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Red-Hat-Inc",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Lode-Vandevenne",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Yann-Collet",
@@ -1177,12 +1245,14 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_AND_BSD_3_Clause",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_OR_Unlicense",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MIT_Modern_Variant",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-MPL_2.0",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-OFL_1.1",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#LicenseExpression-Zlib",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lvgl",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-barcode",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-freetype",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-harfbuzz",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lodepng",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Package-lz4",
@@ -1203,6 +1273,9 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-freetype",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-freetype",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-freetype",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-harfbuzz",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-harfbuzz",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-harfbuzz",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-contains-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasDeclaredLicense-liberation-sans",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Relationship-hasConcludedLicense-liberation-sans",
@@ -1250,6 +1323,7 @@
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-LVGL-Kft",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-LKC-Technologies-Inc",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-FreeType-Project",
+        "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-The-HarfBuzz-Project",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Red-Hat-Inc",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Lode-Vandevenne",
         "https://lvgl.io/spdx/lvgl-10.0.0-dev#Agent-Yann-Collet",

@@ -34,40 +34,52 @@
 
     #define GLYPH_L1_SET_MASK   (GLYPH_L1_SETS - 1u)
 
+    /** The key is a code point or a glyph index. Mark the latter with a bit that no code point uses */
+    #define GLYPH_L1_KEY_FROM_INDEX(glyph_index) ((glyph_index) | 0x80000000u)
+
 #endif /* LV_FREETYPE_CACHE_FT_GLYPH_L1 */
 
 /**********************
  *      TYPEDEFS
  **********************/
 
+/** What FreeType tells about a glyph without rendering it*/
+typedef struct {
+    uint32_t glyph_index;       /**< Index of the glyph in the font file*/
+    uint16_t adv_w;             /**< Width of the glyph without kerning*/
+    lv_font_glyph_box_t box;    /**< Size, position and format of the glyph*/
+} glyph_metrics_t;
+
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
 
+/** A glyph in the small cache which is checked before the normal glyph cache*/
 typedef struct {
-    uint32_t unicode;
-    uint32_t size;
-    lv_font_glyph_dsc_t dsc;
+    uint32_t key;               /**< Identifies the glyph or the character*/
+    uint32_t size;              /**< Font size in pixels*/
+    glyph_metrics_t metrics;    /**< The cached data*/
 } glyph_l1_entry_t;
 
+/** The glyphs whose key has the same hash*/
 typedef struct {
-    glyph_l1_entry_t ways[GLYPH_L1_WAYS];
-    uint8_t lru_bits;
+    glyph_l1_entry_t ways[GLYPH_L1_WAYS];   /**< The cached glyphs*/
+    uint8_t lru_bits;                       /**< Index of the glyph used last. A new glyph replaces the other one*/
 } glyph_l1_set_t;
 
 #endif /* LV_FREETYPE_CACHE_FT_GLYPH_L1 */
 
 typedef struct _lv_freetype_glyph_cache_data_t {
-    uint32_t unicode;
-    uint32_t size;
-
-    lv_font_glyph_dsc_t glyph_dsc;
+    uint32_t size;              /**< Font size in pixels. The key together with `metrics.glyph_index`*/
+    glyph_metrics_t metrics;    /**< The cached data*/
 } lv_freetype_glyph_cache_data_t;
 
 /**********************
  *  STATIC PROTOTYPES
  **********************/
 
-static bool freetype_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc, uint32_t unicode_letter,
-                                      uint32_t unicode_letter_next);
+static bool freetype_get_character_glyph_cb(const lv_font_t * font, lv_font_character_glyph_t * out,
+                                            uint32_t character, uint32_t character_next);
+static void freetype_get_glyph_box_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box);
+static bool get_glyph_metrics(lv_freetype_font_dsc_t * dsc, uint32_t glyph_index, glyph_metrics_t * metrics);
 
 static bool freetype_glyph_create_cb(lv_freetype_glyph_cache_data_t * data, void * user_data);
 static void freetype_glyph_free_cb(lv_freetype_glyph_cache_data_t * data, void * user_data);
@@ -75,11 +87,11 @@ static lv_cache_compare_res_t freetype_glyph_compare_cb(const lv_freetype_glyph_
                                                         const lv_freetype_glyph_cache_data_t * rhs);
 
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
-static inline uint32_t glyph_l1_hash(uint32_t unicode, uint32_t size);
-static bool glyph_l1_lookup(lv_freetype_cache_node_t * node, uint32_t unicode, uint32_t size,
-                            lv_font_glyph_dsc_t * out_dsc);
-static void glyph_l1_fill(lv_freetype_cache_node_t * node, uint32_t unicode, uint32_t size,
-                          const lv_font_glyph_dsc_t * dsc);
+static inline uint32_t glyph_l1_hash(uint32_t key, uint32_t size);
+static bool glyph_l1_lookup(lv_freetype_cache_node_t * node, uint32_t key, uint32_t size,
+                            glyph_metrics_t * metrics);
+static void glyph_l1_fill(lv_freetype_cache_node_t * node, uint32_t key, uint32_t size,
+                          const glyph_metrics_t * metrics);
 #endif /* LV_FREETYPE_CACHE_FT_GLYPH_L1 */
 /**********************
  *  STATIC VARIABLES
@@ -111,7 +123,8 @@ lv_cache_t * lv_freetype_create_glyph_cache(uint32_t cache_size)
 void lv_freetype_set_cbs_glyph(lv_freetype_font_dsc_t * dsc)
 {
     LV_ASSERT_FREETYPE_FONT_DSC(dsc);
-    dsc->font.get_glyph_dsc = freetype_get_glyph_dsc_cb;
+    dsc->font.get_character_glyph = freetype_get_character_glyph_cb;
+    dsc->font.get_glyph_box = freetype_get_glyph_box_cb;
 }
 
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
@@ -144,10 +157,10 @@ void lv_freetype_glyph_l1_deinit(lv_freetype_cache_node_t * node)
 
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
 
-static inline uint32_t glyph_l1_hash(uint32_t unicode, uint32_t size)
+static inline uint32_t glyph_l1_hash(uint32_t key, uint32_t size)
 {
     uint32_t h = 2166136261u;   /* FNV-1a offset basis */
-    h ^= unicode;
+    h ^= key;
     h *= 16777619u;
     h ^= size;
     h *= 16777619u;
@@ -155,20 +168,20 @@ static inline uint32_t glyph_l1_hash(uint32_t unicode, uint32_t size)
 }
 
 static bool glyph_l1_lookup(lv_freetype_cache_node_t * node,
-                            uint32_t unicode, uint32_t size,
-                            lv_font_glyph_dsc_t * out_dsc)
+                            uint32_t key, uint32_t size,
+                            glyph_metrics_t * metrics)
 {
     glyph_l1_set_t * sets = (glyph_l1_set_t *)node->glyph_l1;
     if(sets == NULL) return false;
 
-    uint32_t idx = glyph_l1_hash(unicode, size) & GLYPH_L1_SET_MASK;
+    uint32_t idx = glyph_l1_hash(key, size) & GLYPH_L1_SET_MASK;
     glyph_l1_set_t * set = &sets[idx];
 
     for(uint32_t w = 0; w < GLYPH_L1_WAYS; w++) {
         glyph_l1_entry_t * e = &set->ways[w];
-        if(e->unicode == unicode && e->size == size) {
+        if(e->key == key && e->size == size) {
             set->lru_bits = (uint8_t)w;
-            *out_dsc = e->dsc;
+            *metrics = e->metrics;
             return true;
         }
     }
@@ -176,42 +189,65 @@ static bool glyph_l1_lookup(lv_freetype_cache_node_t * node,
 }
 
 static void glyph_l1_fill(lv_freetype_cache_node_t * node,
-                          uint32_t unicode, uint32_t size,
-                          const lv_font_glyph_dsc_t * dsc)
+                          uint32_t key, uint32_t size,
+                          const glyph_metrics_t * metrics)
 {
     glyph_l1_set_t * sets = (glyph_l1_set_t *)node->glyph_l1;
     if(sets == NULL) return;
 
-    uint32_t idx = glyph_l1_hash(unicode, size) & GLYPH_L1_SET_MASK;
+    uint32_t idx = glyph_l1_hash(key, size) & GLYPH_L1_SET_MASK;
     glyph_l1_set_t * set = &sets[idx];
 
     uint32_t victim = (set->lru_bits == 0) ? 1u : 0u;
 
     glyph_l1_entry_t * e = &set->ways[victim];
-    e->unicode    = unicode;
-    e->size       = size;
-    e->dsc        = *dsc;
-    e->dsc.entry  = NULL;
+    e->key     = key;
+    e->size    = size;
+    e->metrics = *metrics;
 
     set->lru_bits = (uint8_t)victim;
 }
 
 #endif /* LV_FREETYPE_CACHE_FT_GLYPH_L1 */
 
-static bool freetype_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc, uint32_t unicode_letter,
-                                      uint32_t unicode_letter_next)
+static void freetype_get_glyph_box_cb(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box)
 {
     LV_ASSERT(font != NULL);
-    LV_ASSERT(g_dsc != NULL);
+    LV_ASSERT(box != NULL);
     LV_PROFILER_FONT_BEGIN;
 
-    if(unicode_letter < 0x20) {
-        g_dsc->adv_w  = 0;
-        g_dsc->box_h  = 0;
-        g_dsc->box_w  = 0;
-        g_dsc->ofs_x  = 0;
-        g_dsc->ofs_y  = 0;
-        g_dsc->format = LV_FONT_GLYPH_FORMAT_NONE;
+    lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
+    LV_ASSERT_FREETYPE_FONT_DSC(dsc);
+
+    glyph_metrics_t metrics;
+#if LV_FREETYPE_CACHE_FT_GLYPH_L1
+    if(!glyph_l1_lookup(dsc->cache_node, GLYPH_L1_KEY_FROM_INDEX(glyph_id), dsc->size, &metrics))
+#endif
+    {
+        if(!get_glyph_metrics(dsc, glyph_id, &metrics)) {
+            LV_PROFILER_FONT_END;
+            return;
+        }
+#if LV_FREETYPE_CACHE_FT_GLYPH_L1
+        glyph_l1_fill(dsc->cache_node, GLYPH_L1_KEY_FROM_INDEX(glyph_id), dsc->size, &metrics);
+#endif
+    }
+
+    *box = metrics.box;
+    LV_PROFILER_FONT_END;
+}
+
+static bool freetype_get_character_glyph_cb(const lv_font_t * font, lv_font_character_glyph_t * out,
+                                            uint32_t character, uint32_t character_next)
+{
+    LV_ASSERT(font != NULL);
+    LV_ASSERT(out != NULL);
+    LV_PROFILER_FONT_BEGIN;
+
+    if(character < 0x20) {
+        out->adv_w  = 0;
+        out->glyph_id = LV_FONT_GLYPH_ID_NONE;
+        out->is_placeholder = false;
         LV_PROFILER_FONT_END;
         return true;
     }
@@ -221,46 +257,43 @@ static bool freetype_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_
 
     lv_freetype_cache_node_t * cache_node = dsc->cache_node;
     LV_ASSERT(cache_node != NULL);
-    LV_LOG_TRACE("Getting glyph for unicode = 0x%" LV_PRIx32 ", size = %" LV_PRIu32, unicode_letter, dsc->size);
+    LV_LOG_TRACE("Getting glyph for unicode = 0x%" LV_PRIx32 ", size = %" LV_PRIu32, character, dsc->size);
 
+    glyph_metrics_t metrics;
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
     /* L1 lookup: per cache_node, 2-way set-associative (single-thread only) */
-    if(glyph_l1_lookup(cache_node, unicode_letter, dsc->size, g_dsc)) {
+    if(glyph_l1_lookup(cache_node, character, dsc->size, &metrics)) {
         LV_LOG_TRACE("L1 cache hit");
     }
     else
 #endif
     {
         LV_LOG_TRACE("L1 cache miss, looking up L2");
-        lv_freetype_glyph_cache_data_t search_key = {
-            .unicode = unicode_letter,
-            .size = dsc->size,
-        };
+        lv_mutex_lock(&cache_node->face_lock);
+        FT_UInt glyph_index = FT_Get_Char_Index(cache_node->face, character);
+        lv_mutex_unlock(&cache_node->face_lock);
 
-        lv_cache_t * glyph_cache = cache_node->glyph_cache;
-
-        lv_cache_entry_t * entry = lv_cache_acquire_or_create(glyph_cache, &search_key, dsc);
-        if(entry == NULL) {
-            LV_LOG_ERROR("glyph lookup failed for unicode = 0x%" LV_PRIx32, unicode_letter);
+        if(!get_glyph_metrics(dsc, glyph_index, &metrics)) {
+            LV_LOG_ERROR("glyph lookup failed for unicode = 0x%" LV_PRIx32, character);
             LV_PROFILER_FONT_END;
             return false;
         }
-        lv_freetype_glyph_cache_data_t * data = lv_cache_entry_get_data(entry);
-        *g_dsc = data->glyph_dsc;
 
 #if LV_FREETYPE_CACHE_FT_GLYPH_L1
         /* Populate L1 for future hits */
-        glyph_l1_fill(cache_node, unicode_letter, dsc->size, &data->glyph_dsc);
+        glyph_l1_fill(cache_node, character, dsc->size, &metrics);
 #endif
-
-        lv_cache_release(glyph_cache, entry, NULL);
     }
 
-    if((dsc->style & LV_FREETYPE_FONT_STYLE_ITALIC) && (unicode_letter_next == '\0')) {
-        g_dsc->adv_w = g_dsc->box_w + g_dsc->ofs_x;
+    out->glyph_id = metrics.glyph_index;
+    out->adv_w = metrics.adv_w;
+    out->is_placeholder = metrics.glyph_index == 0;
+
+    if((dsc->style & LV_FREETYPE_FONT_STYLE_ITALIC) && (character_next == '\0')) {
+        out->adv_w = metrics.box.box_w + metrics.box.ofs_x;
     }
 
-    if(dsc->kerning == LV_FONT_KERNING_NORMAL && dsc->cache_node->face_has_kerning && unicode_letter_next != '\0') {
+    if(dsc->kerning == LV_FONT_KERNING_NORMAL && dsc->cache_node->face_has_kerning && character_next != '\0') {
         lv_mutex_lock(&dsc->cache_node->face_lock);
         FT_Face face = dsc->cache_node->face;
         if(FT_IS_SCALABLE(face)) {
@@ -269,11 +302,11 @@ static bool freetype_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_
                 FT_ERROR_MSG("FT_Set_Pixel_Sizes", set_size_error);
             }
         }
-        FT_UInt glyph_index_next = FT_Get_Char_Index(face, unicode_letter_next);
+        FT_UInt glyph_index_next = FT_Get_Char_Index(face, character_next);
         FT_Vector kerning;
-        FT_Error error = FT_Get_Kerning(face, g_dsc->gid.index, glyph_index_next, FT_KERNING_DEFAULT, &kerning);
+        FT_Error error = FT_Get_Kerning(face, out->glyph_id, glyph_index_next, FT_KERNING_DEFAULT, &kerning);
         if(!error) {
-            g_dsc->adv_w += LV_FREETYPE_F26DOT6_TO_INT(kerning.x);
+            out->adv_w += LV_FREETYPE_F26DOT6_TO_INT(kerning.x);
         }
         else {
             FT_ERROR_MSG("FT_Get_Kerning", error);
@@ -281,9 +314,24 @@ static bool freetype_get_glyph_dsc_cb(const lv_font_t * font, lv_font_glyph_dsc_
         lv_mutex_unlock(&dsc->cache_node->face_lock);
     }
 
-    g_dsc->entry = NULL;
-
     LV_PROFILER_FONT_END;
+    return true;
+}
+
+static bool get_glyph_metrics(lv_freetype_font_dsc_t * dsc, uint32_t glyph_index, glyph_metrics_t * metrics)
+{
+    lv_freetype_glyph_cache_data_t search_key;
+    lv_memzero(&search_key, sizeof(search_key));
+    search_key.size = dsc->size;
+    search_key.metrics.glyph_index = glyph_index;
+
+    lv_cache_t * glyph_cache = dsc->cache_node->glyph_cache;
+    lv_cache_entry_t * entry = lv_cache_acquire_or_create(glyph_cache, &search_key, dsc);
+    if(entry == NULL) return false;
+
+    lv_freetype_glyph_cache_data_t * data = lv_cache_entry_get_data(entry);
+    *metrics = data->metrics;
+    lv_cache_release(glyph_cache, entry, NULL);
     return true;
 }
 
@@ -299,11 +347,11 @@ static bool freetype_glyph_create_cb(lv_freetype_glyph_cache_data_t * data, void
 
     FT_Error error;
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)user_data;
-    lv_font_glyph_dsc_t * dsc_out = &data->glyph_dsc;
+    lv_font_glyph_box_t * dsc_out = &data->metrics.box;
+    const FT_UInt glyph_index = data->metrics.glyph_index;
 
     lv_mutex_lock(&dsc->cache_node->face_lock);
     FT_Face face = dsc->cache_node->face;
-    FT_UInt glyph_index = FT_Get_Char_Index(face, data->unicode);
 
     if(FT_IS_SCALABLE(face)) {
         error = FT_Set_Pixel_Sizes(face, 0, dsc->size);
@@ -334,7 +382,7 @@ static bool freetype_glyph_create_cb(lv_freetype_glyph_cache_data_t * data, void
 
     if(dsc->render_mode == LV_FREETYPE_FONT_RENDER_MODE_OUTLINE) {
 
-        dsc_out->adv_w = FT_F26DOT6_TO_INT(glyph->metrics.horiAdvance);
+        data->metrics.adv_w = FT_F26DOT6_TO_INT(glyph->metrics.horiAdvance);
         dsc_out->box_h = FT_F26DOT6_TO_INT(glyph->metrics.height);          /*Height of the bitmap in [px]*/
         dsc_out->box_w = FT_F26DOT6_TO_INT(glyph->metrics.width);           /*Width of the bitmap in [px]*/
         dsc_out->ofs_x = FT_F26DOT6_TO_INT(glyph->metrics.horiBearingX);    /*X offset of the bitmap in [pf]*/
@@ -352,7 +400,7 @@ static bool freetype_glyph_create_cb(lv_freetype_glyph_cache_data_t * data, void
     else if(dsc->render_mode == LV_FREETYPE_FONT_RENDER_MODE_BITMAP) {
         FT_Bitmap * glyph_bitmap = &face->glyph->bitmap;
 
-        dsc_out->adv_w = FT_F26DOT6_TO_INT(glyph->advance.x);        /*Width of the glyph in [pf]*/
+        data->metrics.adv_w = FT_F26DOT6_TO_INT(glyph->advance.x);   /*Width of the glyph in [pf]*/
         dsc_out->box_h = glyph_bitmap->rows;                         /*Height of the bitmap in [px]*/
         dsc_out->box_w = glyph_bitmap->width;                        /*Width of the bitmap in [px]*/
         dsc_out->ofs_x = glyph->bitmap_left;                         /*X offset of the bitmap in [pf]*/
@@ -363,9 +411,6 @@ static bool freetype_glyph_create_cb(lv_freetype_glyph_cache_data_t * data, void
         else
             dsc_out->format = LV_FONT_GLYPH_FORMAT_A8;
     }
-
-    dsc_out->is_placeholder = glyph_index == 0;
-    dsc_out->gid.index = (uint32_t)glyph_index;
 
     lv_mutex_unlock(&dsc->cache_node->face_lock);
 
@@ -382,8 +427,8 @@ static lv_cache_compare_res_t freetype_glyph_compare_cb(const lv_freetype_glyph_
 {
     LV_ASSERT(lhs != NULL);
     LV_ASSERT(rhs != NULL);
-    if(lhs->unicode != rhs->unicode) {
-        return lhs->unicode > rhs->unicode ? 1 : -1;
+    if(lhs->metrics.glyph_index != rhs->metrics.glyph_index) {
+        return lhs->metrics.glyph_index > rhs->metrics.glyph_index ? 1 : -1;
     }
     if(lhs->size != rhs->size) {
         return lhs->size > rhs->size ? 1 : -1;

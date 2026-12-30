@@ -959,44 +959,8 @@
 /** Characters to break (wrap) text on */
 #define LV_TXT_BREAK_CHARS " ,.;:-_)]}"
 
-/** If a word is at least this long, will break wherever 'prettiest'.
- *  To disable, set to a value <= 0.
- */
-#define LV_TXT_LINE_BREAK_LONG_LEN 0
-
-#if LV_TXT_LINE_BREAK_LONG_LEN > 0
-/** Minimum number of characters in a long word to put on a line before a break. */
-#define LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN 3
-
-/** Minimum number of characters in a long word to put on a line after a break */
-#define LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN 3
-
-#endif /*LV_TXT_LINE_BREAK_LONG_LEN > 0*/
-
 /** Text recoloring control character */
 #define LV_TXT_COLOR_CMD "#"
-
-/** Allows mixing Left-to-Right and Right-to-Left texts.
- *  The direction will be processed according to the Unicode Bidirectional Algorithm:
- *  https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
- */
-#define LV_USE_BIDI 0
-
-#if LV_USE_BIDI
-/** Default base direction
- *  Possible values:
- *  - LV_BASE_DIR_LTR: Left-to-Right
- *  - LV_BASE_DIR_RTL: Right-to-Left
- *  - LV_BASE_DIR_AUTO: Auto detect
- */
-#define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-
-#endif /*LV_USE_BIDI*/
-
-/** In these languages characters should be replaced with
- *  another form based on their position in the text.
- */
-#define LV_USE_ARABIC_PERSIAN_CHARS 0
 
 /** Montserrat fonts with ASCII range and some symbols using bpp = 4
  *  https://fonts.google.com/specimen/Montserrat
@@ -1209,6 +1173,34 @@
 #define LV_TINY_TTF_CACHE_KERNING_CNT 256
 
 #endif /*LV_USE_TINY_TTF*/
+
+
+/*============================================================================
+ * TYPESETTING
+ *============================================================================*/
+
+/** Turns text into positioned glyphs. LVGL breaks the lines with every engine.
+ *  Possible values:
+ *  - LV_TYPESETTING_BUILTIN: Built-in (Latin, CJK, Arabic, Hebrew)
+ *  - LV_TYPESETTING_HARFBUZZ: HarfBuzz (also Thai, Devanagari and other complex scripts)
+ */
+#define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
+
+#if LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN
+/** Allows mixing Left-to-Right and Right-to-Left texts, e.g. English with Arabic or Hebrew.
+ *  The direction will be processed according to the Unicode Bidirectional Algorithm:
+ *  https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
+ *  HarfBuzz always supports it.
+ */
+#define LV_TYPESETTING_BUILTIN_BIDI 0
+
+/** In the languages using the Arabic script (Arabic, Persian, Urdu, etc.) characters should
+ *  be replaced with another form based on their position in the text.
+ *  HarfBuzz always supports it.
+ */
+#define LV_TYPESETTING_BUILTIN_ARABIC 0
+
+#endif /*LV_USE_TYPESETTING == LV_TYPESETTING_BUILTIN*/
 
 
 /*============================================================================
@@ -1452,8 +1444,13 @@
 /** Text selection */
 #define LV_LABEL_TEXT_SELECTION 1
 
-/** Stores 12 extra bytes per label to speed up drawing of very long texts. */
-#define LV_LABEL_LONG_TXT_HINT 1
+/** With `LV_LABEL_TYPESETTING_CACHE_AUTO` (the default of the labels) remember
+ *  where the lines start if the text is at least this long.
+ *  It makes drawing and scrolling long texts faster, and needs
+ *  8 bytes per line. English letters are 1 byte, others are 2-4 bytes.
+ *  0: cache the lines of all texts.
+ */
+#define LV_LABEL_TYPESETTING_CACHE_MIN_LEN 256
 
 /** Gap between the end and the restart of circularly scrolled text,
  *  measured in space-character widths.
@@ -2601,6 +2598,22 @@
 
 #endif /*LV_BUILD_DEMOS*/
 
+
+/*============================================================================
+ * OUTDATED CONFIGS
+ *============================================================================*/
+
+#ifdef LV_USE_BIDI
+    #warning LV_USE_BIDI has been renamed to LV_TYPESETTING_BUILTIN_BIDI
+#endif
+
+#ifdef LV_USE_ARABIC_PERSIAN_CHARS
+    #warning LV_USE_ARABIC_PERSIAN_CHARS has been renamed to LV_TYPESETTING_BUILTIN_ARABIC
+#endif
+
+#ifdef LV_BIDI_BASE_DIR_DEF
+    #warning LV_BIDI_BASE_DIR_DEF has been removed: the direction is detected from the text. To set it use lv_obj_set_style_base_dir()
+#endif
 
 /*--END OF LV_CONF_H--*/
 

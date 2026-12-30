@@ -21,6 +21,14 @@ direction, radius, alignment, and color.
 - For formatted text, use <ApiLink name="lv_arclabel_set_text_fmt" display="lv_arclabel_set_text_fmt(arclabel, &quot;Formatted %s&quot;, &quot;text&quot;)" />.
 - Static text can be set with <ApiLink name="lv_arclabel_set_text_static" display="lv_arclabel_set_text_static(arclabel, static_text)" />, which avoids dynamic memory allocation.
 
+The Arc Label supports the same languages as the selected [typesetting engine](/main-modules/typesetting/overview),
+for example right-to-left texts. The characters are rotated one by one. Only the glyphs which belong together, such as a letter
+and its marks, are rotated as one. So on a small arc there can be small gaps or
+overlaps between connected letters, for example in Arabic and Devanagari texts. Use a larger radius to make them less
+visible.
+
+The whole text is in one line. New line characters are ignored.
+
 ## Angle Configuration
 
 - Set the starting angle of the arc with <ApiLink name="lv_arclabel_set_angle_start" display="lv_arclabel_set_angle_start(arclabel, angle)" />.

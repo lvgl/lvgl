@@ -18,10 +18,10 @@
 #include "../../misc/lv_text_private.h"
 #include "../../misc/lv_bidi_private.h"
 #include "../../core/lv_observer_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../core/lv_global.h"
 #include "../../font/lv_font_private.h"
 #include "../../core/lv_obj_style_internal.h"
+#include "../../typesetting/lv_typesetting_private.h"
 
 /*********************
  *      DEFINES
@@ -81,6 +81,9 @@ static uint32_t lv_get_snippet_count(void);
 static void lv_snippet_push(lv_snippet_t * item);
 static lv_snippet_t * lv_get_snippet(uint32_t index);
 static int32_t convert_indent_pct(lv_obj_t * spans, int32_t width);
+#if LV_TYPESETTING_HAS_BIDI
+    static bool has_rtl_character(const char * txt, uint32_t len);
+#endif
 
 static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_span_t * curr_span, int32_t width,
                                          lv_area_t padding, int32_t indent);
@@ -201,13 +204,7 @@ void lv_span_set_text(lv_span_t * span, const char * text)
     LV_CHECK_ARG(span != NULL, return);
     LV_CHECK_ARG(text != NULL, return);
 
-    size_t text_alloc_len = 0;
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    text_alloc_len = lv_text_ap_strlen(text) + 1;
-#else
-    text_alloc_len = lv_strlen(text) + 1;
-#endif
+    size_t text_alloc_len = lv_strlen(text) + 1;
 
     if(span->txt == NULL || span->static_flag == 1) {
         span->txt = lv_malloc(text_alloc_len);
@@ -222,11 +219,7 @@ void lv_span_set_text(lv_span_t * span, const char * text)
 
     span->static_flag = 0;
 
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    lv_text_ap_proc(text, span->txt);
-#else
     lv_memcpy(span->txt, text, text_alloc_len);
-#endif
 }
 
 void lv_span_set_text_fmt(lv_span_t * span, const char * fmt, ...)
@@ -274,16 +267,7 @@ void lv_span_set_text_static(lv_span_t * span, const char * text)
         span->txt = NULL;
     }
     span->static_flag = 1;
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    size_t text_alloc_len = lv_text_ap_strlen(text) + 1;
-    span->txt = lv_malloc(text_alloc_len);
-    LV_ASSERT_MALLOC(span->txt)
-    lv_text_ap_proc(text, span->txt);
-    span->static_flag = 0;
-#else
     span->txt = (char *)text;
-#endif
 }
 
 void lv_spangroup_set_span_text_static(lv_obj_t * obj, lv_span_t * span, const char * text)
@@ -506,8 +490,6 @@ uint32_t lv_spangroup_get_expand_width(lv_obj_t * obj, uint32_t max_width)
     int32_t letter_space = 0;
     lv_span_t * cur_span;
     LV_LL_READ(&spans->child_ll, cur_span) {
-        uint32_t letter;
-        uint32_t letter_next;
         const lv_font_t * font = lv_span_get_style_text_font(obj, cur_span);
 
         letter_space = lv_span_get_style_text_letter_space(obj, cur_span);
@@ -518,10 +500,12 @@ uint32_t lv_spangroup_get_expand_width(lv_obj_t * obj, uint32_t max_width)
             if(max_width > 0 && width >= max_width) {
                 return max_width;
             }
-            letter      = lv_text_encoded_next(cur_txt, &j);
-            letter_next = lv_text_encoded_next(&cur_txt[j], NULL);
-            uint32_t letter_w = lv_font_get_glyph_width(font, letter, letter_next);
-            width = width + letter_w + letter_space;
+            int32_t snippet_width;
+            uint32_t snippet_len;
+            lv_text_get_snippet(&cur_txt[j], font, letter_space, LV_COORD_MAX, LV_TEXT_FLAG_NONE, &snippet_width,
+                                &snippet_len);
+            width += snippet_width;
+            j += snippet_len;
         }
     }
 
@@ -908,20 +892,38 @@ static bool lv_text_get_snippet(const char * txt, const lv_font_t * font,
     real_max_width++;
 #endif
 
-    lv_text_attributes_t attributes = {0};
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
     attributes.letter_space = letter_space;
     attributes.max_width = real_max_width;
-    attributes.text_flags = flag;
+    attributes.flags = flag;
 
-    uint32_t ofs = lv_text_get_next_line(txt, LV_TEXT_LEN_MAX, font, use_width, &attributes);
-    *end_ofs = ofs;
-
-    if(txt[ofs] == '\0' && *use_width <= attributes.max_width && !(ofs && (txt[ofs - 1] == '\n' || txt[ofs - 1] == '\r'))) {
+    lv_typesetting_shape_state_t ts;
+    lv_typesetting_line_t line;
+    lv_typesetting_shape_begin(&ts, txt, font, &attributes);
+    if(!lv_typesetting_shape_line(&ts, &line)) {
+        /*Out of memory. Skip the text, so that the caller can go on.*/
+        lv_typesetting_shape_end(&ts);
+        *end_ofs = (uint32_t)lv_strlen(txt);
+        *use_width = 0;
         return false;
     }
-    else {
-        return true;
+
+    const uint32_t ofs = line.text_len;
+    const bool is_text_end = txt[ofs] == '\0' && !(ofs && (txt[ofs - 1] == '\n' || txt[ofs - 1] == '\r'));
+    *end_ofs = ofs;
+    *use_width = line.width > 0 ? line.width + letter_space : 0;
+
+    /*The next span continues the line, so the spaces at the end count too*/
+    if(is_text_end) {
+        int32_t width_64 = 0;
+        uint32_t i;
+        for(i = 0; i < line.glyph_cnt; i++) width_64 += lv_typesetting_get_glyph_width_64(&ts, &line.glyphs[i]);
+        *use_width = lv_typesetting_64_to_px_ceil(width_64);
     }
+    lv_typesetting_shape_end(&ts);
+
+    return !is_text_end || *use_width > real_max_width;
 }
 
 static void lv_snippet_push(lv_snippet_t * item)
@@ -1090,10 +1092,10 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
     SPAN_TEXT_CHECK(&cur_txt);
 
     lv_text_align_t align = lv_obj_get_style_text_align_internal(obj, LV_PART_MAIN);
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
     lv_base_dir_t base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
     if(base_dir == LV_BASE_DIR_AUTO) {
-        base_dir = lv_bidi_detect_base_dir(cur_txt) == LV_BASE_DIR_RTL ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO;
+        base_dir = lv_bidi_get_first_strong_dir(cur_txt, UINT32_MAX, false);
     }
 
     while(cur_span) {
@@ -1103,7 +1105,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         SPAN_TEXT_CHECK(&cur_txt);
 
         if(base_dir == LV_BASE_DIR_AUTO) {
-            base_dir = lv_bidi_detect_base_dir(cur_txt) == LV_BASE_DIR_RTL ? LV_BASE_DIR_RTL : LV_BASE_DIR_AUTO;
+            base_dir = lv_bidi_get_first_strong_dir(cur_txt, UINT32_MAX, false);
         }
     }
     cur_span = lv_ll_get_head(&spans->child_ll);
@@ -1159,7 +1161,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
                     if(lv_ll_get_next(&spans->child_ll, cur_span) == NULL) {
                         drawn_width -= snippet.letter_space;
                     }
-                    /* To prevent infinite loops, the lv_text_get_next_line() may return incomplete words, */
+                    /* To prevent infinite loops, the lv_text_get_snippet() may return incomplete words, */
                     /* This phenomenon should be avoided when lv_get_snippet_count() > 0 */
                     if(max_w < drawn_width) {
                         break;
@@ -1227,7 +1229,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         }
 
         /* align deal with */
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
         if(base_dir == LV_BASE_DIR_AUTO) {
             base_dir = LV_BASE_DIR_LTR;
         }
@@ -1259,12 +1261,11 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
             txt_pos.x += align_ofs;
         }
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
         int32_t first_txt_pos_x = txt_pos.x;
         bool is_draw_rtl = false;
         lv_snippet_t * pinfo0 = lv_get_snippet(0);
-        lv_base_dir_t bidi_dir = lv_bidi_detect_base_dir(pinfo0->txt);
-        if(bidi_dir == LV_BASE_DIR_RTL && base_dir == LV_BASE_DIR_RTL) {
+        if(base_dir == LV_BASE_DIR_RTL && has_rtl_character(pinfo0->txt, pinfo0->bytes)) {
             is_draw_rtl = true;
             if(align == LV_TEXT_ALIGN_LEFT || align == LV_TEXT_ALIGN_CENTER) {
                 txt_pos.x = coords.x2 - align_ofs;
@@ -1279,21 +1280,8 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
         for(i = 0; i < item_cnt; i++) {
             lv_snippet_t * pinfo = lv_get_snippet(i);
 
-#if LV_USE_BIDI
-            char * bidi_txt;
-            if(base_dir == LV_BASE_DIR_RTL) {
-                bidi_txt = lv_malloc(pinfo->bytes + 1);
-                LV_ASSERT_MALLOC(bidi_txt);
-                lv_memcpy(bidi_txt, pinfo->txt, (size_t)pinfo->bytes);
-                label_draw_dsc.bidi_dir = base_dir;
-                label_draw_dsc.has_bided = true;
-                lv_bidi_process_paragraph(pinfo->txt, bidi_txt, pinfo->bytes, label_draw_dsc.bidi_dir, NULL, 0);
-            }
-            else {
-                bidi_txt = (char *)pinfo->txt;
-            }
-#else
-            const char * bidi_txt = pinfo->txt;
+#if LV_TYPESETTING_HAS_BIDI
+            label_draw_dsc.bidi_dir = base_dir;
 #endif
 
             lv_point_t pos;
@@ -1305,14 +1293,13 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
             if(obj_opa < LV_OPA_MAX) {
                 label_draw_dsc.opa = LV_OPA_MIX2(label_draw_dsc.opa, obj_opa);
             }
-            uint32_t txt_bytes = pinfo->bytes;
 
             if(pos.x > clip_area.x2) {
                 continue;
             }
 
-            label_draw_dsc.text = bidi_txt;
-            label_draw_dsc.text_length = txt_bytes;
+            label_draw_dsc.text = pinfo->txt;
+            label_draw_dsc.text_length = pinfo->bytes;
             label_draw_dsc.letter_space = pinfo->letter_space;
             label_draw_dsc.line_space = line_space;
             label_draw_dsc.decor = lv_span_get_style_text_decor(obj, pinfo->span);
@@ -1322,7 +1309,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
             a.x2 = a.x1 + pinfo->txt_w;
             a.y2 = a.y1 + pinfo->line_h;
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
             if(is_draw_rtl) {
                 a.x1 = pos.x - pinfo->txt_w;
                 a.x2 = pos.x;
@@ -1344,42 +1331,21 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
                                                          label_draw_dsc.flag, &pinfo->txt_w, &next_ofs);
                 a.x2 = a.x1 + pinfo->txt_w;
                 label_draw_dsc.text_length = next_ofs;
-#if LV_USE_BIDI
-                if(base_dir == LV_BASE_DIR_RTL) {
-                    if(txt_bytes > label_draw_dsc.text_length) {
-                        char * tmp_txt = lv_malloc(label_draw_dsc.text_length + 1);
-                        LV_ASSERT_MALLOC(tmp_txt);
-
-                        if(lv_bidi_detect_base_dir(bidi_txt) == LV_BASE_DIR_RTL) {
-                            lv_memcpy(tmp_txt, bidi_txt + (txt_bytes - label_draw_dsc.text_length), (size_t)label_draw_dsc.text_length);
-                        }
-                        else {
-                            lv_memcpy(tmp_txt, bidi_txt, (size_t)label_draw_dsc.text_length);
-                        }
-
-                        label_draw_dsc.text = tmp_txt;
-                        lv_free(bidi_txt);
-                    }
-                    if(i == 0) {
-                        a.x1 = a.x1 + dot_width;
-                        a.x2 = a.x2 + dot_width;
-                    }
+#if LV_TYPESETTING_HAS_BIDI
+                if(base_dir == LV_BASE_DIR_RTL && i == 0) {
+                    a.x1 = a.x1 + dot_width;
+                    a.x2 = a.x2 + dot_width;
                 }
 #endif
             }
 
             lv_draw_label(layer, &label_draw_dsc, &a);
-#if LV_USE_BIDI
-            if(label_draw_dsc.has_bided) {
-                lv_free((void *)label_draw_dsc.text);
-            }
-#endif
 
             if(need_draw_ellipsis) {
                 label_draw_dsc.text = "...";
                 label_draw_dsc.text_length = LV_TEXT_LEN_MAX;
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
                 if(label_draw_dsc.bidi_dir == LV_BASE_DIR_RTL) {
                     a.x1 = first_txt_pos_x;
                     a.x2 = a.x1 + dot_width;
@@ -1398,7 +1364,7 @@ static void lv_draw_span(lv_obj_t * obj, lv_layer_t * layer)
 
             txt_pos.x = a.x2;
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
             if(is_draw_rtl) {
                 txt_pos.x = a.x1;
             }
@@ -1466,6 +1432,19 @@ static lv_span_coords_t make_span_coords(const lv_span_t * prev_span, const lv_s
 
     return coords;
 }
+
+#if LV_TYPESETTING_HAS_BIDI
+
+static bool has_rtl_character(const char * txt, uint32_t len)
+{
+    uint32_t i = 0;
+    while(i < len && txt[i] != '\0') {
+        if(lv_bidi_get_letter_dir(lv_text_encoded_next(txt, &i)) == LV_BASE_DIR_RTL) return true;
+    }
+    return false;
+}
+
+#endif /*LV_TYPESETTING_HAS_BIDI*/
 
 #if LV_USE_OBSERVER
 

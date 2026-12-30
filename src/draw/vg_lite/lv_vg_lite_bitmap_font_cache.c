@@ -28,9 +28,11 @@
 
 typedef struct {
     /* key */
-    lv_font_glyph_dsc_t g_dsc;
+    const lv_font_t * font;
+    uint32_t glyph_id;
 
     /* value */
+    lv_font_glyph_box_t box;
     lv_draw_buf_t * draw_buf;
 } cache_item_t;
 
@@ -87,21 +89,23 @@ void lv_vg_lite_bitmap_font_cache_deinit(struct _lv_draw_vg_lite_unit_t * unit)
     unit->bitmap_font_cache = NULL;
 }
 
-lv_draw_buf_t * lv_vg_lite_bitmap_font_cache_get(struct _lv_draw_vg_lite_unit_t * unit,
-                                                 const lv_font_glyph_dsc_t * g_dsc)
+lv_draw_buf_t * lv_vg_lite_bitmap_font_cache_get(struct _lv_draw_vg_lite_unit_t * unit, const lv_font_t * font,
+                                                 uint32_t glyph_id, const lv_font_glyph_box_t * box)
 {
     LV_PROFILER_FONT_BEGIN;
     LV_ASSERT_NULL(unit);
-    LV_ASSERT_NULL(g_dsc);
+    LV_ASSERT_NULL(font);
+    LV_ASSERT_NULL(box);
 
-    uint32_t gid = g_dsc->gid.index;
-    if(!gid) {
+    if(!glyph_id) {
         LV_PROFILER_FONT_END;
         return NULL;
     }
 
     cache_item_t search_key = { 0 };
-    search_key.g_dsc = *g_dsc;
+    search_key.font = font;
+    search_key.glyph_id = glyph_id;
+    search_key.box = *box;
 
     lv_cache_entry_t * cache_node_entry = lv_cache_acquire(unit->bitmap_font_cache, &search_key, NULL);
 
@@ -148,11 +152,11 @@ static bool cache_create_cb(cache_item_t * item, void * user_data)
     LV_ASSERT(unit != NULL);
 
     LV_LOG_TRACE("gid: %" LV_PRIu32 ", W%" LV_PRIu32 "xH%" LV_PRIu32,
-                 item->g_dsc.gid.index, (uint32_t)item->g_dsc.box_w, (uint32_t)item->g_dsc.box_h);
+                 item->glyph_id, (uint32_t)item->box.box_w, (uint32_t)item->box.box_h);
 
     lv_draw_buf_t * draw_buf = lv_draw_buf_create_glyph(&unit->buf_ifc,
-                                                        item->g_dsc.box_w,
-                                                        item->g_dsc.box_h,
+                                                        item->box.box_w,
+                                                        item->box.box_h,
                                                         LV_COLOR_FORMAT_A8);
     if(!draw_buf) {
         LV_LOG_ERROR("Failed to create draw buffer for bitmap font cache");
@@ -160,7 +164,8 @@ static bool cache_create_cb(cache_item_t * item, void * user_data)
         return false;
     }
 
-    if(!lv_font_get_glyph_bitmap_internal(&item->g_dsc, draw_buf, &unit->buf_ifc)) {
+    lv_font_bitmap_dsc_t bitmap_dsc = { .draw_buf = draw_buf };
+    if(!lv_font_get_glyph_bitmap_internal(item->font, item->glyph_id, &bitmap_dsc, &unit->buf_ifc)) {
         LV_LOG_WARN("Failed to get glyph bitmap for bitmap font cache");
         lv_draw_buf_destroy(draw_buf);
         LV_PROFILER_FONT_END;
@@ -179,7 +184,7 @@ static void cache_free_cb(cache_item_t * item, void * user_data)
     LV_PROFILER_FONT_BEGIN;
 
     LV_LOG_TRACE("gid: %" LV_PRIu32 ", W%" LV_PRIu32 "xH%" LV_PRIu32,
-                 item->g_dsc.gid.index, (uint32_t)item->g_dsc.box_w, (uint32_t)item->g_dsc.box_h);
+                 item->glyph_id, (uint32_t)item->box.box_w, (uint32_t)item->box.box_h);
 
     lv_draw_buf_destroy(item->draw_buf);
     item->draw_buf = NULL;
@@ -189,7 +194,7 @@ static void cache_free_cb(cache_item_t * item, void * user_data)
 
 static lv_cache_compare_res_t cache_compare_cb(const cache_item_t * lhs, const cache_item_t * rhs)
 {
-    return lv_font_glyph_dsc_compare(&lhs->g_dsc, &rhs->g_dsc);
+    return lv_font_glyph_compare(lhs->font, lhs->glyph_id, rhs->font, rhs->glyph_id);
 }
 
 #endif /*LV_USE_DRAW_VG_LITE*/

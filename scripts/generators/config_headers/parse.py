@@ -72,6 +72,7 @@ MEMBER_IS_TOKEN: set[str] = {
     "LV_VG_LITE_GPU",  # LV_VG_LITE_GPU_* defined into lv_conf_internal.h; the
     # VG-Lite options dispatch header compares against these tokens
     "LV_DCACHE_PROVIDER",  # LV_DCACHE_* defined into lv_conf_internal.h
+    "LV_USE_TYPESETTING",  # LV_TYPESETTING_* defined into lv_conf_internal.h
 }
 
 # Symbols that must never appear in the lv_conf_template.h
@@ -299,7 +300,7 @@ def _build_choice(choice, node) -> EnumChoice | None:  # | BoolGroupChoice :
     * member set in ``CHOICE_TOKEN_MAP``  -> single macro, mapped tokens
       (render modes, monitor positions).
     * named choice                        -> single macro, member == token (B1:
-      LV_TXT_ENC, LV_BIDI_BASE_DIR_DEF).
+      LV_TXT_ENC).
     Bare-choice tokens always live in C headers, so none are (re)defined."""
     members = [m for m in choice.syms if m.name not in IGNORE_SYMBOLS]
     if not members:

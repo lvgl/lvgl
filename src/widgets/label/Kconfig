@@ -8,11 +8,15 @@ config LV_LABEL_TEXT_SELECTION
 	bool "Text selection"
 	default y
 
-config LV_LABEL_LONG_TXT_HINT
-	bool "Long text draw hint"
-	default y
+config LV_LABEL_TYPESETTING_CACHE_MIN_LEN
+	int "Cache the lines of texts from this length (bytes)"
+	default 256
 	help
-		Stores 12 extra bytes per label to speed up drawing of very long texts.
+		With `LV_LABEL_TYPESETTING_CACHE_AUTO` (the default of the labels) remember
+		where the lines start if the text is at least this long.
+		It makes drawing and scrolling long texts faster, and needs
+		8 bytes per line. English letters are 1 byte, others are 2-4 bytes.
+		0: cache the lines of all texts.
 
 config LV_LABEL_WAIT_CHAR_COUNT
 	int "Circular scroll gap (characters)"

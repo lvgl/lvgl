@@ -1,0 +1,205 @@
+---
+title: Adding a New Typesetting Engine
+description: "Connect another text shaping library to LVGL: how to add the configuration option, and what each engine function has to do."
+---
+
+## Overview
+
+A typesetting engine gets a short part of a text and gives back its glyphs. LVGL does the rest: it breaks the
+lines, splits the text by direction, orders the parts of a line, and handles the alignment and the cursor.
+
+An engine is a C file that implements six functions. Only one engine is compiled, so there are no
+callbacks to register. The two existing engines are good examples:
+
+- `src/typesetting/lv_typesetting_builtin.c`: the simplest one
+- `src/typesetting/lv_typesetting_harfbuzz.c`: uses an external library
+
+## Steps
+
+<Steps>
+<Step>
+
+### Add the Option
+
+In `src/typesetting/Kconfig` add the engine to the `LV_USE_TYPESETTING` choice, and give it the next number:
+
+```text
+	config LV_TYPESETTING_MY_ENGINE
+		bool "My engine"
+		select LV_TYPESETTING_HAS_BIDI
+		select LV_TYPESETTING_HAS_ARABIC
+endchoice
+
+config LV_USE_TYPESETTING
+	int
+	default 0 if LV_TYPESETTING_BUILTIN
+	default 1 if LV_TYPESETTING_HARFBUZZ
+	default 2 if LV_TYPESETTING_MY_ENGINE
+```
+
+- `LV_TYPESETTING_HAS_BIDI` compiles LVGL's code for right-to-left text.
+- `LV_TYPESETTING_HAS_ARABIC` tells that Arabic letters will be connected.
+
+Then update the generated configuration files:
+
+```bash
+python3 scripts/generators/config_files.py
+```
+
+</Step>
+<Step>
+
+### Create the Source File
+
+Add `src/typesetting/lv_typesetting_my_engine.c`:
+
+```c
+#include "lv_typesetting_private.h"
+
+#if LV_USE_TYPESETTING == LV_TYPESETTING_MY_ENGINE
+
+/* The functions of the engine */
+
+#endif
+```
+
+</Step>
+<Step>
+
+### Implement the Functions
+
+They are described [below](#functions).
+
+</Step>
+<Step>
+
+### Add the Library to the Build
+
+If the engine needs a library, add a file to `env_support/cmake/dependencies/`, and include it from
+`env_support/cmake/dependencies.cmake`. See `harfbuzz.cmake` for an example.
+
+</Step>
+<Step>
+
+### Add Tests
+
+See `tests/src/test_cases/test_typesetting_harfbuzz.c` and `tests/configs/harfbuzz.defconfig`.
+
+</Step>
+</Steps>
+
+## Functions
+
+All six functions are needed. If the engine has nothing to do in one of them, leave its body empty, or return the
+value shown in the table.
+
+| Function | What it has to do | If not needed |
+| --- | --- | --- |
+| `lv_typesetting_engine_init()` | Initialize the library. Called once from <ApiLink name="lv_init" />. | Empty |
+| `lv_typesetting_engine_deinit()` | Free everything. Called from <ApiLink name="lv_deinit" />. | Empty |
+| <ApiLink name="lv_typesetting_engine_init_font" /> | Prepare a font for the engine. | Set `font->typeset_data` to `NULL`, and return `LV_RESULT_OK` |
+| <ApiLink name="lv_typesetting_engine_deinit_font" /> | Free the engine's data of a font. | Empty |
+| `lv_typesetting_engine_shape_part()` | Add the glyphs of a part of the text. | Always needed |
+| `lv_typesetting_engine_get_ligature_caret()` | Tell where the cursor can stop in a ligature. | Return `false` |
+
+### Preparing a Font
+
+```c
+lv_result_t lv_typesetting_engine_init_font(lv_font_t * font, const lv_font_ttf_src_t * ttf_src);
+void lv_typesetting_engine_deinit_font(lv_font_t * font);
+```
+
+The font engines call these when they create and delete a font. `ttf_src` tells where the TTF file is: a path, or
+a pointer to the data. It's `NULL` if the font is not made from a TTF file.
+
+- Store the engine's data in `font->typeset_data`. No one else uses this field.
+- `ttf_src` is valid only during the call. Copy what you need later.
+- If the file can't be used, set `typeset_data` to `NULL` and return `LV_RESULT_INVALID`. The font will still be used
+  without its TTF file.
+
+The fonts stored as C arrays are constant, so `lv_typesetting_engine_init_font()` is never called for them. Their
+`typeset_data` is always `NULL`.
+
+### Shaping a Part
+
+```c
+lv_result_t lv_typesetting_engine_shape_part(lv_typesetting_shape_state_t * ts, const lv_typesetting_part_t * part);
+```
+
+This is the main function. `part` describes what to shape:
+
+| Field | Description |
+| --- | --- |
+| `font` | The font to use. If it doesn't have a character, try its `fallback` fonts. |
+| `text`, `text_end` | The whole text and the byte index of its end. The characters around the part can affect the shape of the glyphs. |
+| `start`, `len` | The bytes to shape in `text`. |
+| `is_rtl` | `true` if all the characters of the part are right to left. |
+| `is_line_end` | `true` if the next character is in the next line, so there must be no kerning with it. |
+| `letter_space` | Only for information. LVGL adds it. An engine can use it to disable the ligatures. |
+
+Call `lv_typesetting_add_glyph(ts)` for each glyph, **from left to right**, and set all the fields of the returned
+<ApiLink name="lv_typesetting_glyph_t" />:
+
+| Field | Description |
+| --- | --- |
+| `font` | The font that has the glyph, or `NULL` if no font has it. |
+| `glyph_id` | The glyph in `font`. In TTF fonts it's the index of the glyph in the TTF file. In other fonts it's the ID given by <ApiLink name="lv_font_get_character_glyph" />. If there is nothing to draw, use <ApiLink name="LV_FONT_GLYPH_ID_NONE" />. |
+| `x_64`, `y_64` | Only the offset of this glyph in 1/64 pixels, usually 0. LVGL adds the position in the line. |
+| `adv_w_64` | How much to move to the right after the glyph, in 1/64 pixels, without the letter space. |
+| `text_index` | Byte index of the first character of the glyph in `text`. LVGL finds the position of a character with it. |
+
+Return `LV_RESULT_INVALID` only if there is not enough memory.
+
+A simple example with one glyph for each character:
+
+```c
+lv_result_t lv_typesetting_engine_shape_part(lv_typesetting_shape_state_t * ts, const lv_typesetting_part_t * part)
+{
+    const uint32_t glyph_start = ts->glyph_cnt;
+    const uint32_t end = part->start + part->len;
+    uint32_t i = part->start;
+
+    while(i < end) {
+        const uint32_t text_index = i;
+        const uint32_t character = lv_text_encoded_next(part->text, &i);
+
+        lv_font_character_glyph_t character_glyph;
+        lv_font_get_character_glyph(part->font, &character_glyph, character, 0);
+
+        lv_typesetting_glyph_t * glyph = lv_typesetting_add_glyph(ts);
+        if(glyph == NULL) return LV_RESULT_INVALID;
+
+        glyph->font = character_glyph.resolved_font;
+        glyph->glyph_id = character_glyph.glyph_id;
+        glyph->x_64 = 0;
+        glyph->y_64 = 0;
+        glyph->adv_w_64 = character_glyph.adv_w * 64;
+        glyph->text_index = text_index;
+    }
+
+    /* The glyphs were added in the order of the text */
+    if(part->is_rtl) lv_typesetting_reverse_glyphs(ts, glyph_start);
+
+    return LV_RESULT_OK;
+}
+```
+
+Keep in mind:
+
+- The function is called for each word, and it can get the same part several times while LVGL looks for the end
+  of the line. It should be fast.
+- It can be called from several threads. If the engine has shared data, protect it with an `lv_mutex_t`.
+
+### Cursor in a Ligature
+
+```c
+bool lv_typesetting_engine_get_ligature_caret(const lv_font_t * font, uint32_t glyph_id, bool is_rtl,
+                                              uint32_t caret_index, uint32_t caret_cnt, int32_t * x_64);
+```
+
+A *ligature* is one glyph for several characters, such as "ffi". The cursor has to stop between these characters, and
+some TTF files tell where. `caret_cnt` is the number of stops LVGL needs, and `caret_index` is the one to get, counted
+from the left.
+
+Store the distance from the left side of the glyph in `x_64` and return `true`. If the font doesn't have exactly
+`caret_cnt` stops, return `false`. In this case LVGL divides the width of the glyph equally.

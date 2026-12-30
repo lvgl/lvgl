@@ -144,19 +144,6 @@ void test_txt_get_encoded_next_detect_invalid_4_byte_input(void)
     TEST_ASSERT_EQUAL_UINT32(0, result);
 }
 
-/* See #2615 for more information */
-void test_txt_next_line_should_handle_empty_string(void)
-{
-    const lv_font_t * font_ptr = NULL;
-    lv_text_attributes_t attributes = {0};
-    attributes.letter_space = 0;
-    attributes.max_width = 0;
-    attributes.text_flags = LV_TEXT_FLAG_NONE;
-
-    uint32_t next_line = lv_text_get_next_line("", 0, font_ptr, NULL, &attributes);
-
-    TEST_ASSERT_EQUAL_UINT32(0, next_line);
-}
 
 void test_lv_text_encoded_letter_next_2_should_handle_null_pointer(void)
 {

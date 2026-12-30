@@ -890,7 +890,7 @@ static void _set_draw_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
 
                     lv_svg_attr_values_list_t * vals = (lv_svg_attr_values_list_t *)(attr->value.val);
                     uint32_t len = vals->length;
-                    float * dashs = (float *)(&vals->data);
+                    float * dashes = (float *)(&vals->data);
                     lv_array_clear(dash_array);
 
                     obj->flags |= _RENDER_ATTR_STROKE_DASH_ARRAY;
@@ -902,7 +902,7 @@ static void _set_draw_attr(lv_svg_render_obj_t * obj, lv_vector_path_ctx_t * dsc
                             lv_array_resize(dash_array, len);
                         }
                         for(uint32_t i = 0; i < len; i++) {
-                            lv_array_push_back(dash_array, (uint8_t *)(&dashs[i]));
+                            lv_array_push_back(dash_array, (uint8_t *)(&dashes[i]));
                         }
                     }
                 }
@@ -1684,14 +1684,19 @@ static void _render_text(const lv_svg_render_obj_t * obj, lv_draw_vector_dsc_t *
                     if(_is_control_character(letter)) {
                         continue;
                     }
-                    lv_font_glyph_dsc_t g;
-                    lv_font_get_glyph_dsc_internal(text->font, &g, content->letters[j], '\0');
+                    lv_font_character_glyph_t glyph;
+                    lv_font_get_character_glyph_internal(text->font, &glyph, content->letters[j], '\0');
+                    lv_font_glyph_box_t g;
+                    lv_font_get_glyph_box_internal(text->font, glyph.glyph_id, &g);
                     /*An outline glyph has no draw buffer*/
+                    lv_font_bitmap_dsc_t bitmap_dsc = {0};
                     const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
-                    lv_vector_path_t * p = (lv_vector_path_t *)lv_font_get_glyph_bitmap_internal(&g, NULL, ifc);
+                    lv_vector_path_t * p = (lv_vector_path_t *)lv_font_get_glyph_bitmap_internal(text->font,
+                                                                                                 glyph.glyph_id,
+                                                                                                 &bitmap_dsc, ifc);
                     lv_vector_path_clear(glyph_path);
                     lv_vector_path_copy(glyph_path, p);
-                    uint32_t letter_w = g.box_w > 0 ? g.box_w : g.adv_w;
+                    uint32_t letter_w = g.box_w > 0 ? g.box_w : glyph.adv_w;
 
                     lv_matrix_t scale_matrix = mtx;
                     lv_matrix_translate(&mtx, g.ofs_x, 0);
@@ -1699,7 +1704,7 @@ static void _render_text(const lv_svg_render_obj_t * obj, lv_draw_vector_dsc_t *
                     lv_matrix_transform_path(&scale_matrix, glyph_path);
 
                     lv_vector_path_append_path(text->path, glyph_path);
-                    text->font->release_glyph(text->font, &g);
+                    text->font->release_glyph(text->font, &bitmap_dsc);
                     lv_matrix_translate(&mtx, letter_w, 0);
                 }
 
@@ -1755,14 +1760,18 @@ static void _render_span(const lv_svg_render_content_t * content, lv_draw_vector
             if(_is_control_character(letter)) {
                 continue;
             }
-            lv_font_glyph_dsc_t g;
-            lv_font_get_glyph_dsc_internal(span->font, &g, content->letters[j], '\0');
+            lv_font_character_glyph_t glyph;
+            lv_font_get_character_glyph_internal(span->font, &glyph, content->letters[j], '\0');
+            lv_font_glyph_box_t g;
+            lv_font_get_glyph_box_internal(span->font, glyph.glyph_id, &g);
             /*An outline glyph has no draw buffer*/
+            lv_font_bitmap_dsc_t bitmap_dsc = {0};
             const lv_draw_buf_interface_t * ifc = lv_draw_buf_get_cpu_interface();
-            lv_vector_path_t * p = (lv_vector_path_t *)lv_font_get_glyph_bitmap_internal(&g, NULL, ifc);
+            lv_vector_path_t * p = (lv_vector_path_t *)lv_font_get_glyph_bitmap_internal(span->font, glyph.glyph_id,
+                                                                                         &bitmap_dsc, ifc);
             lv_vector_path_clear(glyph_path);
             lv_vector_path_copy(glyph_path, p);
-            uint32_t letter_w = g.box_w > 0 ? g.box_w : g.adv_w;
+            uint32_t letter_w = g.box_w > 0 ? g.box_w : glyph.adv_w;
 
             lv_matrix_t scale_matrix = *mtx;
             lv_matrix_translate(mtx, g.ofs_x, 0);
@@ -1770,7 +1779,7 @@ static void _render_span(const lv_svg_render_content_t * content, lv_draw_vector
             lv_matrix_transform_path(&scale_matrix, glyph_path);
 
             lv_vector_path_append_path(span->path, glyph_path);
-            span->font->release_glyph(span->font, &g);
+            span->font->release_glyph(span->font, &bitmap_dsc);
             lv_matrix_translate(mtx, letter_w, 0);
         }
         lv_vector_path_delete(glyph_path);

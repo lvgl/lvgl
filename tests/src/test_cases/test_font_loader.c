@@ -217,17 +217,21 @@ void test_font_loader_dynamic_from_buffer(void)
  *readers actually run on the loaded font.*/
 static void request_glyph_bitmap(lv_font_t * font, uint32_t letter)
 {
-    lv_font_glyph_dsc_t g_dsc;
-    TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &g_dsc, letter, 0));
+    lv_font_character_glyph_t glyph;
+    TEST_ASSERT_TRUE(lv_font_get_character_glyph(font, &glyph, letter, 0));
 
-    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), g_dsc.box_w, g_dsc.box_h,
-                                                   LV_COLOR_FORMAT_A8);
+    lv_font_glyph_box_t box;
+    lv_font_get_glyph_box(glyph.resolved_font, glyph.glyph_id, &box);
+    lv_draw_buf_t * buf = lv_draw_buf_create_image(display_ifc(), box.box_w, box.box_h, LV_COLOR_FORMAT_A8);
     TEST_ASSERT_NOT_NULL(buf);
+    lv_font_bitmap_dsc_t bitmap_dsc = {0};
+    bitmap_dsc.draw_buf = buf;
 
     /*Must return without reading past the glyph's stored data.*/
-    TEST_ASSERT_NOT_NULL(lv_font_get_glyph_bitmap(&g_dsc, buf, lv_draw_buf_get_cpu_interface()));
+    TEST_ASSERT_NOT_NULL(lv_font_get_glyph_bitmap(glyph.resolved_font, glyph.glyph_id, &bitmap_dsc,
+                                                  lv_draw_buf_get_cpu_interface()));
 
-    lv_font_glyph_release_draw_data(&g_dsc);
+    lv_font_glyph_release_draw_data(glyph.resolved_font, &bitmap_dsc);
     lv_draw_buf_destroy(buf);
 }
 #endif /*LV_USE_FONT_COMPRESSED*/
@@ -443,7 +447,7 @@ static int compare_fonts(lv_font_t * f1, lv_font_t * f2)
 
     //    Skip these test because -Wpedantic tells
     //    ISO C forbids passing argument 1 of ‘TEST_ASSERT_EQUAL_PTR_MESSAGE’ between function pointer and ‘void *’
-    //    TEST_ASSERT_EQUAL_PTR_MESSAGE(f1->get_glyph_dsc, f2->get_glyph_dsc, "glyph_dsc");
+    //    TEST_ASSERT_EQUAL_PTR_MESSAGE(f1->get_character_glyph, f2->get_character_glyph, "character_glyph");
     //    TEST_ASSERT_EQUAL_PTR_MESSAGE(f1->get_glyph_bitmap, f2->get_glyph_bitmap, "glyph_bitmap");
 
     TEST_ASSERT_EQUAL_INT_MESSAGE(f1->line_height, f2->line_height, "line_height");

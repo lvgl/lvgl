@@ -48,3 +48,16 @@ def test_internal_footer_has_static_derivations(generated):
     # trailing LV_KCONFIG_PRESENT cleanup.
     assert "#define LV_USE_ANIMIMAGE LV_USE_ANIMIMG" in i
     assert "#undef LV_KCONFIG_PRESENT" in i
+
+
+def test_outdated_options_show_a_warning(generated):
+    # The template covers a new lv_conf.h with old names copied into it, the
+    # internal header an old lv_conf.h.
+    for old, message in (
+        ("LV_USE_BIDI", "renamed to LV_TYPESETTING_BUILTIN_BIDI"),
+        ("LV_USE_ARABIC_PERSIAN_CHARS", "renamed to LV_TYPESETTING_BUILTIN_ARABIC"),
+        ("LV_BIDI_BASE_DIR_DEF", "removed"),
+    ):
+        check = f"#ifdef {old}\n    #warning {old} has been {message}"
+        assert check in generated["template"]
+        assert check in generated["internal"]

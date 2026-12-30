@@ -1,0 +1,3 @@
+# Shape the texts with HarfBuzz
+
+CONFIG_LV_TYPESETTING_HARFBUZZ=y

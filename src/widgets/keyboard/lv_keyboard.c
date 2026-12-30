@@ -97,7 +97,7 @@ static const char * const default_kb_map_lc[] = {LV_KEYBOARD_CTRL_BUTTON_MODE_SP
                                                  LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_UPPER, "a", "s", "d", "f", "g", "h", "j", "k", "l", LV_SYMBOL_NEW_LINE, "\n",
                                                  "_", "-", "z", "x", "c", "v", "b", "n", "m", ".", ",", ":", "\n",
                                                  LV_SYMBOL_KEYBOARD,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
                                                  LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_ARABIC,
 #endif
                                                  LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
@@ -108,7 +108,7 @@ static const lv_buttonmatrix_ctrl_t default_kb_ctrl_lc_map[] = {
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 6, LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_BUTTONMATRIX_CTRL_CHECKED | 7,
     LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1),
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
 #endif
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, 6, LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2
@@ -118,7 +118,7 @@ static const char * const default_kb_map_uc[] = {LV_KEYBOARD_CTRL_BUTTON_MODE_SP
                                                  LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_LOWER, "A", "S", "D", "F", "G", "H", "J", "K", "L", LV_SYMBOL_NEW_LINE, "\n",
                                                  "_", "-", "Z", "X", "C", "V", "B", "N", "M", ".", ",", ":", "\n",
                                                  LV_SYMBOL_CLOSE,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
                                                  LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_ARABIC,
 #endif
                                                  LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
@@ -129,13 +129,13 @@ static const lv_buttonmatrix_ctrl_t default_kb_ctrl_uc_map[] = {
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 6, LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_KB_BTN(3), LV_BUTTONMATRIX_CTRL_CHECKED | 7,
     LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1), LV_BUTTONMATRIX_CTRL_CHECKED | LV_KB_BTN(1),
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
 #endif
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, 6, LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2
 };
 
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
 static const char * const default_kb_map_ar[] = {
     LV_KEYBOARD_CTRL_BUTTON_MODE_SPECIAL, "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "\n",
     "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط", LV_SYMBOL_BACKSPACE, "\n",
@@ -155,7 +155,7 @@ static const char * const default_kb_map_spec[] = {"1", "2", "3", "4", "5", "6",
                                                    LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_LOWER, "+", "&", "/", "*", "=", "%", "!", "?", "#", "<", ">", "\n",
                                                    "\\",  "@", "$", "(", ")", "{", "}", "[", "]", ";", "\"", "'", "\n",
                                                    LV_SYMBOL_KEYBOARD,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
                                                    LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_ARABIC,
 #endif
                                                    LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
@@ -166,7 +166,7 @@ static const lv_buttonmatrix_ctrl_t default_kb_ctrl_spec_map[] = {
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2, LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1),
     LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1), LV_KB_BTN(1),
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
 #endif
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, 6, LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2
@@ -194,7 +194,7 @@ static const char * const * kb_map[10] = {
     default_kb_map_lc,
     default_kb_map_lc,
     default_kb_map_lc,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     default_kb_map_ar,
 #endif
     NULL
@@ -208,7 +208,7 @@ static const lv_buttonmatrix_ctrl_t * kb_ctrl[10] = {
     default_kb_ctrl_lc_map,
     default_kb_ctrl_lc_map,
     default_kb_ctrl_lc_map,
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     default_kb_ctrl_ar_map,
 #endif
     NULL
@@ -343,7 +343,7 @@ void lv_keyboard_def_event_cb(lv_event_t * e)
         lv_keyboard_update_ctrl_map(obj);
         return;
     }
-#if LV_USE_ARABIC_PERSIAN_CHARS == 1
+#if LV_TYPESETTING_HAS_ARABIC == 1
     else if(lv_strcmp(txt, LV_KEYBOARD_CTRL_BUTTON_MODE_TEXT_ARABIC) == 0) {
         keyboard->mode = LV_KEYBOARD_MODE_TEXT_ARABIC;
         lv_buttonmatrix_set_map(obj, kb_map[LV_KEYBOARD_MODE_TEXT_ARABIC]);

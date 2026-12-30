@@ -15,56 +15,10 @@ config LV_TXT_BREAK_CHARS
 	string "Characters to break (wrap) text on"
 	default " ,.;:-_)]}"
 
-config LV_TXT_LINE_BREAK_LONG_LEN
-	int "Line break long length"
-	default 0
-	help
-		If a word is at least this long, will break wherever 'prettiest'.
-		To disable, set to a value <= 0.
-
-config LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN
-	int "Min num chars before break"
-	default 3
-	depends on LV_TXT_LINE_BREAK_LONG_LEN > 0
-	help
-		Minimum number of characters in a long word to put on a line before a break.
-
-config LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN
-	int "Min num chars after break"
-	default 3
-	depends on LV_TXT_LINE_BREAK_LONG_LEN > 0
-	help
-		Minimum number of characters in a long word to put on a line after a break
-
 config LV_TXT_COLOR_CMD
 	string "Text recoloring control character"
 	default "\#"
 
-config LV_USE_BIDI
-	bool "Bidirectional text"
-	help
-		Allows mixing Left-to-Right and Right-to-Left texts.
-		The direction will be processed according to the Unicode Bidirectional Algorithm:
-		https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
-
-choice LV_BIDI_BASE_DIR_DEF
-	prompt "Default base direction"
-	depends on LV_USE_BIDI
-	default LV_BASE_DIR_AUTO
-
-	config LV_BASE_DIR_LTR
-		bool "Left-to-Right"
-	config LV_BASE_DIR_RTL
-		bool "Right-to-Left"
-	config LV_BASE_DIR_AUTO
-		bool "Auto detect"
-endchoice
-
-config LV_USE_ARABIC_PERSIAN_CHARS
-	bool "Arabic/Persian character shaping"
-	help
-		In these languages characters should be replaced with
-		another form based on their position in the text.
 menu "Built-in Fonts"
 	config LV_FONT_MONTSERRAT_8
 		bool "Montserrat 8"

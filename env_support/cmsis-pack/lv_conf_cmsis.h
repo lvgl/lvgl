@@ -913,20 +913,6 @@
 /** Characters to break (wrap) text on */
 #define LV_TXT_BREAK_CHARS " ,.;:-_)]}"
 
-/** If a word is at least this long, will break wherever 'prettiest'.
- *  To disable, set to a value <= 0.
- */
-#define LV_TXT_LINE_BREAK_LONG_LEN 0
-
-#if LV_TXT_LINE_BREAK_LONG_LEN > 0
-/** Minimum number of characters in a long word to put on a line before a break. */
-#define LV_TXT_LINE_BREAK_LONG_PRE_MIN_LEN 3
-
-/** Minimum number of characters in a long word to put on a line after a break */
-#define LV_TXT_LINE_BREAK_LONG_POST_MIN_LEN 3
-
-#endif /*LV_TXT_LINE_BREAK_LONG_LEN > 0*/
-
 /** Text recoloring control character */
 #define LV_TXT_COLOR_CMD "#"
 
@@ -934,23 +920,12 @@
  *  The direction will be processed according to the Unicode Bidirectional Algorithm:
  *  https://www.w3.org/International/articles/inline-bidi-markup/uba-basics
  */
-#define LV_USE_BIDI 0
-
-#if LV_USE_BIDI
-/** Default base direction
- *  Possible values:
- *  - LV_BASE_DIR_LTR: Left-to-Right
- *  - LV_BASE_DIR_RTL: Right-to-Left
- *  - LV_BASE_DIR_AUTO: Auto detect
- */
-#define LV_BIDI_BASE_DIR_DEF LV_BASE_DIR_AUTO
-
-#endif /*LV_USE_BIDI*/
+#define LV_TYPESETTING_BUILTIN_BIDI 0
 
 /** In these languages characters should be replaced with
  *  another form based on their position in the text.
  */
-#define LV_USE_ARABIC_PERSIAN_CHARS 0
+#define LV_TYPESETTING_BUILTIN_ARABIC 0
 
 /** Montserrat fonts with ASCII range and some symbols using bpp = 4
  *  https://fonts.google.com/specimen/Montserrat
@@ -1358,9 +1333,6 @@
 #if LV_USE_LABEL
 /** Text selection */
 #define LV_LABEL_TEXT_SELECTION 1
-
-/** Stores 12 extra bytes per label to speed up drawing of very long texts. */
-#define LV_LABEL_LONG_TXT_HINT 1
 
 /** Gap between the end and the restart of circularly scrolled text,
  *  measured in space-character widths.

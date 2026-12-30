@@ -38,7 +38,8 @@ typedef struct _lv_freetype_image_cache_data_t {
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static const void * freetype_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id,
+                                                 lv_font_bitmap_dsc_t * bitmap_dsc,
                                                  const lv_draw_buf_interface_t * ifc);
 
 static bool freetype_image_create_cb(lv_freetype_image_cache_data_t * data, void * user_data);
@@ -46,7 +47,7 @@ static void freetype_image_free_cb(lv_freetype_image_cache_data_t * node, void *
 static lv_cache_compare_res_t freetype_image_compare_cb(const lv_freetype_image_cache_data_t * lhs,
                                                         const lv_freetype_image_cache_data_t * rhs);
 
-static void freetype_image_release_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc);
+static void freetype_image_release_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc);
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -85,18 +86,17 @@ void lv_freetype_set_cbs_image_font(lv_freetype_font_dsc_t * dsc)
  *   STATIC FUNCTIONS
  **********************/
 
-static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+static const void * freetype_get_glyph_bitmap_cb(const lv_font_t * font, uint32_t glyph_id,
+                                                 lv_font_bitmap_dsc_t * bitmap_dsc,
                                                  const lv_draw_buf_interface_t * ifc)
 {
-    LV_ASSERT(g_dsc != NULL);
-    LV_UNUSED(draw_buf);
-    LV_PROFILER_FONT_BEGIN;
-    const lv_font_t * font = g_dsc->resolved_font;
     LV_ASSERT(font != NULL);
+    LV_ASSERT(bitmap_dsc != NULL);
+    LV_PROFILER_FONT_BEGIN;
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
     LV_ASSERT_FREETYPE_FONT_DSC(dsc);
 
-    FT_UInt glyph_index = (FT_UInt)g_dsc->gid.index;
+    FT_UInt glyph_index = (FT_UInt)glyph_id;
 
     lv_cache_t * cache = dsc->cache_node->draw_data_cache;
 
@@ -113,20 +113,22 @@ static const void * freetype_get_glyph_bitmap_cb(lv_font_glyph_dsc_t * g_dsc, lv
         return NULL;
     }
 
-    g_dsc->entry = entry;
+    bitmap_dsc->cache_entry = entry;
     lv_freetype_image_cache_data_t * cache_node = lv_cache_entry_get_data(entry);
 
     LV_PROFILER_FONT_END;
     return cache_node->draw_buf;
 }
 
-static void freetype_image_release_cb(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc)
+static void freetype_image_release_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc)
 {
     LV_ASSERT(font != NULL);
-    LV_ASSERT(g_dsc != NULL);
+    LV_ASSERT(bitmap_dsc != NULL);
+    if(bitmap_dsc->cache_entry == NULL) return;
+
     lv_freetype_font_dsc_t * dsc = (lv_freetype_font_dsc_t *)font->dsc;
-    lv_cache_release(dsc->cache_node->draw_data_cache, g_dsc->entry, NULL);
-    g_dsc->entry = NULL;
+    lv_cache_release(dsc->cache_node->draw_data_cache, bitmap_dsc->cache_entry, NULL);
+    bitmap_dsc->cache_entry = NULL;
 }
 
 /*-----------------

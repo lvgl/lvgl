@@ -168,7 +168,6 @@ static inline void lv_obj_move_background(lv_obj_t * obj)
 
 #if LV_USE_TEXTAREA
 #define lv_txt_get_size       lv_text_get_size
-#define lv_txt_get_width      lv_text_get_width
 #endif /* LV_USE_TEXTAREA */
 
 #if LV_USE_IMAGE

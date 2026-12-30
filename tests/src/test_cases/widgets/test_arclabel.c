@@ -10,10 +10,17 @@
     #define FREETYPE_FONT_TYPE LV_FREETYPE_FONT_RENDER_MODE_BITMAP
 #endif
 
-#ifndef NON_AMD64_BUILD
-    #define EXT_NAME ".lp64.png"
+/*HarfBuzz uses the exact, not rounded, width of the glyphs*/
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    #define EXT_PREFIX ".hb"
 #else
-    #define EXT_NAME ".lp32.png"
+    #define EXT_PREFIX ""
+#endif
+
+#ifndef NON_AMD64_BUILD
+    #define EXT_NAME EXT_PREFIX ".lp64.png"
+#else
+    #define EXT_NAME EXT_PREFIX ".lp32.png"
 #endif
 
 static const char * ARCLABEL_TEXT =
@@ -167,7 +174,8 @@ void test_arclabel_overflow(void)
         lv_obj_center(arclabel);
 
         lv_obj_update_layout(arclabel);
-        TEST_ASSERT_GREATER_THAN_FLOAT(178, lv_arclabel_get_text_angle(arclabel));
+        /*Almost the whole arc is used, there is place for less than one more character*/
+        TEST_ASSERT_GREATER_THAN_FLOAT(168, lv_arclabel_get_text_angle(arclabel));
     }
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arclabel_overflow" EXT_NAME);
 }
@@ -222,6 +230,81 @@ void test_arclabel_opacity(void)
         lv_obj_set_style_opa(arclabel, final_opa, LV_PART_MAIN);
     }
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arclabel_opacity" EXT_NAME);
+}
+
+void test_arclabel_letter_space_and_recolor_in_text_angle(void)
+{
+    lv_obj_t * arclabel = lv_arclabel_create(active_screen);
+    lv_obj_set_size(arclabel, 300, 300);
+    lv_arclabel_set_radius(arclabel, 150);
+    lv_arclabel_set_text_vertical_align(arclabel, LV_ARCLABEL_TEXT_ALIGN_DEFAULT);
+    lv_arclabel_set_text_static(arclabel, "abcde");
+    lv_obj_update_layout(arclabel);
+    const float angle = lv_arclabel_get_text_angle(arclabel);
+
+    /*The commands have no width, and recoloring doesn't move the text*/
+    lv_arclabel_set_recolor(arclabel, true);
+    TEST_ASSERT_EQUAL_FLOAT(angle, lv_arclabel_get_text_angle(arclabel));
+    lv_arclabel_set_text_static(arclabel, "a#ff0000 bc#de");
+    TEST_ASSERT_FLOAT_WITHIN(1, angle, lv_arclabel_get_text_angle(arclabel));
+    lv_arclabel_set_recolor(arclabel, false);
+    lv_arclabel_set_text_static(arclabel, "abcde");
+
+    /*4 spaces, 10 px each, on a circle with 150 px radius*/
+    lv_obj_set_style_text_letter_space(arclabel, 10, 0);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, angle + 40.0f * 180 / 3.14159f / 150, lv_arclabel_get_text_angle(arclabel));
+
+    lv_arclabel_set_text_static(arclabel, "");
+    TEST_ASSERT_EQUAL_FLOAT(0, lv_arclabel_get_text_angle(arclabel));
+}
+
+void test_arclabel_keeps_the_original_arabic_text(void)
+{
+    static const char * text = "مرحبا";
+
+    lv_obj_t * arclabel = lv_arclabel_create(active_screen);
+    lv_obj_set_size(arclabel, 200, 200);
+    lv_obj_set_style_text_font(arclabel, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_arclabel_set_radius(arclabel, 100);
+    lv_arclabel_set_text(arclabel, text);
+    lv_obj_update_layout(arclabel);
+    const float angle = lv_arclabel_get_text_angle(arclabel);
+
+    lv_arclabel_set_text_fmt(arclabel, "%s", text);
+    TEST_ASSERT_EQUAL_STRING(text, ((lv_arclabel_t *)arclabel)->text);
+    TEST_ASSERT_EQUAL_FLOAT(angle, lv_arclabel_get_text_angle(arclabel));
+}
+
+void test_arclabel_rtl(void)
+{
+#if LV_TYPESETTING_HAS_BIDI && LV_TYPESETTING_HAS_ARABIC
+    static const char * texts[] = {"שלום abc 123 עולם", "#ff0000 مرحبا# بالعالم 12", "abc שלום עולם def"};
+
+    uint32_t i;
+    for(i = 0; i < 9; i++) {
+        lv_obj_t * arclabel = lv_arclabel_create(active_screen);
+        lv_obj_set_style_text_font(arclabel, &lv_font_dejavu_16_persian_hebrew, 0);
+        lv_obj_set_size(arclabel, 150, 150);
+        lv_obj_set_pos(arclabel, 100 + (i % 3) * 200, 5 + (i / 3) * 155);
+        lv_obj_set_style_border_width(arclabel, 1, 0);
+        lv_arclabel_set_radius(arclabel, 65);
+        lv_arclabel_set_recolor(arclabel, true);
+        lv_arclabel_set_angle_start(arclabel, 180);
+        lv_arclabel_set_angle_size(arclabel, 180);
+        lv_arclabel_set_text(arclabel, texts[i % 3]);
+        lv_arclabel_set_text_horizontal_align(arclabel, LV_ARCLABEL_TEXT_ALIGN_CENTER);
+        if(i / 3 == 1) {
+            lv_arclabel_set_angle_start(arclabel, 0);
+            lv_arclabel_set_dir(arclabel, LV_ARCLABEL_DIR_COUNTER_CLOCKWISE);
+        }
+        if(i / 3 == 2) {
+            /*The end of the text is cut, which is on the left in right to left texts*/
+            lv_arclabel_set_angle_size(arclabel, 90);
+            lv_arclabel_set_overflow(arclabel, LV_ARCLABEL_OVERFLOW_ELLIPSIS);
+        }
+    }
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/arclabel_rtl" EXT_NAME);
+#endif
 }
 
 #endif

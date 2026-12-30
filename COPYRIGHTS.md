@@ -12,6 +12,14 @@ Each entry lists its SPDX license expression below. The full license text is, fo
 - License: FTL OR GPL-2.0-or-later
 - Note: Only the interfaces are used; FreeType itself is not part of LVGL.
 
+**HarfBuzz (Text shaping library)**
+- Path:
+    - src/typesetting/lv_typesetting_harfbuzz.c
+    - src/typesetting/lv_typesetting_harfbuzz_font.c
+- Source: https://github.com/harfbuzz/harfbuzz
+- License: MIT-Modern-Variant
+- Note: Only the interfaces are used; HarfBuzz itself is not part of LVGL.
+
 **Liberation Sans (default demo font)**
 - Path: src/libs/freetype/LiberationSans-Regular.ttf
 - Source: https://github.com/liberationfonts/liberation-fonts

@@ -23,6 +23,9 @@ extern "C" {
  *      DEFINES
  *********************/
 
+/** The glyph of a character that is known by the font but has nothing to draw. E.g. a control character.*/
+#define LV_FONT_GLYPH_ID_NONE UINT32_MAX
+
 /**********************
  *      TYPEDEFS
  **********************/
@@ -51,28 +54,47 @@ typedef enum {
 } lv_font_glyph_format_t;
 
 
-/** Describes the properties of a glyph.*/
+/** Tells which glyph belongs to a character and how wide it is. It's used to measure and lay out texts.*/
 typedef struct {
     const lv_font_t * resolved_font;  /**< Pointer to a font where the glyph was actually found after handling fallbacks*/
-    void * entry; /**< The cache entry of the glyph draw data. Used by the font cache*/
-    union {
-        uint32_t index;       /**< Glyph descriptor index*/
-        const void * src;     /**< Pointer to the source data used by image fonts*/
-    } gid;                    /**< The index of the glyph in the font file. Used by the font cache*/
-    lv_font_glyph_format_t format;  /**< Font format of the glyph see lv_font_glyph_format_t */
-    int32_t outline_stroke_width;   /**< used with freetype vector fonts - width of the letter border */
-    uint16_t adv_w; /**< The glyph needs this space. Draw the next glyph after this width.*/
-    uint16_t box_w; /**< Width of the glyph's bounding box*/
-    uint16_t box_h; /**< Height of the glyph's bounding box*/
-    int16_t ofs_x;  /**< x offset of the bounding box*/
-    int16_t ofs_y;  /**< y offset of the bounding box*/
-    uint16_t stride;/**< Bytes in each line. If 0 than there is no padding at the end of the line. */
+    uint32_t glyph_id;  /**< Identifies the glyph in `resolved_font`. In TTF fonts it's the glyph index of the TTF file*/
+    uint16_t adv_w;     /**< The glyph needs this space. Draw the next glyph after this width.*/
     uint8_t is_placeholder: 1;      /**< Glyph is missing. But placeholder will still be displayed*/
+} lv_font_character_glyph_t;
 
-    /** 0: Get bitmap should return an A8 or ARGB8888 image.
-      * 1: return the bitmap as it is (Maybe A1/2/4 or any proprietary formats). */
-    uint8_t req_raw_bitmap: 1;
-} lv_font_glyph_dsc_t;
+/** Size, position and format of the image of a glyph. It's used to prepare for drawing the glyph.*/
+typedef struct {
+    lv_font_glyph_format_t format;  /**< Format of the image*/
+    uint16_t box_w;                 /**< Width of the image in pixels*/
+    uint16_t box_h;                 /**< Height of the image in pixels*/
+    int16_t ofs_x;                  /**< Distance of the image's left side from the pen position*/
+    int16_t ofs_y;                  /**< Distance of the image's bottom from the base line (< 0: below the base line)*/
+    uint16_t stride;                /**< Bytes in each line of the raw bitmap. 0: no padding at the end of the lines*/
+} lv_font_glyph_box_t;
+
+/** Used to get the image of a glyph. Initialize it to zero, and set the fields marked with "Set by the caller".*/
+typedef struct {
+    /** Set by the caller to a buffer with `box_w` x `box_h` size where the font can render the glyph.
+     * Can be NULL if the font returns its own data. @nullable */
+    lv_draw_buf_t * draw_buf;
+
+    void * cache_entry;     /**< Set by the font if the glyph has to be released after drawing. Used by the font's cache*/
+
+    /** Set by the caller. True: get the bitmap as it is stored in the font, e.g. in A4 format.
+     * False: get an A8 or ARGB8888 image, or the data of the not bitmap formats*/
+    bool raw;
+} lv_font_bitmap_dsc_t;
+
+/** The TTF file a font is made from. Set the defaults with `lv_font_ttf_src_init()`*/
+typedef struct {
+    const char * path;          /**< Path of the file, or NULL if the font is in the memory*/
+    bool is_os_path;            /**< true: open `path` with the OS; false: open it with `lv_fs`*/
+    const void * data;          /**< The file in the memory, or NULL if `path` is set*/
+    size_t data_size;           /**< Size of `data` in bytes*/
+    uint32_t face_index;        /**< Index of the font in the file*/
+    uint32_t size;              /**< Font size in pixels*/
+    int32_t weight;             /**< Weight of a variable font, or 0 to use the default*/
+} lv_font_ttf_src_t;
 
 /** The bitmaps might be upscaled by 3 to achieve subpixel rendering.*/
 typedef enum {
@@ -93,66 +115,77 @@ struct _lv_font_t {
     const void * dsc;               /**< Store implementation specific or run_time data or caching here*/
     const lv_font_t * fallback;     /**< Fallback font for missing glyph. Resolved recursively */
     void * user_data;               /**< Custom user data for font.*/
+    void * typeset_data;            /**< Data of the typesetting engine. Set by `lv_typesetting_engine_init_font()`*/
 
-    /** Get a glyph's descriptor from a font.
+    /** Tell which glyph belongs to a character. Used to measure and lay out texts.
      *
-     * Fills `dsc_out` with metrics for the glyph corresponding to `letter` in `font`.
-     * `letter_next` is provided for kerning. The implementation may adjust `dsc_out->adv_w`
+     * Fills the ID and the advance width of the glyph corresponding to `character` in `font`.
+     * `character_next` is provided for kerning. The implementation may adjust `out->adv_w`
      * based on the following character. Pass 0 if there is no next character.
      *
-     * @param font          the font to query
-     * @param dsc_out       output descriptor to fill
-     * @param letter        Unicode codepoint of the glyph to look up
-     * @param letter_next   Unicode codepoint of the following glyph, or 0 if none
-     * @return              true if the glyph was found, false otherwise
+     * @param font              the font to query
+     * @param out               store the result here. `resolved_font` is set by the caller.
+     * @param character         Unicode code point of the character to look up
+     * @param character_next    Unicode code point of the following character, or 0 if none
+     * @return                  true if the glyph was found, false otherwise
      */
-    bool (*get_glyph_dsc)(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out,
-                          uint32_t letter, uint32_t letter_next);
+    bool (*get_character_glyph)(const lv_font_t * font, lv_font_character_glyph_t * out,
+                                uint32_t character, uint32_t character_next);
 
-    /** Get glyph draw data from a font.
+    /** Get the size, position and format of a glyph, without rendering it. Used to prepare for drawing.
+     *
+     * The glyph is identified only by its ID, as it might come from a text shaping library
+     * and not from `get_character_glyph`.
+     *
+     * @param font          the font that has the glyph
+     * @param glyph_id      ID of the glyph in `font`
+     * @param box           store the result here. All fields are zero when it's called.
+     *                      Leave it like that if there is nothing to draw.
+     */
+    void (*get_glyph_box)(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box);
+
+    /** Get the draw data of a glyph from a font. Used to draw the glyph.
       *
-      * Returns an opaque pointer to draw data for the glyph described by `g_dsc`. The
-      * concrete type and interpretation of the returned pointer depend on
-      * `g_dsc->format` (and related flags, e.g. whether a raw bitmap was requested).
+      * The draw data is an opaque pointer. Its concrete type and interpretation depend on
+      * the format returned by `get_glyph_box`, and on `dsc->raw`.
       *
       * For legacy bitmap formats (e.g. A1/A2/A3/A4/A8), the implementation may either:
-      *  - decode/decompress into the caller-provided `draw_buf` and return a pointer to
+      *  - decode/decompress into the caller-provided `dsc->draw_buf` and return a pointer to
       *    that draw buffer (typically an `lv_draw_buf_t *`), or
       *  - return a pointer to font-internal bitmap storage.
       *
       * For non-bitmap formats (e.g. `LV_FONT_GLYPH_FORMAT_IMAGE`, vector/outline/SVG,
-      * or custom formats), the implementation typically ignores `draw_buf` and returns
+      * or custom formats), the implementation typically ignores `dsc->draw_buf` and returns
       * a format-specific object (such as an image source or `lv_vector_path_t *`).
       *
       * The caller must always treat the return value as the authoritative glyph draw
-      * data and interpret it according to `g_dsc->format`. Do not assume the data was
-      * written into `draw_buf` or that it is always an alpha bitmap. The returned
+      * data and interpret it according to the format. Do not assume the data was
+      * written into `dsc->draw_buf` or that it is always an alpha bitmap. The returned
       * pointer is only valid until `release_glyph` is called.
       *
-      * @param g_dsc         glyph descriptor previously filled by `get_glyph_dsc`.
-      *                      `g_dsc->entry` may be set by this call to track an internal
+      * @param font          the font that has the glyph
+      * @param glyph_id      ID of the glyph in `font`
+      * @param dsc           the buffer to render to, and whether the raw bitmap is needed.
+      *                      `dsc->cache_entry` may be set by this call to track an internal
       *                      cache entry that must later be released via `release_glyph`.
-      * @param draw_buf      caller-provided scratch buffer offered to the implementation
-      *                      as a decode/render target for bitmap formats. May be ignored
-      *                      by the implementation.
       * @param ifc           the interface to create the glyph's draw buffer with, if the
       *                      implementation creates one.
-      * @return              pointer to glyph draw data appropriate for `g_dsc->format`,
+      * @return              pointer to glyph draw data appropriate for the format of the glyph,
       *                      or NULL on failure
       */
-    const void * (*get_glyph_bitmap)(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+    const void * (*get_glyph_bitmap)(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                      const lv_draw_buf_interface_t * ifc);
 
-    /** Release a glyph and any resources acquired during `get_glyph_dsc` or `get_glyph_bitmap`.
+    /** Release any resources acquired during `get_glyph_bitmap`.
      *
      * Must be called after the glyph bitmap is no longer needed. Releases any internal
-     * cache entry stored in `g_dsc->entry` by the font implementation.
-     * Calling this with a `g_dsc` whose `entry` is NULL must be treated as a no-op.
+     * cache entry stored in `dsc->cache_entry` by the font implementation.
+     * Calling this with a `dsc` whose `cache_entry` is NULL must be treated as a no-op.
      *
      * @param font          the font that owns the glyph
-     * @param g_dsc         glyph descriptor to release
+     * @param dsc           bitmap descriptor to release
      */
-    void (*release_glyph)(const lv_font_t * font, lv_font_glyph_dsc_t * g_dsc);
+    void (*release_glyph)(const lv_font_t * font, lv_font_bitmap_dsc_t * dsc);
 
     /*Pointer to the font in a font pack (must have the same line height)*/
     int32_t line_height;            /**< The real line height where any text fits*/
@@ -191,60 +224,69 @@ struct _lv_font_info_t {
  **********************/
 
 /**
- * Return with the bitmap of a font.
- * It always converts the normal fonts to A8 format in a draw_buf with
+ * Get the glyph and the advance width of a character. The fallback fonts are checked too.
+ * @param font              pointer to font
+ * @param out               store the result here
+ * @param character         a Unicode code point
+ * @param character_next    the next character after `character`. Used for kerning. 0: no next character
+ * @return                  true: the glyph was found;
+ *                          false: no font has the character, `out` describes the placeholder to draw
+ */
+bool lv_font_get_character_glyph(const lv_font_t * font, lv_font_character_glyph_t * out, uint32_t character,
+                                 uint32_t character_next);
+
+/**
+ * Get the size, the position and the format of a glyph without rendering it.
+ * @param font          the font that has the glyph, i.e. `resolved_font` of `lv_font_character_glyph_t`
+ * @param glyph_id      ID of the glyph in `font`
+ * @param box           store the result here. All fields are zero if there is nothing to draw.
+ */
+void lv_font_get_glyph_box(const lv_font_t * font, uint32_t glyph_id, lv_font_glyph_box_t * box);
+
+/**
+ * Return with the bitmap of a glyph.
+ * If `dsc->raw` is false, it converts the normal fonts to A8 format in a draw_buf with
  * LV_DRAW_BUF_ALIGN and LV_DRAW_BUF_STRIDE_ALIGN
- * @note You must call lv_font_get_glyph_dsc() to get `g_dsc` (lv_font_glyph_dsc_t)
- *       before you can call this function.
- * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index
- *                      and the format.
- * @param draw_buf      a draw buffer that can be used to store the bitmap of the glyph.
- *                      @nullable Fonts returning an image source do not use it.
+ * @param font          the font that has the glyph, i.e. `resolved_font` of `lv_font_character_glyph_t`
+ * @param glyph_id      ID of the glyph in `font`
+ * @param dsc           a bitmap descriptor initialized to zero.
+ *                      Set `dsc->draw_buf` to a draw buffer that can be used to store the bitmap of the glyph.
+ *                      Its size is given by `lv_font_get_glyph_box()`.
+ *                      Fonts returning an image source do not use it.
  * @param ifc           the interface to create the glyph's draw buffer with. For a glyph drawn on a
  *                      display, use `lv_display_get_draw_buf_interface()`. If only the CPU reads it,
  *                      use `lv_draw_buf_get_cpu_interface()`.
  * @return              pointer to the glyph's data.
  *                      It can be a draw buffer for bitmap fonts or an image source for imgfonts.
  */
-const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+const void * lv_font_get_glyph_bitmap(const lv_font_t * font, uint32_t glyph_id, lv_font_bitmap_dsc_t * dsc,
                                       const lv_draw_buf_interface_t * ifc);
 
 
 /**
  * Return the bitmap as it is. It works only if the font stores the bitmap in
  * a non-volatile memory.
- * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index
- *                      and the format.
- * @return              the bitmap as it is
+ * @param font          the font that has the glyph, i.e. `resolved_font` of `lv_font_character_glyph_t`
+ * @param glyph_id      ID of the glyph in `font`
+ * @return              the bitmap as it is. It doesn't need to be released.
  */
-const void * lv_font_get_glyph_static_bitmap(lv_font_glyph_dsc_t * g_dsc);
+const void * lv_font_get_glyph_static_bitmap(const lv_font_t * font, uint32_t glyph_id);
 
-/**
- * Get the descriptor of a glyph
- * @param font          pointer to font
- * @param dsc_out       store the result descriptor here
- * @param letter        a UNICODE letter code
- * @param letter_next   the next letter after `letter`. Used for kerning
- * @return true: descriptor is successfully loaded into `dsc_out`.
- *         false: the letter was not found, no data is loaded to `dsc_out`
- */
-bool lv_font_get_glyph_dsc(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t letter,
-                           uint32_t letter_next);
 /**
  * Release the bitmap of a font.
- * @note You must call lv_font_get_glyph_dsc() to get `g_dsc` (lv_font_glyph_dsc_t) before you can call this function.
- * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index and the format.
+ * @param font          the font passed to `lv_font_get_glyph_bitmap()`
+ * @param dsc           the bitmap descriptor passed to `lv_font_get_glyph_bitmap()`
  */
-void lv_font_glyph_release_draw_data(lv_font_glyph_dsc_t * g_dsc);
+void lv_font_glyph_release_draw_data(const lv_font_t * font, lv_font_bitmap_dsc_t * dsc);
 
 /**
- * Get the width of a glyph with kerning
- * @param font          pointer to a font
- * @param letter        a UNICODE letter
- * @param letter_next   the next letter after `letter`. Used for kerning
+ * Get the width of a character's glyph with kerning
+ * @param font              pointer to a font
+ * @param character         a Unicode code point
+ * @param character_next    the next character after `character`. Used for kerning
  * @return the width of the glyph
  */
-uint16_t lv_font_get_glyph_width(const lv_font_t * font, uint32_t letter, uint32_t letter_next);
+uint16_t lv_font_get_glyph_width(const lv_font_t * font, uint32_t character, uint32_t character_next);
 
 /**
  * Get the line height of a font. All characters fit into this height
@@ -280,6 +322,12 @@ bool lv_font_info_is_equal(const lv_font_info_t * ft_info_1, const lv_font_info_
  * @return return true if the font has a bitmap generated for static rendering.
  */
 bool lv_font_has_static_bitmap(const lv_font_t * font);
+
+/**
+ * Initialize a TTF source with its default values: no file, first font in the file, default weight
+ * @param src           the TTF source to initialize
+ */
+void lv_font_ttf_src_init(lv_font_ttf_src_t * src);
 
 /**********************
  *      MACROS

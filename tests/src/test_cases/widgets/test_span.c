@@ -307,7 +307,12 @@ void test_spangroup_chinese_break_line(void)
     lv_span_set_text(span4, "abcdefghijklmn中英文测试");
     lv_style_set_text_color(&span4->style, lv_palette_main(LV_PALETTE_GREEN));
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz doesn't use the hinted width of the glyphs */
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_07.hb.png");
+#else
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_07.png");
+#endif
 
     lv_obj_set_style_text_font(spangroup, LV_FONT_DEFAULT, 0);
     lv_freetype_font_delete(font);
@@ -643,7 +648,12 @@ void test_spangroup_ellipsis_not_shown_when_text_fits(void)
     lv_span_t * span2 = lv_spangroup_add_span(spangroup2);
     lv_span_set_text(span2, "这是一段很长的中文文字用来测试文本溢出省略号的显示效果");
 
+#if LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
+    /* HarfBuzz doesn't round the width of each dot */
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_16.hb.png");
+#else
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_16.png");
+#endif
 
     lv_obj_set_style_text_font(spangroup1, LV_FONT_DEFAULT, 0);
     lv_obj_set_style_text_font(spangroup2, LV_FONT_DEFAULT, 0);
@@ -681,7 +691,7 @@ void test_spangroup_ellipsis_multiline_truncated(void)
 /**
  * Issue #10493: white space hangs only where the line actually breaks. A space
  * which ends a span in the middle of a line is really used, so the next span
- * has to start after it. lv_text_get_next_line() cannot see the next span, so
+ * has to start after it. The typesetting cannot see the next span, so
  * it only lets the space hang when the line was broken by wrapping.
  */
 void test_spangroup_keeps_the_space_which_ends_a_span(void)
@@ -717,6 +727,85 @@ void test_spangroup_keeps_the_space_which_ends_a_span(void)
 
     lv_obj_delete(with_space);
     lv_obj_delete(without_space);
+}
+
+void test_spangroup_should_keep_the_original_arabic_text(void)
+{
+    static const char * text = "مرحبا بكم";
+
+    active_screen = lv_screen_active();
+    lv_obj_t * group = lv_spangroup_create(active_screen);
+    lv_obj_set_style_text_font(group, &lv_font_dejavu_16_persian_hebrew, 0);
+
+    lv_span_t * span = lv_spangroup_add_span(group);
+    lv_span_set_text(span, text);
+    TEST_ASSERT_EQUAL_STRING(text, lv_span_get_text(span));
+
+    /*The characters are joined when the text is measured, the same way as in a label*/
+    lv_obj_t * label = lv_label_create(active_screen);
+    lv_obj_set_style_text_font(label, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_label_set_text(label, text);
+    lv_obj_update_layout(active_screen);
+    TEST_ASSERT_EQUAL_UINT32(lv_obj_get_content_width(label), lv_spangroup_get_expand_width(group, 0));
+
+    lv_span_set_text_static(span, text);
+    TEST_ASSERT_EQUAL_PTR(text, lv_span_get_text(span));
+}
+
+#if LV_TYPESETTING_HAS_BIDI
+
+/*Tell whether the span group looks the same with AUTO and with `base_dir`*/
+static bool auto_looks_like(lv_obj_t * group, lv_base_dir_t base_dir)
+{
+    lv_obj_set_style_base_dir(group, LV_BASE_DIR_AUTO, 0);
+    lv_draw_buf_t * auto_buf = lv_snapshot_take(group, LV_COLOR_FORMAT_ARGB8888);
+    lv_obj_set_style_base_dir(group, base_dir, 0);
+    lv_draw_buf_t * expected_buf = lv_snapshot_take(group, LV_COLOR_FORMAT_ARGB8888);
+    TEST_ASSERT_NOT_NULL(auto_buf);
+    TEST_ASSERT_NOT_NULL(expected_buf);
+
+    lv_draw_buf_mapping_t auto_map;
+    lv_draw_buf_mapping_t expected_map;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(auto_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &auto_map));
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(expected_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &expected_map));
+
+    bool same = true;
+    uint32_t y;
+    for(y = 0; y < auto_buf->header.h && same; y++) {
+        same = lv_memcmp(&auto_map.data[y * auto_map.stride], &expected_map.data[y * expected_map.stride],
+                         auto_buf->header.w * 4) == 0;
+    }
+
+    lv_draw_buf_unmap(&auto_map);
+    lv_draw_buf_unmap(&expected_map);
+    lv_draw_buf_destroy(auto_buf);
+    lv_draw_buf_destroy(expected_buf);
+    return same;
+}
+
+#endif /*LV_TYPESETTING_HAS_BIDI*/
+
+void test_spangroup_first_letter_chooses_the_direction(void)
+{
+#if LV_TYPESETTING_HAS_BIDI
+    active_screen = lv_screen_active();
+    lv_obj_t * group = lv_spangroup_create(active_screen);
+    lv_obj_set_style_text_font(group, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_obj_set_width(group, 300);
+
+    lv_span_t * first = lv_spangroup_add_span(group);
+    lv_span_t * second = lv_spangroup_add_span(group);
+
+    lv_span_set_text(first, "abc ");
+    lv_span_set_text(second, "שלום");
+    TEST_ASSERT_TRUE(auto_looks_like(group, LV_BASE_DIR_LTR));
+    TEST_ASSERT_FALSE(auto_looks_like(group, LV_BASE_DIR_RTL));
+
+    /*There are no letters in the first span*/
+    lv_span_set_text(first, "12. ");
+    TEST_ASSERT_TRUE(auto_looks_like(group, LV_BASE_DIR_RTL));
+    TEST_ASSERT_FALSE(auto_looks_like(group, LV_BASE_DIR_LTR));
+#endif
 }
 
 #endif

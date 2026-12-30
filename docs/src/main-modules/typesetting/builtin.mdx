@@ -1,0 +1,57 @@
+---
+title: Built-in Engine
+description: "The built-in typesetting engine is small and needs no external library. It supports Latin, CJK, Hebrew, Arabic, and Persian texts."
+---
+
+## Overview
+
+The built-in engine is the default. It's small, needs no external library, and works with all fonts.
+
+It uses one glyph for each character. Only the Arabic letters lam and alef have a common glyph. The font tells which glyph it is, how wide it is, and how much
+[kerning](/main-modules/fonts/overview) it needs.
+
+It supports:
+
+- Latin, Greek, Cyrillic, and other scripts with one glyph for each character
+- Chinese, Japanese, and Korean
+- Hebrew, Arabic, and Persian, if you enable them
+
+It doesn't support:
+
+- Thai, Devanagari, and other scripts where the characters are combined or reordered
+- Ligatures and other features of a TTF file
+
+Use the [HarfBuzz engine](/main-modules/typesetting/harfbuzz) if you need these.
+
+## Enabling
+
+The built-in engine is selected by default. These options belong to it in `lv_conf.h`:
+
+```c
+#define LV_USE_TYPESETTING LV_TYPESETTING_BUILTIN
+
+/* Right-to-left text, also mixed with left-to-right. Needed for Hebrew, Arabic, and Persian. */
+#define LV_TYPESETTING_BUILTIN_BIDI 1
+
+/* Connect the letters of the Arabic script. Needed for Arabic, Persian, and Urdu. */
+#define LV_TYPESETTING_BUILTIN_ARABIC 1
+```
+
+Both are disabled by default to save memory and time.
+
+| Language | <ApiLink name="LV_TYPESETTING_BUILTIN_BIDI" /> | <ApiLink name="LV_TYPESETTING_BUILTIN_ARABIC" /> |
+| --- | --- | --- |
+| English, Chinese, etc. | 0 | 0 |
+| Hebrew | 1 | 0 |
+| Arabic, Persian, etc. | 1 | 1 |
+
+[Bidirectional Support](/main-modules/fonts/rtl) describes how to set the direction of a text.
+
+## Fonts for Arabic
+
+The engine replaces each Arabic letter with the character of its connected form. These characters are in the
+`U+FB50` to `U+FBFF` and `U+FE70` to `U+FEFF` ranges, so the font needs them too. Add these ranges when you
+convert a font. Not all TTF files have them.
+
+<ApiLink name="LV_FONT_DEJAVU_16_PERSIAN_HEBREW" /> enables a [built-in font](/main-modules/fonts/built_in_fonts) that
+has them.

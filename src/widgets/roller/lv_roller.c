@@ -15,7 +15,6 @@
 #include "../../core/lv_obj_private.h"
 #include "../../core/lv_obj_class_private.h"
 #include "../../lvgl_public.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../misc/lv_text_private.h"
 #include "../../draw/lv_draw_private.h"
 #include "../../indev/lv_indev_scroll.h"
@@ -211,20 +210,6 @@ bool lv_roller_set_selected_str(lv_obj_t * obj, const char * sel_opt, lv_anim_en
 
     const char * options = lv_roller_get_options(obj);
     int32_t idx = find_option_index(options, sel_opt);
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    if(idx < 0) {
-        char * ap_buf = lv_malloc(lv_text_ap_strlen(sel_opt) + 1);
-        LV_ASSERT_MALLOC(ap_buf);
-        if(ap_buf == NULL) {
-            LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
-            return false;
-        }
-        lv_text_ap_proc(sel_opt, ap_buf);
-        idx = find_option_index(options, ap_buf);
-        lv_free(ap_buf);
-    }
-#endif
-
     if(idx < 0) return false;
 
     lv_roller_set_selected(obj, (uint32_t)idx, anim);
@@ -593,11 +578,12 @@ static void draw_main(lv_event_t * e)
         sel_label_draw_dsc.base.layer = layer;
         lv_obj_init_draw_label_dsc(roller_obj, LV_PART_SELECTED, &sel_label_draw_dsc);
 
-        lv_text_attributes_t attributes = {0};
+        lv_typesetting_attributes_t attributes;
+        lv_typesetting_attributes_init(&attributes);
         attributes.letter_space = sel_label_draw_dsc.letter_space;
         attributes.line_space = sel_label_draw_dsc.line_space;
         attributes.max_width = lv_obj_get_width(roller_obj);
-        attributes.text_flags = LV_TEXT_FLAG_EXPAND;
+        attributes.flags = LV_TEXT_FLAG_EXPAND;
 
         /*Redraw the text on the selected area*/
         lv_area_t sel_area;
@@ -614,7 +600,7 @@ static void draw_main(lv_event_t * e)
             /*Get the size of the "selected text"*/
             lv_point_t sel_label_size;
             if(lv_label_get_recolor(label)) sel_label_draw_dsc.flag |= LV_TEXT_FLAG_RECOLOR;
-            lv_text_get_size_attributes(&sel_label_size, lv_label_get_text(label), sel_label_draw_dsc.font, &attributes);
+            lv_typesetting_get_size(&sel_label_size, lv_label_get_text(label), sel_label_draw_dsc.font, &attributes);
 
             int32_t roller_content_h = lv_obj_get_content_height(roller_obj);
             const lv_font_t * main_label_font = lv_obj_get_style_text_font_internal(roller_obj, LV_PART_MAIN);
@@ -820,7 +806,7 @@ static lv_result_t release_handler(lv_obj_t * obj)
             p.x -= label->coords.x1;
             p.y -= lv_label_get_offset_y(label);
             uint32_t letter_i;
-            letter_i = lv_label_get_letter_on(label, &p, true);
+            letter_i = lv_label_get_character_on(label, &p, true);
 
             const char * txt  = lv_label_get_text(label);
             uint32_t i        = 0;
@@ -923,15 +909,14 @@ static int32_t get_text_width(const lv_obj_t * obj, lv_part_t part)
     lv_obj_t * label = get_label(obj);
     if(label == NULL) return 0;
 
-    lv_text_attributes_t attributes = {0};
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
     const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, part);
     attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, part);
-    attributes.max_width = LV_COORD_MAX;
-    attributes.text_flags = LV_TEXT_FLAG_NONE;
 
     const char * txt = lv_label_get_text(label);
     lv_point_t size;
-    lv_text_get_size_attributes(&size, txt, font, &attributes);
+    lv_typesetting_get_size(&size, txt, font, &attributes);
     return size.x;
 }
 

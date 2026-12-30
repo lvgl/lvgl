@@ -438,16 +438,17 @@ for controlling text rendering:
 | `bidi_dir` | Base direction for right-to-left text rendering (e.g., Arabic). See <ApiLink name="lv_base_dir_t" />. |
 | `decor` | Text decoration, e.g., underline. See <ApiLink name="lv_text_decor_t" />. |
 | `flag` | Flags for text rendering. See <ApiLink name="lv_text_flag_t" />. |
-| `text_length` | Number of characters to render (0 means render until `\\0`). |
+| `text_length` | Number of bytes to render. By default the whole text is rendered. |
 | `text_static` | Indicates `text` is constant and its pointer can be cached. |
-| `hint` | Pointer to externally stored data to speed up rendering. See <ApiLink name="lv_draw_label_hint_t" />. |
+| `line_cache` | The start of the lines, to find the visible ones quickly. The [Label](/widgets/label#very-long-text) sets it. Leave it `NULL` if you draw a text yourself. |
 
 Functions for text drawing:
 
 - <ApiLink name="lv_draw_label_dsc_init" display="lv_draw_label_dsc_init(&dsc)" /> initializes a label draw descriptor.
 - <ApiLink name="lv_draw_label" display="lv_draw_label(layer, &dsc, area)" /> draws text in an area.
-- <ApiLink name="lv_draw_character" display="lv_draw_character(layer, &dsc, point, unicode_letter)" /> draws a
-  character at a specific point.
+- <ApiLink name="lv_draw_letter" display="lv_draw_letter(layer, &dsc, point)" /> draws one character at a specific
+  point. It takes an <ApiLink name="lv_draw_letter_dsc_t" /> descriptor. Set `unicode` to draw a character, or
+  `glyph_id` to draw a glyph of the font which has no character, for example a ligature.
 - <ApiLink name="lv_draw_dsc_get_label_dsc" display="lv_draw_dsc_get_label_dsc(dsc)" /> gets the label descriptor from a
   generic draw descriptor, e.g. in `LV_EVENT_DRAW_DSC_BEGIN`.
 

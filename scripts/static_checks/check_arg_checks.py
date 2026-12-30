@@ -52,7 +52,8 @@ SKIPPED_HEADER_DIRS = (
 )
 SKIPPED_FUNCTIONS = (
     "lv_font_get_bitmap_fmt_txt",  # hot-path function that is also part of the public API for now
-    "lv_font_get_glyph_dsc_fmt_txt",  # hot-path function that is also part of the public API for now
+    "lv_font_get_glyph_box_fmt_txt",  # hot-path function that is also part of the public API for now
+    "lv_font_get_character_glyph_fmt_txt",  # hot-path function that is also part of the public API for now
 )
 
 NULLABLE_MARKER = "@nullable"

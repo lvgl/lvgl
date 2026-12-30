@@ -49,7 +49,7 @@ typedef enum {
  */
 void lv_bidi_calculate_align(lv_text_align_t * align, lv_base_dir_t * base_dir, const char * txt);
 
-#if LV_USE_BIDI
+#if LV_TYPESETTING_HAS_BIDI
 
 /**
  * Set custom neutrals string
@@ -61,7 +61,7 @@ void lv_bidi_set_custom_neutrals_static(const char * neutrals);
  *      MACROS
  **********************/
 
-#endif /*LV_USE_BIDI*/
+#endif /*LV_TYPESETTING_HAS_BIDI*/
 
 #ifdef __cplusplus
 } /*extern "C"*/

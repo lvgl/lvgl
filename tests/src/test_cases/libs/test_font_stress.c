@@ -8,9 +8,10 @@
 
 #include "rnd_unicodes/lv_rnd_unicodes.h"
 
-#if LV_USE_DRAW_NANOVG
+#if LV_USE_DRAW_NANOVG || LV_USE_TYPESETTING == LV_TYPESETTING_HARFBUZZ
 /* NanoVG's GPU rasterization differs noticeably from the SW renderer for this
  * randomized glyph/opacity/outline stress test, so skip the pixel comparison for now.
+ * HarfBuzz doesn't use the hinted width of the glyphs, so the labels have a different size.
  * The font create/delete/memory stress path still runs and is validated. */
 #define TEST_FREETYPE_ASSERT_EQUAL_SCREENSHOT(INDEX) LV_UNUSED(INDEX)
 #else

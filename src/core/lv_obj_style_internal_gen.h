@@ -1712,7 +1712,7 @@ static inline uint16_t lv_obj_get_style_layout_internal(const lv_obj_t * obj, lv
 }
 
 /**
- * Get base direction of Widget. Possible values are `LV_BIDI_DIR_LTR/RTL/AUTO`.
+ * Get base direction of Widget. Possible values are `LV_BASE_DIR_LTR/RTL/AUTO`.
  * Default: `LV_BASE_DIR_AUTO`, inherited: Yes, layout: Yes, ext. draw: No.
  * @param  obj    Pointer to Widget
  * @param  part   One of the `LV_PART_...` enum values

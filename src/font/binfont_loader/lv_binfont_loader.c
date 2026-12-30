@@ -166,6 +166,11 @@ lv_font_t * lv_binfont_create_ex(const lv_binfont_dsc_t * dsc)
 
     if(!file_owned_by_loader) lv_fs_close(&file);
 
+    if(lv_typesetting_engine_init_font(font, NULL) != LV_RESULT_OK) {
+        lv_binfont_destroy(font);
+        return NULL;
+    }
+
     return font;
 }
 
@@ -189,6 +194,8 @@ void lv_binfont_destroy(lv_font_t * font)
 
     const lv_font_fmt_txt_dsc_t * dsc = font->dsc;
     if(dsc == NULL) return;
+
+    lv_typesetting_engine_deinit_font(font);
 
     if(dsc->kern_classes == 0) {
         const lv_font_fmt_txt_kern_pair_t * kern_dsc = dsc->kern_dsc;
@@ -889,10 +896,10 @@ static int32_t load_glyph(lv_fs_file_t * fp, lv_font_fmt_txt_dsc_t * font_dsc,
     return glyph_length;
 }
 
-static void release_glyph_cb(const lv_font_t * font, lv_font_glyph_dsc_t * glyph_dsc)
+static void release_glyph_cb(const lv_font_t * font, lv_font_bitmap_dsc_t * bitmap_dsc)
 {
     LV_UNUSED(font);
-    LV_UNUSED(glyph_dsc);
+    LV_UNUSED(bitmap_dsc);
     /*No custom memory management needed*/
 }
 
@@ -933,7 +940,8 @@ static bool load_font(lv_fs_file_t * fp, lv_font_t * font, bool dynamic_glyph_lo
 
     font->base_line = -font_header.descent;
     font->line_height = font_header.ascent - font_header.descent;
-    font->get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt;
+    font->get_character_glyph = lv_font_get_character_glyph_fmt_txt;
+    font->get_glyph_box = lv_font_get_glyph_box_fmt_txt;
     font->get_glyph_bitmap = lv_font_get_bitmap_fmt_txt;
     font->release_glyph = release_glyph_cb;
     font->subpx = font_header.subpixels_mode;

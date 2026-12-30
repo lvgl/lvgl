@@ -96,6 +96,17 @@ test_options = {
             "public_api",
         ],
     },
+    "OPTIONS_TEST_HARFBUZZ": {
+        "description": "HarfBuzz typesetting engine, system heap, 32 bit color depth",
+        "defconfigs": [
+            "full",
+            "depth_32",
+            HOST,
+            "sys_heap",
+            "run_tests",
+            "harfbuzz",
+        ],
+    },
     "OPTIONS_TEST_VG_LITE": {
         "description": "VG-Lite simulator with full config, 32 bit color depth",
         "defconfigs": ["full", "depth_32", HOST, "sys_heap", "run_tests", "vg_lite"],

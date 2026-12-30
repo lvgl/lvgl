@@ -134,14 +134,15 @@ static void lv_draw_eve_letter_cb(lv_layer_t * layer, const lv_area_t * clip_are
     if(glyph_draw_dsc == NULL)
         return;  /* Important */
 
-    const lv_font_t * font = glyph_draw_dsc->g->resolved_font;
+    const lv_font_t * font = glyph_draw_dsc->font;
+    if(font == NULL) return;    /*No font has the character*/
 
     if(!lv_draw_eve_label_font_check(font)) {
         return;
     }
 
     const lv_font_fmt_txt_dsc_t * font_dsc = font->dsc;
-    uint32_t gid_index = glyph_draw_dsc->g->gid.index;
+    uint32_t gid_index = glyph_draw_dsc->glyph_id;
     const lv_font_fmt_txt_glyph_dsc_t * glyph_dsc = &font_dsc->glyph_dsc[gid_index];
 
     uint16_t g_box_w = glyph_dsc->box_w;
@@ -165,7 +166,7 @@ static void lv_draw_eve_letter_cb(lv_layer_t * layer, const lv_area_t * clip_are
     lv_eve_bitmap_size(EVE_NEAREST, EVE_BORDER, EVE_BORDER, g_box_w, g_box_h);
     lv_eve_bitmap_layout(bpp_eve, g_aligned_stride, g_box_h);
 
-    lv_eve_vertex_2f(glyph_draw_dsc->letter_coords->x1, glyph_draw_dsc->letter_coords->y1);
+    lv_eve_vertex_2f(glyph_draw_dsc->glyph_coords->x1, glyph_draw_dsc->glyph_coords->y1);
 }
 
 static void font_bitmap_to_ramg(uint32_t addr, const uint8_t * src, uint32_t width,

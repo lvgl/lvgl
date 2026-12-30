@@ -17,7 +17,6 @@
 #include "../../core/lv_obj_style_internal.h"
 #include "../../lvgl_public.h"
 #include "../../draw/lv_draw_private.h"
-#include "../../misc/lv_text_ap.h"
 #include "../../misc/lv_text_private.h"
 #include "../../core/lv_observer_private.h"
 #include "../../font/lv_font_private.h"
@@ -280,24 +279,7 @@ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
     }
 
     size_t old_len = lv_strlen(dropdown->options);
-    const char * ins_buf;
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
     size_t ins_len = lv_strlen(option) + 1;
-    ins_buf = option;
-#else
-    size_t ins_len = lv_text_ap_strlen(option) + 1;
-
-    /*The option to insert needs to be Arabic preprocessed*/
-    char * ap_tmp_buf = lv_malloc(ins_len);
-    LV_ASSERT_MALLOC(ap_tmp_buf);
-    if(ap_tmp_buf == NULL) {
-        LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
-        return;
-    }
-    lv_text_ap_proc(option, ap_tmp_buf);
-    ins_buf = ap_tmp_buf;
-
-#endif
 
     /*Allocate space for the new option*/
     size_t new_len = ins_len + old_len + 2; /*+2 for terminating NULL and possible \n*/
@@ -314,22 +296,19 @@ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
     LV_ASSERT_MALLOC(new_options);
     if(new_options == NULL) {
         LV_LOG_WARN("Couldn't reallocate the buffer for the options");
-#if LV_USE_ARABIC_PERSIAN_CHARS
-        lv_free(ap_tmp_buf);
-#endif
         return;
     }
 
     /*Insert to the beginning*/
     if(pos == 0) {
-        lv_text_ins(new_options, 0, ins_buf);
-        lv_text_ins(new_options, lv_text_get_encoded_length(ins_buf), "\n");
+        lv_text_ins(new_options, 0, option);
+        lv_text_ins(new_options, lv_text_get_encoded_length(option), "\n");
     }
     /*Insert to the end*/
     else if(pos ==  LV_DROPDOWN_POS_LAST || pos >= dropdown->option_cnt) {
         new_options[old_len] = '\n';
         new_options[old_len + 1] = '\0';
-        lv_strcat(new_options, ins_buf);
+        lv_strcat(new_options, option);
     }
     /*Insert to the middle*/
     else {
@@ -342,8 +321,8 @@ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
         }
 
         uint32_t ins_char_pos = lv_text_encoded_get_char_id(new_options, ins_byte_pos);
-        lv_text_ins(new_options, ins_char_pos, ins_buf);
-        ins_char_pos += lv_text_get_encoded_length(ins_buf);
+        lv_text_ins(new_options, ins_char_pos, option);
+        ins_char_pos += lv_text_get_encoded_length(option);
         lv_text_ins(new_options, ins_char_pos, "\n");
     }
 
@@ -356,10 +335,6 @@ void lv_dropdown_add_option(lv_obj_t * obj, const char * option, uint32_t pos)
         LV_LOG_WARN("Adding an option to translated options removed the translation tag");
         remove_options_translation_tag(obj);
     }
-#endif
-
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    lv_free(ap_tmp_buf);
 #endif
 
     refresh_size(obj);
@@ -557,23 +532,7 @@ int32_t lv_dropdown_get_option_index(lv_obj_t * obj, const char * option)
 
     const char * opts = lv_dropdown_get_options(obj);
     const uint32_t option_count = lv_dropdown_get_option_count(obj);
-    int32_t res = find_option_index(opts, option_count, option);
-#if LV_USE_ARABIC_PERSIAN_CHARS
-    lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
-    if(res < 0 && !dropdown->static_options) {
-        char * ap_buf = lv_malloc(lv_text_ap_strlen(option) + 1);
-        LV_ASSERT_MALLOC(ap_buf);
-        if(ap_buf == NULL) {
-            LV_LOG_WARN("Couldn't allocate buffer for the Arabic conversion");
-            return -1;
-        }
-        lv_text_ap_proc(option, ap_buf);
-        res = find_option_index(opts, option_count, ap_buf);
-        lv_free(ap_buf);
-    }
-#endif
-
-    return res;
+    return find_option_index(opts, option_count, option);
 }
 
 const char * lv_dropdown_get_symbol(lv_obj_t * obj)
@@ -1002,7 +961,8 @@ static void draw_main(lv_event_t * e)
     int32_t left = lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN) + border_width;
     int32_t right = lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN) + border_width;
 
-    lv_text_attributes_t attributes = {0};
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
     lv_draw_label_dsc_t symbol_dsc;
     lv_draw_label_dsc_init(&symbol_dsc);
     symbol_dsc.base.layer = layer;
@@ -1030,10 +990,9 @@ static void draw_main(lv_event_t * e)
 
             attributes.letter_space = symbol_dsc.letter_space;
             attributes.line_space = symbol_dsc.line_space;
-            attributes.max_width = LV_COORD_MAX;
-            attributes.text_flags = symbol_dsc.flag;
+            attributes.flags = symbol_dsc.flag;
 
-            lv_text_get_size_attributes(&size, dropdown->symbol, symbol_dsc.font, &attributes);
+            lv_typesetting_get_size(&size, dropdown->symbol, symbol_dsc.font, &attributes);
             symbol_w = size.x;
             symbol_h = size.y;
         }
@@ -1085,12 +1044,11 @@ static void draw_main(lv_event_t * e)
     label_dsc.flag |= LV_TEXT_FLAG_EXPAND;
 
     attributes.letter_space = label_dsc.letter_space;
-    attributes.max_width = LV_COORD_MAX;
     attributes.line_space = label_dsc.line_space;
-    attributes.text_flags = label_dsc.flag;
+    attributes.flags = label_dsc.flag;
 
     lv_point_t size;
-    lv_text_get_size_attributes(&size, opt_txt, label_dsc.font, &attributes);
+    lv_typesetting_get_size(&size, opt_txt, label_dsc.font, &attributes);
 
     lv_area_t txt_area;
     txt_area.x1 = obj->coords.x1 + left;
@@ -1578,11 +1536,7 @@ static lv_result_t update_text(lv_obj_t * obj, const char * text)
 
     char * copied_text = NULL;
     if(text) {
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
         size_t len = lv_strlen(text) + 1;
-#else
-        size_t len = lv_text_ap_strlen(text) + 1;
-#endif
         copied_text = lv_malloc(len);
         LV_ASSERT_MALLOC(copied_text);
         if(copied_text == NULL) {
@@ -1590,11 +1544,7 @@ static lv_result_t update_text(lv_obj_t * obj, const char * text)
             return LV_RESULT_INVALID;
         }
 
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
         lv_strcpy(copied_text, text);
-#else
-        lv_text_ap_proc(text, copied_text);
-#endif
     }
 
     /*Free only when successfully allocated*/
@@ -1613,23 +1563,15 @@ static lv_result_t update_options(lv_obj_t * obj, const char * options)
     LV_ASSERT(options);
     lv_dropdown_t * dropdown = (lv_dropdown_t *)obj;
 
-    /*If Arabic processing is enabled dropdown->options is preprocessed already
-     *but options are not, so can't compare them*/
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
     if(!dropdown->static_options && lv_streq(options, dropdown->options)) {
         LV_LOG_INFO("Same options are set dynamically already");
         dropdown->sel_opt_id = 0;
         dropdown->sel_opt_id_orig = 0;
         return LV_RESULT_OK;
     }
-#endif
 
     /*Allocate space for the new text*/
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
     size_t len = lv_strlen(options) + 1;
-#else
-    size_t len = lv_text_ap_strlen(options) + 1;
-#endif
 
     char * new_options = lv_malloc(len);
     LV_ASSERT_MALLOC(new_options);
@@ -1645,11 +1587,7 @@ static lv_result_t update_options(lv_obj_t * obj, const char * options)
     }
     dropdown->options = new_options;
 
-#if LV_USE_ARABIC_PERSIAN_CHARS == 0
     lv_strcpy(dropdown->options, options);
-#else
-    lv_text_ap_proc(options, dropdown->options);
-#endif
 
     dropdown->option_cnt = count_options_in_str(options);
 

@@ -26,6 +26,8 @@ extend-ignore-re = [
     "rename LV_ROLLER_MODE_INIFINITE",
     "CARD_INFO_SET\\(&img_multilang_avatar_.*\\)",
     "ist",
+    "ot",
+    "OT",
     "ACI\\)",
     "ACI \\(",
     "glIndexs",

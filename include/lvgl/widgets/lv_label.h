@@ -54,6 +54,15 @@ typedef enum {
     LV_LABEL_LONG_MODE_CLIP,             /**< Keep the size and clip the text out of it*/
 } lv_label_long_mode_t;
 
+/** Whether to remember where the lines of the text start.
+ * It makes drawing and scrolling long texts faster, and needs 8 bytes per line.*/
+typedef enum {
+    LV_LABEL_TYPESETTING_CACHE_AUTO,    /**< Remember it if the text is at least
+                                         *   `LV_LABEL_TYPESETTING_CACHE_MIN_LEN` bytes long*/
+    LV_LABEL_TYPESETTING_CACHE_OFF,     /**< Lay out the text from the beginning each time. Needs no memory*/
+    LV_LABEL_TYPESETTING_CACHE_ON,      /**< Always remember it*/
+} lv_label_typesetting_cache_t;
+
 #if LV_USE_OBJ_PROPERTY
 enum _lv_property_label_id_t {
     LV_PROPERTY_ID(LABEL, TEXT,                   LV_PROPERTY_TYPE_TEXT,      0),
@@ -88,8 +97,6 @@ lv_obj_t * lv_label_create(lv_obj_t * parent);
  * @param obj           pointer to a label object
  * @param text          '\0' terminated character string. @nullable When NULL the label is
  *                      refreshed with its current text.
- * @note If `LV_USE_ARABIC_PERSIAN_CHARS` is enabled the text will be modified to have the correct Arabic
- * characters in it.
  */
 void lv_label_set_text(lv_obj_t * obj, const char * text);
 
@@ -101,7 +108,6 @@ void lv_label_set_text(lv_obj_t * obj, const char * text);
  * @code
  * lv_label_set_text_fmt(label1, "%d user", user_num);
  * @endcode
- * @note If `LV_USE_ARABIC_PERSIAN_CHARS` is enabled the text will be modified to have the correct Arabic characters in it.
  */
 void lv_label_set_text_fmt(lv_obj_t * obj, const char * fmt, ...) LV_FORMAT_ATTRIBUTE(2, 3);
 
@@ -118,7 +124,6 @@ void lv_label_set_text_fmt(lv_obj_t * obj, const char * fmt, ...) LV_FORMAT_ATTR
  * lv_label_set_text_vfmt(label1, fmt, args);
  * va_end(args);
  * @endcode
- * @note It ignores `LV_USE_ARABIC_PERSIAN_CHARS`
  */
 void lv_label_set_text_vfmt(lv_obj_t * obj, const char * fmt, va_list args);
 
@@ -127,7 +132,6 @@ void lv_label_set_text_vfmt(lv_obj_t * obj, const char * fmt, va_list args);
  * has to be 'alive' while the label exists.
  * @param obj           pointer to a label object
  * @param text          pointer to a text. @nullable When NULL the current text is refreshed.
- * @note It ignores `LV_USE_ARABIC_PERSIAN_CHARS`
  */
 void lv_label_set_text_static(lv_obj_t * obj, const char * text);
 
@@ -168,6 +172,13 @@ void lv_label_set_text_selection_end(lv_obj_t * obj, uint32_t index);
  * Example: "This is a #ff0000 red# word"
  */
 void lv_label_set_recolor(lv_obj_t * obj, bool en);
+
+/**
+ * Set whether the label remembers where the lines of its text start.
+ * @param obj           pointer to a label object
+ * @param cache         a value from `lv_label_typesetting_cache_t`. The default is `LV_LABEL_TYPESETTING_CACHE_AUTO`
+ */
+void lv_label_set_typesetting_cache(lv_obj_t * obj, lv_label_typesetting_cache_t cache);
 
 /**
  * Shift the text horizontally inside the label
@@ -222,31 +233,25 @@ lv_label_long_mode_t lv_label_get_long_mode(const lv_obj_t * obj);
 int32_t lv_label_get_max_lines(const lv_obj_t * obj);
 
 /**
- * Get the relative x and y coordinates of a letter
+ * Get the relative x and y coordinates of a character
  * @param obj       pointer to a label object
  * @param char_id   index of the character [0 ... text length - 1].
  *                  Expressed in character index, not byte index (different in UTF-8)
  * @param pos       store the result here (E.g. index = 0 gives 0;0 coordinates if the text if aligned to the left)
  */
-void lv_label_get_letter_pos(const lv_obj_t * obj, uint32_t char_id, lv_point_t * pos);
+void lv_label_get_character_pos(const lv_obj_t * obj, uint32_t char_id, lv_point_t * pos);
 
 /**
- * Get the index of letter on a relative point of a label.
+ * Get the index of the character on a relative point of a label.
  * @param obj       pointer to label object
  * @param pos_in    pointer to point with coordinates on a the label
- * @param bidi      whether to use bidi processed
- * @return          The index of the letter on the 'pos_p' point (E.g. on 0;0 is the 0. letter if aligned to the left)
+ * @param bidi      true: `pos_in` is a point on the screen;
+ *                  false: `pos_in->x` is measured in the order of the text, even if it's right to left
+ * @return          The index of the character on the `pos_in` point (E.g. on 0;0 is the 0. character if aligned to
+ *                  the left). Next to the lines it's the closest character.
  *                  Expressed in character index and not byte index (different in UTF-8)
  */
-uint32_t lv_label_get_letter_on(const lv_obj_t * obj, lv_point_t * pos_in, bool bidi);
-
-/**
- * Check if a character is drawn under a point.
- * @param obj       pointer to a label object
- * @param pos       Point to check for character under
- * @return          whether a character is drawn under the point
- */
-bool lv_label_is_char_under_pos(const lv_obj_t * obj, lv_point_t * pos);
+uint32_t lv_label_get_character_on(const lv_obj_t * obj, lv_point_t * pos_in, bool bidi);
 
 /**
  * @brief Get the selection start index.
@@ -268,6 +273,13 @@ uint32_t lv_label_get_text_selection_end(const lv_obj_t * obj);
  * @return          true: recoloring is enabled, false: recoloring is disabled
  */
 bool lv_label_get_recolor(const lv_obj_t * obj);
+
+/**
+ * Get whether the label remembers where the lines of its text start
+ * @param obj       pointer to a label object.
+ * @return          the value set with `lv_label_set_typesetting_cache()`
+ */
+lv_label_typesetting_cache_t lv_label_get_typesetting_cache(const lv_obj_t * obj);
 
 /**
  * Get the horizontal shift of the text inside the label
