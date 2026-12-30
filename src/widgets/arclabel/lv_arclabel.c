@@ -15,6 +15,7 @@
 #include "../../core/lv_obj_event_private.h"
 #include "../../core/lv_obj_private.h"
 #include "../../misc/lv_area_private.h"
+#include "../../misc/lv_array.h"
 #include "../../lvgl_public.h"
 #include "../../misc/lv_text_private.h"
 #include "../../core/lv_obj_style_internal.h"
@@ -38,9 +39,38 @@
 
 #define LV_ARCLABEL_DEBUG 0
 
+/** Convert 1/64 pixels to pixels without rounding if floats are enabled*/
+#define PX_FROM_64(value_64) ((lv_value_precise_t)(value_64) / 64)
+
 /**********************
  *      TYPEDEFS
  **********************/
+
+/** A glyph of the text. The glyphs which can't be separated form a unit, and are rotated together.
+ * The fields ending with `_64` are in 1/64 pixels.*/
+typedef struct {
+    const lv_font_t * font;     /**< The font which has the glyph, or NULL if no font has it*/
+    uint32_t glyph_id;          /**< ID of the glyph in `font`*/
+    uint32_t character;         /**< The first character of the glyph. Used only if there is no font for it*/
+    lv_color_t color;           /**< Color of the glyph*/
+    int32_t width_64;           /**< Advance width of the glyph*/
+    int32_t x_64;               /**< From the center of the unit to the center of the glyph*/
+    int32_t y_64;               /**< Offset from the base line. Positive values mean downwards*/
+    int32_t unit_width_64;      /**< Width of the unit*/
+    int32_t unit_pos_64;        /**< Center of the unit. It grows in the direction of the text, so to left if it's RTL*/
+} arc_glyph_t;
+
+/** The whole text and its visible part. All positions are the center of a unit.*/
+typedef struct {
+    lv_array_t glyphs;          /**< Array of `arc_glyph_t`*/
+    const arc_glyph_t * cut;    /**< The first glyph which is not visible, or NULL if all of them are visible*/
+    int32_t radius;             /**< Radius of the base line in pixels*/
+    int32_t first_pos_64;       /**< `unit_pos_64` of the first glyph*/
+    lv_value_precise_t length;  /**< From the first to the last visible glyph or dot in pixels*/
+    lv_value_precise_t dot_pos;     /**< Distance of the first dot of the ellipsis from the first glyph*/
+    lv_value_precise_t dot_width;   /**< Width of a dot of the ellipsis*/
+    bool is_rtl;                /**< true: the text starts on the right*/
+} arc_layout_t;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -49,14 +79,12 @@
 static void lv_arclabel_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
 static void arclabel_draw_main(lv_event_t * e);
 static void lv_arclabel_event(const lv_obj_class_t * class_p, lv_event_t * e);
-static lv_value_precise_t calc_arc_text_total_angle(const char * text, const lv_font_t * font, uint32_t radius,
-                                                    const lv_value_precise_t angle_size, int32_t letter_space, bool recolor,
-                                                    const lv_arclabel_overflow_t overflow, bool end_overlap, bool * need_ellipsis, uint32_t * letter_count);
-static lv_value_precise_t arclabel_calc_arc_text_total_angle(lv_obj_t * obj, int32_t * arc_radius, bool * need_ellipsis,
-                                                             uint32_t * letter_count);
-static const char * recolor_cmd_get_next(const char * text_in, uint32_t len_in,
-                                         const char ** text_out, uint32_t * len_out,
-                                         lv_color_t * color_out);
+static int32_t calc_radius(lv_obj_t * obj);
+static void collect_glyphs(lv_obj_t * obj, arc_layout_t * layout);
+static void calc_layout(lv_obj_t * obj, arc_layout_t * layout);
+static lv_value_precise_t get_unit_pos(const arc_layout_t * layout, const arc_glyph_t * glyph);
+static void draw_on_arc(lv_obj_t * obj, lv_layer_t * layer, const arc_layout_t * layout, lv_draw_letter_dsc_t * dsc,
+                        lv_value_precise_t pos, lv_value_precise_t ofs_x, lv_value_precise_t ofs_y);
 static lv_value_precise_t deg_to_rad(lv_value_precise_t deg, int32_t radius);
 static lv_value_precise_t rad_to_deg(lv_value_precise_t rad, int32_t radius);
 
@@ -366,7 +394,10 @@ lv_value_precise_t lv_arclabel_get_text_angle(lv_obj_t * obj)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return 0);
 
-    return arclabel_calc_arc_text_total_angle(obj, NULL, NULL, NULL);
+    arc_layout_t layout;
+    calc_layout(obj, &layout);
+    lv_array_deinit(&layout.glyphs);
+    return rad_to_deg(layout.length, layout.radius);
 }
 
 /*=====================
@@ -424,24 +455,16 @@ static void arclabel_draw_main(lv_event_t * e)
     LV_ASSERT(obj != NULL);
     lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
 
-    const char * text = arclabel->text;
-    const char * text_start = text;
-
-    lv_area_t coords;
-    lv_obj_get_content_coords(obj, &coords);
-
     lv_layer_t * layer = lv_event_get_layer(e);
 
     const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-    const lv_color_t color = lv_obj_get_style_text_color_internal(obj, LV_PART_MAIN);
     const lv_opa_t opa = LV_OPA_MIX2(layer->opa, lv_obj_get_style_text_opa_internal(obj, LV_PART_MAIN));
     const int32_t letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
 
-    int32_t arc_r = 0;
-    bool need_ellipsis = false;
-    uint32_t processed_total_word_count = 0;
-    const lv_value_precise_t total_visible_angle = arclabel_calc_arc_text_total_angle(obj, &arc_r, &need_ellipsis,
-                                                                                      &processed_total_word_count);
+    arc_layout_t layout;
+    calc_layout(obj, &layout);
+    const int32_t arc_r = layout.radius;
+    const lv_value_precise_t total_visible_angle = rad_to_deg(layout.length, arc_r);
 
     const int32_t offset = arclabel->offset;
     const lv_value_precise_t angle_offset = rad_to_deg(offset, arc_r);
@@ -461,120 +484,69 @@ static void arclabel_draw_main(lv_event_t * e)
             break;
     }
 
-    bool draw_ellipsis = false;
-    int ellipsis_dot_index = 0;
-    uint32_t processed_word_count = 0;
-    lv_value_precise_t prev_letter_w = 0;
-    lv_value_precise_t total_arc_length = deg_to_rad(arclabel->angle_size, arc_r);
-    lv_value_precise_t curr_total_arc_length = deg_to_rad(angle_start, arc_r);
-    uint32_t letter = 0;
-    uint32_t letter_next = 0;
-    while(text) {
-        uint32_t word_i = 0;
-        uint32_t text_len = LV_TEXT_LEN_MAX;
-        lv_color_t recolor_color = color;
-        if(arclabel->recolor) text = recolor_cmd_get_next(text, LV_TEXT_LEN_MAX, &text_start, &text_len, &recolor_color);
-        else text = NULL;
+    const lv_value_precise_t arc_length = deg_to_rad(arclabel->angle_size, arc_r);
+    const lv_value_precise_t start_pos = deg_to_rad(angle_start, arc_r);
+    const bool clip = arclabel->overflow != LV_ARCLABEL_OVERFLOW_VISIBLE;
 
+    const uint32_t glyph_cnt = lv_array_size(&layout.glyphs);
+    uint32_t i;
+    for(i = 0; i < glyph_cnt; i++) {
+        const arc_glyph_t * glyph = lv_array_at(&layout.glyphs, i);
+        if(layout.cut && glyph->unit_pos_64 >= layout.cut->unit_pos_64) continue;
 
-        while(word_i < text_len && (arclabel->overflow == LV_ARCLABEL_OVERFLOW_VISIBLE ||
-                                    curr_total_arc_length <= total_arc_length)) {
-            if(draw_ellipsis) {
-                if(ellipsis_dot_index >= 3) break;
-                letter = '.';
-                letter_next = ellipsis_dot_index < 2 ? '.' : '\0';
-                ellipsis_dot_index++;
-            }
-            else lv_text_encoded_letter_next_2(text_start, &letter, &letter_next, &word_i);
+        /*There can be characters without anything to draw. Without font draw a placeholder.*/
+        if(glyph->font && glyph->glyph_id == LV_FONT_GLYPH_ID_NONE) continue;
 
-            const lv_value_precise_t letter_w = lv_font_get_glyph_width(font, letter, letter_next);
+        /*A right to left text starts at the end of its place on the arc*/
+        const lv_value_precise_t unit_pos = get_unit_pos(&layout, glyph);
+        const lv_value_precise_t pos = start_pos + (layout.is_rtl ? layout.length - unit_pos : unit_pos);
+        if(clip && pos - PX_FROM_64(glyph->unit_width_64) - letter_space > arc_length) continue;
 
-            if(processed_word_count > 0) {
-                if(processed_word_count >= processed_total_word_count && arclabel->overflow != LV_ARCLABEL_OVERFLOW_VISIBLE &&
-                   !draw_ellipsis) {
-                    if(need_ellipsis) {
-                        draw_ellipsis = true;
-                        continue;
-                    }
-                    break;
-                }
-                const lv_value_precise_t arc_offset = (prev_letter_w + letter_w + letter_space) / (lv_value_precise_t)2;
-                curr_total_arc_length += arc_offset;
-            }
-
-            const lv_value_precise_t curr_angle = arclabel->angle_start
-                                                  + rad_to_deg(arclabel->dir == LV_ARCLABEL_DIR_CLOCKWISE
-                                                               ? curr_total_arc_length
-                                                               : total_arc_length - curr_total_arc_length, arc_r);
-
-#if LV_USE_FLOAT
-            const lv_value_precise_t x = cosf(deg_to_rad(curr_angle, 1)) * arc_r;
-            const lv_value_precise_t y = sinf(deg_to_rad(curr_angle, 1)) * arc_r;
-#else
-            const lv_value_precise_t x = (lv_value_precise_t)(lv_trigo_cos(curr_angle) * arc_r / 32767);
-            const lv_value_precise_t y = (lv_value_precise_t)(lv_trigo_sin(curr_angle) * arc_r / 32767);
-#endif
-
-            const int32_t center_x = lv_area_get_width(&coords) / 2 + coords.x1 + arclabel->center_offset.x;
-            const int32_t center_y = lv_area_get_height(&coords) / 2 + coords.y1 + arclabel->center_offset.y;
-            lv_point_t point = {
-                (int32_t)(x + (lv_value_precise_t)center_x),
-                (int32_t)(y + (lv_value_precise_t)center_y),
-            };
-
-            lv_draw_letter_dsc_t dsc;
-            lv_draw_letter_dsc_init(&dsc);
+        lv_draw_letter_dsc_t dsc;
+        lv_draw_letter_dsc_init(&dsc);
+        dsc.color = glyph->color;
+        dsc.opa = opa;
+        if(glyph->font) {
+            dsc.font = glyph->font;
+            dsc.glyph_id = glyph->glyph_id;
+            dsc.pivot.x = lv_typesetting_64_to_px(glyph->width_64) / 2;
+        }
+        else {
             dsc.font = font;
-            dsc.color = arclabel->recolor ? recolor_color : color;
-            dsc.opa = opa;
-            if(arclabel->dir == LV_ARCLABEL_DIR_CLOCKWISE) dsc.rotation = (int32_t)((curr_angle + 90) * 10);
-            else dsc.rotation = (int32_t)((curr_angle - 90) * 10);
+            dsc.unicode = glyph->character;
+        }
+        draw_on_arc(obj, layer, &layout, &dsc, pos, PX_FROM_64(glyph->x_64), PX_FROM_64(glyph->y_64));
+    }
 
-            dsc.unicode = letter;
-            if(dsc.unicode == 0) {
-                break;
-            }
-
-            lv_draw_letter(layer, &dsc, &point);
-
-            prev_letter_w = letter_w;
-            processed_word_count++;
-
-#if LV_ARCLABEL_DEBUG
-            lv_draw_line_dsc_t line_dsc;
-            lv_draw_line_dsc_init(&line_dsc);
-            line_dsc.color = lv_color_make(0x11, 0x45, 0x14);
-            line_dsc.opa = LV_OPA_30;
-            line_dsc.width = 2;
-            line_dsc.p1 = (lv_point_precise_t) {
-                .x = point.x,
-                .y = point.y
-            };
-            line_dsc.p2 = (lv_point_precise_t) {
-                .x = lv_area_get_width(&coords) / 2 + coords.x1,
-                .y = lv_area_get_height(&coords) / 2 + coords.y1
-            };
-
-            lv_draw_line(layer, &line_dsc);
-#endif
+    if(layout.cut && arclabel->overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS) {
+        lv_draw_letter_dsc_t dsc;
+        lv_draw_letter_dsc_init(&dsc);
+        dsc.color = layout.cut->color;
+        dsc.opa = opa;
+        dsc.font = font;
+        dsc.unicode = '.';
+        for(i = 0; i < 3; i++) {
+            const lv_value_precise_t dot_pos = layout.dot_pos + (layout.dot_width + letter_space) * (int32_t)i;
+            const lv_value_precise_t pos = start_pos + (layout.is_rtl ? layout.length - dot_pos : dot_pos);
+            if(pos - layout.dot_width - letter_space > arc_length) continue;
+            draw_on_arc(obj, layer, &layout, &dsc, pos, 0, 0);
         }
     }
+
+    lv_array_deinit(&layout.glyphs);
 }
 
-static lv_value_precise_t arclabel_calc_arc_text_total_angle(lv_obj_t * obj, int32_t * arc_radius, bool * need_ellipsis,
-                                                             uint32_t * letter_count)
+/**
+ * Get the radius of the circle where the base line of the text is
+ */
+static int32_t calc_radius(lv_obj_t * obj)
 {
     lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
-
-    const char * text = arclabel->text;
-    const char * text_start = text;
 
     lv_area_t coords;
     lv_obj_get_content_coords(obj, &coords);
 
     const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
-    const int32_t letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
-
     const int32_t line_height = font->line_height;
     const int32_t base_line = font->base_line;
     int32_t arc_r_delta = 0;
@@ -602,148 +574,225 @@ static lv_value_precise_t arclabel_calc_arc_text_total_angle(lv_obj_t * obj, int
     }
 
     arc_r += arclabel->dir == LV_ARCLABEL_DIR_CLOCKWISE ? -arc_r_delta : arc_r_delta;
-    if(arc_radius != NULL) *arc_radius = arc_r;
-    lv_value_precise_t total_visible_angle = calc_arc_text_total_angle(text_start, font, arc_r,
-                                                                       arclabel->angle_size, letter_space, arclabel->recolor,
-                                                                       arclabel->overflow, arclabel->end_overlap, need_ellipsis, letter_count);
-    return total_visible_angle;
+    return arc_r;
 }
 
-static lv_value_precise_t calc_arc_text_total_angle(const char * text, const lv_font_t * font, const uint32_t radius,
-                                                    const lv_value_precise_t angle_size, const int32_t letter_space, const bool recolor,
-                                                    const lv_arclabel_overflow_t overflow, bool end_overlap, bool * need_ellipsis, uint32_t * letter_count)
+/**
+ * Shape the text and collect its glyphs. New lines are ignored, everything is in one line.
+ * @param obj       pointer to an arc label
+ * @param layout    store the result here
+ */
+static void collect_glyphs(lv_obj_t * obj, arc_layout_t * layout)
 {
-    const char * text_start = text;
-    uint32_t processed_letter_count = 0;
-    lv_value_precise_t prev_letter_w = 0;
-    lv_value_precise_t first_letter_w = 0;
-    const lv_value_precise_t angle_size_in_arc_length = deg_to_rad(angle_size, radius);
-    lv_value_precise_t total_arc_length = 0;
-    lv_value_precise_t pre_total_arc_length = 0;
-    uint32_t pre_processed_letter_count = 0;
-    lv_value_precise_t ellipsis_arc_length = 0;
-    bool full = false;
-    uint32_t letter = 0;
-    uint32_t letter_next = 0;
+    lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
+    lv_array_init(&layout->glyphs, LV_ARRAY_DEFAULT_CAPACITY, sizeof(arc_glyph_t));
+    if(layout->glyphs.data == NULL || arclabel->text == NULL) return;
 
-    lv_value_precise_t available_arc_length = angle_size_in_arc_length;
-    if(overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS) {
-        lv_value_precise_t dot_width = lv_font_get_glyph_width(font, '.', '.');
-        ellipsis_arc_length = 3 * dot_width + 2 * letter_space;
-        if(available_arc_length > ellipsis_arc_length) available_arc_length -= ellipsis_arc_length;
-        else available_arc_length = 0;
-    }
+    const lv_color_t color = lv_obj_get_style_text_color_internal(obj, LV_PART_MAIN);
+    lv_typesetting_attributes_t attributes;
+    lv_typesetting_attributes_init(&attributes);
+    attributes.letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
+    attributes.base_dir = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN);
+    if(arclabel->recolor) attributes.flags = LV_TEXT_FLAG_RECOLOR;
 
-    while(text) {
-        uint32_t word_i = 0;
-        uint32_t text_len = LV_TEXT_LEN_MAX;
-        if(recolor) text = recolor_cmd_get_next(text, LV_TEXT_LEN_MAX, &text_start, &text_len, NULL);
-        else text = NULL;
+    lv_typesetting_shape_state_t ts;
+    lv_typesetting_line_t line;
+    lv_text_recolor_t recolor = {0};
+    int32_t line_pos_64 = 0;
+    bool out_of_memory = false;
 
-        while(word_i < text_len) {
-            const lv_value_precise_t end_arc_w = end_overlap ? 0 : (first_letter_w + letter_space + prev_letter_w) /
-                                                 (lv_value_precise_t)2;
-            if(total_arc_length + end_arc_w > available_arc_length) {
-                full = true;
-                break;
-            }
+    lv_typesetting_shape_begin(&ts, arclabel->text, lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN), &attributes);
+    layout->is_rtl = ts.attributes.base_dir == LV_BASE_DIR_RTL;
 
-            pre_total_arc_length = total_arc_length;
-            pre_processed_letter_count = processed_letter_count;
-            lv_text_encoded_letter_next_2(text_start, &letter, &letter_next, &word_i);
-            const lv_value_precise_t letter_w = lv_font_get_glyph_width(font, letter, letter_next);
+    while(!out_of_memory && lv_typesetting_shape_line(&ts, &line)) {
+        if(line.glyph_cnt == 0) continue;
+        if(!lv_array_resize(&layout->glyphs, lv_array_size(&layout->glyphs) + line.glyph_cnt)) break;
 
-            if(processed_letter_count > 0) {
-                const lv_value_precise_t arc_offset = (prev_letter_w + letter_w + letter_space) / (lv_value_precise_t)2;
-
-                total_arc_length += arc_offset;
-            }
-            else {
-                first_letter_w = letter_w;
-            }
-
-            if(letter == 0) break;
-
-            prev_letter_w = letter_w;
-            processed_letter_count++;
+        /*Spaces can hang out on both sides*/
+        int32_t line_left = INT32_MAX;
+        int32_t line_right = INT32_MIN;
+        uint32_t i;
+        for(i = 0; i < line.glyph_cnt; i++) {
+            line_left = LV_MIN(line_left, line.glyphs[i].x_64);
+            line_right = LV_MAX(line_right, line.glyphs[i].x_64 + line.glyphs[i].adv_w_64);
         }
+
+        uint32_t unit_end;
+        for(i = 0; i < line.glyph_cnt && !out_of_memory; i = unit_end) {
+            /*The glyphs with the same text index belong together, e.g. a Thai consonant and its vowel.
+             *They are rotated together too, so that they keep their position compared to each other.*/
+            const uint32_t text_index = line.glyphs[i].text_index;
+            int32_t left = INT32_MAX;
+            int32_t right = INT32_MIN;
+            for(unit_end = i; unit_end < line.glyph_cnt && line.glyphs[unit_end].text_index == text_index; unit_end++) {
+                const lv_typesetting_glyph_t * glyph = &line.glyphs[unit_end];
+                if(glyph->adv_w_64 <= 0) continue;
+                left = LV_MIN(left, glyph->x_64);
+                right = LV_MAX(right, glyph->x_64 + glyph->adv_w_64);
+            }
+            if(left > right) left = right = line.glyphs[i].x_64;
+            const int32_t center = (left + right) / 2;
+
+            if(arclabel->recolor) lv_text_recolor_go_to(&recolor, arclabel->text, text_index, color);
+
+            for(; i < unit_end && !out_of_memory; i++) {
+                const lv_typesetting_glyph_t * glyph = &line.glyphs[i];
+                arc_glyph_t arc_glyph;
+                arc_glyph.font = glyph->font;
+                arc_glyph.glyph_id = glyph->glyph_id;
+                arc_glyph.character = lv_text_encoded_next(&arclabel->text[text_index], NULL);
+                arc_glyph.color = recolor.cmd_state == LV_TEXT_CMD_STATE_IN ? recolor.color : color;
+                arc_glyph.width_64 = glyph->adv_w_64;
+                arc_glyph.x_64 = glyph->x_64 + glyph->adv_w_64 / 2 - center;
+                arc_glyph.y_64 = glyph->y_64;
+                arc_glyph.unit_width_64 = right - left;
+                arc_glyph.unit_pos_64 = line_pos_64 + (layout->is_rtl ? line_right - center : center - line_left);
+                out_of_memory = lv_array_push_back(&layout->glyphs, &arc_glyph) != LV_RESULT_OK;
+            }
+        }
+        line_pos_64 += line_right - line_left + attributes.letter_space * 64;
     }
-
-    if(full && (overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS || overflow == LV_ARCLABEL_OVERFLOW_CLIP)) {
-        total_arc_length = pre_total_arc_length + (overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS
-                                                   ? ellipsis_arc_length
-                                                   : 0);
-        processed_letter_count = pre_processed_letter_count;
-    }
-
-    if(need_ellipsis && full && overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS) *need_ellipsis = true;
-    if(letter_count) *letter_count = processed_letter_count;
-
-    return rad_to_deg(total_arc_length, radius);
+    lv_typesetting_shape_end(&ts);
 }
 
-static const char * recolor_cmd_get_next(const char * text_in, uint32_t len_in,
-                                         const char ** text_out, uint32_t * len_out,
-                                         lv_color_t * color_out)
+/**
+ * Shape the text and find the part of it which fits on the arc
+ * @param obj       pointer to an arc label
+ * @param layout    store the result here. Its `glyphs` has to be freed with `lv_array_deinit()`
+ */
+static void calc_layout(lv_obj_t * obj, arc_layout_t * layout)
 {
-    if(!text_in || len_in == 0 || *text_in == '\0') return NULL;
+    lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
+    lv_memzero(layout, sizeof(*layout));
+    layout->radius = calc_radius(obj);
+    collect_glyphs(obj, layout);
 
-    const char * text = text_in;
-    uint32_t proc_len = 0;
-    bool has_cmd = false;
+    const uint32_t glyph_cnt = lv_array_size(&layout->glyphs);
+    if(glyph_cnt == 0) return;
 
-    if(*text == LV_TXT_COLOR_CMD[0]) {
-        if(len_in < 8) {
-            if(text_out) *text_out = text_in;
-            if(len_out) *len_out = len_in;
-            return NULL;
-        }
-        has_cmd = true;
-        text++;
+    /*In a mixed text the glyphs are not in visual order, so find the first and the last one*/
+    const arc_glyph_t * glyphs = lv_array_front(&layout->glyphs);
+    const arc_glyph_t * first = &glyphs[0];
+    const arc_glyph_t * last = &glyphs[0];
+    uint32_t i;
+    for(i = 1; i < glyph_cnt; i++) {
+        if(glyphs[i].unit_pos_64 < first->unit_pos_64) first = &glyphs[i];
+        if(glyphs[i].unit_pos_64 > last->unit_pos_64) last = &glyphs[i];
+    }
+    layout->first_pos_64 = first->unit_pos_64;
 
-        int32_t index = 0;
-        uint8_t color_buf[6];
-        while(*text && index < 6) {
-            uint8_t ch = text[index];
-            if(!((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'F') || (ch >= 'a' && ch <= 'f'))) break;
-            if(ch >= 'a' && ch <= 'f')      ch -= 'a' - 10;
-            else if(ch >= 'A' && ch <= 'F') ch -= 'A' - 10;
-            else                            ch -= '0';
-            color_buf[index] = ch;
-            index++;
-        }
-
-        const bool has_valid_param = index == 6 && text[index] == ' ';
-
-        text += index;
-        if(has_valid_param && color_out)
-            *color_out = lv_color_make(color_buf[0] << 4 | color_buf[1],
-                                       color_buf[2] << 4 | color_buf[3],
-                                       color_buf[4] << 4 | color_buf[5]);
-
-        proc_len = text - text_in;
-        while(proc_len < len_in && *text) {
-            char ch = *text;
-            text++;
-            if(ch == ' ') break;
-            proc_len++;
-        }
+    const int32_t letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_MAIN);
+    lv_value_precise_t available = deg_to_rad(arclabel->angle_size, layout->radius);
+    lv_value_precise_t ellipsis_length = 0;
+    if(arclabel->overflow == LV_ARCLABEL_OVERFLOW_ELLIPSIS) {
+        layout->dot_width = lv_font_get_glyph_width(lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN), '.', '.');
+        ellipsis_length = 3 * layout->dot_width + 2 * letter_space;
+        available = LV_MAX(available - ellipsis_length, 0);
     }
 
-    const char * text_segment_start = text;
-    while(proc_len < len_in && *text && *text != LV_TXT_COLOR_CMD[0]) {
-        text++;
-        proc_len++;
-    };
-    if(text_out) *text_out = text_segment_start;
-    if(len_out)  *len_out = text - text_segment_start;
-    if(*text == '\0')  return NULL;
-    if(has_cmd && *text == LV_TXT_COLOR_CMD[0]) {
-        text++;
-        proc_len++;
+    /*Find the first glyph which doesn't fit*/
+    const arc_glyph_t * cut = NULL;
+    for(i = 0; i < glyph_cnt; i++) {
+        const lv_value_precise_t end_width = arclabel->end_overlap ? 0 :
+                                             PX_FROM_64(first->unit_width_64 + glyphs[i].unit_width_64) / 2 +
+                                             letter_space;
+        if(get_unit_pos(layout, &glyphs[i]) + end_width <= available) continue;
+        if(cut == NULL || glyphs[i].unit_pos_64 < cut->unit_pos_64) cut = &glyphs[i];
+    }
+
+    if(cut == NULL) {
+        layout->length = get_unit_pos(layout, last);
+        return;
+    }
+
+    if(arclabel->overflow == LV_ARCLABEL_OVERFLOW_VISIBLE) {
+        layout->length = get_unit_pos(layout, cut);
+        return;
+    }
+
+    /*Find the last visible glyph*/
+    layout->cut = cut;
+    last = NULL;
+    for(i = 0; i < glyph_cnt; i++) {
+        if(glyphs[i].unit_pos_64 >= cut->unit_pos_64) continue;
+        if(last == NULL || glyphs[i].unit_pos_64 > last->unit_pos_64) last = &glyphs[i];
+    }
+    if(last) {
+        layout->length = get_unit_pos(layout, last);
+        layout->dot_pos = layout->length + (PX_FROM_64(last->unit_width_64) + layout->dot_width) / 2 + letter_space;
+    }
+    layout->length += ellipsis_length;
+}
+
+/**
+ * Get the distance of a glyph's unit from the first unit of the text in pixels
+ */
+static lv_value_precise_t get_unit_pos(const arc_layout_t * layout, const arc_glyph_t * glyph)
+{
+    return PX_FROM_64(glyph->unit_pos_64 - layout->first_pos_64);
+}
+
+/**
+ * Draw a glyph or a character on the arc
+ * @param obj       pointer to an arc label
+ * @param layer     the target layer
+ * @param layout    the layout of the text
+ * @param dsc       describes what to draw. The rotation is set by this function.
+ * @param pos       where to draw, measured on the arc from its start in pixels
+ * @param ofs_x     move the glyph this much to the right after the rotation
+ * @param ofs_y     move the glyph this much downwards after the rotation, that is, towards its bottom
+ */
+static void draw_on_arc(lv_obj_t * obj, lv_layer_t * layer, const arc_layout_t * layout, lv_draw_letter_dsc_t * dsc,
+                        lv_value_precise_t pos, lv_value_precise_t ofs_x, lv_value_precise_t ofs_y)
+{
+    lv_arclabel_t * arclabel = (lv_arclabel_t *)obj;
+    const bool clockwise = arclabel->dir == LV_ARCLABEL_DIR_CLOCKWISE;
+    const int32_t radius = layout->radius;
+    if(!clockwise) pos = deg_to_rad(arclabel->angle_size, radius) - pos;
+    const lv_value_precise_t angle = arclabel->angle_start + rad_to_deg(pos, radius);
+
+    /*Clockwise the bottom of the glyphs is towards the center, counter-clockwise it's outwards*/
+    const lv_value_precise_t r = clockwise ? radius - ofs_y : radius + ofs_y;
+    const lv_value_precise_t side = clockwise ? ofs_x : -ofs_x;
+#if LV_USE_FLOAT
+    const lv_value_precise_t cos_value = cosf(deg_to_rad(angle, 1));
+    const lv_value_precise_t sin_value = sinf(deg_to_rad(angle, 1));
+    const lv_value_precise_t x = cos_value * r - sin_value * side;
+    const lv_value_precise_t y = sin_value * r + cos_value * side;
+#else
+    const lv_value_precise_t x = (lv_trigo_cos(angle) * r - lv_trigo_sin(angle) * side) / 32767;
+    const lv_value_precise_t y = (lv_trigo_sin(angle) * r + lv_trigo_cos(angle) * side) / 32767;
+#endif
+
+    lv_area_t coords;
+    lv_obj_get_content_coords(obj, &coords);
+    const int32_t center_x = lv_area_get_width(&coords) / 2 + coords.x1 + arclabel->center_offset.x;
+    const int32_t center_y = lv_area_get_height(&coords) / 2 + coords.y1 + arclabel->center_offset.y;
+    const lv_point_t point = {
+        (int32_t)(x + (lv_value_precise_t)center_x),
+        (int32_t)(y + (lv_value_precise_t)center_y),
     };
 
-    return proc_len < len_in && *text ? text : NULL;
+    dsc->rotation = (int32_t)((clockwise ? angle + 90 : angle - 90) * 10);
+    lv_draw_letter(layer, dsc, &point);
+
+#if LV_ARCLABEL_DEBUG
+    lv_draw_line_dsc_t line_dsc;
+    lv_draw_line_dsc_init(&line_dsc);
+    line_dsc.color = lv_color_make(0x11, 0x45, 0x14);
+    line_dsc.opa = LV_OPA_30;
+    line_dsc.width = 2;
+    line_dsc.p1 = (lv_point_precise_t) {
+        .x = point.x,
+        .y = point.y
+    };
+    line_dsc.p2 = (lv_point_precise_t) {
+        .x = lv_area_get_width(&coords) / 2 + coords.x1,
+        .y = lv_area_get_height(&coords) / 2 + coords.y1
+    };
+
+    lv_draw_line(layer, &line_dsc);
+#endif
 }
 
 static lv_value_precise_t deg_to_rad(lv_value_precise_t deg, int32_t radius)

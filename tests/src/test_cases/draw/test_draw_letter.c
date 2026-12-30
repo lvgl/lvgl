@@ -274,5 +274,55 @@ void test_draw_letter_image_format_pivot(void)
     lv_imgfont_destroy(imgfont);
 }
 
+void test_draw_letter_by_glyph_id(void)
+{
+    lv_font_character_glyph_t glyph;
+    TEST_ASSERT_TRUE(lv_font_get_character_glyph(&lv_font_montserrat_24, &glyph, 'R', 0));
+
+    /*Draw the same letter as a character and as a glyph*/
+    lv_obj_t * canvases[2];
+    uint32_t i;
+    for(i = 0; i < 2; i++) {
+        canvases[i] = canvas_create(100, 100);
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvases[i], &layer);
+
+        lv_draw_letter_dsc_t dsc;
+        lv_draw_letter_dsc_init(&dsc);
+        TEST_ASSERT_EQUAL(LV_FONT_GLYPH_ID_NONE, dsc.glyph_id);
+        dsc.font = &lv_font_montserrat_24;
+        if(i == 0) {
+            dsc.unicode = 'R';
+        }
+        else {
+            dsc.glyph_id = glyph.glyph_id;
+            dsc.pivot.x = glyph.adv_w / 2;
+        }
+        const lv_point_t points[] = {{30, 40}, {60, 70}};
+        lv_draw_letter(&layer, &dsc, &points[0]);
+        dsc.rotation = 600;
+        lv_draw_letter(&layer, &dsc, &points[1]);
+        lv_canvas_finish_layer(canvases[i], &layer);
+    }
+
+    lv_draw_buf_mapping_t maps[2];
+    for(i = 0; i < 2; i++) {
+        TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(lv_canvas_get_draw_buf(canvases[i]), NULL, LV_DRAW_BUF_ACCESS_READ,
+                                                        &maps[i]));
+    }
+
+    bool is_empty = true;
+    uint32_t y;
+    for(y = 0; y < 100; y++) {
+        const uint8_t * row = &maps[0].data[y * maps[0].stride];
+        TEST_ASSERT_EQUAL_MEMORY(row, &maps[1].data[y * maps[1].stride], 100 * 4);
+        uint32_t x;
+        for(x = 0; x < 100 * 4; x++) if(row[x]) is_empty = false;
+    }
+    TEST_ASSERT_FALSE(is_empty);
+
+    for(i = 0; i < 2; i++) lv_draw_buf_unmap(&maps[i]);
+}
+
 
 #endif

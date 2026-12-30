@@ -57,6 +57,7 @@ void lv_draw_letter_dsc_init(lv_draw_letter_dsc_t * dsc)
     dsc->opa = LV_OPA_COVER;
     dsc->color = lv_color_black();
     dsc->font = LV_FONT_DEFAULT;
+    dsc->glyph_id = LV_FONT_GLYPH_ID_NONE;
     dsc->rotation = 0;
     dsc->scale_x = LV_SCALE_NONE;
     dsc->scale_y = LV_SCALE_NONE;
@@ -151,19 +152,28 @@ void LV_ATTRIBUTE_FAST_MEM lv_draw_letter(lv_layer_t * layer, const lv_draw_lett
     }
 
     LV_PROFILER_DRAW_BEGIN;
-    lv_font_character_glyph_t g;
-    lv_font_get_character_glyph_internal(dsc->font, &g, dsc->unicode, 0);
-
-    const lv_font_t * font = g.resolved_font ? g.resolved_font : dsc->font;
+    lv_draw_letter_dsc_t local = *dsc;
+    const lv_font_t * font = dsc->font;
+    int32_t width;
+    if(dsc->glyph_id == LV_FONT_GLYPH_ID_NONE) {
+        lv_font_character_glyph_t g;
+        lv_font_get_character_glyph_internal(dsc->font, &g, dsc->unicode, 0);
+        if(g.resolved_font) font = g.resolved_font;
+        width = g.adv_w;
+        local.pivot.x = g.adv_w / 2;
+    }
+    else {
+        lv_font_glyph_box_t box;
+        lv_font_get_glyph_box_internal(dsc->font, dsc->glyph_id, &box);
+        width = LV_MAX(box.ofs_x + box.box_w, 0);
+    }
 
     lv_area_t a;
     a.x1 = point->x;
     a.y1 = point->y;
-    a.x2 = a.x1 + g.adv_w;
+    a.x2 = a.x1 + width;
     a.y2 = a.y1 + lv_font_get_line_height_internal(font);
 
-    lv_draw_letter_dsc_t local = *dsc;
-    local.pivot.x = g.adv_w / 2;
     local.pivot.y = font->line_height - font->base_line;
     lv_draw_dsc_submit(&local.base, LV_DRAW_DSC_TYPE_LETTER, layer, &a);
     LV_PROFILER_DRAW_END;
@@ -403,6 +413,26 @@ void lv_draw_unit_draw_letter_internal(lv_layer_t * layer, const lv_area_t * cli
     dsc->font = glyph.resolved_font;
     dsc->glyph_id = glyph.glyph_id;
     lv_draw_unit_draw_glyph_internal(layer, clip_area, dsc, pos, font, cb, user_data);
+}
+
+void lv_draw_unit_draw_letter_dsc_internal(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_glyph_dsc_t * dsc,
+                                           const lv_draw_letter_dsc_t * letter_dsc, const lv_area_t * coords,
+                                           lv_draw_glyph_cb_t cb, void * user_data)
+{
+    LV_ASSERT(dsc != NULL);
+    LV_ASSERT(letter_dsc != NULL);
+    LV_ASSERT(coords != NULL);
+
+    const lv_point_t pos = {coords->x1, coords->y1};
+    if(letter_dsc->glyph_id == LV_FONT_GLYPH_ID_NONE) {
+        lv_draw_unit_draw_letter_internal(layer, clip_area, dsc, &pos, letter_dsc->font, letter_dsc->unicode, cb,
+                                          user_data);
+    }
+    else {
+        dsc->font = letter_dsc->font;
+        dsc->glyph_id = letter_dsc->glyph_id;
+        lv_draw_unit_draw_glyph_internal(layer, clip_area, dsc, &pos, letter_dsc->font, cb, user_data);
+    }
 }
 
 void lv_draw_unit_draw_glyph_internal(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_glyph_dsc_t * dsc,

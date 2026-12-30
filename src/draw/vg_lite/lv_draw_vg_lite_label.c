@@ -128,10 +128,7 @@ void lv_draw_vg_lite_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, cons
     glyph_dsc.rotation = dsc->rotation;
     glyph_dsc.pivot = dsc->pivot;
 
-    lv_draw_unit_draw_letter_internal(layer, clip_area, &glyph_dsc, &(lv_point_t) {
-        .x = coords->x1, .y = coords->y1
-    },
-    dsc->font, dsc->unicode, draw_letter_cb, draw_unit);
+    lv_draw_unit_draw_letter_dsc_internal(layer, clip_area, &glyph_dsc, dsc, coords, draw_letter_cb, draw_unit);
 
     if(glyph_dsc.shared_draw_buf) {
         lv_draw_buf_destroy(glyph_dsc.shared_draw_buf);

@@ -72,6 +72,20 @@ void lv_draw_unit_draw_letter_internal(lv_layer_t * layer, const lv_area_t * cli
                                        lv_draw_glyph_cb_t cb, void * user_data);
 
 /**
+ * Draw the character or the glyph of a letter descriptor.
+ * @param layer         the target layer
+ * @param clip_area     the clip area
+ * @param dsc           pointer to the glyph descriptor. Its font and glyph ID are set by this function.
+ * @param letter_dsc    the letter to draw
+ * @param coords        the coordinates which the draw unit got for the letter
+ * @param cb            callback to render the glyph
+ * @param user_data     passed to cb as is
+ */
+void lv_draw_unit_draw_letter_dsc_internal(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_glyph_dsc_t * dsc,
+                                           const lv_draw_letter_dsc_t * letter_dsc, const lv_area_t * coords,
+                                           lv_draw_glyph_cb_t cb, void * user_data);
+
+/**
  * Draw the glyph set in `dsc->font` and `dsc->glyph_id`.
  * @param layer         the target layer
  * @param clip_area     the clip area

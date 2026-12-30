@@ -115,7 +115,13 @@ typedef struct {
     /**The area to draw*/
     lv_area_t coords;
 
+    /**The character to draw. Used only if `glyph_id` is `LV_FONT_GLYPH_ID_NONE`*/
     uint32_t unicode;
+
+    /**The glyph to draw, e.g. from the `lv_typesetting_...` functions. `font` has to be the font which has this glyph.
+     * By default it's `LV_FONT_GLYPH_ID_NONE`, which means to use the glyph of `unicode`*/
+    uint32_t glyph_id;
+
     const lv_font_t * font;
     lv_color_t color;
 
@@ -124,6 +130,10 @@ typedef struct {
     int32_t scale_y;
     int32_t skew_x;
     int32_t skew_y;
+
+    /**The point of the glyph which is placed on the `point` of `lv_draw_letter()`, and the center of the rotation.
+     * Set `x` only if `glyph_id` is used: it's the distance from the start of the glyph, e.g. the half of its width.
+     * Otherwise it's set automatically. `y` is always on the base line.*/
     lv_point_t pivot;
 
     lv_opa_t opa;
