@@ -112,6 +112,10 @@ test_options = {
     },
 }
 
+if platform.system() == "Linux":
+    for options in test_options.values():
+        options["defconfigs"].append("evdev")
+
 
 def get_build_config(options_name):
     if options_name in build_only_options:

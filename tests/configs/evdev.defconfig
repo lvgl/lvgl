@@ -1,0 +1,3 @@
+# The evdev driver, for the configurations whose tests are executed on Linux
+
+CONFIG_LV_USE_EVDEV=y
