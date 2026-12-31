@@ -621,6 +621,29 @@ void test_draw_buf_premultiply(void)
     }
 }
 
+void test_draw_buf_map_rgb565a8_planes(void)
+{
+    lv_draw_buf_t * buf = create_recording_buf(8, 6, LV_COLOR_FORMAT_RGB565A8);
+    uint8_t * pixels = lv_draw_buf_cpu_get(buf)->data;
+    uint32_t stride = buf->header.stride;
+    uint8_t * alpha = pixels + stride * buf->header.h;
+    lv_draw_buf_mapping_t mapping;
+    lv_area_t area = {2, 3, 5, 4};
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    TEST_ASSERT_EQUAL_PTR(pixels, mapping.data);
+    TEST_ASSERT_EQUAL_PTR(alpha, mapping.alpha);
+    TEST_ASSERT_NULL(mapping.palette);
+    lv_draw_buf_unmap(&mapping);
+    TEST_ASSERT_NULL(mapping.alpha);
+    TEST_ASSERT_NULL(mapping.buf);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(buf, &area, LV_DRAW_BUF_ACCESS_RW, &mapping));
+    TEST_ASSERT_EQUAL_PTR(pixels + 3 * stride + 4, mapping.data);
+    TEST_ASSERT_EQUAL_PTR(alpha + 3 * (stride / 2) + 2, mapping.alpha);
+    lv_draw_buf_unmap(&mapping);
+}
+
 void test_draw_buf_map_whole_buffer(void)
 {
     lv_draw_buf_t * buf = create_recording_buf(40, 30, LV_COLOR_FORMAT_ARGB8888);

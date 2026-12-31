@@ -456,70 +456,18 @@ void lv_draw_buf_clear_flag(lv_draw_buf_t * draw_buf, lv_image_flags_t flag)
     draw_buf->header.flags &= ~flag;
 }
 
-lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv_draw_buf_access_t access,
-                            lv_draw_buf_mapping_t * mapping)
+/* Keep general calls shared. Only the high-frequency text callers request inlining. */
+LV_NOINLINE lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv_draw_buf_access_t access,
+                                        lv_draw_buf_mapping_t * mapping)
 {
     LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
     LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
-    LV_PROFILER_DRAW_BEGIN;
-    lv_memzero(mapping, sizeof(*mapping));
-    if(draw_buf->read_only && access != LV_DRAW_BUF_ACCESS_READ) {
-        LV_PROFILER_DRAW_END;
-        return LV_RESULT_INVALID;
-    }
-
-    lv_area_t full;
-    lv_area_set(&full, 0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1);
-    if(!area) {
-        area = &full;
-    }
-    else {
-        LV_CHECK_ARG(lv_area_is_in(area, &full, 0), LV_PROFILER_DRAW_END; return LV_RESULT_INVALID);
-    }
-
-    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
-    if(ifc->finish_cb) {
-        ifc->finish_cb(ifc, draw_buf, access);
-    }
-
-    if(ifc->map_cb == NULL || ifc->map_cb(ifc, draw_buf, area, access, mapping) != LV_RESULT_OK) {
-        lv_memzero(mapping, sizeof(*mapping));
-        LV_PROFILER_DRAW_END;
-        return LV_RESULT_INVALID;
-    }
-    mapping->area = *area;
-    mapping->access = access;
-    mapping->buf = draw_buf;
-    mapping->cf = draw_buf->header.cf;
-    draw_buf->map_count++;
-    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
-        draw_buf->write_map_count++;
-    }
-    LV_PROFILER_DRAW_END;
-    return LV_RESULT_OK;
+    return lv_draw_buf_map_inline(draw_buf, area, access, mapping);
 }
 
-void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
+LV_NOINLINE void lv_draw_buf_unmap(lv_draw_buf_mapping_t * mapping)
 {
-    LV_PROFILER_DRAW_BEGIN;
-    if(!mapping || !mapping->buf) {
-        LV_PROFILER_DRAW_END;
-        return;
-    }
-    lv_draw_buf_t * draw_buf = mapping->buf;
-
-    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
-    if(ifc->unmap_cb) {
-        ifc->unmap_cb(ifc, mapping);
-    }
-
-    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
-        draw_buf->write_count++;
-        draw_buf->write_map_count--;
-    }
-    draw_buf->map_count--;
-    lv_memzero(mapping, sizeof(*mapping));
-    LV_PROFILER_DRAW_END;
+    lv_draw_buf_unmap_inline(mapping);
 }
 
 void * lv_draw_buf_mapping_goto_xy(const lv_draw_buf_mapping_t * mapping, int32_t x, int32_t y)

@@ -15,6 +15,7 @@ extern "C" {
  *********************/
 
 #include "../lvgl_public.h"
+#include "../misc/lv_area_private.h"
 
 /*********************
  *      DEFINES
@@ -433,6 +434,85 @@ void lv_draw_buf_dcache_clean(const lv_draw_buf_t * draw_buf, const lv_area_t * 
  *                  invalidated. The part of the area outside the buffer is ignored
  */
 void lv_draw_buf_dcache_invalidate(lv_draw_buf_t * draw_buf, const lv_area_t * area);
+
+static inline void lv_draw_buf_mapping_reset(lv_draw_buf_mapping_t * mapping)
+{
+    /* Explicit field stores avoid a byte-wise memset on embedded C libraries. */
+    mapping->data = NULL;
+    mapping->palette = NULL;
+    mapping->alpha = NULL;
+    mapping->stride = 0;
+    mapping->area.x1 = mapping->area.y1 = mapping->area.x2 = mapping->area.y2 = 0;
+    mapping->cf = LV_COLOR_FORMAT_UNKNOWN;
+    mapping->buf = NULL;
+    mapping->access = (lv_draw_buf_access_t)0;
+    mapping->priv = NULL;
+}
+
+static inline lv_result_t lv_draw_buf_map_inline(lv_draw_buf_t * draw_buf, const lv_area_t * area,
+                                                 lv_draw_buf_access_t access, lv_draw_buf_mapping_t * mapping)
+{
+    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
+    LV_PROFILER_DRAW_BEGIN;
+    lv_draw_buf_mapping_reset(mapping);
+    if(draw_buf->read_only && access != LV_DRAW_BUF_ACCESS_READ) {
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
+
+    lv_area_t full = {0, 0, draw_buf->header.w - 1, draw_buf->header.h - 1};
+    if(!area) {
+        area = &full;
+    }
+    else {
+        LV_CHECK_ARG(lv_area_is_in(area, &full, 0), LV_PROFILER_DRAW_END; return LV_RESULT_INVALID);
+    }
+
+    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
+    if(ifc->finish_cb) {
+        ifc->finish_cb(ifc, draw_buf, access);
+    }
+
+    if(ifc->map_cb == NULL || ifc->map_cb(ifc, draw_buf, area, access, mapping) != LV_RESULT_OK) {
+        lv_draw_buf_mapping_reset(mapping);
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
+    mapping->area = *area;
+    mapping->access = access;
+    mapping->buf = draw_buf;
+    mapping->cf = (lv_color_format_t)draw_buf->header.cf;
+    draw_buf->map_count++;
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
+        draw_buf->write_map_count++;
+    }
+    LV_PROFILER_DRAW_END;
+    return LV_RESULT_OK;
+}
+
+static inline void lv_draw_buf_unmap_inline(lv_draw_buf_mapping_t * mapping)
+{
+    LV_PROFILER_DRAW_BEGIN;
+    if(!mapping || !mapping->buf) {
+        LV_PROFILER_DRAW_END;
+        return;
+    }
+    lv_draw_buf_t * draw_buf = mapping->buf;
+
+    const lv_draw_buf_interface_t * ifc = draw_buf->ifc;
+    if(ifc->unmap_cb) {
+        ifc->unmap_cb(ifc, mapping);
+    }
+
+    if(mapping->access != LV_DRAW_BUF_ACCESS_READ) {
+        draw_buf->write_count++;
+        draw_buf->write_map_count--;
+    }
+    draw_buf->map_count--;
+    lv_draw_buf_mapping_reset(mapping);
+    LV_PROFILER_DRAW_END;
+}
 
 /**********************
  *      MACROS

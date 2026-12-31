@@ -103,7 +103,11 @@ lv_result_t lv_draw_buf_cpu_map(const lv_draw_buf_interface_t * ifc, lv_draw_buf
         uint8_t * alpha_base = cpu_buf->data + buf->header.stride * buf->header.h;
         mapping->alpha = alpha_base + area->y1 * (buf->header.stride / 2) + area->x1;
     }
-    mapping->data = lv_draw_buf_data_goto_xy(cpu_buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
+    /* Only indexed pixels have a palette before the first row. */
+    mapping->data = cpu_buf->data;
+    if(mapping->palette || area->x1 || area->y1) {
+        mapping->data = lv_draw_buf_data_goto_xy(cpu_buf->data, area->x1, area->y1, buf->header.stride, buf->header.cf);
+    }
     mapping->stride = buf->header.stride;
     LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;
