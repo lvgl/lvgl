@@ -6,6 +6,14 @@ config LV_USE_ST_LTDC
 
 if LV_USE_ST_LTDC
 
+config LV_ST_LTDC_USE_MDMA_ROTATE
+	bool "MDMA rotation for partial mode displays"
+	default n
+	help
+		Rotate partial mode LTDC displays in an internal buffer and copy it to the framebuffer
+		with MDMA, in parallel with rendering. Needs an STM32 with MDMA, such as the STM32H7.
+		Set the MDMA channel and the buffer with lv_st_ltdc_set_rotation_mdma().
+
 config LV_ST_LTDC_USE_DMA2D_FLUSH
 	bool "DMA2D flush for partial mode displays"
 	default n
