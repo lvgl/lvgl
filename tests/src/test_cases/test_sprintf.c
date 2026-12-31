@@ -182,6 +182,42 @@ void test_sprintf_hh_negative(void)
     TEST_ASSERT_EQUAL_STRING("251", buf);
 }
 
+/* A negative precision argument for '*' is taken as if the precision were omitted
+ * (C11 7.21.6.1p5), so it must not suppress a zero value, switch off the '0' flag or
+ * cut a string. */
+void test_sprintf_negative_star_precision(void)
+{
+    char buf[32];
+
+    lv_snprintf(buf, sizeof(buf), "%.*u", -1, 0U);
+    TEST_ASSERT_EQUAL_STRING("0", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%05.*u", -1, 42U);
+    TEST_ASSERT_EQUAL_STRING("00042", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%05.*d", -3, -42);
+    TEST_ASSERT_EQUAL_STRING("-0042", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#05.*o", -1, 0U);
+    TEST_ASSERT_EQUAL_STRING("00000", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#06.*x", -1, 0x2aU);
+    TEST_ASSERT_EQUAL_STRING("0x002a", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%.*s|", -1, "abc");
+    TEST_ASSERT_EQUAL_STRING("abc|", buf);
+
+    /* A zero or positive precision still works as before */
+    lv_snprintf(buf, sizeof(buf), "%.*u|", 0, 0U);
+    TEST_ASSERT_EQUAL_STRING("|", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%05.*u", 3, 42U);
+    TEST_ASSERT_EQUAL_STRING("  042", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%.*s|", 2, "abc");
+    TEST_ASSERT_EQUAL_STRING("ab|", buf);
+}
+
 /* The sign and the alternate-form prefix are written after the precision padding, so
  * room for them must be kept. Otherwise a large precision fills the conversion buffer
  * and the sign disappears, turning a negative number into a positive looking one. */

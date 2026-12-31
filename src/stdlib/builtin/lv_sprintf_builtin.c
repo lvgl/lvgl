@@ -646,7 +646,13 @@ static int lv_vsnprintf_inner(out_fct_type out, char * buffer, const size_t maxl
             }
             else if(*format == '*') {
                 const int prec = (int)va_arg(va, int);
-                precision = prec > 0 ? (unsigned int)prec : 0U;
+                if(prec >= 0) {
+                    precision = (unsigned int)prec;
+                }
+                else {
+                    // a negative precision argument is taken as if the precision were omitted
+                    flags &= ~FLAGS_PRECISION;
+                }
                 format++;
             }
         }
