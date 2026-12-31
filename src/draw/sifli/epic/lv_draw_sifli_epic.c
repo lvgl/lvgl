@@ -99,8 +99,7 @@ static bool epic_draw_unit_initialized = false;
  **********************/
 
 
-/* Vector glyphs are not handled by the EPIC label path below.
- * Keep the check lightweight and fall back only when the first glyph is vector. */
+/* Vector glyphs are not handled by the EPIC label path below. */
 static bool _epic_label_has_vector_glyph(const lv_draw_label_dsc_t * draw_dsc)
 {
 #if LV_USE_FREETYPE && LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
@@ -110,15 +109,17 @@ static bool _epic_label_has_vector_glyph(const lv_draw_label_dsc_t * draw_dsc)
 
     lv_font_glyph_dsc_t glyph_dsc;
     uint32_t txt_ofs = 0;
-    uint32_t letter = lv_text_encoded_next(draw_dsc->text, &txt_ofs);
+    uint32_t max_len = draw_dsc->text_length;
 
-    if(letter == '\0') {
-        return false;
-    }
-
-    if(lv_font_get_glyph_dsc(draw_dsc->font, &glyph_dsc, letter, '\0') &&
-       glyph_dsc.format == LV_FONT_GLYPH_FORMAT_VECTOR) {
-        return true;
+    while(max_len == 0U || txt_ofs < max_len) {
+        uint32_t letter = lv_text_encoded_next(draw_dsc->text, &txt_ofs);
+        if(letter == '\0') {
+            break;
+        }
+        if(lv_font_get_glyph_dsc(draw_dsc->font, &glyph_dsc, letter, '\0') &&
+           glyph_dsc.format == LV_FONT_GLYPH_FORMAT_VECTOR) {
+            return true;
+        }
     }
 #else
     LV_UNUSED(draw_dsc);
@@ -171,7 +172,91 @@ void lv_draw_sifli_epic_deinit(void)
 
 static bool _epic_layer_supported(const lv_layer_t * layer)
 {
-    return layer != NULL && lv_epic_cf_supported(layer->color_format, 0);
+    if(layer == NULL) {
+        return false;
+    }
+
+    /* The layer is EPIC's output (and its background input), so only formats
+     * EPIC can write are allowed here. lv_epic_cf_supported() lists formats
+     * EPIC can read: A8 (e.g. drop shadow layers), L8, I8, and RGB565A8 layers
+     * must stay with the SW renderer. XRGB8888 is excluded because EPIC reads
+     * XRGB8888 as ARGB8888 while SW leaves the X byte 0x00 on cleared buffers. */
+    switch(layer->color_format) {
+        case LV_COLOR_FORMAT_RGB565:
+        case LV_COLOR_FORMAT_RGB888:
+        case LV_COLOR_FORMAT_ARGB8888:
+        case LV_COLOR_FORMAT_ARGB8565:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool _epic_scale_supported(int32_t scale)
+{
+    if(scale <= 0) {
+        return false;
+    }
+
+    uint32_t epic_scale = ((uint32_t)LV_SCALE_NONE * EPIC_INPUT_SCALE_NONE) / (uint32_t)scale;
+    if(epic_scale == 0U) {
+        return false;
+    }
+
+#if defined(EPIC_VL_SCALE_RATIO_XPITCH_MAX)
+#if defined(SF32LB55X)
+    if(epic_scale > EPIC_VL_SCALE_RATIO_XPITCH_MAX) {
+        return false;
+    }
+#else
+    if(((uint64_t)epic_scale << 6) > EPIC_VL_SCALE_RATIO_XPITCH_MAX) {
+        return false;
+    }
+#endif
+#endif
+
+    return true;
+}
+
+/* LVGL scales an image in its own axes and then rotates it; EPIC only matches
+ * that with uniform scale, no skew, and pitch within hardware limits. */
+static bool _epic_transform_supported(const lv_draw_image_dsc_t * dsc)
+{
+    if(dsc->skew_x != 0 || dsc->skew_y != 0) {
+        return false;
+    }
+
+    if(!_epic_scale_supported(dsc->scale_x) || !_epic_scale_supported(dsc->scale_y)) {
+        return false;
+    }
+
+    return dsc->rotation == 0 || dsc->scale_x == dsc->scale_y;
+}
+
+static bool _epic_bitmap_mask_supported(const lv_draw_image_dsc_t * dsc, lv_color_format_t src_cf, bool has_transform)
+{
+    if(dsc->bitmap_mask_src == NULL) {
+        return true;
+    }
+
+#ifdef EPIC_SUPPORT_MASK
+    /* LVGL masks layers before rotating/scaling; EPIC's single mask unit is
+     * screen-aligned and cannot be shared with RGB565A8's alpha plane. */
+    if(has_transform || src_cf == LV_COLOR_FORMAT_RGB565A8) {
+        return false;
+    }
+
+    lv_image_header_t mask_header;
+    if(lv_image_decoder_get_info(dsc->bitmap_mask_src, &mask_header) != LV_RESULT_OK) {
+        return false;
+    }
+
+    return mask_header.cf == LV_COLOR_FORMAT_A8 || mask_header.cf == LV_COLOR_FORMAT_L8;
+#else
+    LV_UNUSED(src_cf);
+    LV_UNUSED(has_transform);
+    return false;
+#endif
 }
 
 static bool _epic_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
@@ -236,6 +321,10 @@ static bool _epic_can_draw_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
         return false;
     }
 
+    if(dsc->outline_stroke_width > 0 && dsc->outline_stroke_opa > LV_OPA_MIN) {
+        return false;
+    }
+
     return !_epic_label_has_vector_glyph(dsc);
 #else
     LV_UNUSED(layer);
@@ -256,17 +345,12 @@ static bool _epic_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, c
         return false;
     }
 
-    if(dsc->clip_radius != 0) {
-        return false;
-    }
-
-    if(dsc->blend_mode != LV_BLEND_MODE_NORMAL) {
+    if(dsc->clip_radius != 0 || dsc->blend_mode != LV_BLEND_MODE_NORMAL || dsc->colorkey != NULL) {
         return false;
     }
 
     /* Check if recolor is used */
-    bool has_recolor = (dsc->recolor_opa != LV_OPA_TRANSP);
-    if(has_recolor) {
+    if(dsc->recolor_opa != LV_OPA_TRANSP) {
         return false;
     }
 
@@ -278,6 +362,35 @@ static bool _epic_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, c
     /* Check color format support */
     if(!lv_epic_cf_supported(dsc->header.cf, dsc->header.flags)) {
         return false;
+    }
+
+    /* Premultiplied sources would be blended as straight alpha */
+    if(dsc->header.flags & LV_IMAGE_FLAGS_PREMULTIPLIED) {
+        return false;
+    }
+
+    /* Dynamic/canvas XRGB8888 draw buffers may have 0x00 in the unused X byte */
+    if(dsc->header.cf == LV_COLOR_FORMAT_XRGB8888 && lv_image_src_get_type(dsc->src) == LV_IMAGE_SRC_DRAW_BUF) {
+        return false;
+    }
+
+    if(!_epic_transform_supported(dsc)) {
+        return false;
+    }
+
+    if(!_epic_bitmap_mask_supported(dsc, dsc->header.cf, has_transform)) {
+        return false;
+    }
+
+    if(dsc->rotation != 0) {
+        if((dsc->header.flags & (LV_IMAGE_FLAGS_EZIP | LV_IMAGE_FLAGS_JPEG)) != 0U) {
+            return false;
+        }
+        if(dsc->header.cf == LV_COLOR_FORMAT_I420 ||
+           dsc->header.cf == LV_COLOR_FORMAT_YUY2 ||
+           dsc->header.cf == LV_COLOR_FORMAT_UYVY) {
+            return false;
+        }
     }
 
     /* RGB565A8 with transform is not supported */
@@ -294,17 +407,22 @@ static bool _epic_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
 
     const lv_layer_t * layer_to_draw = dsc->src;
 
-    if(layer_to_draw == NULL) {
+    if(layer_to_draw == NULL || layer_to_draw->draw_buf == NULL) {
         return false;
     }
 
-    if(layer_to_draw->draw_buf == NULL) {
+    /* Same limits as for images: the layer is drawn through the image path */
+    if(dsc->blend_mode != LV_BLEND_MODE_NORMAL || dsc->clip_radius != 0 ||
+       dsc->recolor_opa != LV_OPA_TRANSP || dsc->colorkey != NULL) {
         return false;
     }
 
-    /* Check if recolor is used */
-    bool has_recolor = (dsc->recolor_opa != LV_OPA_TRANSP);
-    if(has_recolor) {
+    if(layer_to_draw->color_format == LV_COLOR_FORMAT_XRGB8888 ||
+       lv_draw_buf_has_flag(layer_to_draw->draw_buf, LV_IMAGE_FLAGS_PREMULTIPLIED)) {
+        return false;
+    }
+
+    if(!_epic_transform_supported(dsc)) {
         return false;
     }
 
@@ -315,6 +433,10 @@ static bool _epic_can_draw_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer,
 
     /* Check color format support */
     if(!lv_epic_cf_supported(layer_to_draw->color_format, 0)) {
+        return false;
+    }
+
+    if(!_epic_bitmap_mask_supported(dsc, layer_to_draw->color_format, has_transform)) {
         return false;
     }
 

@@ -146,7 +146,15 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
 #endif
 #ifdef EPIC_SUPPORT_L8
         if(input_layers[1].color_mode == EPIC_INPUT_L8) {
-            input_layers[1].lookup_table = (uint8_t *)decoder_dsc->palette;
+            if(cf == LV_COLOR_FORMAT_L8) {
+                /* L8 is grayscale without a palette; EPIC requires a linear gray CLUT */
+                input_layers[1].lookup_table = (uint8_t *)HAL_EPIC_GetLinearGrayCLUT();
+                input_layers[1].lookup_table_size = EPIC_MAX_LOOKUP_TABLE_CNT;
+            }
+            else {
+                input_layers[1].lookup_table = (uint8_t *)decoder_dsc->palette;
+                input_layers[1].lookup_table_size = decoder_dsc->palette_size;
+            }
             input_layers[1].color_en = false;
         }
         else
