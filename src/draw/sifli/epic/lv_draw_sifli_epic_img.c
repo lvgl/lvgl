@@ -102,12 +102,72 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
     EPIC_LayerConfigTypeDef output_layer;
     uint8_t input_layer_cnt = 2;
 
-    if(lv_epic_setup_layers(&input_layers[0], &output_layer, layer, clipped_img_area, clipped_img_area)) {
+    lv_area_t effective_clip = *clipped_img_area;
+#ifdef EPIC_SUPPORT_MASK
+    lv_image_decoder_dsc_t mask_decoder_dsc;
+    bool mask_decoder_opened = false;
+    bool has_bitmap_mask = false;
+    lv_area_t mask_area = {0};
+    const uint8_t * mask_buf = NULL;
+    uint32_t mask_stride = 0;
+
+    if(draw_dsc->bitmap_mask_src != NULL && cf != LV_COLOR_FORMAT_RGB565A8) {
+        const lv_image_dsc_t * mask_dsc = draw_dsc->bitmap_mask_src;
+        const lv_area_t * image_area = lv_area_get_width(&draw_dsc->image_area) < 0 ? img_coords : &draw_dsc->image_area;
+
+        if(lv_image_src_get_type(mask_dsc) == LV_IMAGE_SRC_VARIABLE &&
+           (mask_dsc->header.cf == LV_COLOR_FORMAT_A8 || mask_dsc->header.cf == LV_COLOR_FORMAT_L8) &&
+           mask_dsc->data != NULL) {
+            const lv_image_header_t * header = &mask_dsc->header;
+            lv_area_set(&mask_area, 0, 0, header->w - 1, header->h - 1);
+            lv_area_align(image_area, &mask_area, LV_ALIGN_CENTER, 0, 0);
+            mask_buf = mask_dsc->data;
+            mask_stride = header->stride ? header->stride : header->w;
+            has_bitmap_mask = true;
+        }
+        else if(lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src,
+                                      lv_display_get_draw_buf_interface(layer->display), NULL) == LV_RESULT_OK) {
+            mask_decoder_opened = true;
+            const lv_draw_buf_t * mask_img = mask_decoder_dsc.decoded;
+            const lv_draw_buf_cpu_t * mask_cpu = mask_img ? lv_draw_buf_cpu_get(mask_img) : NULL;
+            if(mask_cpu != NULL && mask_cpu->data != NULL &&
+               (mask_img->header.cf == LV_COLOR_FORMAT_A8 || mask_img->header.cf == LV_COLOR_FORMAT_L8)) {
+                lv_area_set(&mask_area, 0, 0, mask_img->header.w - 1, mask_img->header.h - 1);
+                lv_area_align(image_area, &mask_area, LV_ALIGN_CENTER, 0, 0);
+                mask_buf = mask_cpu->data;
+                mask_stride = mask_img->header.stride ? mask_img->header.stride : mask_img->header.w;
+                has_bitmap_mask = true;
+            }
+        }
+
+        /* Pixels outside a centered bitmap mask are transparent in LVGL, while
+         * EPIC only masks inside MASK_TL..MASK_BR. Clip the output to mask_area.
+         * If the mask could not be decoded, continue unmasked to match SW. */
+        if(has_bitmap_mask && !lv_area_intersect(&effective_clip, &effective_clip, &mask_area)) {
+            if(mask_decoder_opened) {
+                lv_image_decoder_close(&mask_decoder_dsc);
+            }
+            return;
+        }
+    }
+#endif
+
+    if(lv_epic_setup_layers(&input_layers[0], &output_layer, layer, &effective_clip, &effective_clip)) {
+#ifdef EPIC_SUPPORT_MASK
+        if(mask_decoder_opened) {
+            lv_image_decoder_close(&mask_decoder_dsc);
+        }
+#endif
         return;
     }
 
+    int32_t angle = draw_dsc->rotation % 3600;
+    if(angle < 0) {
+        angle += 3600;
+    }
+
     HAL_EPIC_LayerConfigInit(&input_layers[1]);
-    input_layers[1].transform_cfg.angle = (draw_dsc->rotation + 3600) % 3600;
+    input_layers[1].transform_cfg.angle = (uint16_t)angle;
     input_layers[1].transform_cfg.pivot_x = draw_dsc->pivot.x;
     input_layers[1].transform_cfg.pivot_y = draw_dsc->pivot.y;
     input_layers[1].transform_cfg.scale_x = LV_SCALE_NONE * EPIC_INPUT_SCALE_NONE / (uint32_t)draw_dsc->scale_x;
@@ -157,81 +217,42 @@ static void epic_img_draw_core(lv_layer_t * layer, const lv_draw_image_dsc_t * d
 
 #ifdef EPIC_SUPPORT_MASK
     if(cf == LV_COLOR_FORMAT_RGB565A8) {
+        /* Multiply the A8 plane with the RGB565 layer opacity via ALPHA_BLEND_MASK
+         * so draw_dsc->opa is preserved. */
         HAL_EPIC_LayerConfigInit(&input_layers[input_layer_cnt]);
-        input_layers[input_layer_cnt].alpha = draw_dsc->opa;
+        input_layers[input_layer_cnt].alpha = LV_OPA_COVER;
         input_layers[input_layer_cnt].x_offset = img_coords->x1;
         input_layers[input_layer_cnt].y_offset = img_coords->y1;
         input_layers[input_layer_cnt].color_mode = EPIC_INPUT_A8;
         input_layers[input_layer_cnt].data = ((uint8_t *)src_buf) + decoded->header.h * decoded->header.stride;
-        input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_OVERWRITE;
+        input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_MASK;
         input_layers[input_layer_cnt].width = lv_area_get_width(img_coords);
         input_layers[input_layer_cnt].height = lv_area_get_height(img_coords);
-        input_layers[input_layer_cnt].total_width = decoded->header.w;
+        input_layers[input_layer_cnt].total_width = decoded->header.stride / 2;
+        input_layer_cnt++;
+    }
+    else if(has_bitmap_mask) {
+        HAL_EPIC_LayerConfigInit(&input_layers[input_layer_cnt]);
+        input_layers[input_layer_cnt].alpha = LV_OPA_COVER;
+        input_layers[input_layer_cnt].x_offset = mask_area.x1;
+        input_layers[input_layer_cnt].y_offset = mask_area.y1;
+        input_layers[input_layer_cnt].color_mode = EPIC_INPUT_A8;
+        input_layers[input_layer_cnt].data = (uint8_t *)mask_buf;
+        input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_MASK;
+        input_layers[input_layer_cnt].width = lv_area_get_width(&mask_area);
+        input_layers[input_layer_cnt].height = lv_area_get_height(&mask_area);
+        input_layers[input_layer_cnt].total_width = (uint16_t)mask_stride;
         input_layer_cnt++;
     }
 #endif
 
-    lv_image_decoder_dsc_t mask_decoder_dsc;
-    bool mask_decoder_opened = false;
-
-    if(draw_dsc->bitmap_mask_src != NULL) {
-        lv_area_t mask_area;
-        const lv_image_dsc_t * mask_dsc = draw_dsc->bitmap_mask_src;
-        const lv_area_t * image_area = lv_area_get_width(&draw_dsc->image_area) < 0 ? img_coords : &draw_dsc->image_area;
-
-        if(lv_image_src_get_type(mask_dsc) == LV_IMAGE_SRC_VARIABLE &&
-           (mask_dsc->header.cf == LV_COLOR_FORMAT_A8 || mask_dsc->header.cf == LV_COLOR_FORMAT_L8)) {
-            const lv_image_header_t * header = &mask_dsc->header;
-
-            lv_area_set(&mask_area, 0, 0, header->w - 1, header->h - 1);
-            lv_area_align(image_area, &mask_area, LV_ALIGN_CENTER, 0, 0);
-
-            HAL_EPIC_LayerConfigInit(&input_layers[input_layer_cnt]);
-            input_layers[input_layer_cnt].alpha = LV_OPA_COVER;
-            input_layers[input_layer_cnt].x_offset = mask_area.x1;
-            input_layers[input_layer_cnt].y_offset = mask_area.y1;
-            input_layers[input_layer_cnt].color_mode = EPIC_INPUT_A8;
-            input_layers[input_layer_cnt].data = (uint8_t *)mask_dsc->data;
-            input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_OVERWRITE;
-            input_layers[input_layer_cnt].width = lv_area_get_width(&mask_area);
-            input_layers[input_layer_cnt].height = lv_area_get_height(&mask_area);
-            input_layers[input_layer_cnt].total_width = header->stride;
-            input_layer_cnt++;
-        }
-        else if(lv_image_decoder_open(&mask_decoder_dsc, draw_dsc->bitmap_mask_src,
-                                      lv_display_get_draw_buf_interface(layer->display), NULL) == LV_RESULT_OK &&
-                mask_decoder_dsc.decoded != NULL) {
-            const lv_draw_buf_t * mask_img = mask_decoder_dsc.decoded;
-            mask_decoder_opened = true;
-
-            if(mask_img->header.cf == LV_COLOR_FORMAT_A8 || mask_img->header.cf == LV_COLOR_FORMAT_L8) {
-                lv_area_set(&mask_area, 0, 0, mask_img->header.w - 1, mask_img->header.h - 1);
-                lv_area_align(image_area, &mask_area, LV_ALIGN_CENTER, 0, 0);
-
-                HAL_EPIC_LayerConfigInit(&input_layers[input_layer_cnt]);
-                input_layers[input_layer_cnt].alpha = LV_OPA_COVER;
-                input_layers[input_layer_cnt].x_offset = mask_area.x1;
-                input_layers[input_layer_cnt].y_offset = mask_area.y1;
-                input_layers[input_layer_cnt].color_mode = EPIC_INPUT_A8;
-                input_layers[input_layer_cnt].data = (uint8_t *)lv_draw_buf_cpu_get(mask_img)->data;
-                input_layers[input_layer_cnt].ax_mode = ALPHA_BLEND_OVERWRITE;
-                input_layers[input_layer_cnt].width = lv_area_get_width(&mask_area);
-                input_layers[input_layer_cnt].height = lv_area_get_height(&mask_area);
-                input_layers[input_layer_cnt].total_width = mask_img->header.stride;
-                input_layer_cnt++;
-            }
-            else {
-            }
-        }
-        else {
-        }
-    }
-
     (void)lv_epic_blend(input_layers, input_layer_cnt, &output_layer);
 
+#ifdef EPIC_SUPPORT_MASK
     if(mask_decoder_opened) {
         lv_image_decoder_close(&mask_decoder_dsc);
     }
+#endif
 }
 
 #endif /*LV_USE_SIFLI_EPIC*/
