@@ -509,6 +509,14 @@ these fields:
 | `round_end` | Rounds the line end. |
 | `raw_end` | Set to 1 to skip end calculations if they are unnecessary. |
 
+The software line renderer uses signed 32-bit intermediates for skew lines. Keep
+the difference between adjacent point coordinates within 67,108,863 pixels on
+each axis. For one-pixel lines, keeping each coordinate in the range
+-33,554,431 to 33,554,431 satisfies this difference limit. Also leave signed
+32-bit headroom for endpoint offsets from the line width and axis deltas.
+Clipping the line to the display does not prevent overflow in these intermediate
+calculations.
+
 If a large amount of points needs to be rendered it's recommended to use `points`
 instead of `p1` and `p2` as it draws all the segments in one call.
 
