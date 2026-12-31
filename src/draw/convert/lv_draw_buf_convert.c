@@ -24,10 +24,35 @@
 /**********************
  *  STATIC PROTOTYPES
  **********************/
+static void convert_rgb565_to_rgb888(const lv_draw_buf_mapping_t * dest_map, const lv_draw_buf_mapping_t * src_map);
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
+
+static void convert_rgb565_to_rgb888(const lv_draw_buf_mapping_t * dest_map, const lv_draw_buf_mapping_t * src_map)
+{
+    const uint32_t w = lv_area_get_width(&src_map->area);
+    const uint32_t h = lv_area_get_height(&src_map->area);
+
+    for(uint32_t y = 0; y < h; y++) {
+        const uint8_t * src_px = src_map->data + (size_t)y * src_map->stride;
+        uint8_t * dest_px = dest_map->data + (size_t)y * dest_map->stride;
+
+        for(uint32_t x = 0; x < w; x++) {
+            /*Read through a copy, the row is not guaranteed to be aligned for 16 bit reads*/
+            lv_color16_t c;
+            lv_memcpy(&c, src_px, sizeof(c));
+            src_px += sizeof(c);
+
+            /*Replicate the top bits into the low bits so that the full range maps to 0..255*/
+            dest_px[0] = (uint8_t)((c.blue << 3) | (c.blue >> 2));
+            dest_px[1] = (uint8_t)((c.green << 2) | (c.green >> 4));
+            dest_px[2] = (uint8_t)((c.red << 3) | (c.red >> 2));
+            dest_px += 3;
+        }
+    }
+}
 
 /**********************
  *      MACROS
@@ -127,6 +152,41 @@ lv_result_t lv_draw_buf_convert_premultiply(const lv_draw_buf_mapping_t * mappin
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
+
+    LV_PROFILER_DRAW_END;
+    return LV_RESULT_OK;
+}
+
+lv_result_t lv_draw_buf_convert_format(lv_draw_buf_t * dest, const lv_draw_buf_t * src)
+{
+    LV_CHECK_ARG(dest != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(src != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(dest->header.w == src->header.w && dest->header.h == src->header.h, return LV_RESULT_INVALID);
+
+    if(src->header.cf != LV_COLOR_FORMAT_RGB565 || dest->header.cf != LV_COLOR_FORMAT_RGB888) {
+        LV_LOG_WARN("converting color format %d to %d is not supported", src->header.cf, dest->header.cf);
+        return LV_RESULT_INVALID;
+    }
+
+    LV_PROFILER_DRAW_BEGIN;
+
+    lv_draw_buf_mapping_t src_map;
+    lv_draw_buf_mapping_t dest_map;
+    if(lv_draw_buf_map((lv_draw_buf_t *)src, NULL, LV_DRAW_BUF_ACCESS_READ, &src_map) != LV_RESULT_OK) {
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
+
+    if(lv_draw_buf_map(dest, NULL, LV_DRAW_BUF_ACCESS_WRITE, &dest_map) != LV_RESULT_OK) {
+        lv_draw_buf_unmap(&src_map);
+        LV_PROFILER_DRAW_END;
+        return LV_RESULT_INVALID;
+    }
+
+    convert_rgb565_to_rgb888(&dest_map, &src_map);
+
+    lv_draw_buf_unmap(&dest_map);
+    lv_draw_buf_unmap(&src_map);
 
     LV_PROFILER_DRAW_END;
     return LV_RESULT_OK;

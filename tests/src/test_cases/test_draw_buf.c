@@ -1710,4 +1710,63 @@ void test_draw_buf_import_refuses_a_size_larger_than_32_bits(void)
     TEST_ASSERT_NULL(g_buf);
 }
 
+void test_draw_buf_convert_format_rgb565_to_rgb888(void)
+{
+    const lv_color16_t colors[] = {
+        {.blue = 0, .green = 0, .red = 0},
+        {.blue = 31, .green = 63, .red = 31},
+        {.blue = 0, .green = 0, .red = 31},
+        {.blue = 0, .green = 63, .red = 0},
+        {.blue = 31, .green = 0, .red = 0},
+    };
+    const uint32_t w = sizeof(colors) / sizeof(colors[0]);
+
+    /*B, G, R of each color above*/
+    const uint8_t expected[][3] = {
+        {0x00, 0x00, 0x00},
+        {0xFF, 0xFF, 0xFF},
+        {0x00, 0x00, 0xFF},
+        {0x00, 0xFF, 0x00},
+        {0xFF, 0x00, 0x00},
+    };
+
+    lv_draw_buf_t * src = lv_draw_buf_create_image(display_ifc(), w, 2, LV_COLOR_FORMAT_RGB565);
+    lv_draw_buf_t * dest = lv_draw_buf_create_image(display_ifc(), w, 2, LV_COLOR_FORMAT_RGB888);
+    TEST_ASSERT_NOT_NULL(src);
+    TEST_ASSERT_NOT_NULL(dest);
+
+    lv_draw_buf_mapping_t map;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(src, NULL, LV_DRAW_BUF_ACCESS_WRITE, &map));
+    for(uint32_t y = 0; y < 2; y++) {
+        lv_memcpy(lv_draw_buf_mapping_goto_xy(&map, 0, y), colors, sizeof(colors));
+    }
+    lv_draw_buf_unmap(&map);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_convert_format(dest, src));
+
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(dest, NULL, LV_DRAW_BUF_ACCESS_READ, &map));
+    for(uint32_t y = 0; y < 2; y++) {
+        for(uint32_t x = 0; x < w; x++) {
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(expected[x], lv_draw_buf_mapping_goto_xy(&map, x, y), 3);
+        }
+    }
+    lv_draw_buf_unmap(&map);
+
+    lv_draw_buf_destroy(src);
+    lv_draw_buf_destroy(dest);
+}
+
+void test_draw_buf_convert_format_unsupported(void)
+{
+    lv_draw_buf_t * src = lv_draw_buf_create_image(display_ifc(), 4, 4, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_t * dest = lv_draw_buf_create_image(display_ifc(), 4, 4, LV_COLOR_FORMAT_RGB888);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_convert_format(dest, src));
+    /*Same format*/
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, lv_draw_buf_convert_format(src, src));
+
+    lv_draw_buf_destroy(src);
+    lv_draw_buf_destroy(dest);
+}
+
 #endif
