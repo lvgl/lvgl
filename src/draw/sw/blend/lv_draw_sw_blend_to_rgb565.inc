@@ -1235,6 +1235,9 @@ static void LV_ATTRIBUTE_FAST_MEM argb8888_image_blend(lv_draw_sw_blend_image_ds
         uint16_t res = 0;
         for(y = 0; y < h; y++) {
             for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += 4) {
+                /*With a mask and full opacity, the mask alone determines the mix.*/
+                if((mask_buf == NULL) && (src_buf_u8[src_x + 3] == LV_OPA_TRANSP)) continue;
+
                 switch(dsc->blend_mode) {
                     case LV_BLEND_MODE_ADDITIVE:
                         res = (LV_MIN(DEST_C16(dest_buf_u16[dest_x]).red + (src_buf_u8[src_x + 2] >> 3), 31)) << 11;

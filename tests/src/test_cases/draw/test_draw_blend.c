@@ -189,4 +189,50 @@ void test_rgb565(void)
     canvas_draw("rgb565", LV_COLOR_FORMAT_RGB565);
 }
 
+void test_argb8888_transparent_blend_to_rgb565(void)
+{
+#if LV_USE_DRAW_SW && LV_DRAW_SW_SUPPORT_RGB565 && LV_DRAW_SW_SUPPORT_ARGB8888
+    /*Blend gray (16, 32, 16 in RGB565) over (12, 24, 12).*/
+    static const struct {
+        lv_blend_mode_t mode;
+        uint16_t opaque;
+        uint16_t half;
+        uint16_t black;
+    } cases[] = {
+        { LV_BLEND_MODE_ADDITIVE,    0xe71c, 0xa514, 0x630c },
+        { LV_BLEND_MODE_SUBTRACTIVE, 0x0000, 0x3186, 0x630c },
+        { LV_BLEND_MODE_MULTIPLY,    0x3186, 0x4a49, 0x0000 },
+        { LV_BLEND_MODE_DIFFERENCE,  0x2104, 0x4208, 0x630c },
+    };
+    const lv_color32_t src[2][3] = {
+        { { 128, 128, 128, 0 }, { 128, 128, 128, 255 }, { 0, 0, 0, 0 } },
+        { { 128, 128, 128, 128 }, { 0, 0, 0, 255 }, { 0, 0, 0, 0 } },
+    };
+
+    for(size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        uint16_t dest[2][3] = { { 0x630c, 0x630c, 0xa55a }, { 0x630c, 0x630c, 0x5aa5 } };
+        lv_draw_sw_blend_image_dsc_t dsc = { 0 };
+        dsc.dest_buf = dest;
+        dsc.dest_w = 2;
+        dsc.dest_h = 2;
+        dsc.dest_stride = sizeof(dest[0]);
+        dsc.src_buf = src;
+        dsc.src_stride = sizeof(src[0]);
+        dsc.src_color_format = LV_COLOR_FORMAT_ARGB8888;
+        dsc.opa = LV_OPA_COVER;
+        dsc.blend_mode = cases[i].mode;
+        lv_draw_sw_blend_image_to_rgb565(&dsc);
+
+        TEST_ASSERT_EQUAL_HEX16(0x630c, dest[0][0]);
+        TEST_ASSERT_EQUAL_HEX16(cases[i].opaque, dest[0][1]);
+        TEST_ASSERT_EQUAL_HEX16(cases[i].half, dest[1][0]);
+        TEST_ASSERT_EQUAL_HEX16(cases[i].black, dest[1][1]);
+        TEST_ASSERT_EQUAL_HEX16(0xa55a, dest[0][2]);
+        TEST_ASSERT_EQUAL_HEX16(0x5aa5, dest[1][2]);
+    }
+#else
+    TEST_IGNORE_MESSAGE("Requires software rendering with ARGB8888 and RGB565 support");
+#endif
+}
+
 #endif
