@@ -7,7 +7,6 @@
  *      INCLUDES
  *********************/
 #include "../lv_font_private.h"
-#include "../../draw/lv_draw_buf_private.h"
 #include "lv_font_fmt_txt_private.h"
 #include "../../core/lv_global.h"
 #include "../../misc/lv_utils.h"
@@ -122,7 +121,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
     if(gsize == 0) return NULL;
 
     lv_draw_buf_mapping_t mapping;
-    if(glyph_map(draw_buf, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+    if(lv_draw_buf_map_inline(draw_buf, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
         LV_LOG_WARN("Couldn't map the glyph buffer");
         return NULL;
     }
@@ -137,7 +136,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
         uint32_t bitmap_len;
         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
         if(bitmap_in == NULL) {
-            glyph_unmap(&mapping);
+            lv_draw_buf_unmap(&mapping);
             return NULL;
         }
 
@@ -146,7 +145,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
         if(bitmap_len != 0 && needed > bitmap_len) {
             LV_LOG_WARN("Glyph %" LV_PRIu32 " bitmap overruns its data", gid);
             glyph_bitmap_release(fdsc);
-            glyph_unmap(&mapping);
+            lv_draw_buf_unmap(&mapping);
             return NULL;
         }
 
@@ -161,7 +160,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
             }
             if(n & 1) bitmap_out[n - 1] = opa4_table[bitmap_in[n / 2] >> 4];
             glyph_bitmap_release(fdsc);
-            glyph_unmap(&mapping);
+            lv_draw_buf_unmap_inline(&mapping);
             return draw_buf;
         }
 
@@ -231,7 +230,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
 
         glyph_bitmap_release(fdsc);
 
-        glyph_unmap(&mapping);
+        lv_draw_buf_unmap_inline(&mapping);
         return draw_buf;
     }
     /*Handle compressed bitmap*/
@@ -241,7 +240,7 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
         uint32_t bitmap_len;
         const uint8_t * bitmap_in = glyph_bitmap_acquire(fdsc, gdsc, gid, &bitmap_len);
         if(bitmap_in == NULL) {
-            glyph_unmap(&mapping);
+            lv_draw_buf_unmap(&mapping);
             return NULL;
         }
 
@@ -249,11 +248,11 @@ const void * lv_font_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf
                    (uint8_t)fdsc->bpp, prefilter);
         glyph_bitmap_release(fdsc);
 
-        glyph_unmap(&mapping);
+        lv_draw_buf_unmap_inline(&mapping);
         return draw_buf;
 #else /*!LV_USE_FONT_COMPRESSED*/
         LV_LOG_WARN("Compressed fonts is used but LV_USE_FONT_COMPRESSED is not enabled in lv_conf.h");
-        glyph_unmap(&mapping);
+        lv_draw_buf_unmap(&mapping);
         return NULL;
 #endif
     }
