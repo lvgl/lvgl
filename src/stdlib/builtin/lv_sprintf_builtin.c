@@ -268,8 +268,9 @@ static size_t _ntoa_long(out_fct_type out, char * buffer, size_t idx, size_t max
     char buf[PRINTF_NTOA_BUFFER_SIZE];
     size_t len = 0U;
 
-    // no hash for 0 values
-    if(!value) {
+    // no hash for 0 values, except an octal one with a precision: "%#.0o" must
+    // still print the "0" that the zero precision would otherwise suppress
+    if(!value && !((base == 8U) && (flags & FLAGS_PRECISION))) {
         flags &= ~FLAGS_HASH;
     }
 
@@ -293,8 +294,9 @@ static size_t _ntoa_long_long(out_fct_type out, char * buffer, size_t idx, size_
     char buf[PRINTF_NTOA_BUFFER_SIZE];
     size_t len = 0U;
 
-    // no hash for 0 values
-    if(!value) {
+    // no hash for 0 values, except an octal one with a precision: "%#.0o" must
+    // still print the "0" that the zero precision would otherwise suppress
+    if(!value && !((base == 8U) && (flags & FLAGS_PRECISION))) {
         flags &= ~FLAGS_HASH;
     }
 

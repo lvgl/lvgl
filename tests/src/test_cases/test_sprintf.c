@@ -160,6 +160,28 @@ void test_sprintf_alternate_form_keeps_digits(void)
     TEST_ASSERT_EQUAL_STRING("0b00101010", buf);
 }
 
+/* A zero precision suppresses the digits of a zero value, but the octal alternate
+ * form still requires a leading "0" (C11 7.21.6.1p6); hex keeps printing nothing. */
+void test_sprintf_octal_alternate_form_zero_with_zero_precision(void)
+{
+    char buf[32];
+
+    lv_snprintf(buf, sizeof(buf), "%#.0o", 0);
+    TEST_ASSERT_EQUAL_STRING("0", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#3.0o", 0);
+    TEST_ASSERT_EQUAL_STRING("  0", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#-3.0o|", 0);
+    TEST_ASSERT_EQUAL_STRING("0  |", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#.0x", 0);
+    TEST_ASSERT_EQUAL_STRING("", buf);
+
+    lv_snprintf(buf, sizeof(buf), "%#05o", 0);
+    TEST_ASSERT_EQUAL_STRING("00000", buf);
+}
+
 /* The 'hh' length modifier converts the argument to signed char for %d and %i. Plain
  * char is unsigned on ARM and RISC-V, so it must not be used for the conversion. */
 void test_sprintf_hh_negative(void)
