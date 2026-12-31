@@ -191,6 +191,7 @@ void test_rgb565(void)
 
 void test_argb8888_transparent_blend_to_rgb565(void)
 {
+#if LV_USE_DRAW_SW && LV_DRAW_SW_SUPPORT_RGB565 && LV_DRAW_SW_SUPPORT_ARGB8888
     /*Blend gray (16, 32, 16 in RGB565) over (12, 24, 12).*/
     static const struct {
         lv_blend_mode_t mode;
@@ -229,6 +230,9 @@ void test_argb8888_transparent_blend_to_rgb565(void)
         TEST_ASSERT_EQUAL_HEX16(0xa55a, dest[0][2]);
         TEST_ASSERT_EQUAL_HEX16(0x5aa5, dest[1][2]);
     }
+#else
+    TEST_IGNORE_MESSAGE("Requires software rendering with ARGB8888 and RGB565 support");
+#endif
 }
 
 #endif
