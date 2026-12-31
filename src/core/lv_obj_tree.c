@@ -53,19 +53,21 @@ static lv_obj_t * lv_obj_get_first_not_deleting_child(lv_obj_t * obj);
 
 void lv_obj_delete(lv_obj_t * obj)
 {
-    if(!obj) return;
+    if(obj == NULL) return;
     if(obj->is_deleting) return;
 
     LV_LOG_TRACE("begin (delete %p)", (void *)obj);
     lv_obj_invalidate(obj);
-
     lv_obj_t * par = lv_obj_get_parent(obj);
-
     lv_display_t * disp = NULL;
     bool act_screen_del = false;
     if(par == NULL) {
         disp = lv_obj_get_display(obj);
-        if(!disp) return;   /*Shouldn't happen*/
+        LV_ASSERT(disp != NULL);
+        if(disp->bottom_layer == obj || disp->sys_layer == obj || disp->top_layer == obj) {
+            LV_LOG_ERROR("display layers can't be deleted");
+            return;
+        }
         if(disp->act_scr == obj) act_screen_del = true;
     }
 
@@ -80,6 +82,7 @@ void lv_obj_delete(lv_obj_t * obj)
 
     /*Handle if the active screen was deleted*/
     if(act_screen_del) {
+        LV_ASSERT(disp != NULL);
         LV_LOG_WARN("the active screen was deleted");
         disp->act_scr = NULL;
     }
@@ -120,7 +123,7 @@ void lv_obj_clean(lv_obj_t * obj)
 
 void lv_obj_delete_delayed(lv_obj_t * obj, uint32_t delay_ms)
 {
-    LV_CHECK_OBJ(obj, MY_CLASS, return);
+    if(obj == NULL) return;
 
     lv_anim_t a;
     lv_anim_init(&a);
@@ -141,6 +144,8 @@ void lv_obj_delete_anim_completed_cb(lv_anim_t * a)
 
 void lv_obj_delete_async(lv_obj_t * obj)
 {
+    if(obj == NULL) return;
+
     lv_async_call(lv_obj_delete_async_cb, obj);
 }
 
@@ -177,6 +182,15 @@ void lv_obj_set_parent(lv_obj_t * obj, lv_obj_t * parent)
     lv_obj_send_event(obj->parent, LV_EVENT_CHILD_CHANGED, obj);
     lv_obj_send_event(obj->parent, LV_EVENT_CHILD_DELETED, NULL);
     obj->parent = parent;
+
+    /*Copy the new parent's state exactly if it trickles its state to the children.
+     *Use add/remove so that the changes trickle further to obj's children too.*/
+    if(lv_obj_is_state_trickle(parent)) {
+        lv_state_t parent_state = lv_obj_get_state(parent);
+        lv_state_t obj_state = lv_obj_get_state(obj);
+        lv_obj_remove_state(obj, obj_state & ~parent_state);
+        lv_obj_add_state(obj, parent_state & ~obj_state);
+    }
 
     /*Notify the new parent about the child*/
     lv_obj_send_event(parent, LV_EVENT_CHILD_CHANGED, obj);
@@ -233,7 +247,10 @@ void lv_obj_move_to_index(lv_obj_t * obj, int32_t index)
 
     parent->spec_attr->children[index] = obj;
     lv_obj_send_event(parent, LV_EVENT_CHILD_CHANGED, NULL);
-    lv_obj_invalidate(parent);
+    lv_obj_mark_layout_as_dirty(parent);
+
+    /*Only the stacking order changed, so only the area obj draws can look different*/
+    lv_obj_invalidate(obj);
 }
 
 void lv_obj_swap(lv_obj_t * obj1, lv_obj_t * obj2)
@@ -261,9 +278,16 @@ void lv_obj_swap(lv_obj_t * obj1, lv_obj_t * obj2)
     lv_obj_send_event(parent2, LV_EVENT_CHILD_CHANGED, obj1);
     lv_obj_send_event(parent2, LV_EVENT_CHILD_CREATED, obj1);
 
-    lv_obj_invalidate(parent);
-
-    if(parent != parent2) {
+    if(parent == parent2) {
+        /*Only the stacking order changed, so only the areas the objects draw can look different*/
+        lv_obj_invalidate(obj1);
+        lv_obj_invalidate(obj2);
+    }
+    else {
+        /*Each object is now positioned relative to its new parent*/
+        lv_obj_mark_layout_as_dirty(obj1);
+        lv_obj_mark_layout_as_dirty(obj2);
+        lv_obj_invalidate(parent);
         lv_obj_invalidate(parent2);
     }
     lv_group_swap_obj(obj1, obj2);
@@ -465,9 +489,13 @@ void lv_obj_get_name_resolved(const lv_obj_t * obj, char buf[], size_t buf_size)
 
     size_t name_len = lv_strlen(name);
     lv_obj_t * parent = lv_obj_get_parent(obj);
+    if(parent == NULL) {
+        lv_strlcpy(buf, name, buf_size);
+        return;
+    }
 
     /*If the last character is # automatically index the children with the same name start*/
-    if(parent && name_len > 0 && name[name_len - 1] == '#') {
+    if(name_len > 0 && name[name_len - 1] == '#') {
         uint32_t child_cnt = lv_obj_get_child_count(parent);
         uint32_t cnt = 0;
         uint32_t i;
@@ -486,7 +514,7 @@ void lv_obj_get_name_resolved(const lv_obj_t * obj, char buf[], size_t buf_size)
                 }
                 else {
                     /*Use the name as it is as a fallback*/
-                    lv_strlcpy(buf, obj->spec_attr->name, buf_size);
+                    lv_strlcpy(buf, name, buf_size);
                 }
                 break;
             }
@@ -513,7 +541,7 @@ void lv_obj_get_name_resolved(const lv_obj_t * obj, char buf[], size_t buf_size)
     }
     else {
         /*Just use the set name*/
-        lv_strlcpy(buf, obj->spec_attr->name, buf_size);
+        lv_strlcpy(buf, name, buf_size);
     }
 }
 
@@ -553,7 +581,7 @@ lv_obj_t * lv_obj_find_by_name(const lv_obj_t * parent, const char * name)
 {
     LV_CHECK_ARG(name != NULL, return NULL);
 
-    if(parent == NULL) parent = lv_display_get_screen_active(NULL);
+    if(parent == NULL) parent = lv_display_get_screen_active(lv_display_get_default());
     if(parent == NULL) return NULL;
 
     lv_obj_t * child = find_by_name_direct(parent, name, UINT16_MAX);
@@ -580,9 +608,9 @@ int32_t lv_obj_get_index(const lv_obj_t * obj)
     lv_obj_t * parent = lv_obj_get_parent(obj);
     if(parent == NULL) return -1;
 
-    int32_t i = 0;
+    uint32_t i = 0;
     for(i = 0; i < parent->spec_attr->child_cnt; i++) {
-        if(parent->spec_attr->children[i] == obj) return i;
+        if(parent->spec_attr->children[i] == obj) return (int32_t)i;
     }
 
     /*Shouldn't reach this point*/
@@ -661,6 +689,7 @@ static void obj_indev_reset(lv_indev_t * indev, lv_obj_t * obj)
 
 static void obj_delete_core(lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     if(obj->is_deleting)
         return;
 
@@ -671,6 +700,14 @@ static void obj_delete_core(lv_obj_t * obj)
     if(res == LV_RESULT_INVALID) {
         obj->is_deleting = false;
         return;
+    }
+
+    /*Release the blur bookkeeping now: the style teardown below doesn't go
+     *through lv_obj_update_blur_status()*/
+    if(obj->has_blur) {
+        obj->has_blur = 0;
+        LV_ASSERT(LV_GLOBAL_DEFAULT()->blur_obj_cnt > 0);
+        LV_GLOBAL_DEFAULT()->blur_obj_cnt--;
     }
 
     /*Clean registered event_cb*/
@@ -730,12 +767,20 @@ static void obj_delete_core(lv_obj_t * obj)
             disp->screens[i] = disp->screens[i + 1];
         }
         disp->screen_cnt--;
-        disp->screens = lv_realloc(disp->screens, disp->screen_cnt * sizeof(lv_obj_t *));
+        lv_obj_t ** new_screens = lv_realloc(disp->screens, disp->screen_cnt * sizeof(lv_obj_t *));
+        if(new_screens != NULL) {
+            disp->screens = new_screens;
+        }
+        else {
+            LV_LOG_INFO("Failed to shrink the screen array");
+        }
     }
     /*Remove the object from the child list of its parent*/
     else {
         lv_obj_remove_child(obj->parent, obj);
     }
+
+    obj->parent = NULL;
 
     /*Free the object itself*/
     lv_free(obj);
@@ -773,6 +818,7 @@ static lv_obj_tree_walk_res_t walk_core(lv_obj_t * obj, lv_obj_tree_walk_cb_t cb
 
 static void dump_tree_core(lv_obj_t * obj, int32_t depth)
 {
+    LV_ASSERT(obj != NULL);
 #if LV_USE_LOG
     const char * id;
 
@@ -788,7 +834,7 @@ static void dump_tree_core(lv_obj_t * obj, int32_t depth)
     LV_LOG_USER("%*sobj:%p, id:%s;", (int)(2 * depth), "", (void *)obj, id);
 #endif /*LV_USE_LOG*/
 
-    if(obj && obj->spec_attr && obj->spec_attr->child_cnt) {
+    if(obj->spec_attr && obj->spec_attr->child_cnt) {
         for(uint32_t i = 0; i < obj->spec_attr->child_cnt; i++) {
             dump_tree_core(lv_obj_get_child(obj, i), depth + 1);
         }

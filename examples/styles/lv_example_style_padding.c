@@ -5,7 +5,7 @@
 #include "../lv_examples.h"
 #if LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Padding
@@ -37,21 +37,21 @@ void lv_example_style_padding(void)
     lv_obj_set_style_flex_main_place(screen, LV_FLEX_ALIGN_SPACE_EVENLY, 0);
 
     /* 💡 Edit each card's `style_pad_*`; the accent block tracks the shrinking content area. */
-    lv_obj_t * container_2 = lv_obj_create(screen);
-    lv_obj_set_size(container_2, 120, 120);
-    lv_obj_set_style_pad_top(container_2, 26, 0);
-    lv_obj_set_style_pad_left(container_2, 26, 0);
-    lv_obj_set_style_pad_right(container_2, 8, 0);
-    lv_obj_set_style_pad_bottom(container_2, 8, 0);
-    lv_obj_t * container_3 = lv_obj_create(container_2);
-    lv_obj_set_size(container_3, lv_pct(100), lv_pct(100));
-    lv_obj_add_style(container_3, &style_block, 0);
+    lv_obj_t * container_1 = lv_obj_create(screen);
+    lv_obj_set_size(container_1, 120, 120);
+    lv_obj_set_style_pad_top(container_1, 26, 0);
+    lv_obj_set_style_pad_left(container_1, 26, 0);
+    lv_obj_set_style_pad_right(container_1, 8, 0);
+    lv_obj_set_style_pad_bottom(container_1, 8, 0);
+    lv_obj_t * container_2 = lv_obj_create(container_1);
+    lv_obj_set_size(container_2, lv_pct(100), lv_pct(100));
+    lv_obj_add_style(container_2, &style_block, 0);
 
-    lv_obj_t * container_4 = lv_obj_create(screen);
-    lv_obj_set_size(container_4, 120, 120);
-    lv_obj_set_style_pad_all(container_4, 18, 0);
-    lv_obj_t * container_5 = lv_obj_create(container_4);
-    lv_obj_set_size(container_5, lv_pct(100), lv_pct(100));
-    lv_obj_add_style(container_5, &style_block, 0);
+    lv_obj_t * container_3 = lv_obj_create(screen);
+    lv_obj_set_size(container_3, 120, 120);
+    lv_obj_set_style_pad_all(container_3, 18, 0);
+    lv_obj_t * container_4 = lv_obj_create(container_3);
+    lv_obj_set_size(container_4, lv_pct(100), lv_pct(100));
+    lv_obj_add_style(container_4, &style_block, 0);
 }
 #endif

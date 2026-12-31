@@ -7,12 +7,13 @@
  *      INCLUDES
  *********************/
 #include "lv_ime_pinyin_private.h"
-#include "../../lvgl_public.h"
-#include "../../core/lv_obj_class_private.h"
 #if LV_USE_IME_PINYIN != 0
 
 #include "../../lvgl.h"
+#include "../../lvgl_public.h"
 #include "../../core/lv_global.h"
+#include "../../core/lv_obj_class_private.h"
+#include "../../core/lv_obj_style_internal.h"
 
 /*********************
  *      DEFINES
@@ -64,10 +65,10 @@ const lv_obj_class_t lv_ime_pinyin_class = {
 
 #if LV_IME_PINYIN_USE_K9_MODE
 static const char * lv_btnm_def_pinyin_k9_map[LV_IME_PINYIN_K9_CAND_TEXT_NUM + 21] = {\
-                                                                                      ",\0", "123\0",  "abc \0", "def\0",  LV_SYMBOL_BACKSPACE"\0", "\n\0",
-                                                                                      ".\0", "ghi\0", "jkl\0", "mno\0",  LV_SYMBOL_KEYBOARD"\0", "\n\0",
-                                                                                      "?\0", "pqrs\0", "tuv\0", "wxyz\0",  LV_SYMBOL_NEW_LINE"\0", "\n\0",
-                                                                                      LV_SYMBOL_LEFT"\0", "\0"
+                                                                                      ",\0", "123\0",  "abc \0", "def\0",  LV_SYMBOL_BACKSPACE, "\n\0",
+                                                                                      ".\0", "ghi\0", "jkl\0", "mno\0",  LV_SYMBOL_KEYBOARD, "\n\0",
+                                                                                      "?\0", "pqrs\0", "tuv\0", "wxyz\0",  LV_SYMBOL_NEW_LINE, "\n\0",
+                                                                                      LV_SYMBOL_LEFT, "\0"
                                                                                      };
 
 static lv_buttonmatrix_ctrl_t default_kb_ctrl_k9_map[LV_IME_PINYIN_K9_CAND_TEXT_NUM + 17] = { 1 };
@@ -432,7 +433,17 @@ void lv_ime_pinyin_set_keyboard(lv_obj_t * obj, lv_obj_t * kb)
     LV_CHECK_OBJ(obj, MY_CLASS, return);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
+    if(kb == NULL) {
+        if(pinyin_ime->kb) {
+            lv_obj_remove_event_cb_with_user_data(pinyin_ime->kb, lv_ime_pinyin_kb_event, obj);
+            lv_obj_remove_event_cb_with_user_data(pinyin_ime->kb, NULL, &pinyin_ime->kb);
+        }
+        pinyin_ime->kb = NULL;
+        return;
+    }
+
     pinyin_ime->kb = kb;
+    lv_obj_null_on_delete(&pinyin_ime->kb);
     lv_obj_set_parent(obj, lv_obj_get_parent(kb));
     lv_obj_set_parent(pinyin_ime->cand_panel, lv_obj_get_parent(kb));
     lv_obj_add_event_cb(pinyin_ime->kb, lv_ime_pinyin_kb_event, LV_EVENT_VALUE_CHANGED, obj);
@@ -442,6 +453,7 @@ void lv_ime_pinyin_set_keyboard(lv_obj_t * obj, lv_obj_t * kb)
 void lv_ime_pinyin_set_dict(lv_obj_t * obj, lv_pinyin_dict_t * dict)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
+    LV_CHECK_ARG(dict != NULL, return);
 
     init_pinyin_dict(obj, dict);
 }
@@ -506,6 +518,7 @@ const lv_pinyin_dict_t * lv_ime_pinyin_get_dict(lv_obj_t * obj)
 
 static void lv_ime_pinyin_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     LV_UNUSED(class_p);
     LV_TRACE_OBJ_CREATE("begin");
 
@@ -538,7 +551,7 @@ static void lv_ime_pinyin_constructor(const lv_obj_class_t * class_p, lv_obj_t *
     lv_memzero(pinyin_ime->py_num, sizeof(pinyin_ime->py_num));
     lv_memzero(pinyin_ime->py_pos, sizeof(pinyin_ime->py_pos));
 
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(obj, true);
 
 #if LV_IME_PINYIN_USE_DEFAULT_DICT
     init_pinyin_dict(obj, lv_ime_pinyin_def_dict);
@@ -546,12 +559,13 @@ static void lv_ime_pinyin_constructor(const lv_obj_class_t * class_p, lv_obj_t *
 
     /* Init pinyin_ime->cand_panel */
     pinyin_ime->cand_panel = lv_buttonmatrix_create(lv_obj_get_parent(obj));
+    lv_obj_null_on_delete(&pinyin_ime->cand_panel);
     lv_buttonmatrix_set_map(pinyin_ime->cand_panel, (const char **)lv_btnm_def_pinyin_sel_map);
     lv_obj_set_size(pinyin_ime->cand_panel, LV_PCT(100), LV_PCT(5));
-    lv_obj_add_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(pinyin_ime->cand_panel, true);
 
     lv_buttonmatrix_set_one_checked(pinyin_ime->cand_panel, true);
-    lv_obj_remove_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_click_focusable(pinyin_ime->cand_panel, false);
 
     /* Set cand_panel style*/
     // Default style
@@ -591,15 +605,16 @@ static void lv_ime_pinyin_constructor(const lv_obj_class_t * class_p, lv_obj_t *
 
 static void lv_ime_pinyin_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     LV_UNUSED(class_p);
 
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
-    if(lv_obj_is_valid(pinyin_ime->kb))
-        lv_obj_delete(pinyin_ime->kb);
+    lv_obj_delete(pinyin_ime->kb);
+    pinyin_ime->kb = NULL;
 
-    if(lv_obj_is_valid(pinyin_ime->cand_panel))
-        lv_obj_delete(pinyin_ime->cand_panel);
+    lv_obj_delete(pinyin_ime->cand_panel);
+    pinyin_ime->cand_panel = NULL;
 
 #if LV_IME_PINYIN_USE_K9_MODE
     lv_ll_clear(&pinyin_ime->k9_legal_py_ll);
@@ -608,6 +623,7 @@ static void lv_ime_pinyin_destructor(const lv_obj_class_t * class_p, lv_obj_t * 
 
 static void lv_ime_pinyin_kb_event(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * kb = lv_event_get_current_target(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -651,7 +667,7 @@ static void lv_ime_pinyin_kb_event(lv_event_t * e)
 
         if(lv_strcmp(txt, "Enter") == 0 || lv_strcmp(txt, LV_SYMBOL_NEW_LINE) == 0) {
             pinyin_ime_clear_data(obj);
-            lv_obj_add_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(pinyin_ime->cand_panel, true);
         }
         else if(lv_strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
             // del input char
@@ -666,7 +682,7 @@ static void lv_ime_pinyin_kb_event(lv_event_t * e)
                 pinyin_ime->ta_count--;
                 if(pinyin_ime->ta_count <= 0) {
                     pinyin_ime_clear_data(obj);
-                    lv_obj_add_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(pinyin_ime->cand_panel, true);
                 }
                 else if(pinyin_ime->mode == LV_IME_PINYIN_MODE_K26) {
                     pinyin_input_proc(obj);
@@ -688,14 +704,14 @@ static void lv_ime_pinyin_kb_event(lv_event_t * e)
             return;
         }
         else if(lv_strcmp(txt, "123") == 0) {
-            for(uint16_t i = 0; i < lv_strlen(txt); i++)
+            for(size_t i = 0; i < lv_strlen(txt); i++)
                 lv_textarea_delete_char(ta);
 
             pinyin_ime_clear_data(obj);
             lv_textarea_set_cursor_pos(ta, LV_TEXTAREA_CURSOR_LAST);
             lv_ime_pinyin_set_mode(obj, LV_IME_PINYIN_MODE_K9_NUMBER);
             lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_NUMBER);
-            lv_obj_add_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(pinyin_ime->cand_panel, true);
         }
         else if(lv_strcmp(txt, LV_SYMBOL_KEYBOARD) == 0) {
             if(pinyin_ime->mode == LV_IME_PINYIN_MODE_K26) {
@@ -744,6 +760,7 @@ static void lv_ime_pinyin_kb_event(lv_event_t * e)
 
 static void lv_ime_pinyin_cand_panel_event(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * cand_panel = lv_event_get_current_target(e);
     lv_obj_t * obj = (lv_obj_t *)lv_event_get_user_data(e);
@@ -780,6 +797,7 @@ static void lv_ime_pinyin_cand_panel_event(lv_event_t * e)
 
 static void pinyin_input_proc(lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     pinyin_ime->cand_str = pinyin_search_matching(obj, pinyin_ime->input_char, &pinyin_ime->cand_num);
@@ -801,12 +819,13 @@ static void pinyin_input_proc(lv_obj_t * obj)
         }
     }
 
-    lv_obj_remove_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(pinyin_ime->cand_panel, false);
     lv_obj_invalidate(pinyin_ime->cand_panel);
 }
 
 static void pinyin_page_proc(lv_obj_t * obj, uint16_t dir)
 {
+    LV_ASSERT(obj != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
     uint16_t page_num = pinyin_ime->cand_num / LV_IME_PINYIN_CAND_TEXT_NUM;
     uint16_t remainder = pinyin_ime->cand_num % LV_IME_PINYIN_CAND_TEXT_NUM;
@@ -848,19 +867,22 @@ static void pinyin_page_proc(lv_obj_t * obj, uint16_t dir)
 
 static void lv_ime_pinyin_style_change_event(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_current_target(e);
 
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     if(code == LV_EVENT_STYLE_CHANGED) {
-        const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+        const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
         lv_obj_set_style_text_font(pinyin_ime->cand_panel, font, 0);
     }
 }
 
 static void init_pinyin_dict(lv_obj_t * obj, const lv_pinyin_dict_t * dict)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(dict != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     char headletter = 'a';
@@ -895,6 +917,9 @@ static void init_pinyin_dict(lv_obj_t * obj, const lv_pinyin_dict_t * dict)
 
 static char * pinyin_search_matching(lv_obj_t * obj, char * py_str, uint16_t * cand_num)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(py_str != NULL);
+    LV_ASSERT(cand_num != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     const lv_pinyin_dict_t * cpHZ;
@@ -933,6 +958,7 @@ static char * pinyin_search_matching(lv_obj_t * obj, char * py_str, uint16_t * c
 
 static void pinyin_ime_clear_data(lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
 #if LV_IME_PINYIN_USE_K9_MODE
@@ -959,7 +985,7 @@ static void pinyin_ime_clear_data(lv_obj_t * obj)
     }
     lv_memzero(pinyin_ime->input_char, sizeof(pinyin_ime->input_char));
 
-    lv_obj_add_flag(pinyin_ime->cand_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(pinyin_ime->cand_panel, true);
 }
 
 #if LV_IME_PINYIN_USE_K9_MODE
@@ -997,6 +1023,9 @@ static void pinyin_k9_init_data(lv_obj_t * obj)
 
 static void pinyin_k9_get_legal_py(lv_obj_t * obj, char * k9_input, const char * py9_map[])
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(k9_input != NULL);
+    LV_ASSERT(py9_map != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     uint16_t len = lv_strlen(k9_input);
@@ -1055,6 +1084,8 @@ static void pinyin_k9_get_legal_py(lv_obj_t * obj, char * k9_input, const char *
 /*true: visible; false: not visible*/
 static bool pinyin_k9_is_valid_py(lv_obj_t * obj, char * py_str)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(py_str != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     const lv_pinyin_dict_t * cpHZ = NULL;
@@ -1090,6 +1121,7 @@ static bool pinyin_k9_is_valid_py(lv_obj_t * obj, char * py_str)
 
 static void pinyin_k9_fill_cand(lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     uint16_t index = 0, tmp_len = 0;
     ime_pinyin_k9_py_str_t * ll_index = NULL;
 
@@ -1134,6 +1166,7 @@ static void pinyin_k9_fill_cand(lv_obj_t * obj)
 
 static void pinyin_k9_cand_page_proc(lv_obj_t * obj, uint16_t dir)
 {
+    LV_ASSERT(obj != NULL);
     lv_ime_pinyin_t * pinyin_ime = (lv_ime_pinyin_t *)obj;
 
     lv_obj_t * ta = lv_keyboard_get_textarea(pinyin_ime->kb);

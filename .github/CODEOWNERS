@@ -1,6 +1,6 @@
 # These owners will be the default owners for everything in
 # the repo. Unless a later match takes precedence
-* @kisvegabor @AndreCostaaa @axos88
+* @kisvegabor @AndreCostaaa @axos88 @ponzifex
 
 demos/gltf @AndreCostaaa
 examples/libs/gltf @AndreCostaaa
@@ -15,6 +15,6 @@ src/drivers/libinput @AndreCostaaa
 src/drivers/sdl @kisvegabor
 src/drivers/wayland @AndreCostaaa
 src/libs/gltf @AndreCostaaa
-src/libs/gstreamer @AndreCostaaa
 src/libs/tiny_ttf @AndreCostaaa
 src/misc/cache @AndreCostaaa
+src/widgets/gstreamer @AndreCostaaa

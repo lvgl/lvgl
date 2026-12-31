@@ -32,7 +32,7 @@ void lv_example_textarea_placeholder(void)
     lv_obj_t * textarea_2 = lv_textarea_create(screen);
     lv_obj_set_width(textarea_2, lv_pct(60));
     lv_textarea_set_one_line(textarea_2, true);
-    lv_textarea_set_placeholder_text(textarea_2, "Search…");
+    lv_textarea_set_placeholder_text(textarea_2, "Search...");
     lv_textarea_set_text(textarea_2, "Hello world!");
 }
 #endif

@@ -30,9 +30,6 @@ extern "C" {
 /*********************
  *      DEFINES
  *********************/
-#define LV_DRAW_UNIT_NONE  0
-#define LV_DRAW_UNIT_IDLE  -1   /**< The draw unit is idle, new dispatching might be requested to try again */
-
 #if LV_DRAW_TRANSFORM_USE_MATRIX
 #if !LV_USE_MATRIX
 #error "LV_DRAW_TRANSFORM_USE_MATRIX requires LV_USE_MATRIX = 1"
@@ -44,60 +41,38 @@ extern "C" {
  **********************/
 
 typedef enum {
-    LV_DRAW_TASK_TYPE_NONE = 0,
-    LV_DRAW_TASK_TYPE_FILL,
-    LV_DRAW_TASK_TYPE_BORDER,
-    LV_DRAW_TASK_TYPE_BOX_SHADOW,
-    LV_DRAW_TASK_TYPE_LETTER,
-    LV_DRAW_TASK_TYPE_LABEL,
-    LV_DRAW_TASK_TYPE_IMAGE,
-    LV_DRAW_TASK_TYPE_LAYER,
-    LV_DRAW_TASK_TYPE_LINE,
-    LV_DRAW_TASK_TYPE_ARC,
-    LV_DRAW_TASK_TYPE_TRIANGLE,
-    LV_DRAW_TASK_TYPE_MASK_RECTANGLE,
-    LV_DRAW_TASK_TYPE_MASK_BITMAP,
-    LV_DRAW_TASK_TYPE_BLUR,
+    LV_DRAW_DSC_TYPE_NONE = 0,
+    LV_DRAW_DSC_TYPE_FILL,
+    LV_DRAW_DSC_TYPE_BORDER,
+    LV_DRAW_DSC_TYPE_BOX_SHADOW,
+    LV_DRAW_DSC_TYPE_LETTER,
+    LV_DRAW_DSC_TYPE_LABEL,
+    LV_DRAW_DSC_TYPE_IMAGE,
+    LV_DRAW_DSC_TYPE_LAYER,
+    LV_DRAW_DSC_TYPE_LINE,
+    LV_DRAW_DSC_TYPE_ARC,
+    LV_DRAW_DSC_TYPE_TRIANGLE,
+    LV_DRAW_DSC_TYPE_MASK_RECTANGLE,
+    LV_DRAW_DSC_TYPE_BLUR,
 #if LV_USE_VECTOR_GRAPHIC
-    LV_DRAW_TASK_TYPE_VECTOR,
+    LV_DRAW_DSC_TYPE_VECTOR,
 #endif
 #if LV_USE_3DTEXTURE
-    LV_DRAW_TASK_TYPE_3D,
+    LV_DRAW_DSC_TYPE_3D,
 #endif
-} lv_draw_task_type_t;
-
-typedef enum {
-    /** Waiting for an other task to be finished.
-     * For example in case of `LV_DRAW_TASK_TYPE_LAYER` (used to blend a layer)
-     * is blocked until all the draw tasks of the layer is rendered. */
-    LV_DRAW_TASK_STATE_BLOCKED,
-
-    /** The draw task is added to the layers list and waits to be rendered. */
-    LV_DRAW_TASK_STATE_WAITING,
-
-    /** The draw task is added to the command queue of the draw unit.
-     * As the queued task are executed in order it's possible to queue multiple draw task
-     * (for the same draw unit) even if they are depending on each other.
-     * Therefore `lv_draw_get_available_task` and `lv_draw_get_next_available_task` can return
-     * draw task for the same draw unit even if a dependent draw task is not finished ready yet.*/
-    LV_DRAW_TASK_STATE_QUEUED,
-
-    /** The draw task is being rendered. This draw task needs to be finished before
-     * `lv_draw_get_available_task` and `lv_draw_get_next_available_task` would
-     * return any depending draw tasks.*/
-    LV_DRAW_TASK_STATE_IN_PROGRESS,
-
-    /** The draw task is rendered. It will be removed from the draw task list of the layer
-     * and freed automatically. */
-    LV_DRAW_TASK_STATE_FINISHED,
-} lv_draw_task_state_t;
+    LV_DRAW_DSC_TYPE_COUNT
+} lv_draw_dsc_type_t;
 
 struct _lv_layer_t  {
     /** Target draw buffer of the layer */
     lv_draw_buf_t * draw_buf;
 
-    /** Linked list of draw tasks */
-    lv_draw_task_t * draw_task_head;
+    /** CPU view of `draw_buf` while a unit that doesn't own it (the fallback) draws.
+     *  Empty otherwise. Used internally by lvgl */
+    lv_draw_buf_mapping_t draw_buf_mapping;
+
+    /** The display assigned to this layer*/
+    lv_display_t * display;
 
     /** Parent layer */
     lv_layer_t * parent;
@@ -115,12 +90,8 @@ struct _lv_layer_t  {
     lv_area_t phy_clip_area;
 
     /**
-     * NEVER USE IT DRAW UNITS. USED INTERNALLY DURING DRAW TASK CREATION.
-     * The current clip area with absolute coordinates, always the same or smaller than `buf_area`
-     * Can be set before new draw tasks are added to indicate the clip area of the draw tasks.
-     * Therefore `lv_draw_add_task()` always saves it in the new draw task to know the clip area when the draw task was added.
-     * During drawing the draw units also sees the saved clip_area and should use it during drawing.
-     * During drawing the layer's clip area shouldn't be used as it might be already changed for other draw tasks.
+     * The current clip area with absolute coordinates, always the same or smaller than `buf_area`.
+     * The draw functions read it when they're called. Draw units use the `clip_area` they get instead.
      */
     lv_area_t _clip_area;
 
@@ -138,11 +109,11 @@ struct _lv_layer_t  {
     /** The color format of the layer. LV_COLOR_FORMAT_... */
     lv_color_format_t color_format;
 
-    /** Flag indicating all tasks are added */
-    bool all_tasks_added;
-
     /** Opacity of the layer */
     lv_opa_t opa;
+
+    /** true if LVGL is responsible for freeing `draw_buf`*/
+    bool buffer_owned;
 };
 
 typedef struct {
@@ -160,6 +131,9 @@ typedef struct {
 
     /**The target layer */
     lv_layer_t * layer;
+
+    /**The type of the draw descriptor*/
+    lv_draw_dsc_type_t type;
 
     /*Drop shadow is part of every draw dsc as anything can have drop shadow*/
 
@@ -186,7 +160,7 @@ typedef struct {
 
     /**Any custom user data*/
     void * user_data;
-} lv_draw_dsc_base_t;
+} lv_draw_dsc_t;
 
 /**********************
  * GLOBAL PROTOTYPES
@@ -203,101 +177,30 @@ void lv_draw_init(void);
 void lv_draw_deinit(void);
 
 /**
- * Allocate a new draw unit with the given size and appends it to the list of draw units
+ * Allocate a new draw unit with the given size and appends it to the list of draw units.
+ * It becomes the default draw unit and falls back to the software draw unit.
  * @param size      the size to allocate. E.g. `sizeof(my_draw_unit_t)`,
  *                  where the first element of `my_draw_unit_t` is `lv_draw_unit_t`.
  */
 void * lv_draw_create_unit(size_t size);
 
 /**
- * Add an empty draw task to the draw task list of a layer.
- * @param layer     pointer to a layer
- * @param coords    the coordinates of the draw task
- * @return          the created draw task which needs to be
- *                  further configured e.g. by added a draw descriptor
- */
-lv_draw_task_t * lv_draw_add_task(lv_layer_t * layer, const lv_area_t * coords, lv_draw_task_type_t type);
-
-/**
- * Needs to be called when a draw task is created and configured.
- * It will send an event about the new draw task to the widget
- * and assign it to a draw unit.
- * @param layer     pointer to a layer
- * @param t         pointer to a draw task
- */
-void lv_draw_finalize_task_creation(lv_layer_t * layer, lv_draw_task_t * t);
-
-/**
- * Try dispatching draw tasks to draw units
- */
-void lv_draw_dispatch(void);
-
-/**
- * Used internally to try dispatching draw tasks of a specific layer
- * @param disp      pointer to a display on which the dispatching was requested
- * @param layer     pointer to a layer
- * @return          at least one draw task is being rendered (maybe it was taken earlier)
- */
-bool lv_draw_dispatch_layer(lv_display_t * disp, lv_layer_t * layer);
-
-/**
- * Wait for a new dispatch request.
- * It's blocking if `LV_USE_OS == 0` else it yields
- */
-void lv_draw_dispatch_wait_for_request(void);
-
-/**
- * Wait for draw finish in case of asynchronous task execution.
- * If `LV_USE_OS == 0` it just return.
+ * Wait until every draw unit has finished the drawing it has queued.
  */
 void lv_draw_wait_for_finish(void);
-
-/**
- * When a draw unit finished a draw task it needs to request dispatching
- * to let LVGL assign a new draw task to it
- */
-void lv_draw_dispatch_request(void);
 
 /**
  * Get the total number of draw units.
   */
 uint32_t lv_draw_get_unit_count(void);
 
-/**
- * If there is only one draw unit check the first draw task if it's available.
- * If there are multiple draw units call `lv_draw_get_next_available_task` to find a task.
- * @param layer             the draw layer to search in
- * @param t_prev            continue searching from this task
- * @param draw_unit_id      check the task where `preferred_draw_unit_id` equals this value or `LV_DRAW_UNIT_NONE`
- * @return                  an available draw task or NULL if there is not any
- */
-lv_draw_task_t * lv_draw_get_available_task(lv_layer_t * layer, lv_draw_task_t * t_prev, uint8_t draw_unit_id);
-
-/**
- * Find and available draw task
- * @param layer             the draw layer to search in
- * @param t_prev            continue searching from this task
- * @param draw_unit_id      check the task where `preferred_draw_unit_id` equals this value or `LV_DRAW_UNIT_NONE`
- * @return                  an available draw task or NULL if there is not any
- */
-lv_draw_task_t * lv_draw_get_next_available_task(lv_layer_t * layer, lv_draw_task_t * t_prev, uint8_t draw_unit_id);
-
-/**
- * Tell how many draw task are waiting to be drawn on the area of `t_check`.
- * It can be used to determine if a GPU shall combine many draw tasks into one or not.
- * If a lot of tasks are waiting for the current ones it makes sense to draw them one-by-one
- * to not block the dependent tasks' rendering
- * @param t_check   the task whose dependent tasks shall be counted
- * @return          number of tasks depending on `t_check`
- */
-uint32_t lv_draw_get_dependent_count(lv_draw_task_t * t_check);
-
 
 /**
  * Send an event to the draw units
- * @param name              the name of the draw unit to send the event to
+ * @param name              the name of the draw unit to send the event to @nullable.
+ *                          When NULL the event is sent to all draw units
  * @param code              the event code
- * @param param             the event parameter
+ * @param param             the event parameter @nullable
  */
 void lv_draw_unit_send_event(const char * name, lv_event_code_t code, void * param);
 
@@ -315,7 +218,9 @@ void lv_layer_reset(lv_layer_t * layer);
 
 /**
  * Create (allocate) a new layer on a parent layer
- * @param parent_layer      the parent layer to which the layer will be merged when it's rendered
+ * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
  * @return                  the new target_layer or NULL on error
@@ -323,60 +228,86 @@ void lv_layer_reset(lv_layer_t * layer);
 lv_layer_t * lv_draw_layer_create(lv_layer_t * parent_layer, lv_color_format_t color_format, const lv_area_t * area);
 
 /**
- * Initialize a layer which is allocated by the user
+ * Get the color format for a new layer that needs alpha, drawn on `parent_layer`. It's the format the draw unit
+ * of `parent_layer`'s display prefers: `LV_COLOR_FORMAT_ARGB8888`, or `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED`
+ * for GPUs that blend in premultiplied alpha.
+ * @param parent_layer  the layer the new layer will be drawn on
+ * @return              the color format to pass to `lv_draw_layer_create()`
+ */
+lv_color_format_t lv_draw_layer_get_alpha_cf(lv_layer_t * parent_layer);
+
+/**
+ * Initialize a layer which is allocated by the user and allocate its buffer.
+ * Free the buffer with `lv_draw_layer_deinit()`.
  * @param layer             pointer the layer to initialize (its lifetime needs to be managed by the user)
- * @param parent_layer      the parent layer to which the layer will be merged when it's rendered
+ * @param parent_layer      the parent layer to which the layer will be merged when it's rendered.
+ *                          The draw unit of the parent's display draws the layer.
+ *                          The buffer of the layer comes from the interface of that draw unit.
  * @param color_format      the color format of the layer
  * @param area              the areas of the layer (absolute coordinates)
- * @return                  the new target_layer or NULL on error
+ * @return                  LV_RESULT_OK or LV_RESULT_INVALID on error
  */
-void lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv_color_format_t color_format,
-                        const lv_area_t * area);
+lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv_color_format_t color_format,
+                               const lv_area_t * area);
 
 /**
- * Try to allocate a buffer for the layer.
+ * Get a pixel's address in a layer's buffer, for draw units that draw with the CPU.
+ * While the fallback unit draws, the address is in the layer's mapping, so only the mapped area is reachable.
  * @param layer             pointer to a layer
- * @return                  pointer to the allocated aligned buffer or NULL on failure
- */
-void * lv_draw_layer_alloc_buf(lv_layer_t * layer);
-
-/**
- * Got to a pixel at X and Y coordinate on a layer
- * @param layer             pointer to a layer
- * @param x                 the target X coordinate
- * @param y                 the target X coordinate
- * @return                  `buf` offset to point to the given X and Y coordinate
+ * @param x                 X coordinate, relative to the layer's buffer
+ * @param y                 Y coordinate, relative to the layer's buffer
+ * @return                  the byte holding the pixel, or NULL if it's outside the mapped area
  */
 void * lv_draw_layer_go_to_xy(lv_layer_t * layer, int32_t x, int32_t y);
 
 /**
- * Get the type of a draw task
- * @param t   the draw task to get the type of
- * @return    the draw task type
-*/
-lv_draw_task_type_t lv_draw_task_get_type(const lv_draw_task_t * t);
-
-/**
- * Get the draw descriptor of a draw task
- * @param t   the draw task to get the draw descriptor of
- * @return    a void pointer to the draw descriptor
-*/
-void * lv_draw_task_get_draw_dsc(const lv_draw_task_t * t);
-
-/**
- * Get the draw area of a draw task
- * @param t      the draw task to get the draw area of
- * @param area   the destination where the draw area will be stored
-*/
-void lv_draw_task_get_area(const lv_draw_task_t * t, lv_area_t * area);
+ * Get the type of a draw descriptor
+ * @param dsc    the draw descriptor
+ * @return       the type of the draw descriptor
+ */
+lv_draw_dsc_type_t lv_draw_dsc_get_type(const lv_draw_dsc_t * dsc);
 
 
 
-lv_layer_t * lv_draw_layer_create_drop_shadow(lv_layer_t * parent_layer, const lv_draw_dsc_base_t * base,
+lv_layer_t * lv_draw_layer_create_drop_shadow(lv_layer_t * parent_layer, const lv_draw_dsc_t * base,
                                               const lv_area_t * area);
 
-void lv_draw_layer_finish_drop_shadow(lv_layer_t * drop_shadow_layer, const lv_draw_dsc_base_t * base);
+void lv_draw_layer_finish_drop_shadow(lv_layer_t * drop_shadow_layer, const lv_draw_dsc_t * base);
 
+
+
+/**
+ * Deallocate a buffer attached to this layer.
+ * @param layer             pointer to a layer
+ */
+void lv_draw_layer_dealloc_buf(lv_layer_t * layer);
+
+/**
+ * Deinitialize a layer, reverse operation of `lv_draw_layer_init`
+ * @param layer             pointer the layer to deinitialize @nullable
+ */
+void lv_draw_layer_deinit(lv_layer_t * layer);
+
+/**
+ * Delete a layer, reverse operation of `lv_draw_layer_create`
+ * @param layer             pointer the layer to delete @nullable
+ */
+void lv_draw_layer_delete(lv_layer_t * layer);
+
+/**
+ * Get how many descriptors of a type no draw unit could draw since the last reset.
+ *
+ * Always 0 if LV_USE_DRAW_COUNTERS is disabled
+ *
+ * @param type  the draw descriptor type
+ * @return      the number of descriptors dropped
+ */
+uint32_t lv_draw_get_dropped_count(lv_draw_dsc_type_t type);
+
+/**
+ * Set the draw counts of every draw unit and the dropped counts to 0.
+ */
+void lv_draw_reset_counters(void);
 
 /**********************
  *  GLOBAL VARIABLES

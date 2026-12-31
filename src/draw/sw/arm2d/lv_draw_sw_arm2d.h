@@ -38,9 +38,9 @@ extern "C" {
 /*********************
  *      DEFINES
  *********************/
-#ifndef LV_DRAW_SW_RGB565_SWAP
-    #define LV_DRAW_SW_RGB565_SWAP(__buf_ptr, __buf_size_px)                    \
-        lv_draw_sw_rgb565_swap_helium((__buf_ptr), (__buf_size_px))
+#ifndef LV_DRAW_RGB565_SWAP
+    #define LV_DRAW_RGB565_SWAP(__buf_ptr, __buf_size_px)                    \
+        lv_draw_rgb565_swap_helium((__buf_ptr), (__buf_size_px))
 #endif
 
 #ifndef LV_DRAW_SW_IMAGE
@@ -50,7 +50,7 @@ extern "C" {
                          __img_coords,                                          \
                          __src_stride,                                          \
                          __blend_area,                                          \
-                         __draw_task,                                           \
+                         __layer,                                               \
                          __draw_dsc)                                            \
         lv_draw_sw_image_helium(   (__transformed),                            \
                                     (__cf),                                     \
@@ -58,7 +58,7 @@ extern "C" {
                                     (__img_coords),                             \
                                     (__src_stride),                             \
                                     (__blend_area),                             \
-                                    (__draw_task),                              \
+                                    (__layer),                                  \
                                     (__draw_dsc))
 #endif
 
@@ -164,7 +164,7 @@ extern void arm_2d_helper_swap_rgb16(uint16_t * phwBuffer, uint32_t wCount);
         }                                                                       \
     } while(0);
 
-static inline lv_result_t lv_draw_sw_rgb565_swap_helium(void * buf, uint32_t buf_size_px)
+static inline lv_result_t lv_draw_rgb565_swap_helium(void * buf, uint32_t buf_size_px)
 {
     arm_2d_helper_swap_rgb16((uint16_t *)buf, buf_size_px);
     return LV_RESULT_OK;
@@ -177,11 +177,10 @@ static inline lv_result_t lv_draw_sw_image_helium(
                                         const lv_area_t * coords,
                                         int32_t src_stride,
                                         const lv_area_t * des_area,
-                                        lv_draw_task_t * t,
+                                        lv_layer_t * layer,
                                         const lv_draw_image_dsc_t * draw_dsc)
 {
     lv_result_t result = LV_RESULT_INVALID;
-    lv_layer_t * layer = t->target_layer;
     lv_color_format_t des_cf = layer->color_format;
     static bool arm_2d_initialized = false;
 
@@ -227,10 +226,6 @@ static inline lv_result_t lv_draw_sw_image_helium(
 
         /* ------------- prepare parameters for arm-2d APIs - BEGIN --------- */
 
-        lv_area_t blend_area;
-        if(!lv_area_intersect(&blend_area, des_area, &t->clip_area)) {
-            break;
-        }
 
         int32_t src_w = lv_area_get_width(coords);
         int32_t src_h = lv_area_get_height(coords);
@@ -278,8 +273,8 @@ static inline lv_result_t lv_draw_sw_image_helium(
 
         target_region = (arm_2d_region_t) {
             .tLocation = {
-                .iX = (int16_t)(coords->x1 - t->clip_area.x1),
-                .iY = (int16_t)(coords->y1 - t->clip_area.y1),
+                .iX = (int16_t)(coords->x1 - des_area->x1),
+                .iY = (int16_t)(coords->y1 - des_area->y1),
             },
             .tSize = src_size,
         };
@@ -299,12 +294,12 @@ static inline lv_result_t lv_draw_sw_image_helium(
 
         clip_region = (arm_2d_region_t) {
             .tLocation = {
-                .iX = (int16_t)(t->clip_area.x1 - layer->buf_area.x1),
-                .iY = (int16_t)(t->clip_area.y1 - layer->buf_area.y1),
+                .iX = (int16_t)(des_area->x1 - layer->buf_area.x1),
+                .iY = (int16_t)(des_area->y1 - layer->buf_area.y1),
             },
             .tSize = {
-                .iWidth = (int16_t)lv_area_get_width(&t->clip_area),
-                .iHeight = (int16_t)lv_area_get_height(&t->clip_area),
+                .iWidth = (int16_t)lv_area_get_width(des_area),
+                .iHeight = (int16_t)lv_area_get_height(des_area),
             },
         };
 
@@ -419,7 +414,6 @@ static inline lv_result_t lv_draw_sw_image_helium(
 
             /* mask_buf = src_buf + src_stride * src_w / header->w * src_h; */
             const uint8_t *mask_buf = src_buf + src_stride * src_h;
-            int32_t mask_stride = src_stride / 2;
 
             static arm_2d_tile_t mask_tile;
             mask_tile = source_tile;
@@ -601,8 +595,8 @@ static inline lv_result_t lv_draw_sw_image_helium(
                     );
 
             } 
-    #endif
         }
+    #endif
         else {
             break;
         }

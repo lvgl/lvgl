@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 #include "../../../lvgl_public.h"
+#include "../../../draw/lv_draw_buf_private.h"
 #if LV_USE_LINUX_DRM && !LV_LINUX_DRM_USE_EGL
 
 #include <errno.h>
@@ -173,7 +174,7 @@ static void drm_dmabuf_set_active_buf(lv_event_t * event)
     if(drm_dev->act_buf == NULL) {
 
         for(i = 0; i < BUFFER_CNT; i++) {
-            if(act_buf->unaligned_data == drm_dev->drm_bufs[i].map) {
+            if(lv_draw_buf_cpu_get(act_buf)->unaligned_data == drm_dev->drm_bufs[i].map) {
                 drm_dev->act_buf = &drm_dev->drm_bufs[i];
                 LV_LOG_TRACE("Set active buffer idx: %d", i);
                 break;
@@ -202,6 +203,8 @@ lv_result_t lv_linux_drm_set_file(lv_display_t * disp, const char * file, int64_
 {
     int ret;
 
+    LV_CHECK_ARG(disp != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(file != NULL, return LV_RESULT_INVALID);
     drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
 
     ret = drm_setup(drm_dev, file, connector_id, DRM_FOURCC);
@@ -483,6 +486,7 @@ static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
     if(ret) {
         LV_LOG_ERROR("drmModeAtomicCommit failed: %s (%d)", strerror(errno), errno);
         drmModeAtomicFree(drm_dev->req);
+        drm_dev->req = NULL;
         return ret;
     }
 

@@ -21,14 +21,14 @@ void lv_example_grid_descriptors(void)
     lv_obj_set_style_flex_cross_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
 
-    /* Main grid container with fixed descriptors */
+    /* Define 3 columns and 2 rows with fixed pixel sizes. */
     lv_obj_t * container = lv_obj_create(screen);
     static const int32_t container_style_grid_column_dsc_array_0[] = {70, 70, 70, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container, container_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_style_grid_row_dsc_array_1[] = {44, 44, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_style_grid_row_dsc_array_0[] = {44, 44, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_layout(container, LV_LAYOUT_GRID, 0);
-    lv_obj_set_size(container, 400, LV_SIZE_CONTENT);
+    lv_obj_set_size(container, 280, LV_SIZE_CONTENT);
     /* Row 0 cells */
     lv_obj_t * label_1 = lv_label_create(container);
     lv_obj_set_style_grid_cell_x_align(label_1, LV_GRID_ALIGN_STRETCH, 0);

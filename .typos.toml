@@ -39,6 +39,7 @@ extend-ignore-identifiers-re = [
 ]
 
 [default.extend-words]
+"rsource" = "rsource"
 # https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6loca.html
 "loca" = "loca"
 "viewe" = "viewe"
@@ -53,3 +54,6 @@ extend-ignore-identifiers-re = [
 "yout" = "yout"
 # Typo in STM32 HAL
 "FBStartAdress" = "FBStartAdress"
+# GLSL: textureLod() is a built-in, u_LodLevel a uniform name
+"textureLod" = "textureLod"
+"u_LodLevel" = "u_LodLevel"

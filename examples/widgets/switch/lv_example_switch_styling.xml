@@ -26,7 +26,7 @@
 			name="style_switch_knob"
 			bg_color="0xffffff"
 			bg_opa="100%"
-            pad_all="2"
+			pad_all="2"
 			border_color="0xd1d5db"
 			border_width="1"
 			shadow_color="0x000000"

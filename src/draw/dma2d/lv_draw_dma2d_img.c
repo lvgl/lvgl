@@ -8,10 +8,11 @@
  *********************/
 
 #include "lv_draw_dma2d_private.h"
+#include "../lv_draw_buf_private.h"
 #if LV_USE_DRAW_DMA2D
 
 #include "../lv_draw_image_private.h"
-#include "../lv_image_decoder_private.h"
+#include "../../image/lv_image_decoder_private.h"
 #include "../../misc/lv_area_private.h"
 
 /*********************
@@ -26,9 +27,10 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void lv_draw_dma2d_image_core(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void lv_draw_dma2d_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                      const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
-                                     const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
+                                     const lv_area_t * img_coords, const lv_area_t * clipped_img_area,
+                                     void * user_data);
 
 /**********************
  *  STATIC VARIABLES
@@ -42,14 +44,16 @@ static void lv_draw_dma2d_image_core(lv_draw_task_t * t, const lv_draw_image_dsc
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_draw_dma2d_image(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
-                         const lv_area_t * coords)
+void lv_draw_dma2d_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         const lv_draw_image_dsc_t * draw_dsc, const lv_area_t * coords)
 {
+    LV_UNUSED(draw_unit);
+
     if(!draw_dsc->tile) {
-        lv_draw_image_normal_helper(t, draw_dsc, coords, lv_draw_dma2d_image_core, NULL);
+        lv_draw_image_normal_helper(layer, clip_area, draw_dsc, coords, lv_draw_dma2d_image_core, NULL, NULL);
     }
     else {
-        lv_draw_image_tiled_helper(t, draw_dsc, coords, lv_draw_dma2d_image_core, NULL);
+        lv_draw_image_tiled_helper(layer, clip_area, draw_dsc, coords, lv_draw_dma2d_image_core, NULL, NULL);
     }
 }
 
@@ -57,19 +61,19 @@ void lv_draw_dma2d_image(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_ds
  *   STATIC FUNCTIONS
  **********************/
 
-static void lv_draw_dma2d_image_core(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void lv_draw_dma2d_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                      const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
-                                     const lv_area_t * img_coords, const lv_area_t * clipped_img_area)
+                                     const lv_area_t * img_coords, const lv_area_t * clipped_img_area,
+                                     void * user_data)
 {
+    LV_UNUSED(user_data);
     LV_UNUSED(sup);
     LV_UNUSED(img_coords);
-
-    lv_layer_t * layer = t->target_layer;
 
     void * dest_first_pixel = lv_draw_layer_go_to_xy(layer,
                                                      clipped_img_area->x1 - layer->buf_area.x1,
                                                      clipped_img_area->y1 - layer->buf_area.y1);
-    int32_t dest_stride = lv_draw_buf_width_to_stride(lv_area_get_width(&layer->buf_area), layer->color_format);
+    int32_t dest_stride = layer->draw_buf->header.stride;
 
     int32_t w = lv_area_get_width(clipped_img_area);
     int32_t h = lv_area_get_height(clipped_img_area);
@@ -79,7 +83,7 @@ static void lv_draw_dma2d_image_core(lv_draw_task_t * t, const lv_draw_image_dsc
     lv_draw_dma2d_output_cf_t output_cf_dma2d = lv_draw_dma2d_cf_to_dma2d_output_cf(output_cf);
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     uint32_t image_stride = decoded->header.stride;
     lv_color_format_t image_cf = decoded->header.cf;
     lv_opa_t opa = draw_dsc->opa;

@@ -17,7 +17,7 @@
 		<!-- The styled type itself -->
 		<style
 			name="style_heading"
-			text_color="#accent"
+			text_color="{accent}"
 			text_letter_space="4"
 			text_line_space="14"
 			text_decor="underline"

@@ -83,10 +83,8 @@ disp_drv = lv.display_create(WIDTH, HEIGHT)
 disp_drv.set_flush_cb(flush)
 disp_drv.set_color_format(lv.COLOR_FORMAT.RGB888)
 
-buf = lv.draw_buf_create(WIDTH, HEIGHT, lv.COLOR_FORMAT.RGB888, 0)
 color_size = lv.color_format_get_size(disp_drv.get_color_format())
-disp_drv.set_draw_buffers(buf, None)
-disp_drv.set_render_mode(lv.DISPLAY_RENDER_MODE.FULL)
+disp_drv.create_draw_buffers(1, 0, lv.DISPLAY_RENDER_MODE.FULL)
 
 
 @test_func_wrapper
@@ -148,8 +146,7 @@ def create_ui():
     gird_rows = [100, GRID_FR(1), lv.GRID_CONTENT, lv.GRID_TEMPLATE_LAST]
     scr.set_grid_dsc_array(gird_cols, gird_rows)
 
-    chart_type_subject = lv.subject_t()
-    chart_type_subject.init_int(0)
+    chart_type_subject = lv.subject_create(lv.SUBJECT_TYPE.INT)
 
     # Create a widget
     dropdown = lv.dropdown(scr)
@@ -256,7 +253,7 @@ def create_ui():
     a.set_path_cb(lv.anim_t.path_ease_out)
     a.start()
 
-    btn2.add_flag(lv.obj.FLAG.HIDDEN)
+    btn2.set_hidden(True)
 
     btn_label = btn3.get_child(0)
     btn_label.set_text("A multi-line text with a ° symbol")
@@ -283,7 +280,8 @@ def create_ui():
     canvas.set_grid_cell(lv.GRID_ALIGN.START, 0, 2, lv.GRID_ALIGN.START, 2, 1)
     # Test RGB565 rendering
     canvas.set_buffer(
-        lv.draw_buf_align(canvas_buf, lv.COLOR_FORMAT.RGB565),
+        canvas_buf,
+        len(canvas_buf),
         400,
         100,
         lv.COLOR_FORMAT.RGB565
@@ -323,12 +321,12 @@ def create_ui():
     img = lv.image(scr)
     img.set_src(test_img_lvgl_logo_jpg)
     img.align(lv.ALIGN.BOTTOM_RIGHT, -20, -20)
-    img.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
+    img.set_ignore_layout(True)
 
     img = lv.image(scr)
     img.set_src("A:test_img_lvgl_logo.png")
     img.set_pos(500, 420)
-    img.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
+    img.set_ignore_layout(True)
     img.set_rotation(200)
     img.set_scale_x(400)
 

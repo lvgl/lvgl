@@ -25,6 +25,14 @@ extern "C" {
 #define LV_IMAGE_HEADER_MAGIC (0x19)
 LV_EXPORT_CONST_INT(LV_IMAGE_HEADER_MAGIC);
 
+/** Magic number of a draw buffer (`lv_draw_buf_t`), whose header is an image header but is followed by its
+ *  interface, not by `data`. An image source with this magic is read as a draw buffer, one with
+ *  `LV_IMAGE_HEADER_MAGIC` as an `lv_image_dsc_t`. See `lv_image_src_get_type`.
+ *  Must be < 0x20 and different from the other magic numbers.
+ */
+#define LV_DRAW_BUF_HEADER_MAGIC (0x1A)
+LV_EXPORT_CONST_INT(LV_DRAW_BUF_HEADER_MAGIC);
+
 /** Magic number for legacy image resources that don't set magic field (v8 compatible).
  *  `lv_image_src_get_type` accepts this value as a valid image source.
  */
@@ -32,7 +40,7 @@ LV_EXPORT_CONST_INT(LV_IMAGE_HEADER_MAGIC);
 
 /** Magic number set after lv_draw_buf is freed, used to detect use-after-free.
  *  If `lv_image_src_get_type` sees this value, the buffer has already been destroyed.
- *  Must be < 0x20 and != LV_IMAGE_HEADER_MAGIC and != LV_IMAGE_HEADER_LEGACY.
+ *  Must be < 0x20 and != LV_IMAGE_HEADER_MAGIC, LV_DRAW_BUF_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY.
  */
 #define LV_IMAGE_HEADER_DEADBEEF (0x1D)
 
@@ -61,17 +69,6 @@ typedef enum _lvimage_flags_t {
     /*Below flags are applicable only for draw buffer header.*/
 
     /**
-     * The image is allocated from heap, thus should be freed after use.
-     */
-    LV_IMAGE_FLAGS_ALLOCATED        = 0x0010,
-
-    /**
-     * If the image data is malloced and can be processed in place.
-     * In image decoder post processing, this flag means we modify it in-place.
-     */
-    LV_IMAGE_FLAGS_MODIFIABLE       = 0x0020,
-
-    /**
      * The image has custom drawing methods.
      */
     LV_IMAGE_FLAGS_CUSTOM_DRAW      = 0x0040,
@@ -95,6 +92,8 @@ typedef enum {
     LV_IMAGE_COMPRESS_LZ4,
 } lv_image_compress_t;
 
+/* Keep `magic` in the first byte. `lv_image_src_get_type()` reads it to find the source type.
+ * `lv_draw_buf_header_t` must also keep `magic` in its first byte. */
 #if LV_BIG_ENDIAN_SYSTEM
 typedef struct {
     uint32_t reserved_2: 16;    /**< Reserved to be used later*/

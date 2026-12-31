@@ -16,6 +16,7 @@
 #include "../../core/lv_refr_private.h"
 #include "../../display/lv_display_private.h"
 #include "../../core/lv_obj_private.h"
+#include "../lv_draw_buf_private.h"
 
 /*********************
  *      DEFINES
@@ -46,7 +47,11 @@
  */
 lv_draw_buf_t * lv_snapshot_create_draw_buf(lv_obj_t * obj, lv_color_format_t cf)
 {
+    LV_CHECK_OBJ(obj, &lv_obj_class, return NULL);
+
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(obj);
+
     int32_t w = lv_obj_get_width(obj);
     int32_t h = lv_obj_get_height(obj);
     int32_t ext_size = lv_obj_get_ext_draw_size(obj);
@@ -54,12 +59,21 @@ lv_draw_buf_t * lv_snapshot_create_draw_buf(lv_obj_t * obj, lv_color_format_t cf
     h += ext_size * 2;
     if(w == 0 || h == 0) return NULL;
 
-    return lv_draw_buf_create(w, h, cf, LV_STRIDE_AUTO);
+    lv_display_t * display = lv_obj_get_display(obj);
+    LV_ASSERT(display != NULL);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(display);
+
+    return lv_draw_buf_create_image(ifc, w, h, cf);
 }
 
 lv_result_t lv_snapshot_reshape_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf)
 {
+    LV_CHECK_OBJ(obj, &lv_obj_class, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
+
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(obj);
+
     int32_t w = lv_obj_get_width(obj);
     int32_t h = lv_obj_get_height(obj);
     int32_t ext_size = lv_obj_get_ext_draw_size(obj);
@@ -73,8 +87,8 @@ lv_result_t lv_snapshot_reshape_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_bu
 
 lv_result_t lv_snapshot_take_to_draw_buf(lv_obj_t * obj, lv_color_format_t cf, lv_draw_buf_t * draw_buf)
 {
-    LV_ASSERT_NULL(obj);
-    LV_ASSERT_NULL(draw_buf);
+    LV_CHECK_OBJ(obj, &lv_obj_class, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
     lv_result_t res;
 
     switch(cf) {
@@ -116,6 +130,7 @@ lv_result_t lv_snapshot_take_to_draw_buf(lv_obj_t * obj, lv_color_format_t cf, l
     lv_layer_init(&layer);
 
     layer.draw_buf = draw_buf;
+    layer.display = lv_obj_get_display(obj);
     layer.buf_area.x1 = snapshot_area.x1;
     layer.buf_area.y1 = snapshot_area.y1;
     layer.buf_area.x2 = snapshot_area.x1 + w - 1;
@@ -171,13 +186,8 @@ lv_result_t lv_snapshot_take_to_draw_buf(lv_obj_t * obj, lv_color_format_t cf, l
         }
     }
 
-    layer.all_tasks_added = true;
 
-    while(layer.draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        lv_draw_dispatch();
-    }
-
+    lv_draw_wait_for_finish();
     disp_new->layer_head = layer_old;
     lv_refr_set_disp_refreshing(disp_old);
 
@@ -189,7 +199,7 @@ lv_result_t lv_snapshot_take_to_draw_buf(lv_obj_t * obj, lv_color_format_t cf, l
 
 lv_draw_buf_t * lv_snapshot_take(lv_obj_t * obj, lv_color_format_t cf)
 {
-    LV_ASSERT_NULL(obj);
+    LV_CHECK_OBJ(obj, &lv_obj_class, return LV_RESULT_INVALID);
     lv_draw_buf_t * draw_buf = lv_snapshot_create_draw_buf(obj, cf);
     if(draw_buf == NULL) return NULL;
 
@@ -199,26 +209,6 @@ lv_draw_buf_t * lv_snapshot_take(lv_obj_t * obj, lv_color_format_t cf)
     }
 
     return draw_buf;
-}
-
-void lv_snapshot_free(lv_image_dsc_t * dsc)
-{
-    LV_LOG_DEPRECATED("use lv_draw_buf_destroy directly");
-    lv_draw_buf_destroy((lv_draw_buf_t *)dsc);
-}
-
-lv_result_t lv_snapshot_take_to_buf(lv_obj_t * obj, lv_color_format_t cf, lv_image_dsc_t * dsc,
-                                    void * buf,
-                                    uint32_t buf_size)
-{
-    lv_draw_buf_t draw_buf;
-    LV_LOG_DEPRECATED("use lv_snapshot_take_to_draw_buf instead.");
-    lv_draw_buf_init(&draw_buf, 1, 1, cf, buf_size, buf, buf_size);
-    lv_result_t res = lv_snapshot_take_to_draw_buf(obj, cf, &draw_buf);
-    if(res == LV_RESULT_OK) {
-        lv_memcpy((void *)dsc, &draw_buf, sizeof(lv_image_dsc_t));
-    }
-    return res;
 }
 
 /**********************

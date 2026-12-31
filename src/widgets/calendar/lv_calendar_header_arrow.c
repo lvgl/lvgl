@@ -39,7 +39,7 @@ const lv_obj_class_t lv_calendar_header_arrow_class = {
     .name = "lv_calendar_header_arrow",
 };
 
-static const char * month_names_def[12] = LV_CALENDAR_DEFAULT_MONTH_NAMES;
+static const char * month_names_def[12] = { LV_JANUARY_STR, LV_FEBRUARY_STR, LV_MARCH_STR, LV_APRIL_STR, LV_MAY_STR, LV_JUNE_STR, LV_JULY_STR, LV_AUGUST_STR, LV_SEPTEMBER_STR, LV_OCTOBER_STR, LV_NOVEMBER_STR, LV_DECEMBER_STR };
 
 /**********************
  *      MACROS
@@ -51,6 +51,8 @@ static const char * month_names_def[12] = LV_CALENDAR_DEFAULT_MONTH_NAMES;
 
 lv_obj_t * lv_calendar_add_header_arrow(lv_obj_t * parent)
 {
+    LV_CHECK_OBJ(parent, &lv_calendar_class, return NULL);
+
     lv_obj_t * obj = lv_obj_class_create_obj(&lv_calendar_header_arrow_class, parent);
     lv_obj_class_init_obj(obj);
     return obj;
@@ -65,6 +67,7 @@ static void my_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     LV_TRACE_OBJ_CREATE("begin");
 
     LV_UNUSED(class_p);
+    LV_ASSERT(obj != NULL);
 
     lv_obj_move_to_index(obj, 0);
 
@@ -74,12 +77,13 @@ static void my_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     lv_obj_t * mo_prev = lv_button_create(obj);
     lv_obj_set_style_bg_image_src(mo_prev, LV_SYMBOL_LEFT, 0);
     lv_obj_set_height(mo_prev, lv_pct(100));
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(mo_prev);
     int32_t btn_size = lv_obj_get_height(mo_prev);
     lv_obj_set_width(mo_prev, btn_size);
 
     lv_obj_add_event_cb(mo_prev, month_event_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_remove_flag(mo_prev, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_click_focusable(mo_prev, false);
 
     lv_obj_t * label = lv_label_create(obj);
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
@@ -91,7 +95,7 @@ static void my_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
     lv_obj_set_size(mo_next, btn_size, btn_size);
 
     lv_obj_add_event_cb(mo_next, month_event_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_remove_flag(mo_next, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_click_focusable(mo_next, false);
 
     lv_obj_add_event_cb(obj, value_changed_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
     /*Refresh the drop downs*/
@@ -100,10 +104,13 @@ static void my_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 
 static void month_event_cb(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_obj_t * btn = lv_event_get_current_target(e);
 
     lv_obj_t * header = lv_obj_get_parent(btn);
+    LV_ASSERT(header != NULL);
     lv_obj_t * calendar = lv_obj_get_parent(header);
+    LV_ASSERT(calendar != NULL);
 
     const lv_calendar_date_t * d;
     d = lv_calendar_get_showed_date(calendar);
@@ -140,8 +147,11 @@ static void month_event_cb(lv_event_t * e)
 
 static void value_changed_event_cb(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_obj_t * header = lv_event_get_current_target(e);
+    LV_ASSERT(header != NULL);
     lv_obj_t * calendar = lv_obj_get_parent(header);
+    LV_ASSERT(calendar != NULL);
 
     const lv_calendar_date_t * date = lv_calendar_get_showed_date(calendar);
     LV_ASSERT_FORMAT_MSG(date->month >= 1 && date->month <= 12,

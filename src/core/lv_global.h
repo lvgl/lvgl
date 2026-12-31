@@ -21,10 +21,6 @@ extern "C" {
 #include "../osal/lv_os_private.h"
 #include "../stdlib/builtin/lv_tlsf.h"
 
-#if LV_USE_FONT_COMPRESSED
-#include "../font/fmt_txt/lv_font_fmt_txt_private.h"
-#endif
-
 #include "../misc/lv_timer_private.h"
 #include "../misc/lv_anim_private.h"
 #include "../tick/lv_tick_private.h"
@@ -80,6 +76,9 @@ typedef struct _lv_global_t {
 
     lv_ll_t style_trans_ll;
     bool style_refresh;
+    /** Number of widgets that currently have blur or a drop shadow (see
+     * lv_obj_t::has_blur). If it is zero lv_obj_invalidate_expand_blur() is skipped. */
+    uint32_t blur_obj_cnt;
     uint32_t style_custom_table_size;
     uint32_t style_last_custom_prop_id;
     uint8_t * style_custom_prop_flag_lookup_table;
@@ -105,11 +104,6 @@ typedef struct _lv_global_t {
     lv_anim_state_t anim_state;
     lv_tick_state_t tick_state;
 
-    lv_draw_buf_handlers_t draw_buf_handlers;
-    lv_draw_buf_handlers_t font_draw_buf_handlers;
-    lv_draw_buf_handlers_t image_cache_draw_buf_handlers;  /**< Ensure that all assigned draw buffers
-                                                            * can be managed by image cache. */
-
     lv_ll_t img_decoder_ll;
 #if LV_USE_OS != LV_OS_NONE
     lv_mutex_t img_decoder_info_lock;
@@ -121,6 +115,11 @@ typedef struct _lv_global_t {
 
     lv_draw_global_info_t draw_info;
     lv_ll_t draw_sw_blend_handler_ll;
+
+#if LV_USE_OBSERVER
+    lv_ll_t subject_ll;
+#endif
+
 #if defined(LV_DRAW_SW_SHADOW_CACHE_SIZE) && LV_DRAW_SW_SHADOW_CACHE_SIZE > 0
     lv_draw_sw_shadow_cache_t sw_shadow_cache;
 #endif
@@ -192,10 +191,6 @@ typedef struct _lv_global_t {
     struct _lv_freetype_context_t * ft_context;
 #endif
 
-#if LV_USE_FONT_COMPRESSED
-    lv_font_fmt_rle_t font_fmt_rle;
-#endif
-
 #if LV_USE_SPAN != 0
     struct _snippet_stack * span_snippet_stack;
 #endif
@@ -204,11 +199,6 @@ typedef struct _lv_global_t {
     struct _lv_profiler_builtin_ctx_t * profiler_context;
 #endif
 
-
-#if LV_USE_FILE_EXPLORER
-    lv_style_t file_explorer_quick_access_style;
-    size_t file_explorer_count;
-#endif
 
 #if LV_USE_MEM_MONITOR
     lv_sysmon_backend_data_t sysmon_mem;
@@ -269,7 +259,9 @@ typedef struct _lv_global_t {
  **********************/
 
 #if LV_ENABLE_GLOBAL_CUSTOM
+#if LV_GLOBAL_USE_CUSTOM_INCLUDE
 #include LV_GLOBAL_CUSTOM_INCLUDE
+#endif /*LV_GLOBAL_USE_CUSTOM_INCLUDE*/
 
 #ifndef LV_GLOBAL_CUSTOM
 #define LV_GLOBAL_CUSTOM() lv_global_default()
@@ -278,7 +270,7 @@ typedef struct _lv_global_t {
 #else
 LV_ATTRIBUTE_EXTERN_DATA extern lv_global_t lv_global;
 #define LV_GLOBAL_DEFAULT() (&lv_global)
-#endif
+#endif /*LV_ENABLE_GLOBAL_CUSTOM*/
 
 /**********************
  * GLOBAL PROTOTYPES

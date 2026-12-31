@@ -9,10 +9,11 @@
 <screen>
 	<view>
 		<!-- 💡 Adjust inline #RRGGBB segments to recolor different words and ranges in one label. -->
-		<!-- Recolor-enabled label using inline #RRGGBB color commands -->
 		<lv_label
 			name="label"
 			align="center"
+			width="90%"
+			style_text_align="center"
 			recolor="true"
 			text="Write a #ff0000 red# word, a #00a000 green# word, and a #0000ff blue# word."
 		/>

@@ -49,7 +49,8 @@ typedef enum {
 
 /**
  * Create a glTF object
- * @param parent pointer to the parent object
+ * @param parent pointer to a parent widget @nullable. When NULL, the widget
+ *               is created as a screen on the default display.
  * @return pointer to the created glTF object
  */
 lv_obj_t * lv_gltf_create(lv_obj_t * parent);
@@ -86,7 +87,8 @@ lv_gltf_model_t * lv_gltf_load_model_from_bytes(lv_obj_t * obj, const uint8_t * 
  *
  * Contrary to `lv_gltf_load_model_from_file` and `lv_gltf_load_model_from_bytes`, the model
  * is owned by the caller of this function meaning that it's the caller's responsibility
- * to delete the model when it is no longer needed, that is, the model must outlive the viewer's lifetime.
+ * to delete the model when it is no longer needed, with `lv_gltf_model_delete`. Deleting it
+ * while the viewer still shows it is allowed, the viewer lets go of it.
  *
  * @param obj pointer to a glTF viewer object
  * @param model glTF model to add to the viewer
@@ -117,6 +119,21 @@ lv_gltf_model_t * lv_gltf_get_model_by_index(const lv_obj_t * obj, size_t id);
  * @return pointer to the primary model, or NULL if no models are loaded
  */
 lv_gltf_model_t * lv_gltf_get_primary_model(const lv_obj_t * obj);
+
+/**
+ * Remove a model from the glTF viewer
+ *
+ * @param obj pointer to a glTF viewer object
+ * @param model model to remove. Nothing happens if the viewer doesn't hold it
+ */
+void lv_gltf_remove_model(lv_obj_t * obj, lv_gltf_model_t * model);
+
+/**
+ * Remove all models from the glTF viewer
+ *
+ * @param obj pointer to a glTF viewer object
+ */
+void lv_gltf_remove_all_models(lv_obj_t * obj);
 
 /**
  * Set the yaw (horizontal rotation) of the camera
@@ -234,7 +251,7 @@ float lv_gltf_get_focal_z(const lv_obj_t * obj);
 /**
  * Set the focal coordinates to the center point of the model object
  * @param obj pointer to a glTF viewer object
- * @param model a model attached to this viewer or NULL for the first model
+ * @param model a model attached to this viewer. @nullable Pass NULL to use the primary model
  */
 void lv_gltf_recenter(lv_obj_t * obj, lv_gltf_model_t * model);
 
@@ -272,31 +289,6 @@ uint32_t lv_gltf_get_camera(const lv_obj_t * obj);
  */
 uint32_t lv_gltf_get_camera_count(const lv_obj_t * obj);
 
-/**
- * DEPRECATED. See `lv_gltf_model_set_animation_speed`
- *
- * Set the animation speed ratio
- *
- * The actual ratio is the value parameter / LV_GLTF_ANIM_SPEED_NORMAL
- * Values greater than LV_GLTF_ANIM_SPEED_NORMAL will speed-up the animation
- * Values less than LV_GLTF_ANIM_SPEED_NORMAL will slow down the animation
- *
- * @param obj pointer to a glTF viewer object
- * @param value speed-up ratio of the animation
- */
-void lv_gltf_set_animation_speed(lv_obj_t * obj, uint32_t value);
-
-/**
- * DEPRECATED. See `lv_gltf_model_get_animation_speed`
- *
- * Get the animation speed ratio
- *
- * The actual ratio is the return value / LV_GLTF_ANIM_SPEED_NORMAL
- *
- * @param obj pointer to a glTF viewer object
- */
-uint32_t lv_gltf_get_animation_speed(const lv_obj_t * obj);
-
 /**********************
  * Visual Settings Functions
  **********************/
@@ -330,18 +322,18 @@ void lv_gltf_set_background_blur(lv_obj_t * obj, uint32_t value);
 uint32_t lv_gltf_get_background_blur(const lv_obj_t * obj);
 
 /**
- * Set the environmental brightness/power
- * @param obj pointer to a glTF viewer object
- * @param value brightness multiplier
+ * Set the environment brightness of a glTF viewer.
+ * @param obj       pointer to a glTF viewer object
+ * @param value     brightness multiplier, 1.0 = neutral. Default: 1.8
  */
-void lv_gltf_set_env_brightness(lv_obj_t * obj, uint32_t value);
+void lv_gltf_set_environment_brightness(lv_obj_t * obj, float value);
 
 /**
- * Get the environmental brightness/power
- * @param obj pointer to a glTF viewer object
- * @return brightness multiplier
+ * Get the environment brightness of a glTF viewer.
+ * @param obj       pointer to a glTF viewer object
+ * @return          brightness multiplier, 1.0 = neutral
  */
-uint32_t lv_gltf_get_env_brightness(const lv_obj_t * obj);
+float lv_gltf_get_environment_brightness(const lv_obj_t * obj);
 
 /**
  * Set the image exposure level
@@ -382,7 +374,7 @@ lv_gltf_aa_mode_t lv_gltf_get_antialiasing_mode(const lv_obj_t * obj);
 /**
  * Get the point that a given ray intersects with a specified plane at, if any
  * @param ray the intersection test ray
- * @param screen_y the plane to test ray intersection with
+ * @param plane    the plane to test ray intersection with
  * @param collision_point output lv_3dpoint_t holder, values are only valid if true is the return value
  * @return LV_RESULT_OK if intersection, LV_RESULT_INVALID if no intersection
  */
@@ -410,7 +402,7 @@ lv_3dray_t lv_gltf_get_ray_from_2d_coordinate(lv_obj_t * obj, const lv_point_t *
  * Get the screen position of a 3d point
  * @param obj pointer to a GLTF viewer object
  * @param world_pos world position to convert
- * @param lv_point_t the resulting point, in pixels. only valid if return value is true
+ * @param screen_pos the resulting point, in pixels. only valid if return value is true
  * @return LV_RESULT_OK if conversion valid, LV_RESULT_INVALID if no valid conversion
  */
 lv_result_t lv_gltf_world_to_screen(lv_obj_t * obj, const lv_3dpoint_t world_pos, lv_point_t * screen_pos);

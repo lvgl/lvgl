@@ -111,8 +111,9 @@ labels. `transform_rotation` on the indicator tilts every label (units of
 ## Drawing customisations
 
 Style attributes can colour ticks and labels uniformly, but per-tick or
-per-label customisation needs a draw event. The scale emits
-<ApiLink name="LV_EVENT_DRAW_TASK_ADDED" /> once per draw task; for label tasks
+per-label customisation needs a draw event. With
+<ApiLink name="LV_OBJ_FLAG_SEND_DRAW_DSC_EVENTS" /> set, the scale emits
+<ApiLink name="LV_EVENT_DRAW_DSC_BEGIN" /> once per draw descriptor; for labels
 `base_dsc->id1` and `id2` carry the tick index and tick value, which is
 enough to mutate the label text or recolour individual entries:
 
@@ -139,7 +140,7 @@ hides the section — a quick way to toggle it off
 ### Data binding
 
 Data bindings connect a widget property to a piece of global data — a
-[Subject](/main-modules/observer/observer). When the subject's value
+[Subject](/main-modules/data_binding/subjects). When the subject's value
 changes, every widget bound to it updates automatically; and an
 interactive widget can write back into the subject so other subscribers
 see the new value.
@@ -148,28 +149,34 @@ A Scale Section binds its minimum and maximum to Subjects. The link is
 one-way (Subject → Widget): application-side writes into either subject
 move that end of the section band. Only integer subjects are supported.
 
-- <ApiLink name="lv_scale_bind_section_min_value" display="lv_scale_bind_section_min_value(scale, section1, &subject)" />
-- <ApiLink name="lv_scale_bind_section_max_value" display="lv_scale_bind_section_max_value(scale, section1, &subject)" />
+- <ApiLink name="lv_scale_bind_section_min_value" display="lv_scale_bind_section_min_value(scale, section1, subject)" />
+- <ApiLink name="lv_scale_bind_section_max_value" display="lv_scale_bind_section_max_value(scale, section1, subject)" />
 
 <LvglExample name="lv_example_scale_bind_section" path="widgets/scale/lv_example_scale_bind_section" />
 
 ### Styling Sections
 
-Attach a style to a section with
-<ApiLink name="lv_scale_section_set_style" display="lv_scale_section_set_style(section, PART, &style)" />.
-`PART` must be one of <ApiLink name="LV_PART_MAIN" />, <ApiLink name="LV_PART_ITEMS" />, or
-<ApiLink name="LV_PART_INDICATOR" /> — they can't be OR'd. To restyle multiple parts,
-attach the same style object to each part separately. Each (section, part)
-pair holds exactly one style; setting again replaces, not adds.
+Attach a style to a section with one setter per part:
+
+- <ApiLink name="lv_scale_set_section_style_main" display="lv_scale_set_section_style_main(scale, section, &style)" />
+- <ApiLink name="lv_scale_set_section_style_indicator" display="lv_scale_set_section_style_indicator(scale, section, &style)" />
+- <ApiLink name="lv_scale_set_section_style_items" display="lv_scale_set_section_style_items(scale, section, &style)" />
+
+To restyle multiple parts, attach the same style object to each part
+separately. Each (section, part) pair holds exactly one style; setting again
+replaces, not adds. Pass `NULL` to detach the part's style.
 
 Relevant style properties per part:
 
 | Part | Properties |
 |---|---|
 | <ApiLink name="LV_PART_MAIN" /> (line) | `line_width`, `line_color`, `line_opa` |
-| <ApiLink name="LV_PART_MAIN" /> (arc) | `arc_width`, `arc_color`, `arc_opa`, `arc_rounded`, `arc_image_src` |
+| <ApiLink name="LV_PART_MAIN" /> (arc) | `arc_width`, `arc_color`, `arc_opa`, `arc_rounded`, `arc_image_src`, `pad_radial` |
 | <ApiLink name="LV_PART_ITEMS" /> / <ApiLink name="LV_PART_INDICATOR" /> | `line_width`, `line_color`, `line_opa` |
 | <ApiLink name="LV_PART_INDICATOR" /> labels | `text_color`, `text_opa`, `text_letter_space`, `text_font` |
+
+`pad_radial` applies only to sections drawn as an arc. Positive values move
+the section arc toward the center.
 
 ## Needles
 
@@ -194,7 +201,7 @@ Needles aren't yet exposed through XML, so this example is C-only:
 ### Data binding
 
 Data bindings connect a widget property to a piece of global data — a
-[Subject](/main-modules/observer/observer). When the subject's value
+[Subject](/main-modules/data_binding/subjects). When the subject's value
 changes, every widget bound to it updates automatically; and an
 interactive widget can write back into the subject so other subscribers
 see the new value.
@@ -203,12 +210,12 @@ A Scale needle binds its value to a Subject. The link is one-way (Subject
 → Widget): application-side writes into the subject sweep the needle.
 Only integer subjects are supported.
 
-- <ApiLink name="lv_scale_bind_line_needle_value" display="lv_scale_bind_line_needle_value(scale, needle_line, needle_length, &subject)" />
-- <ApiLink name="lv_scale_bind_image_needle_value" display="lv_scale_bind_image_needle_value(scale, needle_img, &subject)" />
+- <ApiLink name="lv_scale_bind_line_needle_value" display="lv_scale_bind_line_needle_value(scale, needle_line, needle_length, subject)" />
+- <ApiLink name="lv_scale_bind_image_needle_value" display="lv_scale_bind_image_needle_value(scale, needle_img, subject)" />
 
 ## Events
 
-In <ApiLink name="LV_EVENT_DRAW_TASK_ADDED" /> events, a major or minor line
+In <ApiLink name="LV_EVENT_DRAW_DSC_BEGIN" /> and <ApiLink name="LV_EVENT_DRAW_DSC_END" /> events, a major or minor line
 draw descriptor's members `id1` and `id2` will be the tick index and
 tick value, respectively. If the part is <ApiLink name="LV_PART_INDICATOR" />,
 it is a major tick. If the part is <ApiLink name="LV_PART_ITEMS" /> it is a

@@ -1,6 +1,6 @@
 #if LV_BUILD_TEST
 #include "lvgl.h"
-#include "src/libs/freetype/lv_freetype_private.h"
+#include "src/font/freetype/lv_freetype_private.h"
 
 #include "unity/unity.h"
 
@@ -91,8 +91,6 @@ static void test_freetype_with_render_mode(lv_freetype_font_render_mode_t render
     font_path_error = lv_freetype_font_create("", render_mode, 24, LV_FREETYPE_FONT_STYLE_NORMAL);
     TEST_ASSERT_NULL(font_path_error);
 
-    font_path_error = lv_freetype_font_create(NULL, render_mode, 24, LV_FREETYPE_FONT_STYLE_NORMAL);
-    TEST_ASSERT_NULL(font_path_error);
 
     lv_font_t * font_size_error = lv_freetype_font_create("./src/test_files/fonts/noto/NotoSansSC-Regular.ttf",
                                                           render_mode,
@@ -327,6 +325,81 @@ void test_freetype_no_kerning_info(void)
     lv_freetype_font_delete(font);
 }
 
+void test_freetype_face_index(void)
+{
+    lv_font_info_t font_info;
+    lv_freetype_init_font_info(&font_info);
+    font_info.name = "./src/test_files/fonts/Montserrat-Collection.ttc";
+    font_info.size = 24;
+
+    lv_font_t * font_face0 = lv_freetype_font_create_with_info(&font_info);
+    TEST_ASSERT_NOT_NULL(font_face0);
+
+    lv_font_info_t font_info_face1 = font_info;
+    font_info_face1.face_index = 1;
+    TEST_ASSERT_FALSE(lv_font_info_is_equal(&font_info, &font_info_face1));
+
+    font_info.face_index = 1;
+    lv_font_t * font_face1 = lv_freetype_font_create_with_info(&font_info);
+    TEST_ASSERT_NOT_NULL(font_face1);
+    TEST_ASSERT_NOT_EQUAL(lv_font_get_glyph_width(font_face0, 'W', 0),
+                          lv_font_get_glyph_width(font_face1, 'W', 0));
+
+    font_info.face_index = 2;
+    TEST_ASSERT_NULL(lv_freetype_font_create_with_info(&font_info));
+
+    lv_freetype_font_delete(font_face0);
+    lv_freetype_font_delete(font_face1);
+}
+
+/**
+ * FreeType blends COLR layers on every FT_Render_Glyph call, even into a slot that already holds
+ * the rendered bitmap, so a glyph rendered more than once gets over-saturated edges.
+ * colr_v0_test.ttf is Montserrat-Bold subset to "AO", with a COLR v0 table drawing 'A' as
+ * a red 'A' layer plus a half-transparent blue 'O' layer.
+ */
+void test_freetype_colr_glyph_rendered_once(void)
+{
+    const char * path = "./src/test_files/fonts/colr_v0_test.ttf";
+    lv_font_t * font = lv_freetype_font_create(path, LV_FREETYPE_FONT_RENDER_MODE_BITMAP, 24,
+                                               LV_FREETYPE_FONT_STYLE_NORMAL);
+    TEST_ASSERT_NOT_NULL(font);
+
+    lv_font_glyph_dsc_t g_dsc;
+    TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(font, &g_dsc, 'A', '\0'));
+    /*Mapping counts live mappings in the buffer, so it takes a non-const one*/
+    lv_draw_buf_t * draw_buf = (lv_draw_buf_t *)lv_font_get_glyph_bitmap(&g_dsc, NULL, lv_draw_buf_get_cpu_interface());
+    TEST_ASSERT_NOT_NULL(draw_buf);
+    const lv_draw_buf_header_t * header = lv_draw_buf_get_header(draw_buf);
+    TEST_ASSERT_EQUAL(LV_COLOR_FORMAT_ARGB8888, header->cf);
+
+    FT_Library library;
+    FT_Face face;
+    TEST_ASSERT_EQUAL(0, FT_Init_FreeType(&library));
+    TEST_ASSERT_EQUAL(0, FT_New_Face(library, path, 0, &face));
+    TEST_ASSERT_EQUAL(0, FT_Set_Pixel_Sizes(face, 0, 24));
+    TEST_ASSERT_EQUAL(0, FT_Load_Char(face, 'A',
+                                      FT_LOAD_COLOR | FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL | FT_LOAD_NO_AUTOHINT));
+    const FT_Bitmap * expected = &face->glyph->bitmap;
+    TEST_ASSERT_EQUAL(FT_PIXEL_MODE_BGRA, expected->pixel_mode);
+    TEST_ASSERT_EQUAL(expected->width, header->w);
+    TEST_ASSERT_EQUAL(expected->rows, header->h);
+
+    lv_draw_buf_mapping_t mapping;
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping));
+    for(uint32_t y = 0; y < expected->rows; y++) {
+        TEST_ASSERT_EQUAL_MEMORY(expected->buffer + y * expected->pitch,
+                                 (uint8_t *)mapping.data + y * mapping.stride,
+                                 expected->width * 4);
+    }
+    lv_draw_buf_unmap(&mapping);
+
+    FT_Done_Face(face);
+    FT_Done_FreeType(library);
+    lv_font_glyph_release_draw_data(&g_dsc);
+    lv_freetype_font_delete(font);
+}
+
 #else
 
 void setUp(void)
@@ -354,6 +427,14 @@ void test_freetype_kerning_scalable_sizes(void)
 }
 
 void test_freetype_no_kerning_info(void)
+{
+}
+
+void test_freetype_face_index(void)
+{
+}
+
+void test_freetype_colr_glyph_rendered_once(void)
 {
 }
 

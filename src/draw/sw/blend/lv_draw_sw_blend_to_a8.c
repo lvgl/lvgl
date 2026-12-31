@@ -13,13 +13,6 @@
 
 #include "lv_draw_sw_blend_private.h"
 
-#if LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_NEON
-    #include "neon/lv_blend_neon.h"
-#elif LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_HELIUM
-    #include "helium/lv_blend_helium.h"
-#elif LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_CUSTOM
-    #include LV_DRAW_SW_ASM_CUSTOM_INCLUDE
-#endif
 
 /*********************
  *      DEFINES
@@ -37,7 +30,7 @@ static void /* LV_ATTRIBUTE_FAST_MEM */ a8_image_blend(lv_draw_sw_blend_image_ds
 
 #if LV_DRAW_SW_SUPPORT_L8 || LV_DRAW_SW_SUPPORT_RGB565 || LV_DRAW_SW_SUPPORT_RGB888 || LV_DRAW_SW_SUPPORT_XRGB8888
 
-    static void LV_ATTRIBUTE_FAST_MEM mask_only_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
+    static void /* LV_ATTRIBUTE_FAST_MEM */ mask_only_image_blend(lv_draw_sw_blend_image_dsc_t * dsc);
 
 #endif
 
@@ -65,7 +58,7 @@ static inline void * /* LV_ATTRIBUTE_FAST_MEM */ drawbuf_next_row(const void * b
  *      MACROS
  **********************/
 
-#define BLEND_A8(dest_a, src_a) if(dest_a < src_a) dest_a = src_a
+#define BLEND_A8(dest_a, src_a) if((dest_a) < (src_a)) (dest_a) = (src_a)
 
 #ifndef LV_DRAW_SW_COLOR_BLEND_TO_A8
     #define LV_DRAW_SW_COLOR_BLEND_TO_A8(...)                         LV_RESULT_INVALID
@@ -269,6 +262,12 @@ void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_blend_image_to_a8(lv_draw_sw_blend_image_d
 #endif
 #if LV_DRAW_SW_SUPPORT_ARGB8888
         case LV_COLOR_FORMAT_ARGB8888:
+            argb8888_image_blend(dsc);
+            break;
+#endif
+#if LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED
+        /*Only the alpha is used here and premultiplying doesn't change it*/
+        case LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED:
             argb8888_image_blend(dsc);
             break;
 #endif

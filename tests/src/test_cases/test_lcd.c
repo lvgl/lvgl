@@ -35,14 +35,14 @@ static void test_disp_resolution_with_rotation(lv_display_t * disp)
     int32_t ver_res = lv_display_get_vertical_resolution(disp);
 
     switch(lv_display_get_rotation(disp)) {
-        case LV_DISPLAY_ROTATION_0:
-        case LV_DISPLAY_ROTATION_180:
+        case LV_ROTATION_0:
+        case LV_ROTATION_180:
             TEST_ASSERT_EQUAL_INT32(hor_res, TEST_LCD_WIDTH);
             TEST_ASSERT_EQUAL_INT32(ver_res, TEST_LCD_HEIGHT);
             break;
 
-        case LV_DISPLAY_ROTATION_90:
-        case LV_DISPLAY_ROTATION_270:
+        case LV_ROTATION_90:
+        case LV_ROTATION_270:
             TEST_ASSERT_EQUAL_INT32(hor_res, TEST_LCD_HEIGHT);
             TEST_ASSERT_EQUAL_INT32(ver_res, TEST_LCD_WIDTH);
             break;
@@ -86,11 +86,11 @@ static void lcd_send_color_cb(lv_display_t * disp, const uint8_t * cmd, size_t c
 
 static void test_disp_full_rotation(lv_display_t * disp)
 {
-    static const lv_display_rotation_t rotations[] = {
-        LV_DISPLAY_ROTATION_0,
-        LV_DISPLAY_ROTATION_90,
-        LV_DISPLAY_ROTATION_180,
-        LV_DISPLAY_ROTATION_270,
+    static const lv_rotation_t rotations[] = {
+        LV_ROTATION_0,
+        LV_ROTATION_90,
+        LV_ROTATION_180,
+        LV_ROTATION_270,
     };
 
     for(size_t i = 0; i < sizeof(rotations) / sizeof(rotations[0]); i++) {
@@ -114,8 +114,9 @@ static void test_lcd_generic_mipi(lcd_create_cb_t create_cb,
                                     lcd_send_color_cb);
     TEST_ASSERT_NOT_NULL(disp);
 
-    lv_draw_buf_t * draw_buf = lv_draw_buf_create(64, 64, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
-    lv_display_set_draw_buffers(disp, draw_buf, NULL);
+    lv_draw_buf_t * draw_buf = lv_draw_buf_create_display(lv_display_get_draw_buf_interface(disp), 64, 64,
+                                                          LV_COLOR_FORMAT_RGB565);
+    lv_display_set_draw_buffers(disp, draw_buf, NULL, NULL);
     lv_display_set_flush_wait_cb(disp, flush_wait_cb);
 
     test_lcd_ctx_t ctx;
@@ -212,8 +213,6 @@ void test_lcd_st7796(void)
     test_lcd_generic_mipi(lv_st7796_create, lv_st7796_set_gap, lv_st7796_set_invert, NULL,
                           lv_st7796_send_cmd_list);
 
-    /* NOTE: lv_st7796_set_gamma_curve is not supported, the setting should have no effect */
-    lv_st7796_set_gamma_curve(NULL, 0);
 }
 
 void test_lcd_ili9341(void)
@@ -285,16 +284,16 @@ void test_lcd_ft81x(void)
     params.hor_res = TEST_LCD_WIDTH;
     params.ver_res = TEST_LCD_HEIGHT;
 
-    lv_draw_buf_t * partial_buf = lv_draw_buf_create(TEST_LCD_WIDTH, TEST_LCD_HEIGHT, LV_COLOR_FORMAT_RGB565,
-                                                     LV_STRIDE_AUTO);
+    lv_draw_buf_t * partial_buf = lv_draw_buf_create_display(lv_draw_buf_get_cpu_interface(), TEST_LCD_WIDTH,
+                                                             TEST_LCD_HEIGHT, LV_COLOR_FORMAT_RGB565);
     TEST_ASSERT_NOT_NULL(partial_buf);
 
     uint32_t user_data = 0x1234;
 
     lv_display_t * disp = lv_ft81x_create(
                               &params,
-                              partial_buf->data,
-                              partial_buf->data_size,
+                              lv_draw_buf_cpu_get(partial_buf)->data,
+                              lv_draw_buf_cpu_get(partial_buf)->data_size,
                               lcd_ft81x_spi_cb,
                               &user_data);
     TEST_ASSERT_NOT_NULL(disp);

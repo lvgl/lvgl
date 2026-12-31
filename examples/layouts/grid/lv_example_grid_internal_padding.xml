@@ -20,8 +20,7 @@
 		style_pad_row="8"
 	>
 		<!-- 💡 Adjust style_pad_column and style_pad_row to control column and row gaps independently. -->
-		<!-- pad_column controls horizontal gap, pad_row controls vertical gap. -->
-		<!-- Grid container with explicit row and column gaps -->
+		<!-- style_pad_column controls the horizontal gap, style_pad_row the vertical gap. -->
 		<lv_obj
 			name="container"
 			style_grid_column_dsc_array="50 50 50"

@@ -14,9 +14,8 @@
 
 	<view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="8">
 		<!-- 💡 Toggle ignore_layout on the FREE tile to see how it leaves the grid flow and floats by its own align. -->
-		<!-- The red item has flag_ignore_layout="true", so grid ignores it.
+		<!-- The red item has ignore_layout="true", so grid ignores it.
 		     The other items keep normal grid placement. -->
-		<!-- Main grid container -->
 		<lv_obj name="container"
 			style_grid_column_dsc_array="54 54 54"
 			style_grid_row_dsc_array="42 42"

@@ -15,6 +15,9 @@
 #include "../../lvgl_public.h"
 #include "../../misc/lv_anim_private.h"
 #include "../../misc/lv_text_private.h"
+#include "../../misc/lv_text_ap.h"
+#include "../../font/lv_font_private.h"
+#include "../../core/lv_obj_style_internal.h"
 
 /*********************
  *      DEFINES
@@ -60,7 +63,7 @@ static void auto_hide_characters_cancel(lv_obj_t * obj);
 static inline bool is_valid_but_non_printable_char(const uint32_t letter);
 static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos);
 static lv_result_t add_char(lv_obj_t * obj, uint32_t c);
-static void add_text(lv_obj_t * obj, const char * txt);
+static bool add_text(lv_obj_t * obj, const char * txt);
 static void set_cursor_pos_internal(lv_obj_t * obj, int32_t pos);
 static void calc_placeholder_text_size(lv_obj_t * obj);
 
@@ -192,7 +195,7 @@ void lv_textarea_add_char(lv_obj_t * obj, uint32_t c)
 void lv_textarea_add_text(lv_obj_t * obj, const char * txt)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_ASSERT_NULL(txt);
+    LV_CHECK_ARG(txt != NULL, return);
 
     lv_textarea_t * ta = (lv_textarea_t *)obj;
 
@@ -200,7 +203,9 @@ void lv_textarea_add_text(lv_obj_t * obj, const char * txt)
 
     /*Add the character one-by-one if not all characters are accepted or there is character limit.*/
     if(lv_textarea_get_accepted_chars(obj) || lv_textarea_get_max_length(obj)) {
-        add_text(obj, txt);
+        if(add_text(obj, txt)) {
+            lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, NULL);
+        }
         return;
     }
 
@@ -219,9 +224,10 @@ void lv_textarea_add_text(lv_obj_t * obj, const char * txt)
 
     if(ta->pwd_mode) {
         size_t realloc_size = lv_strlen(ta->pwd_tmp) + lv_strlen(txt) + 1;
-        ta->pwd_tmp = lv_realloc(ta->pwd_tmp, realloc_size);
-        LV_ASSERT_MALLOC(ta->pwd_tmp);
-        if(ta->pwd_tmp == NULL) return;
+        char * new_buf = lv_realloc(ta->pwd_tmp, realloc_size);
+        LV_ASSERT_MALLOC(new_buf);
+        if(!new_buf) return;
+        ta->pwd_tmp = new_buf;
 
         lv_text_ins(ta->pwd_tmp, ta->cursor.pos, txt);
 
@@ -267,9 +273,10 @@ void lv_textarea_delete_char(lv_obj_t * obj)
     if(ta->pwd_mode) {
         lv_text_cut(ta->pwd_tmp, ta->cursor.pos - 1, 1);
 
-        ta->pwd_tmp = lv_realloc(ta->pwd_tmp, lv_strlen(ta->pwd_tmp) + 1);
-        LV_ASSERT_MALLOC(ta->pwd_tmp);
-        if(ta->pwd_tmp == NULL) return;
+        char * new_buf = lv_realloc(ta->pwd_tmp, lv_strlen(ta->pwd_tmp) + 1);
+        LV_ASSERT_MALLOC(new_buf);
+        if(!new_buf) return;
+        ta->pwd_tmp = new_buf;
     }
 
     /*Move the cursor to the place of the deleted character*/
@@ -295,7 +302,7 @@ void lv_textarea_delete_char_forward(lv_obj_t * obj)
 void lv_textarea_set_text(lv_obj_t * obj, const char * txt)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_ASSERT_NULL(txt);
+    LV_CHECK_ARG(txt != NULL, return);
 
     lv_textarea_t * ta = (lv_textarea_t *)obj;
 
@@ -303,17 +310,19 @@ void lv_textarea_set_text(lv_obj_t * obj, const char * txt)
     lv_textarea_clear_selection(obj);
 
     /*Add the character one-by-one if not all characters are accepted or there is character limit.*/
+    bool text_changed = false;
     if(lv_textarea_get_accepted_chars(obj) || lv_textarea_get_max_length(obj)) {
         lv_label_set_text(ta->label, "");
         lv_textarea_set_cursor_pos(obj, LV_TEXTAREA_CURSOR_LAST);
         if(ta->pwd_mode) {
             ta->pwd_tmp[0] = '\0'; /*Clear the password too*/
         }
-        add_text(obj, txt);
+        text_changed = add_text(obj, txt);
     }
     else {
         lv_label_set_text(ta->label, txt);
         lv_textarea_set_cursor_pos(obj, LV_TEXTAREA_CURSOR_LAST);
+        text_changed = true;
     }
 
     /*If the textarea is empty, invalidate it to hide the placeholder*/
@@ -330,21 +339,31 @@ void lv_textarea_set_text(lv_obj_t * obj, const char * txt)
 
         pwd_char_hider(obj);
     }
+
+    if(text_changed) {
+        lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, NULL);
+    }
 }
 
 void lv_textarea_set_placeholder_text(lv_obj_t * obj, const char * txt)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_ASSERT_NULL(txt);
 
     lv_textarea_t * ta = (lv_textarea_t *)obj;
+    const bool has_text = txt && txt[0] != '\0';
 
-    size_t txt_len = lv_strlen(txt);
-    if((txt_len == 0) && (ta->placeholder_txt)) {
-        lv_free(ta->placeholder_txt);
-        ta->placeholder_txt = NULL;
+    if(!has_text) {
+        if(ta->placeholder_txt) {
+            lv_free(ta->placeholder_txt);
+            ta->placeholder_txt = NULL;
+        }
     }
     else {
+#if LV_USE_ARABIC_PERSIAN_CHARS
+        size_t txt_len = lv_text_ap_strlen(txt);
+#else
+        size_t txt_len = lv_strlen(txt);
+#endif
         /*Allocate memory for the placeholder_txt text*/
         /*NOTE: Using special realloc behavior, malloc-like when data_p is NULL*/
         ta->placeholder_txt = lv_realloc(ta->placeholder_txt, txt_len + 1);
@@ -354,8 +373,11 @@ void lv_textarea_set_placeholder_text(lv_obj_t * obj, const char * txt)
             return;
         }
 
+#if LV_USE_ARABIC_PERSIAN_CHARS
+        lv_text_ap_proc(txt, ta->placeholder_txt);
+#else
         lv_strcpy(ta->placeholder_txt, txt);
-        ta->placeholder_txt[txt_len] = '\0';
+#endif
 
         calc_placeholder_text_size(obj);
     }
@@ -367,9 +389,6 @@ void lv_textarea_set_cursor_pos(lv_obj_t * obj, int32_t pos)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
     set_cursor_pos_internal(obj, pos);
-
-    /*Position the label to make the cursor visible*/
-    lv_obj_update_layout(obj);
 
     lv_textarea_scroll_to_cursor_pos(obj, pos);
 }
@@ -389,7 +408,6 @@ void lv_textarea_set_password_mode(lv_obj_t * obj, bool en)
     lv_textarea_t * ta = (lv_textarea_t *)obj;
     if(ta->pwd_mode == en) return;
 
-    ta->pwd_mode = en ? 1U : 0U;
     /*Pwd mode is now enabled*/
     if(en) {
         char * txt = lv_label_get_text(ta->label);
@@ -398,12 +416,14 @@ void lv_textarea_set_password_mode(lv_obj_t * obj, bool en)
         LV_ASSERT_MALLOC(ta->pwd_tmp);
         if(ta->pwd_tmp == NULL) return;
 
+        ta->pwd_mode = 1U;
         pwd_char_hider(obj);
 
         lv_textarea_clear_selection(obj);
     }
     /*Pwd mode is now disabled*/
     else {
+        ta->pwd_mode = 0U;
         lv_textarea_clear_selection(obj);
         lv_label_set_text(ta->label, ta->pwd_tmp);
         lv_free(ta->pwd_tmp);
@@ -423,7 +443,8 @@ void lv_textarea_set_password_bullet(lv_obj_t * obj, const char * bullet)
         lv_free(ta->pwd_bullet);
         ta->pwd_bullet = NULL;
     }
-    else {
+
+    if(bullet) {
         size_t txt_len = lv_strlen(bullet);
 
         /*Allocate memory for the pwd_bullet text*/
@@ -540,25 +561,6 @@ void lv_textarea_set_password_show_time(lv_obj_t * obj, uint32_t time)
     pwd_char_hider(obj);
 }
 
-void lv_textarea_set_align(lv_obj_t * obj, lv_text_align_t align)
-{
-    LV_LOG_DEPRECATED("Use text_align style property instead");
-    lv_obj_set_style_text_align(obj, align, 0);
-
-    switch(align) {
-        default:
-        case LV_TEXT_ALIGN_LEFT:
-            lv_obj_align(lv_textarea_get_label(obj), LV_ALIGN_TOP_LEFT, 0, 0);
-            break;
-        case LV_TEXT_ALIGN_RIGHT:
-            lv_obj_align(lv_textarea_get_label(obj), LV_ALIGN_TOP_RIGHT, 0, 0);
-            break;
-        case LV_TEXT_ALIGN_CENTER:
-            lv_obj_align(lv_textarea_get_label(obj), LV_ALIGN_TOP_MID, 0, 0);
-            break;
-    }
-}
-
 /*=====================
  * Getter functions
  *====================*/
@@ -632,8 +634,8 @@ const char * lv_textarea_get_password_bullet(lv_obj_t * obj)
     lv_font_glyph_dsc_t g;
 
     /*If the textarea's font has the bullet character use it else fallback to "*"*/
-    const lv_font_t * bullet_font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    if(lv_font_get_glyph_dsc(bullet_font, &g, LV_TEXTAREA_PWD_BULLET_UNICODE, '\0'))
+    const lv_font_t * bullet_font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    if(lv_font_get_glyph_dsc_internal(bullet_font, &g, LV_TEXTAREA_PWD_BULLET_UNICODE, '\0'))
         return LV_SYMBOL_BULLET;
 
     return "*";
@@ -772,9 +774,9 @@ void lv_textarea_cursor_down(lv_obj_t * obj)
 
     /*Increment the y with one line and keep the valid x*/
 
-    int32_t line_space = lv_obj_get_style_text_line_space(obj, LV_PART_MAIN);
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    int32_t font_h              = lv_font_get_line_height(font);
+    int32_t line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    int32_t font_h              = lv_font_get_line_height_internal(font);
     pos.y += font_h + line_space + 1;
     pos.x = ta->cursor.valid_x;
 
@@ -800,9 +802,9 @@ void lv_textarea_cursor_up(lv_obj_t * obj)
     lv_label_get_letter_pos(ta->label, lv_textarea_get_cursor_pos(obj), &pos);
 
     /*Decrement the y with one line and keep the valid x*/
-    int32_t line_space = lv_obj_get_style_text_line_space(obj, LV_PART_MAIN);
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    int32_t font_h              = lv_font_get_line_height(font);
+    int32_t line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    int32_t font_h = lv_font_get_line_height_internal(font);
     pos.y -= font_h + line_space - 1;
     pos.x = ta->cursor.valid_x;
 
@@ -845,11 +847,12 @@ static void lv_textarea_constructor(const lv_obj_class_t * class_p, lv_obj_t * o
 
     ta->label = lv_label_create(obj);
     lv_obj_set_width(ta->label, lv_pct(100));
+    lv_obj_align(ta->label, LV_ALIGN_TOP_LEFT, 0, 0); /*Label handles text alignment*/
     lv_label_set_text(ta->label, "");
     lv_obj_add_event_cb(ta->label, label_event_cb, LV_EVENT_STYLE_CHANGED, NULL);
     lv_obj_add_event_cb(ta->label, label_event_cb, LV_EVENT_SIZE_CHANGED, NULL);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
+    lv_obj_set_scroll_on_focus(obj, true);
+    lv_obj_set_scroll_with_arrow(obj, false);
 
     lv_textarea_set_cursor_pos(obj, 0);
 
@@ -928,9 +931,12 @@ static void lv_textarea_event(const lv_obj_class_t * class_p, lv_event_t * e)
     else if(code == LV_EVENT_DRAW_POST) {
         draw_cursor(e);
     }
-    else if(code == LV_EVENT_SIZE_CHANGED || code == LV_EVENT_STYLE_CHANGED) {
+    else if(code == LV_EVENT_SIZE_CHANGED) {
         lv_textarea_t * ta = (lv_textarea_t *)obj;
         lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos);
+    }
+    else if(code == LV_EVENT_STYLE_CHANGED) {
+        refr_cursor_area(obj);
     }
 }
 
@@ -942,6 +948,11 @@ static void label_event_cb(lv_event_t * e)
 
     if(code == LV_EVENT_STYLE_CHANGED || code == LV_EVENT_SIZE_CHANGED) {
         lv_label_set_text(label, NULL);
+        if(code == LV_EVENT_SIZE_CHANGED) {
+            /*Stop pending scroll that was aimed at the old label*/
+            lv_obj_stop_scroll_anim(ta);
+            lv_obj_readjust_scroll(ta, LV_ANIM_ON);
+        }
         refr_cursor_area(ta);
         start_cursor_blink(ta);
     }
@@ -949,8 +960,8 @@ static void label_event_cb(lv_event_t * e)
 
 /**
  * Called to blink the cursor
- * @param ta pointer to a text area
- * @param hide 1: hide the cursor, 0: show it
+ * @param obj pointer to a text area
+ * @param show 1: show the cursor, 0: hide it
  */
 static void cursor_blink_anim_cb(void * obj, int32_t show)
 {
@@ -958,7 +969,7 @@ static void cursor_blink_anim_cb(void * obj, int32_t show)
     if(show != ta->cursor.show) {
         ta->cursor.show = show ? 1U : 0U;
         lv_area_t area_tmp;
-        lv_area_copy(&area_tmp, &ta->cursor.area);
+        area_tmp = ta->cursor.area;
         area_tmp.x1 += ta->label->coords.x1;
         area_tmp.y1 += ta->label->coords.y1;
         area_tmp.x2 += ta->label->coords.x1;
@@ -971,7 +982,7 @@ static void cursor_blink_anim_cb(void * obj, int32_t show)
  * Dummy function to animate char hiding in pwd mode.
  * Does nothing, but a function is required in car hiding anim.
  * (pwd_char_hider callback do the real job)
- * @param ta unused
+ * @param obj unused
  * @param x unused
  */
 static void pwd_char_hider_anim(void * obj, int32_t x)
@@ -992,7 +1003,7 @@ static void pwd_char_hider_anim_completed(lv_anim_t * a)
 
 /**
  * Hide all characters (convert them to '*')
- * @param ta pointer to text area object
+ * @param obj pointer to text area object
  */
 static void pwd_char_hider(lv_obj_t * obj)
 {
@@ -1026,7 +1037,7 @@ static void pwd_char_hider(lv_obj_t * obj)
 
 /**
  * Test a unicode character if it is accepted or not. Checks max length and accepted char list.
- * @param ta pointer to a test area object
+ * @param obj pointer to a test area object
  * @param c a unicode character
  * @return true: accepted; false: rejected
  */
@@ -1054,7 +1065,7 @@ static bool char_is_accepted(lv_obj_t * obj, uint32_t c)
 static void start_cursor_blink(lv_obj_t * obj)
 {
     lv_textarea_t * ta = (lv_textarea_t *)obj;
-    uint32_t blink_time = lv_obj_get_style_anim_duration(obj, LV_PART_CURSOR);
+    uint32_t blink_time = lv_obj_get_style_anim_duration_internal(obj, LV_PART_CURSOR);
     if(blink_time == 0) {
         lv_anim_delete(obj, cursor_blink_anim_cb);
         ta->cursor.show = 1;
@@ -1077,8 +1088,8 @@ static void refr_cursor_area(lv_obj_t * obj)
 {
     lv_textarea_t * ta = (lv_textarea_t *)obj;
 
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    int32_t line_space = lv_obj_get_style_text_line_space(obj, LV_PART_MAIN);
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
+    int32_t line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_MAIN);
 
     uint32_t cur_pos = lv_textarea_get_cursor_pos(obj);
     const char * txt = lv_label_get_text(ta->label);
@@ -1087,7 +1098,7 @@ static void refr_cursor_area(lv_obj_t * obj)
     uint32_t letter = lv_text_encoded_next(&txt[byte_pos], NULL);
 
     /* Letter height and width */
-    const int32_t letter_h = lv_font_get_line_height(font);
+    const int32_t letter_h = lv_font_get_line_height_internal(font);
     /*Set letter_w (set not 0 on non printable but valid chars)*/
     uint32_t letter_space = letter;
     if(is_valid_but_non_printable_char(letter)) {
@@ -1098,7 +1109,8 @@ static void refr_cursor_area(lv_obj_t * obj)
     lv_point_t letter_pos;
     lv_label_get_letter_pos(ta->label, cur_pos, &letter_pos);
 
-    lv_text_align_t align = lv_obj_calculate_style_text_align(ta->label, LV_PART_MAIN, lv_label_get_text(ta->label));
+    lv_text_align_t align = lv_obj_calculate_style_text_align_internal(ta->label, LV_PART_MAIN,
+                                                                       lv_label_get_text(ta->label));
 
     /*If the cursor is out of the text (most right) draw it to the next line*/
     if(((letter_pos.x + ta->label->coords.x1) + letter_w > ta->label->coords.x2) &&
@@ -1124,12 +1136,12 @@ static void refr_cursor_area(lv_obj_t * obj)
     ta->cursor.txt_byte_pos = byte_pos;
 
     /*Calculate the cursor according to its type*/
-    int32_t border_width = lv_obj_get_style_border_width(obj, LV_PART_CURSOR);
-    int32_t top = lv_obj_get_style_pad_top(obj, LV_PART_CURSOR) + border_width;
-    int32_t bottom = lv_obj_get_style_pad_bottom(obj, LV_PART_CURSOR) + border_width;
-    int32_t left = lv_obj_get_style_pad_left(obj, LV_PART_CURSOR) + border_width;
-    int32_t right = lv_obj_get_style_pad_right(obj, LV_PART_CURSOR) + border_width;
-    int32_t letter_space_w = lv_obj_get_style_text_letter_space(ta->label, LV_PART_MAIN);
+    int32_t border_width = lv_obj_get_style_border_width_internal(obj, LV_PART_CURSOR);
+    int32_t top = lv_obj_get_style_pad_top_internal(obj, LV_PART_CURSOR) + border_width;
+    int32_t bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_CURSOR) + border_width;
+    int32_t left = lv_obj_get_style_pad_left_internal(obj, LV_PART_CURSOR) + border_width;
+    int32_t right = lv_obj_get_style_pad_right_internal(obj, LV_PART_CURSOR) + border_width;
+    int32_t letter_space_w = lv_obj_get_style_text_letter_space_internal(ta->label, LV_PART_MAIN);
 
     lv_area_t cur_area;
     cur_area.x1 = letter_pos.x - left - letter_space_w / 2;
@@ -1139,16 +1151,16 @@ static void refr_cursor_area(lv_obj_t * obj)
 
     /*Save the new area*/
     lv_area_t area_tmp;
-    lv_area_copy(&area_tmp, &ta->cursor.area);
+    area_tmp = ta->cursor.area;
     area_tmp.x1 += ta->label->coords.x1;
     area_tmp.y1 += ta->label->coords.y1;
     area_tmp.x2 += ta->label->coords.x1;
     area_tmp.y2 += ta->label->coords.y1;
     lv_obj_invalidate_area(obj, &area_tmp);
 
-    lv_area_copy(&ta->cursor.area, &cur_area);
+    ta->cursor.area = cur_area;
 
-    lv_area_copy(&area_tmp, &ta->cursor.area);
+    area_tmp = ta->cursor.area;
     area_tmp.x1 += ta->label->coords.x1;
     area_tmp.y1 += ta->label->coords.y1;
     area_tmp.x2 += ta->label->coords.x1;
@@ -1211,7 +1223,7 @@ static void update_cursor_position_on_click(lv_event_t * e)
             ta->sel_start    = char_id_at_click;
             ta->sel_end      = LV_LABEL_TEXT_SELECTION_OFF;
             ta->text_sel_in_prog = 1;
-            lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLL_CHAIN);
+            lv_obj_set_scroll_chain(obj, false);
         }
         else if(ta->text_sel_in_prog && code == LV_EVENT_PRESSING) {
             /*Input device may be moving. Store the end position*/
@@ -1219,7 +1231,7 @@ static void update_cursor_position_on_click(lv_event_t * e)
         }
         else if(ta->text_sel_in_prog && (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_RELEASED)) {
             /*Input device is released. Check if anything was selected.*/
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_CHAIN);
+            lv_obj_set_scroll_chain(obj, true);
         }
     }
 
@@ -1311,11 +1323,11 @@ static void draw_placeholder(lv_event_t * e)
         if(ta->one_line) ph_dsc.flag |= LV_TEXT_FLAG_EXPAND;
 
         lv_obj_t * label = ta->label;
-        int32_t left = lv_obj_get_style_pad_left(label, LV_PART_TEXTAREA_PLACEHOLDER);
-        int32_t top = lv_obj_get_style_pad_top(label, LV_PART_TEXTAREA_PLACEHOLDER);
+        int32_t left = lv_obj_get_style_pad_left_internal(label, LV_PART_TEXTAREA_PLACEHOLDER);
+        int32_t top = lv_obj_get_style_pad_top_internal(label, LV_PART_TEXTAREA_PLACEHOLDER);
         lv_area_t ph_coords;
 
-        lv_area_copy(&ph_coords, &label->coords);
+        ph_coords = label->coords;
         lv_area_move(&ph_coords, left, top);
         ph_dsc.text = ta->placeholder_txt;
         ph_dsc.text_size = ta->placeholder_txt_size;
@@ -1339,7 +1351,7 @@ static void draw_cursor(lv_event_t * e)
 
     /*Draw he cursor according to the type*/
     lv_area_t cur_area;
-    lv_area_copy(&cur_area, &ta->cursor.area);
+    cur_area = ta->cursor.area;
 
     cur_area.x1 += ta->label->coords.x1;
     cur_area.y1 += ta->label->coords.y1;
@@ -1348,9 +1360,9 @@ static void draw_cursor(lv_event_t * e)
 
     lv_draw_rect(layer, &cur_dsc, &cur_area);
 
-    int32_t border_width = lv_obj_get_style_border_width(obj, LV_PART_CURSOR);
-    int32_t left = lv_obj_get_style_pad_left(obj, LV_PART_CURSOR) + border_width;
-    int32_t top = lv_obj_get_style_pad_top(obj, LV_PART_CURSOR) + border_width;
+    int32_t border_width = lv_obj_get_style_border_width_internal(obj, LV_PART_CURSOR);
+    int32_t left = lv_obj_get_style_pad_left_internal(obj, LV_PART_CURSOR) + border_width;
+    int32_t top = lv_obj_get_style_pad_top_internal(obj, LV_PART_CURSOR) + border_width;
     char letter_buf[8] = {0};
     lv_memcpy(letter_buf, &txt[ta->cursor.txt_byte_pos], lv_text_encoded_size(&txt[ta->cursor.txt_byte_pos]));
 
@@ -1360,14 +1372,13 @@ static void draw_cursor(lv_event_t * e)
     /*Draw the letter over the cursor only if
      *the cursor has background or the letter has different color than the original.
      *Else the original letter is drawn twice which makes it look bolder*/
-    lv_color_t label_color = lv_obj_get_style_text_color(ta->label, LV_PART_MAIN);
+    lv_color_t label_color = lv_obj_get_style_text_color_internal(ta->label, LV_PART_MAIN);
     lv_draw_label_dsc_t cur_label_dsc;
     lv_draw_label_dsc_init(&cur_label_dsc);
     cur_label_dsc.base.layer = layer;
     lv_obj_init_draw_label_dsc(obj, LV_PART_CURSOR, &cur_label_dsc);
     if(cur_dsc.bg_opa > LV_OPA_MIN || !lv_color_eq(cur_label_dsc.color, label_color)) {
         cur_label_dsc.text = letter_buf;
-        cur_label_dsc.text_local = true;
         lv_draw_label(layer, &cur_label_dsc, &cur_area);
     }
 }
@@ -1409,36 +1420,42 @@ static inline bool is_valid_but_non_printable_char(const uint32_t letter)
 static void lv_textarea_scroll_to_cursor_pos(lv_obj_t * obj, int32_t pos)
 {
     lv_textarea_t * ta = (lv_textarea_t *)obj;
-
     lv_point_t cur_pos;
-    lv_obj_update_layout(ta->label);
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    lv_label_get_letter_pos(ta->label, pos, &cur_pos);
 
-    /*The text area needs to have it's final size to see if the cursor is out of the area or not*/
-
-    /*Check the top*/
-    int32_t font_h = lv_font_get_line_height(font);
-    if(cur_pos.y < lv_obj_get_scroll_top(obj)) {
-        lv_obj_scroll_to_y(obj, cur_pos.y, LV_ANIM_ON);
-    }
-    /*Check the bottom*/
-    int32_t h = lv_obj_get_content_height(obj);
-    if(cur_pos.y + font_h - lv_obj_get_scroll_top(obj) > h) {
-        lv_obj_scroll_to_y(obj, cur_pos.y - h + font_h, LV_ANIM_ON);
-    }
-
-    /*Check the left*/
-    if(cur_pos.x < lv_obj_get_scroll_left(obj)) {
-        lv_obj_scroll_to_x(obj, cur_pos.x, LV_ANIM_ON);
-    }
-    /*Check the right*/
-    int32_t w = lv_obj_get_content_width(obj);
-    if(cur_pos.x + font_h > w) {
-        lv_obj_scroll_to_x(obj, cur_pos.x - w + font_h, LV_ANIM_ON);
+    /*It's an expensive function as it need to resolve the layouts.
+     *Make the text area non-scrollable if possible to avoid it*/
+    if(!lv_obj_is_scrollable(obj)) {
+        lv_label_get_letter_pos(ta->label, pos, &cur_pos);
     }
     else {
-        lv_obj_scroll_to_x(obj, 0, LV_ANIM_ON);
+        /*Fails inside a layout update, but the sizes are already final there*/
+        lv_obj_update_layout(ta->label);
+        lv_label_get_letter_pos(ta->label, pos, &cur_pos);
+
+        const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+
+        /*Check the top*/
+        int32_t font_h = lv_font_get_line_height(font);
+        int32_t h = lv_obj_get_content_height(obj);
+        if(cur_pos.y < lv_obj_get_scroll_top(obj)) {
+            lv_obj_scroll_to_y(obj, cur_pos.y, LV_ANIM_ON);
+        }
+        /*Check the bottom*/
+        else if(cur_pos.y + font_h - lv_obj_get_scroll_top(obj) > h) {
+            lv_obj_scroll_to_y(obj, cur_pos.y - h + font_h, LV_ANIM_ON);
+        }
+
+        /*Check the left*/
+        int32_t w = lv_obj_get_content_width(obj);
+        if(cur_pos.x < lv_obj_get_scroll_left(obj)) {
+            lv_obj_scroll_to_x(obj, cur_pos.x, LV_ANIM_ON);
+        }
+        /*Check the right. `cur_pos.x` is a content coordinate, so the visible area
+         *ends at `scroll_left + w`. Without that the view scrolls even when the
+         *cursor is already visible.*/
+        else if(cur_pos.x + font_h > lv_obj_get_scroll_left(obj) + w) {
+            lv_obj_scroll_to_x(obj, cur_pos.x - w + font_h, LV_ANIM_ON);
+        }
     }
 
     ta->cursor.valid_x = cur_pos.x;
@@ -1462,7 +1479,7 @@ static void set_cursor_pos_internal(lv_obj_t * obj, int32_t pos)
     ta->cursor.pos = pos;
 }
 
-static void add_text(lv_obj_t * obj, const char * txt)
+static bool add_text(lv_obj_t * obj, const char * txt)
 {
     lv_textarea_t * ta = (lv_textarea_t *)obj;
     uint32_t i = 0;
@@ -1478,16 +1495,18 @@ static void add_text(lv_obj_t * obj, const char * txt)
     }
 
     if(!text_changed) {
-        return;
+        return false;
     }
 
+    /*Move the cursor after the new character*/
+    /*Fails inside a layout update, but the sizes are already final there*/
     lv_obj_update_layout(obj);
     lv_textarea_scroll_to_cursor_pos(obj, ta->cursor.pos);
     refr_cursor_area(obj);
-    /*Move the cursor after the new character*/
-    lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, NULL);
 
+    return true;
 }
+
 static lv_result_t add_char(lv_obj_t * obj, uint32_t c)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return false);
@@ -1570,12 +1589,12 @@ static void calc_placeholder_text_size(lv_obj_t * obj)
     lv_draw_label_dsc_init(&ph_dsc);
     lv_obj_init_draw_label_dsc(obj, LV_PART_TEXTAREA_PLACEHOLDER, &ph_dsc);
     ph_dsc.text = ta->placeholder_txt;
-    ph_dsc.font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+    ph_dsc.font = lv_obj_get_style_text_font_internal(obj, LV_PART_MAIN);
     if(ta->one_line) ph_dsc.flag |= LV_TEXT_FLAG_EXPAND;
 
-    lv_text_get_size(&ta->placeholder_txt_size, ph_dsc.text, ph_dsc.font, ph_dsc.letter_space, ph_dsc.line_space,
-                     LV_COORD_MAX,
-                     ph_dsc.flag);
+    lv_text_get_size_internal(&ta->placeholder_txt_size, ph_dsc.text, ph_dsc.font, ph_dsc.letter_space, ph_dsc.line_space,
+                              LV_COORD_MAX,
+                              ph_dsc.flag);
 }
 
 #endif

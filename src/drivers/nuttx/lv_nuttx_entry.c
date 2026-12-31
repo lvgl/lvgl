@@ -14,8 +14,6 @@
 #include <syslog.h>
 #include <pthread.h>
 #include <unistd.h>
-#include "lv_nuttx_cache.h"
-#include "lv_nuttx_image_cache.h"
 #include "../../core/lv_global.h"
 #include "lv_nuttx_profiler.h"
 #include "lv_nuttx_mouse.h"
@@ -105,6 +103,7 @@ lv_global_t * lv_global_default(void)
 
 void lv_nuttx_dsc_init(lv_nuttx_dsc_t * dsc)
 {
+    LV_CHECK_ARG(dsc != NULL, return);
     if(dsc == NULL)
         return;
 
@@ -127,6 +126,7 @@ void lv_nuttx_dsc_init(lv_nuttx_dsc_t * dsc)
 
 void lv_nuttx_init(const lv_nuttx_dsc_t * dsc, lv_nuttx_result_t * result)
 {
+    LV_CHECK_ARG(dsc != NULL, return);
     nuttx_ctx_p = lv_malloc_zeroed(sizeof(lv_nuttx_ctx_t));
     LV_ASSERT_MALLOC(nuttx_ctx_p);
 
@@ -136,10 +136,6 @@ void lv_nuttx_init(const lv_nuttx_dsc_t * dsc, lv_nuttx_result_t * result)
     lv_tick_set_cb(millis);
 
     check_stack_size();
-
-    lv_nuttx_cache_init();
-
-    lv_nuttx_image_cache_init(LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP);
 
 #if LV_USE_PROFILER && LV_USE_PROFILER_BUILTIN
     lv_nuttx_profiler_init();
@@ -207,6 +203,7 @@ void lv_nuttx_init(const lv_nuttx_dsc_t * dsc, lv_nuttx_result_t * result)
 void lv_nuttx_run(lv_nuttx_result_t * result)
 {
 #if LV_USE_NUTTX_LIBUV
+    LV_CHECK_ARG(result != NULL, return);
     lv_nuttx_uv_loop(result);
 #else
     LV_UNUSED(result);
@@ -267,9 +264,6 @@ void lv_nuttx_deinit(lv_nuttx_result_t * result)
 #endif
 
     if(nuttx_ctx_p) {
-        lv_nuttx_cache_deinit();
-        lv_nuttx_image_cache_deinit();
-
 #if LV_USE_PROFILER && LV_USE_PROFILER_BUILTIN
         lv_nuttx_profiler_deinit();
 #endif

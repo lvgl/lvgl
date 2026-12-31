@@ -16,7 +16,7 @@ if(UNIX AND NOT PkgConfig_FOUND)
 endif()
 
 if(UNIX)
-  lvgl_link_raw(TARGETS m PKG_LIB_PRIVATE -lm)
+  lvgl_link_system_lib(TARGETS m PKG_LIB_PRIVATE -lm)
 endif()
 
 # ====== Draw Units ====== #
@@ -24,20 +24,17 @@ if(CONFIG_LV_USE_DRAW_G2D)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/g2d.cmake)
 endif()
 
-if(CONFIG_LV_USE_DRAW_SDL)
-  include(${CMAKE_CURRENT_LIST_DIR}/dependencies/sdl2_image.cmake)
-endif()
-
 # ====== Drivers ====== #
 if(CONFIG_LV_USE_SDL)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/sdl2.cmake)
 endif()
 
-if(CONFIG_LV_USE_LINUX_DRM)
+if(CONFIG_LV_USE_LINUX_DRM OR CONFIG_LV_WAYLAND_USE_DMABUF_PROTOCOL)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/drm.cmake)
 endif()
 
-if(CONFIG_LV_USE_LINUX_DRM_GBM_BUFFERS OR CONFIG_LV_LINUX_DRM_USE_EGL)
+if(CONFIG_LV_USE_LINUX_DRM_GBM_BUFFERS OR CONFIG_LV_LINUX_DRM_USE_EGL OR
+   CONFIG_LV_WAYLAND_USE_DMABUF)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/gbm.cmake)
 endif()
 
@@ -53,13 +50,14 @@ if(CONFIG_LV_USE_GLFW)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/glfw.cmake)
 endif()
 
+# ====== OS ====== #
+if(CONFIG_LV_USE_NUTTX_LIBUV)
+  include(${CMAKE_CURRENT_LIST_DIR}/dependencies/libuv.cmake)
+endif()
+
 # ====== Indev ====== #
 if(CONFIG_LV_USE_WAYLAND OR CONFIG_LV_USE_LIBINPUT)
   include(${CMAKE_CURRENT_LIST_DIR}/dependencies/xkbcommon.cmake)
-endif()
-
-if(CONFIG_LV_USE_EVDEV)
-  include(${CMAKE_CURRENT_LIST_DIR}/dependencies/evdev.cmake)
 endif()
 
 if(CONFIG_LV_USE_LIBINPUT)

@@ -18,6 +18,8 @@
 #include "../../misc/lv_text_private.h"
 #include "../../misc/lv_text_ap.h"
 #include "../../draw/lv_draw_private.h"
+#include "../../font/lv_font_private.h"
+#include "../../core/lv_obj_style_internal.h"
 
 /*********************
  *      DEFINES
@@ -35,6 +37,8 @@ static void lv_table_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 static void lv_table_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj);
 static void lv_table_event(const lv_obj_class_t * class_p, lv_event_t * e);
 static void draw_main(lv_event_t * e);
+static bool is_too_large(uint32_t row_cnt, uint32_t col_cnt);
+static bool expand_to_cell(lv_obj_t * obj, uint32_t row, uint32_t col);
 static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t * font,
                               int32_t letter_space, int32_t line_space,
                               int32_t cell_left, int32_t cell_right, int32_t cell_top, int32_t cell_bottom);
@@ -106,13 +110,11 @@ lv_obj_t * lv_table_create(lv_obj_t * parent)
 void lv_table_set_cell_value(lv_obj_t * obj, uint32_t row, uint32_t col, const char * txt)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_ASSERT_NULL(txt);
+    LV_CHECK_ARG(txt != NULL, return);
 
     lv_table_t * table = (lv_table_t *)obj;
 
-    /*Auto expand*/
-    if(col >= table->col_cnt) lv_table_set_column_count(obj, col + 1);
-    if(row >= table->row_cnt) lv_table_set_row_count(obj, row + 1);
+    if(!expand_to_cell(obj, row, col)) return;
 
     uint32_t cell = row * table->col_cnt + col;
     lv_table_cell_ctrl_t ctrl = 0;
@@ -141,17 +143,10 @@ void lv_table_set_cell_value(lv_obj_t * obj, uint32_t row, uint32_t col, const c
 void lv_table_set_cell_value_fmt(lv_obj_t * obj, uint32_t row, uint32_t col, const char * fmt, ...)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return);
-    LV_ASSERT_NULL(fmt);
+    LV_CHECK_ARG(fmt != NULL, return);
 
     lv_table_t * table = (lv_table_t *)obj;
-    if(col >= table->col_cnt) {
-        lv_table_set_column_count(obj, col + 1);
-    }
-
-    /*Auto expand*/
-    if(row >= table->row_cnt) {
-        lv_table_set_row_count(obj, row + 1);
-    }
+    if(!expand_to_cell(obj, row, col)) return;
 
     uint32_t cell = row * table->col_cnt + col;
     lv_table_cell_ctrl_t ctrl = 0;
@@ -224,6 +219,11 @@ void lv_table_set_row_count(lv_obj_t * obj, uint32_t row_cnt)
 
     if(table->row_cnt == row_cnt) return;
 
+    if(is_too_large(row_cnt, table->col_cnt)) {
+        LV_LOG_WARN("Too many cells");
+        return;
+    }
+
     uint32_t old_row_cnt = table->row_cnt;
     table->row_cnt         = row_cnt;
 
@@ -253,6 +253,9 @@ void lv_table_set_row_count(lv_obj_t * obj, uint32_t row_cnt)
     }
 
     refr_size_form_row(obj, 0);
+    if(old_row_cnt > row_cnt) {
+        lv_obj_readjust_scroll(obj, LV_ANIM_OFF);
+    }
 }
 
 void lv_table_set_column_count(lv_obj_t * obj, uint32_t col_cnt)
@@ -262,6 +265,11 @@ void lv_table_set_column_count(lv_obj_t * obj, uint32_t col_cnt)
     lv_table_t * table = (lv_table_t *)obj;
 
     if(table->col_cnt == col_cnt) return;
+
+    if(is_too_large(table->row_cnt, col_cnt)) {
+        LV_LOG_WARN("Too many cells");
+        return;
+    }
 
     uint32_t old_col_cnt = table->col_cnt;
     table->col_cnt         = col_cnt;
@@ -317,7 +325,8 @@ void lv_table_set_column_width(lv_obj_t * obj, uint32_t col_id, int32_t w)
     lv_table_t * table = (lv_table_t *)obj;
 
     /*Auto expand*/
-    if(col_id >= table->col_cnt) lv_table_set_column_count(obj, col_id + 1);
+    lv_table_set_column_count(obj, LV_MAX(table->col_cnt, col_id + 1));
+    if(col_id >= table->col_cnt) return;
 
     table->col_w[col_id] = w;
     refr_size_form_row(obj, 0);
@@ -329,9 +338,7 @@ void lv_table_set_cell_ctrl(lv_obj_t * obj, uint32_t row, uint32_t col, lv_table
 
     lv_table_t * table = (lv_table_t *)obj;
 
-    /*Auto expand*/
-    if(col >= table->col_cnt) lv_table_set_column_count(obj, col + 1);
-    if(row >= table->row_cnt) lv_table_set_row_count(obj, row + 1);
+    if(!expand_to_cell(obj, row, col)) return;
 
     uint32_t cell = row * table->col_cnt + col;
 
@@ -355,9 +362,7 @@ void lv_table_clear_cell_ctrl(lv_obj_t * obj, uint32_t row, uint32_t col, lv_tab
 
     lv_table_t * table = (lv_table_t *)obj;
 
-    /*Auto expand*/
-    if(col >= table->col_cnt) lv_table_set_column_count(obj, col + 1);
-    if(row >= table->row_cnt) lv_table_set_row_count(obj, row + 1);
+    if(!expand_to_cell(obj, row, col)) return;
 
     uint32_t cell = row * table->col_cnt + col;
 
@@ -380,9 +385,7 @@ void lv_table_set_cell_user_data(lv_obj_t * obj, uint16_t row, uint16_t col, voi
 
     lv_table_t * table = (lv_table_t *)obj;
 
-    /*Auto expand*/
-    if(col >= table->col_cnt) lv_table_set_column_count(obj, col + 1);
-    if(row >= table->row_cnt) lv_table_set_row_count(obj, row + 1);
+    if(!expand_to_cell(obj, row, col)) return;
 
     uint32_t cell = row * table->col_cnt + col;
 
@@ -426,12 +429,9 @@ void lv_table_set_selected_cell(lv_obj_t * obj, uint16_t row, uint16_t col)
 const char * lv_table_get_cell_value(lv_obj_t * obj, uint32_t row, uint32_t col)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
-
     lv_table_t * table = (lv_table_t *)obj;
-    if(row >= table->row_cnt || col >= table->col_cnt) {
-        LV_LOG_WARN("invalid row or column");
-        return "";
-    }
+    LV_CHECK_ARG(row < table->row_cnt && col < table->col_cnt, return "");
+
     uint32_t cell = row * table->col_cnt + col;
 
     if(is_cell_empty(table->cell_data[cell])) return "";
@@ -486,6 +486,10 @@ bool lv_table_has_cell_ctrl(lv_obj_t * obj, uint32_t row, uint32_t col, lv_table
 
 void lv_table_get_selected_cell(lv_obj_t * obj, uint32_t * row, uint32_t * col)
 {
+    LV_CHECK_OBJ(obj, MY_CLASS, return);
+    LV_CHECK_ARG(row != NULL, return);
+    LV_CHECK_ARG(col != NULL, return);
+
     lv_table_t * table = (lv_table_t *)obj;
     *row = table->row_act;
     *col = table->col_act;
@@ -494,12 +498,9 @@ void lv_table_get_selected_cell(lv_obj_t * obj, uint32_t * row, uint32_t * col)
 void * lv_table_get_cell_user_data(lv_obj_t * obj, uint16_t row, uint16_t col)
 {
     LV_CHECK_OBJ(obj, MY_CLASS, return NULL);
-
     lv_table_t * table = (lv_table_t *)obj;
-    if(row >= table->row_cnt || col >= table->col_cnt) {
-        LV_LOG_WARN("invalid row or column");
-        return NULL;
-    }
+    LV_CHECK_ARG(row < table->row_cnt && col < table->col_cnt, return NULL);
+
     uint32_t cell = row * table->col_cnt + col;
 
     if(is_cell_empty(table->cell_data[cell])) return NULL;
@@ -515,6 +516,7 @@ static void lv_table_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 {
     LV_UNUSED(class_p);
     LV_TRACE_OBJ_CREATE("begin");
+    LV_ASSERT(obj != NULL);
 
     lv_table_t * table = (lv_table_t *)obj;
 
@@ -535,6 +537,7 @@ static void lv_table_constructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 static void lv_table_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 {
     LV_UNUSED(class_p);
+    LV_ASSERT(obj != NULL);
     lv_table_t * table = (lv_table_t *)obj;
     /*Free the cell texts*/
     uint32_t i;
@@ -553,7 +556,7 @@ static void lv_table_destructor(const lv_obj_class_t * class_p, lv_obj_t * obj)
 static void lv_table_event(const lv_obj_class_t * class_p, lv_event_t * e)
 {
     LV_UNUSED(class_p);
-
+    LV_ASSERT(e != NULL);
     lv_result_t res;
 
     /*Call the ancestor's event handler*/
@@ -562,6 +565,7 @@ static void lv_table_event(const lv_obj_class_t * class_p, lv_event_t * e)
 
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_current_target(e);
+    LV_ASSERT(obj != NULL);
     lv_table_t * table = (lv_table_t *)obj;
 
     if(code == LV_EVENT_STYLE_CHANGED) {
@@ -592,14 +596,14 @@ static void lv_table_event(const lv_obj_class_t * class_p, lv_event_t * e)
     }
     else if(code == LV_EVENT_RELEASED) {
         lv_obj_invalidate(obj);
-        lv_indev_t * indev = lv_indev_active();
-        lv_obj_t * scroll_obj = lv_indev_get_scroll_obj(indev);
+        lv_indev_t * indev = lv_event_get_indev(e);
+        lv_obj_t * scroll_obj = indev != NULL ? lv_indev_get_scroll_obj(indev) : NULL;
         if(table->col_act != LV_TABLE_CELL_NONE && table->row_act != LV_TABLE_CELL_NONE && scroll_obj == NULL) {
             res = lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, NULL);
             if(res != LV_RESULT_OK) return;
         }
 
-        lv_indev_type_t indev_type = lv_indev_get_type(lv_indev_active());
+        lv_indev_type_t indev_type = indev != NULL ? lv_indev_get_type(indev) : LV_INDEV_TYPE_NONE;
         if(indev_type == LV_INDEV_TYPE_POINTER || indev_type == LV_INDEV_TYPE_BUTTON) {
             table->col_act = LV_TABLE_CELL_NONE;
             table->row_act = LV_TABLE_CELL_NONE;
@@ -673,9 +677,13 @@ static void lv_table_event(const lv_obj_class_t * class_p, lv_event_t * e)
 
 static void draw_main(lv_event_t * e)
 {
+    LV_ASSERT(e != NULL);
     lv_obj_t * obj = lv_event_get_current_target(e);
-    lv_table_t * table = (lv_table_t *)obj;
     lv_layer_t * layer = lv_event_get_layer(e);
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(layer != NULL);
+
+    lv_table_t * table = (lv_table_t *)obj;
     lv_area_t clip_area;
     if(!lv_area_intersect(&clip_area, &obj->coords, &layer->_clip_area)) return;
 
@@ -685,11 +693,11 @@ static void draw_main(lv_event_t * e)
     lv_point_t txt_size;
     lv_area_t cell_area;
 
-    int32_t border_width = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
-    int32_t bg_top = lv_obj_get_style_pad_top(obj, LV_PART_MAIN);
-    int32_t bg_bottom = lv_obj_get_style_pad_bottom(obj, LV_PART_MAIN);
-    int32_t bg_left = lv_obj_get_style_pad_left(obj, LV_PART_MAIN);
-    int32_t bg_right = lv_obj_get_style_pad_right(obj, LV_PART_MAIN);
+    int32_t border_width = lv_obj_get_style_border_width_internal(obj, LV_PART_MAIN);
+    int32_t bg_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN);
+    int32_t bg_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_MAIN);
+    int32_t bg_left = lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
+    int32_t bg_right = lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN);
 
     lv_state_t state_ori = obj->state;
     obj->state = LV_STATE_DEFAULT;
@@ -716,7 +724,7 @@ static void draw_main(lv_event_t * e)
     cell_area.x1 = 0;
     cell_area.x2 = 0;
     int32_t scroll_x = lv_obj_get_scroll_x(obj) ;
-    bool rtl = lv_obj_get_style_base_dir(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL;
+    bool rtl = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL;
 
     /*Handle custom drawer*/
     for(row = 0; row < table->row_cnt; row++) {
@@ -769,7 +777,7 @@ static void draw_main(lv_event_t * e)
 
             /*Expand the cell area with a half border to avoid drawing 2 borders next to each other*/
             lv_area_t cell_area_border;
-            lv_area_copy(&cell_area_border, &cell_area);
+            cell_area_border = cell_area;
             if((rect_dsc_def.border_side & LV_BORDER_SIDE_LEFT) && cell_area_border.x1 > obj->coords.x1 + bg_left) {
                 cell_area_border.x1 -= rect_dsc_def.border_width / 2;
             }
@@ -819,10 +827,10 @@ static void draw_main(lv_event_t * e)
             lv_draw_rect(layer, &rect_dsc_act, &cell_area_border);
 
             if(table->cell_data[cell]) {
-                const int32_t cell_left = lv_obj_get_style_pad_left(obj, LV_PART_ITEMS);
-                const int32_t cell_right = lv_obj_get_style_pad_right(obj, LV_PART_ITEMS);
-                const int32_t cell_top = lv_obj_get_style_pad_top(obj, LV_PART_ITEMS);
-                const int32_t cell_bottom = lv_obj_get_style_pad_bottom(obj, LV_PART_ITEMS);
+                const int32_t cell_left = lv_obj_get_style_pad_left_internal(obj, LV_PART_ITEMS);
+                const int32_t cell_right = lv_obj_get_style_pad_right_internal(obj, LV_PART_ITEMS);
+                const int32_t cell_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_ITEMS);
+                const int32_t cell_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_ITEMS);
 
                 lv_text_attributes_t attributes = {0};
                 attributes.text_flags = LV_TEXT_FLAG_NONE;
@@ -874,17 +882,20 @@ static void draw_main(lv_event_t * e)
 /* Refreshes size of the table starting from @start_row row */
 static void refr_size_form_row(lv_obj_t * obj, uint32_t start_row)
 {
-    const int32_t cell_pad_left = lv_obj_get_style_pad_left(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_right = lv_obj_get_style_pad_right(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_top = lv_obj_get_style_pad_top(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_bottom = lv_obj_get_style_pad_bottom(obj, LV_PART_ITEMS);
+    LV_ASSERT(obj != NULL);
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_ITEMS);
+    LV_ASSERT(font != NULL);
 
-    int32_t letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_ITEMS);
-    int32_t line_space = lv_obj_get_style_text_line_space(obj, LV_PART_ITEMS);
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_left = lv_obj_get_style_pad_left_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_right = lv_obj_get_style_pad_right_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_ITEMS);
 
-    const int32_t minh = lv_obj_get_style_min_height(obj, LV_PART_ITEMS);
-    const int32_t maxh = lv_obj_get_style_max_height(obj, LV_PART_ITEMS);
+    int32_t letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_ITEMS);
+    int32_t line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_ITEMS);
+
+    const int32_t minh = lv_obj_get_style_min_height_internal(obj, LV_PART_ITEMS);
+    const int32_t maxh = lv_obj_get_style_max_height_internal(obj, LV_PART_ITEMS);
 
     lv_table_t * table = (lv_table_t *)obj;
     uint32_t i;
@@ -900,17 +911,18 @@ static void refr_size_form_row(lv_obj_t * obj, uint32_t start_row)
 
 static void refr_cell_size(lv_obj_t * obj, uint32_t row, uint32_t col)
 {
-    const int32_t cell_pad_left = lv_obj_get_style_pad_left(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_right = lv_obj_get_style_pad_right(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_top = lv_obj_get_style_pad_top(obj, LV_PART_ITEMS);
-    const int32_t cell_pad_bottom = lv_obj_get_style_pad_bottom(obj, LV_PART_ITEMS);
+    LV_ASSERT(obj != NULL);
+    const int32_t cell_pad_left = lv_obj_get_style_pad_left_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_right = lv_obj_get_style_pad_right_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_top = lv_obj_get_style_pad_top_internal(obj, LV_PART_ITEMS);
+    const int32_t cell_pad_bottom = lv_obj_get_style_pad_bottom_internal(obj, LV_PART_ITEMS);
 
-    int32_t letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_ITEMS);
-    int32_t line_space = lv_obj_get_style_text_line_space(obj, LV_PART_ITEMS);
-    const lv_font_t * font = lv_obj_get_style_text_font(obj, LV_PART_ITEMS);
+    int32_t letter_space = lv_obj_get_style_text_letter_space_internal(obj, LV_PART_ITEMS);
+    int32_t line_space = lv_obj_get_style_text_line_space_internal(obj, LV_PART_ITEMS);
+    const lv_font_t * font = lv_obj_get_style_text_font_internal(obj, LV_PART_ITEMS);
 
-    const int32_t minh = lv_obj_get_style_min_height(obj, LV_PART_ITEMS);
-    const int32_t maxh = lv_obj_get_style_max_height(obj, LV_PART_ITEMS);
+    const int32_t minh = lv_obj_get_style_min_height_internal(obj, LV_PART_ITEMS);
+    const int32_t maxh = lv_obj_get_style_max_height_internal(obj, LV_PART_ITEMS);
 
     lv_table_t * table = (lv_table_t *)obj;
     int32_t calculated_height = get_row_height(obj, row, font, letter_space, line_space,
@@ -936,9 +948,11 @@ static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t *
                               int32_t letter_space, int32_t line_space,
                               int32_t cell_left, int32_t cell_right, int32_t cell_top, int32_t cell_bottom)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(font != NULL);
     lv_table_t * table = (lv_table_t *)obj;
 
-    int32_t h_max = lv_font_get_line_height(font) + cell_top + cell_bottom;
+    int32_t h_max = lv_font_get_line_height_internal(font) + cell_top + cell_bottom;
     /* Calculate the cell_data index where to start */
     uint32_t row_start = row_id * table->col_cnt;
 
@@ -981,7 +995,7 @@ static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t *
 
         /*When cropping the text we can assume the row height is equal to the line height*/
         if(ctrl & LV_TABLE_CELL_CTRL_TEXT_CROP) {
-            h_max = LV_MAX(lv_font_get_line_height(font) + cell_top + cell_bottom,
+            h_max = LV_MAX(lv_font_get_line_height_internal(font) + cell_top + cell_bottom,
                            h_max);
         }
         /*Else we have to calculate the height of the cell text*/
@@ -1003,17 +1017,21 @@ static int32_t get_row_height(lv_obj_t * obj, uint32_t row_id, const lv_font_t *
 
 static lv_result_t get_pressed_cell(lv_obj_t * obj, uint32_t * row, uint32_t * col)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(row != NULL);
+    LV_ASSERT(col != NULL);
     lv_table_t * table = (lv_table_t *)obj;
 
-    lv_indev_type_t type = lv_indev_get_type(lv_indev_active());
+    lv_indev_t * indev = lv_indev_active();
+    lv_indev_type_t type = indev != NULL ? lv_indev_get_type(indev) : LV_INDEV_TYPE_NONE;
     if(type != LV_INDEV_TYPE_POINTER && type != LV_INDEV_TYPE_BUTTON) {
-        if(col) *col = LV_TABLE_CELL_NONE;
-        if(row) *row = LV_TABLE_CELL_NONE;
+        *col = LV_TABLE_CELL_NONE;
+        *row = LV_TABLE_CELL_NONE;
         return LV_RESULT_INVALID;
     }
 
     lv_point_t p;
-    lv_indev_get_point(lv_indev_active(), &p);
+    lv_indev_get_point(indev, &p);
 
     int32_t tmp;
     bool is_click_on_valid_column = false;
@@ -1022,12 +1040,12 @@ static lv_result_t get_pressed_cell(lv_obj_t * obj, uint32_t * row, uint32_t * c
     if(col) {
         int32_t x = p.x + lv_obj_get_scroll_x(obj);
 
-        if(lv_obj_get_style_base_dir(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL) {
-            x = obj->coords.x2 - lv_obj_get_style_pad_right(obj, LV_PART_MAIN) - x;
+        if(lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL) {
+            x = obj->coords.x2 - lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN) - x;
         }
         else {
             x -= obj->coords.x1;
-            x -= lv_obj_get_style_pad_left(obj, LV_PART_MAIN);
+            x -= lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
         }
 
         *col = 0;
@@ -1044,7 +1062,7 @@ static lv_result_t get_pressed_cell(lv_obj_t * obj, uint32_t * row, uint32_t * c
     if(row) {
         int32_t y = p.y + lv_obj_get_scroll_y(obj);
         y -= obj->coords.y1;
-        y -= lv_obj_get_style_pad_top(obj, LV_PART_MAIN);
+        y -= lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN);
 
         *row = 0;
         tmp = 0;
@@ -1070,6 +1088,7 @@ static lv_result_t get_pressed_cell(lv_obj_t * obj, uint32_t * row, uint32_t * c
 /* Returns number of bytes to allocate based on chars configuration */
 static size_t get_cell_txt_len(const char * txt)
 {
+    LV_ASSERT(txt != NULL);
     size_t retval = 0;
 
 #if LV_USE_ARABIC_PERSIAN_CHARS
@@ -1084,6 +1103,9 @@ static size_t get_cell_txt_len(const char * txt)
 /* Copy txt into dst skipping the format byte */
 static void copy_cell_txt(lv_table_cell_t * dst, const char * txt)
 {
+    LV_ASSERT(dst != NULL);
+    LV_ASSERT(dst->txt != NULL);
+    LV_ASSERT(txt != NULL);
 #if LV_USE_ARABIC_PERSIAN_CHARS
     lv_text_ap_proc(txt, dst->txt);
 #else
@@ -1093,7 +1115,10 @@ static void copy_cell_txt(lv_table_cell_t * dst, const char * txt)
 
 static void get_cell_area(lv_obj_t * obj, uint32_t row, uint32_t col, lv_area_t * area)
 {
+    LV_ASSERT(obj != NULL);
+    LV_ASSERT(area != NULL);
     lv_table_t * table = (lv_table_t *)obj;
+    LV_ASSERT(col <= table->col_cnt);
 
     uint32_t c;
     area->x1 = 0;
@@ -1118,16 +1143,16 @@ static void get_cell_area(lv_obj_t * obj, uint32_t row, uint32_t col, lv_area_t 
             break;
         }
     }
-    bool rtl = lv_obj_get_style_base_dir(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL;
+    bool rtl = lv_obj_get_style_base_dir_internal(obj, LV_PART_MAIN) == LV_BASE_DIR_RTL;
     if(rtl) {
         area->x1 += lv_obj_get_scroll_x(obj);
         int32_t w = lv_obj_get_width(obj);
-        area->x2 = w - area->x1 - lv_obj_get_style_pad_right(obj, LV_PART_MAIN);
+        area->x2 = w - area->x1 - lv_obj_get_style_pad_right_internal(obj, LV_PART_MAIN);
         area->x1 = area->x2 - (table->col_w[col] + offset);
     }
     else {
         area->x1 -= lv_obj_get_scroll_x(obj);
-        area->x1 += lv_obj_get_style_pad_left(obj, LV_PART_MAIN);
+        area->x1 += lv_obj_get_style_pad_left_internal(obj, LV_PART_MAIN);
         area->x2 = area->x1 + (table->col_w[col] + offset) - 1;
     }
 
@@ -1137,7 +1162,7 @@ static void get_cell_area(lv_obj_t * obj, uint32_t row, uint32_t col, lv_area_t 
         area->y1 += table->row_h[r];
     }
 
-    area->y1 += lv_obj_get_style_pad_top(obj, LV_PART_MAIN);
+    area->y1 += lv_obj_get_style_pad_top_internal(obj, LV_PART_MAIN);
     area->y1 -= lv_obj_get_scroll_y(obj);
     area->y2 = area->y1 + table->row_h[row] - 1;
 
@@ -1145,6 +1170,7 @@ static void get_cell_area(lv_obj_t * obj, uint32_t row, uint32_t col, lv_area_t 
 
 static void scroll_to_selected_cell(lv_obj_t * obj)
 {
+    LV_ASSERT(obj != NULL);
     lv_table_t * table = (lv_table_t *)obj;
 
     lv_area_t a;
@@ -1164,4 +1190,36 @@ static void scroll_to_selected_cell(lv_obj_t * obj)
     }
 
 }
+
+/**
+ * Tell whether the size of the cell, row height or column width array in bytes doesn't fit in 32 bits
+ */
+static bool is_too_large(uint32_t row_cnt, uint32_t col_cnt)
+{
+    /*Count at least 1 row and column, so that the other dimension is limited in a table without cells too*/
+    return LV_MAX(row_cnt, 1) > UINT32_MAX / sizeof(lv_table_cell_t *) / LV_MAX(col_cnt, 1);
+}
+
+/**
+ * Add the missing rows and columns to have the given cell
+ * @return      false if the table can't be that large
+ */
+static bool expand_to_cell(lv_obj_t * obj, uint32_t row, uint32_t col)
+{
+    lv_table_t * table = (lv_table_t *)obj;
+
+    uint32_t row_cnt = LV_MAX(table->row_cnt, row + 1);
+    uint32_t col_cnt = LV_MAX(table->col_cnt, col + 1);
+
+    /*The largest index would wrap around to 0 rows or columns*/
+    if(row >= row_cnt || col >= col_cnt || is_too_large(row_cnt, col_cnt)) {
+        LV_LOG_WARN("Too many cells");
+        return false;
+    }
+
+    lv_table_set_column_count(obj, col_cnt);
+    lv_table_set_row_count(obj, row_cnt);
+    return true;
+}
+
 #endif

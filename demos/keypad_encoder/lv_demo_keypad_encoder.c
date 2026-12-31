@@ -28,6 +28,8 @@ static void msgbox_create(void);
 static void msgbox_event_cb(lv_event_t * e);
 static void ta_event_cb(lv_event_t * e);
 
+static lv_obj_t * list_add_button(lv_obj_t * list, const void * icon, const char * txt);
+
 /**********************
  *  STATIC VARIABLES
  **********************/
@@ -97,46 +99,49 @@ static void selectors_create(lv_obj_t * parent)
     lv_table_set_cell_value(obj, 2, 1, "21");
     lv_table_set_cell_value(obj, 3, 0, "30");
     lv_table_set_cell_value(obj, 3, 1, "31");
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_calendar_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_buttonmatrix_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_checkbox_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_slider_create(parent);
     lv_slider_set_range(obj, 0, 10);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_switch_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_spinbox_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_dropdown_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
     obj = lv_roller_create(parent);
-    lv_obj_add_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scroll_on_focus(obj, true);
 
-    lv_obj_t * list = lv_list_create(parent);
+    /*A list is a flex column of full-width buttons*/
+    lv_obj_t * list = lv_obj_create(parent);
+    lv_obj_set_size(list, LV_DPI_DEF * 3 / 2, LV_DPI_DEF * 2);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_update_layout(list);
     if(lv_obj_get_height(list) > lv_obj_get_content_height(parent)) {
         lv_obj_set_height(list, lv_obj_get_content_height(parent));
     }
 
-    lv_list_add_button(list, LV_SYMBOL_OK, "Apply");
-    lv_list_add_button(list, LV_SYMBOL_CLOSE, "Close");
-    lv_list_add_button(list, LV_SYMBOL_EYE_OPEN, "Show");
-    lv_list_add_button(list, LV_SYMBOL_EYE_CLOSE, "Hide");
-    lv_list_add_button(list, LV_SYMBOL_TRASH, "Delete");
-    lv_list_add_button(list, LV_SYMBOL_COPY, "Copy");
-    lv_list_add_button(list, LV_SYMBOL_PASTE, "Paste");
+    list_add_button(list, LV_SYMBOL_OK, "Apply");
+    list_add_button(list, LV_SYMBOL_CLOSE, "Close");
+    list_add_button(list, LV_SYMBOL_EYE_OPEN, "Show");
+    list_add_button(list, LV_SYMBOL_EYE_CLOSE, "Hide");
+    list_add_button(list, LV_SYMBOL_TRASH, "Delete");
+    list_add_button(list, LV_SYMBOL_COPY, "Copy");
+    list_add_button(list, LV_SYMBOL_PASTE, "Paste");
 }
 
 static void text_input_create(lv_obj_t * parent)
@@ -154,7 +159,7 @@ static void text_input_create(lv_obj_t * parent)
     lv_textarea_set_placeholder_text(ta2, "Type something");
 
     lv_obj_t * kb = lv_keyboard_create(lv_screen_active());
-    lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(kb, true);
 
     lv_obj_add_event_cb(ta1, ta_event_cb, LV_EVENT_ALL, kb);
     lv_obj_add_event_cb(ta2, ta_event_cb, LV_EVENT_ALL, kb);
@@ -201,7 +206,7 @@ static void ta_event_cb(lv_event_t * e)
 
     if(code == LV_EVENT_CLICKED && indev_type == LV_INDEV_TYPE_ENCODER) {
         lv_keyboard_set_textarea(kb, ta);
-        lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(kb, false);
         lv_group_focus_obj(kb);
         lv_group_set_editing(lv_obj_get_group(kb), kb != NULL);
         lv_obj_set_height(tv, LV_VER_RES / 2);
@@ -209,9 +214,32 @@ static void ta_event_cb(lv_event_t * e)
     }
 
     if(code == LV_EVENT_READY || code == LV_EVENT_CANCEL) {
-        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(kb, true);
         lv_obj_set_height(tv, LV_VER_RES);
     }
+}
+
+/**
+ * Add a full-width list button holding an icon and a text label to a flex column.
+ */
+static lv_obj_t * list_add_button(lv_obj_t * list, const void * icon, const char * txt)
+{
+    lv_obj_t * btn = lv_button_create(list);
+    lv_obj_set_size(btn, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
+
+#if LV_USE_IMAGE == 1
+    if(icon) {
+        lv_obj_t * img = lv_image_create(btn);
+        lv_image_set_src(img, icon);
+    }
+#endif
+
+    lv_obj_t * label = lv_label_create(btn);
+    lv_label_set_text(label, txt);
+    lv_obj_set_flex_grow(label, 1);
+
+    return btn;
 }
 
 #endif

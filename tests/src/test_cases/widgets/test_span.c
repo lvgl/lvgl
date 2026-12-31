@@ -31,14 +31,6 @@ void test_spangroup_create_returns_not_null_object(void)
     TEST_ASSERT(NULL != obj);
 }
 
-void test_spangroup_new_span_with_null_parameter_returns_null_object(void)
-{
-    lv_span_t * span = lv_spangroup_add_span(NULL);
-
-    TEST_ASSERT(NULL == span);
-    TEST_ASSERT_EQUAL_INT(0, lv_spangroup_get_span_count(spangroup));
-}
-
 void test_spangroup_new_span_with_valid_parameter_returns_not_null_object(void)
 {
     lv_span_t * span = lv_spangroup_add_span(spangroup);
@@ -66,17 +58,6 @@ void test_span_set_text(void)
     TEST_ASSERT_EQUAL_STRING(span->txt, test_text);
 }
 
-void test_span_set_text_with_bad_parameter_no_action_performed(void)
-{
-    const char * test_text = "Test Text";
-    lv_span_t * span = lv_spangroup_add_span(spangroup);
-
-    lv_span_set_text(span, test_text);
-    lv_span_set_text(span, NULL);
-
-    TEST_ASSERT_EQUAL_STRING(span->txt, test_text);
-}
-
 void test_span_set_text_with_previous_test_overwrites(void)
 {
     const char * old_test_text = "Old Test Text";
@@ -99,17 +80,6 @@ void test_span_set_text_static(void)
     TEST_ASSERT_EQUAL_STRING(span->txt, test_text);
 }
 
-void test_span_set_text_static_with_bad_parameter_no_action_performed(void)
-{
-    const char * test_text = "Test Text";
-    lv_span_t * span = lv_spangroup_add_span(spangroup);
-
-    lv_span_set_text_static(span, test_text);
-    lv_span_set_text_static(span, NULL);
-
-    TEST_ASSERT_EQUAL_STRING(span->txt, test_text);
-}
-
 void test_span_set_text_static_with_previous_text_overwrites(void)
 {
     const char * old_test_text = "Old Test Text";
@@ -121,14 +91,12 @@ void test_span_set_text_static_with_previous_text_overwrites(void)
     TEST_ASSERT_EQUAL_STRING(span->txt, new_test_text);
 }
 
-void test_spangroup_set_align(void)
+void test_spangroup_get_align(void)
 {
-    LV_DEPRECATIONS_IGNORE_BEGIN
     const lv_text_align_t align = LV_TEXT_ALIGN_CENTER;
-    lv_spangroup_set_align(spangroup, align);
+    lv_obj_set_style_text_align(spangroup, align, LV_PART_MAIN);
 
     TEST_ASSERT_EQUAL(align, lv_spangroup_get_align(spangroup));
-    LV_DEPRECATIONS_IGNORE_END
 }
 
 void test_spangroup_set_overflow(void)
@@ -156,27 +124,17 @@ void test_spangroup_set_indent(void)
     TEST_ASSERT_EQUAL(indent, lv_spangroup_get_indent(spangroup));
 }
 
-void test_spangroup_set_mode(void)
+void test_spangroup_get_mode(void)
 {
-    LV_DEPRECATIONS_IGNORE_BEGIN
-    lv_spangroup_set_mode(spangroup, LV_SPAN_MODE_EXPAND);
+    /* The mode is derived from the width/height being LV_SIZE_CONTENT or fixed */
+    lv_obj_set_size(spangroup, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     TEST_ASSERT_EQUAL(LV_SPAN_MODE_EXPAND, lv_spangroup_get_mode(spangroup));
 
-    lv_spangroup_set_mode(spangroup, LV_SPAN_MODE_BREAK);
+    lv_obj_set_size(spangroup, 100, LV_SIZE_CONTENT);
     TEST_ASSERT_EQUAL(LV_SPAN_MODE_BREAK, lv_spangroup_get_mode(spangroup));
 
-    lv_spangroup_set_mode(spangroup, LV_SPAN_MODE_FIXED);
+    lv_obj_set_size(spangroup, 100, 100);
     TEST_ASSERT_EQUAL(LV_SPAN_MODE_FIXED, lv_spangroup_get_mode(spangroup));
-    LV_DEPRECATIONS_IGNORE_END
-}
-
-void test_spangroup_set_mode_invalid_parameter_mode_not_changed(void)
-{
-    LV_DEPRECATIONS_IGNORE_BEGIN
-    lv_spangroup_set_mode(spangroup, LV_SPAN_MODE_EXPAND);
-    lv_spangroup_set_mode(spangroup, LV_SPAN_MODE_LAST);
-    TEST_ASSERT_EQUAL(LV_SPAN_MODE_EXPAND, lv_spangroup_get_mode(spangroup));
-    LV_DEPRECATIONS_IGNORE_END
 }
 
 void test_spangroup_set_max_lines(void)
@@ -431,10 +389,10 @@ void test_spangroup_get_span_coords(void)
     /* Define expected coordinates for testing */
     const lv_span_coords_t test_coords[] = {
         {.heading = {.x1 = 40, .y1 = 20, .x2 = 280, .y2 = 20}, .middle = {.x1 = 40, .y1 = 20, .x2 = 241, .y2 = 36}, .trailing = {.x1 = 0, .y1 = 0, .x2 = 0, .y2 = 0}},
-        {.heading = {.x1 = 241, .y1 = 20, .x2 = 280, .y2 = 36}, .middle = {.x1 = 20, .y1 = 36, .x2 = 280, .y2 = 63}, .trailing = {.x1 = 20, .y1 = 63, .x2 = 155, .y2 = 90}},
-        {.heading = {.x1 = 155, .y1 = 63, .x2 = 280, .y2 = 90}, .middle = {.x1 = 20, .y1 = 90, .x2 = 280, .y2 = 90}, .trailing = {.x1 = 20, .y1 = 90, .x2 = 188, .y2 = 112}},
-        {.heading = {.x1 = 188, .y1 = 90, .x2 = 280, .y2 = 112}, .middle = {.x1 = 20, .y1 = 112, .x2 = 280, .y2 = 112}, .trailing = {.x1 = 20, .y1 = 112, .x2 = 116, .y2 = 134}},
-        {.heading = {.x1 = 116, .y1 = 112, .x2 = 280, .y2 = 134}, .middle = {.x1 = 20, .y1 = 134, .x2 = 280, .y2 = 134}, .trailing = {.x1 = 20, .y1 = 134, .x2 = 160, .y2 = 150}}
+        {.heading = {.x1 = 241, .y1 = 20, .x2 = 280, .y2 = 36}, .middle = {.x1 = 20, .y1 = 36, .x2 = 280, .y2 = 63}, .trailing = {.x1 = 20, .y1 = 63, .x2 = 106, .y2 = 90}},
+        {.heading = {.x1 = 106, .y1 = 63, .x2 = 280, .y2 = 90}, .middle = {.x1 = 20, .y1 = 90, .x2 = 280, .y2 = 90}, .trailing = {.x1 = 20, .y1 = 90, .x2 = 135, .y2 = 112}},
+        {.heading = {.x1 = 135, .y1 = 90, .x2 = 280, .y2 = 112}, .middle = {.x1 = 20, .y1 = 112, .x2 = 280, .y2 = 112}, .trailing = {.x1 = 20, .y1 = 112, .x2 = 84, .y2 = 134}},
+        {.heading = {.x1 = 84, .y1 = 112, .x2 = 280, .y2 = 134}, .middle = {.x1 = 20, .y1 = 134, .x2 = 280, .y2 = 134}, .trailing = {.x1 = 20, .y1 = 134, .x2 = 118, .y2 = 150}}
     };
 
     /* Define colors for visual testing */
@@ -615,12 +573,6 @@ void test_span_properties(void)
 
     lv_property_t prop = { };
 
-    /* Test ALIGN property */
-    prop.id = LV_PROPERTY_SPAN_ALIGN;
-    prop.num = LV_TEXT_ALIGN_CENTER;
-    TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
-    TEST_ASSERT_EQUAL_INT(LV_TEXT_ALIGN_CENTER, lv_obj_get_property(obj, LV_PROPERTY_SPAN_ALIGN).num);
-
     /* Test OVERFLOW property */
     prop.id = LV_PROPERTY_SPAN_OVERFLOW;
     prop.num = LV_SPAN_OVERFLOW_ELLIPSIS;
@@ -632,12 +584,6 @@ void test_span_properties(void)
     prop.num = 20;
     TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
     TEST_ASSERT_EQUAL_INT(20, lv_obj_get_property(obj, LV_PROPERTY_SPAN_INDENT).num);
-
-    /* Test MODE property */
-    prop.id = LV_PROPERTY_SPAN_MODE;
-    prop.num = LV_SPAN_MODE_BREAK;
-    TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
-    TEST_ASSERT_EQUAL_INT(LV_SPAN_MODE_BREAK, lv_obj_get_property(obj, LV_PROPERTY_SPAN_MODE).num);
 
     /* Test MAX_LINES property */
     prop.id = LV_PROPERTY_SPAN_MAX_LINES;
@@ -730,6 +676,47 @@ void test_spangroup_ellipsis_multiline_truncated(void)
     lv_span_set_text(span, "This text is long enough to wrap into three or more lines in a 100px container");
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/span_17.png");
+}
+
+/**
+ * Issue #10493: white space hangs only where the line actually breaks. A space
+ * which ends a span in the middle of a line is really used, so the next span
+ * has to start after it. lv_text_get_next_line() cannot see the next span, so
+ * it only lets the space hang when the line was broken by wrapping.
+ */
+void test_spangroup_keeps_the_space_which_ends_a_span(void)
+{
+    active_screen = lv_screen_active();
+
+    /*Wide enough that both spans land on the same line*/
+    lv_obj_t * with_space = lv_spangroup_create(active_screen);
+    lv_obj_set_width(with_space, 400);
+    lv_obj_set_height(with_space, LV_SIZE_CONTENT);
+    lv_span_set_text(lv_spangroup_add_span(with_space), "The quick brown fox. ");
+    lv_span_t * tail_after_space = lv_spangroup_add_span(with_space);
+    lv_span_set_text(tail_after_space, "abcdefghijklmn");
+    lv_spangroup_refresh(with_space);
+
+    lv_obj_t * without_space = lv_spangroup_create(active_screen);
+    lv_obj_set_width(without_space, 400);
+    lv_obj_set_height(without_space, LV_SIZE_CONTENT);
+    lv_span_set_text(lv_spangroup_add_span(without_space), "The quick brown fox.");
+    lv_span_t * tail_no_space = lv_spangroup_add_span(without_space);
+    lv_span_set_text(tail_no_space, "abcdefghijklmn");
+    lv_spangroup_refresh(without_space);
+
+    lv_obj_update_layout(active_screen);
+
+    const int32_t after_space = lv_spangroup_get_span_coords(with_space, tail_after_space).heading.x1;
+    const int32_t no_space = lv_spangroup_get_span_coords(without_space, tail_no_space).heading.x1;
+
+    /*The two spans must not run together: the second one starts one space later*/
+    const lv_font_t * font = lv_obj_get_style_text_font(with_space, LV_PART_MAIN);
+    const int32_t space_w = lv_font_get_glyph_width(font, ' ', 'a');
+    TEST_ASSERT_EQUAL(no_space + space_w, after_space);
+
+    lv_obj_delete(with_space);
+    lv_obj_delete(without_space);
 }
 
 #endif

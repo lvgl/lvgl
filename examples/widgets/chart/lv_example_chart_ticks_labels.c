@@ -42,7 +42,7 @@ void lv_example_chart_ticks_labels(void)
     lv_scale_set_mode(scale, LV_SCALE_MODE_HORIZONTAL_BOTTOM);
     lv_scale_set_total_tick_count(scale, 6);
     lv_scale_set_major_tick_every(scale, 1);
-    static const char * scale_text_src_1[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", NULL};
-    lv_scale_set_text_src(scale, scale_text_src_1);
+    static const char * scale_text_src_0[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", NULL};
+    lv_scale_set_text_src(scale, scale_text_src_0);
 }
 #endif

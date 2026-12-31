@@ -92,7 +92,7 @@ lv_font_t * lv_font_manager_recycle_get_reuse(lv_font_manager_recycle_t * manage
 
     lv_ll_t * recycle_ll = &manager->recycle_ll;
 
-    LV_LOG_INFO("font: %s(%d) searching...", ft_info->name, ft_info->size);
+    LV_LOG_INFO("font: %s(%" LV_PRIu32 ") searching...", ft_info->name, ft_info->size);
 
     lv_font_recycle_t * recycle;
     LV_LL_READ(recycle_ll, recycle) {
@@ -139,7 +139,7 @@ void lv_font_manager_recycle_set_reuse(lv_font_manager_recycle_t * manager, lv_f
     recycle->ft_info = *ft_info;
     recycle->ft_info.name = recycle->name;
 
-    LV_LOG_INFO("insert font: %s(%d) to reuse list", ft_info->name, ft_info->size);
+    LV_LOG_INFO("insert font: %s(%" LV_PRIu32 ") to reuse list", ft_info->name, ft_info->size);
 }
 
 void lv_font_recycle_remove_fonts(lv_font_manager_recycle_t * manager, const char * name)
@@ -167,7 +167,7 @@ static void lv_font_recycle_close(lv_font_manager_recycle_t * manager, lv_font_r
     LV_ASSERT_NULL(manager);
     LV_ASSERT_NULL(recycle);
 
-    LV_LOG_INFO("font: %s(%d) close", recycle->ft_info.name, recycle->ft_info.size);
+    LV_LOG_INFO("font: %s(%" LV_PRIu32 ") close", recycle->ft_info.name, recycle->ft_info.size);
     recycle->ft_info.class_p->delete_cb(recycle->font);
     recycle->font = NULL;
 

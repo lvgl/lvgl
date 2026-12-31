@@ -90,7 +90,7 @@ void lv_anim_enable_vsync_mode(bool enable)
             LV_ASSERT_NULL(state.timer);
 
             if(state.anim_vsync_registered) {
-                lv_display_unregister_vsync_event(NULL, anim_vsync_event, NULL);
+                lv_display_unregister_vsync_event(lv_display_get_default(), anim_vsync_event, NULL);
                 state.anim_vsync_registered = false;
             }
         }
@@ -143,7 +143,6 @@ lv_anim_t * lv_anim_start(const lv_anim_t * a)
             int32_t v_ofs = new_anim->get_value_cb(new_anim);
             new_anim->start_value += v_ofs;
             new_anim->end_value += v_ofs;
-
         }
 
         resolve_time(new_anim);
@@ -654,8 +653,18 @@ static void anim_timer(lv_timer_t * param)
 
                 resolve_time(a);
 
-                if(a->start_cb) a->start_cb(a);
                 a->start_cb_called = 1;
+                if(a->start_cb) {
+                    state.anim_in_start_cb = a;
+                    a->start_cb(a);
+                    bool deleted = state.anim_in_start_cb == NULL;
+                    state.anim_in_start_cb = NULL;
+                    /*`a` was deleted in `start_cb`: read the list again from the head*/
+                    if(deleted) {
+                        a = lv_ll_get_head(anim_ll_p);
+                        continue;
+                    }
+                }
 
                 /*Do not let two animations for the same 'var' with the same 'exec_cb'*/
                 remove_concurrent_anims(a);
@@ -777,7 +786,7 @@ static void anim_mark_list_change(void)
         }
 
         if(state.anim_vsync_registered) {
-            lv_display_unregister_vsync_event(NULL, anim_vsync_event, NULL);
+            lv_display_unregister_vsync_event(lv_display_get_default(), anim_vsync_event, NULL);
             state.anim_vsync_registered = false;
         }
 
@@ -790,7 +799,7 @@ static void anim_mark_list_change(void)
     }
 
     if(!state.anim_vsync_registered) {
-        lv_display_register_vsync_event(NULL, anim_vsync_event, NULL);
+        lv_display_register_vsync_event(lv_display_get_default(), anim_vsync_event, NULL);
         state.anim_vsync_registered = true;
     }
 }
@@ -848,6 +857,7 @@ static bool remove_concurrent_anims(const lv_anim_t * a_current)
            (a->var == a_current->var) &&
            ((a->exec_cb && a->exec_cb == a_current->exec_cb)
             /*|| (a->custom_exec_cb && a->custom_exec_cb == a_current->custom_exec_cb)*/)) {
+            if(state.anim_in_start_cb == a) state.anim_in_start_cb = NULL;
             lv_ll_remove(anim_ll_p, a);
             if(a->deleted_cb != NULL) a->deleted_cb(a);
 #if LV_USE_EXT_DATA
@@ -875,6 +885,7 @@ static bool remove_concurrent_anims(const lv_anim_t * a_current)
 static void remove_anim(void * a)
 {
     lv_anim_t * anim = a;
+    if(state.anim_in_start_cb == anim) state.anim_in_start_cb = NULL;
     lv_ll_remove(anim_ll_p, a);
     if(anim->deleted_cb != NULL) anim->deleted_cb(anim);
 #if LV_USE_EXT_DATA

@@ -249,11 +249,10 @@ void test_scale_render_example_4(void)
 static void draw_event_cb(lv_event_t * e)
 {
     lv_obj_t * obj = lv_event_get_target(e);
-    lv_draw_task_t * draw_task = lv_event_get_draw_task(e);
-    lv_draw_dsc_base_t * base_dsc = lv_draw_task_get_draw_dsc(draw_task);
-    lv_draw_label_dsc_t * label_draw_dsc = lv_draw_task_get_label_dsc(draw_task);
-    lv_draw_line_dsc_t * line_draw_dsc = lv_draw_task_get_line_dsc(draw_task);
-    if(label_draw_dsc) {
+    lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+    lv_draw_dsc_type_t type = lv_draw_dsc_get_type(base_dsc);
+    if(type == LV_DRAW_DSC_TYPE_LABEL) {
+        lv_draw_label_dsc_t * label_draw_dsc = lv_draw_dsc_get_label_dsc(base_dsc);
         if(base_dsc->part == LV_PART_INDICATOR) {
             const lv_color_t color_idx[7] = {
                 lv_palette_main(LV_PALETTE_RED),
@@ -267,15 +266,10 @@ static void draw_event_cb(lv_event_t * e)
             uint8_t major_tick = lv_scale_get_major_tick_every(obj);
             label_draw_dsc->color = color_idx[base_dsc->id1 / major_tick];
 
-            /*Free the previously allocated text if needed*/
-            if(label_draw_dsc->text_local) lv_free((void *)label_draw_dsc->text);
-
-            /*Malloc the text and set text_local as 1 to make LVGL automatically free the text.
-             * (Local texts are malloc'd internally by LVGL. Mimic this behavior here too)*/
-            char tmp_buffer[20] = {0}; /* Big enough buffer */
+            /*The text only has to be valid until the label is drawn, so a static buffer is enough*/
+            static char tmp_buffer[20]; /* Big enough buffer */
             lv_snprintf(tmp_buffer, sizeof(tmp_buffer), "%.1f", base_dsc->id2 * 1.0f);
-            label_draw_dsc->text = lv_strdup(tmp_buffer);
-            label_draw_dsc->text_local = 1;
+            label_draw_dsc->text = tmp_buffer;
 
             lv_point_t size;
             lv_text_attributes_t attributes = {0};
@@ -286,15 +280,16 @@ static void draw_event_cb(lv_event_t * e)
 
             lv_text_get_size_attributes(&size, label_draw_dsc->text, label_draw_dsc->font, &attributes);
             int32_t new_w = size.x;
-            int32_t old_w = lv_area_get_width(&draw_task->area);
+            int32_t old_w = lv_area_get_width(&label_draw_dsc->coords);
 
             /* Distribute the new size equally on both sides */
-            draw_task->area.x1 -= (new_w - old_w) / 2;
-            draw_task->area.x2 += ((new_w - old_w) + 1) / 2;  /* +1 for rounding */
+            label_draw_dsc->coords.x1 -= (new_w - old_w) / 2;
+            label_draw_dsc->coords.x2 += ((new_w - old_w) + 1) / 2;  /* +1 for rounding */
 
         }
     }
-    else if(line_draw_dsc) {
+    else if(type == LV_DRAW_DSC_TYPE_LINE) {
+        lv_draw_line_dsc_t * line_draw_dsc = lv_draw_dsc_get_line_dsc(base_dsc);
         if(base_dsc->part == LV_PART_INDICATOR || base_dsc->part == LV_PART_ITEMS) {
             const lv_color_t color_idx[7] = {
                 lv_palette_main(LV_PALETTE_RED),
@@ -332,8 +327,8 @@ void test_scale_render_example_7(void)
     lv_obj_set_style_length(scale, 10, LV_PART_INDICATOR);
     lv_scale_set_range(scale, 10, 40);
 
-    lv_obj_add_event_cb(scale, draw_event_cb, LV_EVENT_DRAW_TASK_ADDED, NULL);
-    lv_obj_add_flag(scale, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_obj_add_event_cb(scale, draw_event_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+    lv_obj_set_send_draw_dsc_events(scale, true);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_5.png");
 }
@@ -397,6 +392,41 @@ void test_scale_custom_labels_count(void)
 
     TEST_ASSERT_EQUAL(2U, scale_widget->custom_label_cnt);
 }
+
+#if LV_USE_ARABIC_PERSIAN_CHARS
+static char drawn_label[32];
+
+static void capture_label_cb(lv_event_t * e)
+{
+    lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+    if(lv_draw_dsc_get_type(base_dsc) != LV_DRAW_DSC_TYPE_LABEL || base_dsc->part != LV_PART_INDICATOR) return;
+
+    const char * text = lv_draw_dsc_get_label_dsc(base_dsc)->text;
+    if(text) {
+        lv_strlcpy(drawn_label, text, sizeof(drawn_label));
+    }
+}
+
+void test_scale_custom_labels_are_shaped(void)
+{
+    lv_obj_t * scale = lv_scale_create(lv_screen_active());
+    lv_obj_set_size(scale, 200, 60);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_HORIZONTAL_BOTTOM);
+    lv_scale_set_label_show(scale, true);
+    lv_scale_set_total_tick_count(scale, 2);
+    lv_scale_set_major_tick_every(scale, 1);
+
+    /* "سلا": seen initial U+FEB3, lam-alef final U+FEFC */
+    static const char * labels[] = {"\xD8\xB3\xD9\x84\xD8\xA7", NULL};
+    lv_scale_set_text_src(scale, labels);
+
+    lv_obj_add_event_cb(scale, capture_label_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+    lv_obj_set_send_draw_dsc_events(scale, true);
+    lv_refr_now(NULL);
+
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\xB3\xEF\xBB\xBC", drawn_label);
+}
+#endif
 
 void test_scale_mode(void)
 {
@@ -654,6 +684,134 @@ void test_scale_with_1_tick(void)
     lv_scale_set_total_tick_count(lv_obj_t_id, 1);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_9.png");
+}
+
+/* When LV_STYLE_PAD_RADIAL is set on a section's main style, the section arc
+ * should be drawn with a radius reduced by the pad value. Two sections with
+ * adjacent ranges but with different radial paddings must therefore produce
+ * concentric arcs at distinct radii. */
+void test_scale_section_pad_radial(void)
+{
+    lv_obj_t * scale = lv_scale_create(lv_screen_active());
+    lv_obj_set_size(scale, 200, 200);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_ROUND_INNER);
+    lv_obj_center(scale);
+
+    lv_scale_set_label_show(scale, false);
+    lv_scale_set_total_tick_count(scale, 11);
+    lv_scale_set_major_tick_every(scale, 5);
+    lv_scale_set_range(scale, 0, 100);
+
+    /* Make the main arc visible so the section arcs can be visually distinguished. */
+    static lv_style_t main_arc_style;
+    lv_style_init(&main_arc_style);
+    lv_style_set_arc_color(&main_arc_style, lv_palette_main(LV_PALETTE_GREY));
+    lv_style_set_arc_width(&main_arc_style, 2U);
+    lv_obj_add_style(scale, &main_arc_style, LV_PART_MAIN);
+
+    /* Section 1: no radial pad - the arc should sit on the default scale radius. */
+    static lv_style_t section_no_pad_style;
+    lv_style_init(&section_no_pad_style);
+    lv_style_set_arc_color(&section_no_pad_style, lv_palette_main(LV_PALETTE_BLUE));
+    lv_style_set_arc_width(&section_no_pad_style, 4U);
+
+    lv_scale_section_t * section_no_pad = lv_scale_add_section(scale);
+    lv_scale_set_section_range(scale, section_no_pad, 0, 50);
+    lv_scale_set_section_style_main(scale, section_no_pad, &section_no_pad_style);
+
+    /* Section 2: radial pad of 20 - the section arc must be drawn 20 px inside. */
+    static lv_style_t section_padded_style;
+    lv_style_init(&section_padded_style);
+    lv_style_set_arc_color(&section_padded_style, lv_palette_main(LV_PALETTE_RED));
+    lv_style_set_arc_width(&section_padded_style, 4U);
+    lv_style_set_pad_radial(&section_padded_style, 20);
+
+    lv_scale_section_t * section_padded = lv_scale_add_section(scale);
+    lv_scale_set_section_range(scale, section_padded, 50, 100);
+    lv_scale_set_section_style_main(scale, section_padded, &section_padded_style);
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_10.png");
+}
+
+static lv_obj_t * create_self_size_scale(lv_obj_t * parent, lv_scale_mode_t mode)
+{
+
+    lv_obj_t * scale = lv_scale_create(parent);
+    switch(mode) {
+        case LV_SCALE_MODE_HORIZONTAL_TOP:
+        case LV_SCALE_MODE_HORIZONTAL_BOTTOM:
+            lv_obj_set_height(scale, LV_SIZE_CONTENT);
+            break;
+        case LV_SCALE_MODE_VERTICAL_LEFT:
+        case LV_SCALE_MODE_VERTICAL_RIGHT:
+            lv_obj_set_width(scale, LV_SIZE_CONTENT);
+            break;
+        default:
+            break;
+    }
+    lv_scale_set_mode(scale, mode);
+    lv_scale_set_label_show(scale, true);
+    lv_obj_set_style_outline_width(scale, 2, LV_PART_MAIN);
+    lv_obj_set_style_border_width(scale, 2, LV_PART_MAIN);
+
+    return scale;
+}
+
+static lv_obj_t * set_tick_length(lv_obj_t * scale, int32_t major_len, int32_t minor_len)
+{
+    lv_obj_set_style_length(scale, minor_len, LV_PART_ITEMS);
+    lv_obj_set_style_length(scale, major_len, LV_PART_INDICATOR);
+    return scale;
+}
+
+void test_scale_self_size(void)
+{
+
+    lv_obj_t * cont = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(cont, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+
+    create_self_size_scale(cont, LV_SCALE_MODE_HORIZONTAL_TOP);
+    create_self_size_scale(cont, LV_SCALE_MODE_HORIZONTAL_BOTTOM);
+    create_self_size_scale(cont, LV_SCALE_MODE_VERTICAL_LEFT);
+    create_self_size_scale(cont, LV_SCALE_MODE_VERTICAL_RIGHT);
+
+    lv_obj_t * scale = set_tick_length(create_self_size_scale(cont, LV_SCALE_MODE_HORIZONTAL_TOP), 30, 5);
+    lv_obj_set_flex_in_new_track(scale, true);
+    set_tick_length(create_self_size_scale(cont, LV_SCALE_MODE_HORIZONTAL_BOTTOM), 30, 5);
+    set_tick_length(create_self_size_scale(cont, LV_SCALE_MODE_VERTICAL_LEFT), 30, 5);
+    set_tick_length(create_self_size_scale(cont, LV_SCALE_MODE_VERTICAL_RIGHT), 30, 5);
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("widgets/scale_self_size.png");
+}
+
+/*Set the label translation and tell how much the size of the scale has grown*/
+static int32_t self_size_growth(lv_scale_mode_t mode, int32_t translate)
+{
+    bool hor = mode == LV_SCALE_MODE_HORIZONTAL_TOP || mode == LV_SCALE_MODE_HORIZONTAL_BOTTOM;
+    lv_obj_t * scale = create_self_size_scale(lv_screen_active(), mode);
+    int32_t size_before = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+
+    if(hor) lv_obj_set_style_translate_y(scale, translate, LV_PART_INDICATOR);
+    else lv_obj_set_style_translate_x(scale, translate, LV_PART_INDICATOR);
+
+    int32_t size_after = hor ? lv_obj_get_self_height(scale) : lv_obj_get_self_width(scale);
+    return size_after - size_before;
+}
+
+void test_scale_self_size_with_translated_labels(void)
+{
+    /*Labels moved away from the line need more space*/
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, 10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, -10));
+    TEST_ASSERT_EQUAL_INT32(10, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, 10));
+
+    /*Labels moved inwards don't change the size*/
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_TOP, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_HORIZONTAL_BOTTOM, -10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_LEFT, 10));
+    TEST_ASSERT_EQUAL_INT32(0, self_size_growth(LV_SCALE_MODE_VERTICAL_RIGHT, -10));
 }
 
 #endif

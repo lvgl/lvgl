@@ -9,7 +9,6 @@ Subcommands (each exits 0 on success, 1 on failure):
                       (angle-bracket includes must appear in ALLOWED_EXTERNAL_HEADERS)
   allowed-list-audit  Report usage of every entry in ALLOWED_EXTERNAL_HEADERS across
                       src/ and include/lvgl/; fail if any entry is unused anywhere
-  deprecated          Check no source file includes a deprecated header
   no-direct-public-include
                       Check src/ never includes include/lvgl/ headers directly
 """
@@ -66,10 +65,6 @@ def _warn(location: str, msg: str) -> None:
 
 SOURCE_EXTENSIONS = {".c", ".cpp", ".h", ".hpp"}
 
-DEPRECATION_MARKERS = (
-    "#warning Include public headers from the `src` folder is deprecated",
-    "is no longer part of the public API",
-)
 
 # Angle-bracket includes that are explicitly forbidden.
 # Files should instead use the LVGL indirection macros shown below.
@@ -109,6 +104,8 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "GLES2/gl2.h",
     "GLES3/gl3.h",
     "GLFW/glfw3.h",
+    "LGFX_AUTODETECT.hpp",
+    "LovyanGFX.hpp",
     "LVGL_thread.h",
     "LittleFS.h",
     "Pre_Include_Global.h",
@@ -123,8 +120,10 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "algorithm",
     "arm_2d.h",
     "arm_neon.h",
+    "arm_sve.h",
     "assert.h",
     "atomic.h",
+    "bf0_hal.h",
     "bsp_api.h",
     "cmsis_os2.h",
     "cstdint",
@@ -142,6 +141,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "esp_cache.h",
     "esp_err.h",
     "esp_heap_caps.h",
+    "esp_idf_version.h",
     "esp_log.h",
     "fastgltf/core.hpp",
     "fastgltf/math.hpp",
@@ -156,11 +156,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "freertos/semphr.h",
     "freertos/task.h",
     "freetype/config/ftheader.h",
-    "freetype/fterrors.h",
-    "freetype/ftsystem.h",
-    "freetype/fttypes.h",
-    "freetype/internal/ftdebug.h",
-    "freetype/internal/ftstream.h",
     "fsl_cache.h",
     "fsl_elcdif.h",
     "fsl_pxp.h",
@@ -178,7 +173,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "hal_data.h",
     "include/lv_mp_mem_custom_include.h",
     "intrin.h",
-    "jpegint.h",
     "jpeglib.h",
     "lfs.h",
     "libavcodec/avcodec.h",
@@ -195,7 +189,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "linux/input.h",
     "linux/limits.h",
     "lv_conf_cmsis.h",
-    "lvgl_support.h",
     "lz4.h",
     "main.h",
     "malloc.h",
@@ -209,7 +202,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "nuttx/input/mouse.h",
     "nuttx/input/touchscreen.h",
     "nuttx/lcd/lcd_dev.h",
-    "nuttx/mm/mm.h",
     "nuttx/tls.h",
     "nuttx/video/fb.h",
     "platform.h",
@@ -222,7 +214,6 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "r_glcdc_rx_if.h",
     "r_glcdc_rx_pinset.h",
     "riscv_vector.h",
-    "rlottie_capi.h",
     "rtthread.h",
     "screen/screen.h",
     "sdkconfig.h",
@@ -259,6 +250,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "wayland-cursor.h",
     "wayland-egl.h",
     "wayland_linux_dmabuf.h",
+    "wayland_xdg_output.h",
     "wayland_xdg_shell.h",
     "webp/decode.h",
     "windows.h",
@@ -266,6 +258,7 @@ ALLOWED_EXTERNAL_HEADERS: set[str] = {
     "xf86drm.h",
     "xf86drmMode.h",
     "xkbcommon/xkbcommon.h",
+    "zephyr/cache.h",
     "zephyr/irq.h",
     "zephyr/kernel.h",
 }
@@ -397,26 +390,13 @@ def _grep(pattern: str, directory: Path) -> list[tuple[Path, int, str]]:
         return hits
 
 
-def _find_deprecated_headers(folder: Path) -> set[Path]:
-    deprecated: set[Path] = set()
-    for path in folder.rglob("*.h"):
-        try:
-            content = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        if any(marker in content for marker in DEPRECATION_MARKERS):
-            # Store the path relative to the folder so it matches include directives
-            deprecated.add(path.relative_to(folder))
-    return deprecated
-
-
 # ---------------------------------------------------------------------------
 # Check 1 -- public API umbrella
 # ---------------------------------------------------------------------------
 
 
 def check_public_api(repo_root: Path) -> bool:
-    """Every non-deprecated .h under include/lvgl/ must be included by include/lvgl/lvgl.h."""
+    """Every .h under include/lvgl/ must be included by include/lvgl/lvgl.h."""
     include_dir = repo_root / "include" / "lvgl"
     umbrella = include_dir / "lvgl.h"
 
@@ -448,7 +428,7 @@ def check_public_api(repo_root: Path) -> bool:
 
 
 def check_private_api(repo_root: Path) -> bool:
-    """Every non-deprecated .h under src/ must be included by src/lvgl_private.h."""
+    """Every .h under src/ must be included by src/lvgl_private.h."""
     src_dir = repo_root / "src"
     umbrella = src_dir / "lvgl_private.h"
 
@@ -457,12 +437,11 @@ def check_private_api(repo_root: Path) -> bool:
         return False
 
     exceptions = {umbrella.name, "lv_templ.h", "lv_objx_templ.h"}
-    deprecated = [p.name for p in _find_deprecated_headers(repo_root)]
     covered = _collect_includes(umbrella)
     ok = True
 
     for header in sorted(src_dir.rglob("lv_*.h")):
-        if header.name in deprecated or header.name in exceptions:
+        if header.name in exceptions:
             continue
         if header.name not in covered:
             _error(
@@ -553,47 +532,6 @@ def check_include_paths(repo_root: Path) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Check 4 -- deprecated headers
-# ---------------------------------------------------------------------------
-
-
-def check_deprecated(repo_root: Path) -> bool:
-    """No source file anywhere in the repo may include a deprecated header."""
-    src_dir = repo_root / "src"
-    deprecated = _find_deprecated_headers(repo_root)
-
-    if not deprecated:
-        log_ok("no deprecated headers found in repo")
-        return True
-
-    include_re = re.compile(r'#\s*include\s*[<"]([^>"]+)[>"]')
-    offenders: dict[Path, list[tuple[int, str]]] = {}
-
-    for path in _source_files(repo_root):
-        hits = []
-        for lineno, line in enumerate(_read_lines(path), start=1):
-            m = include_re.search(line)
-            if m:
-                included_path = Path(m.group(1))
-                # Match against full relative paths, not just filenames
-                if included_path in deprecated:
-                    hits.append((lineno, line.strip()))
-        if hits:
-            offenders[path] = hits
-
-    if not offenders:
-        log_ok("no files include deprecated headers")
-        return True
-
-    for path, hits in sorted(offenders.items()):
-        for lineno, line in hits:
-            _error(
-                f"{path.relative_to(repo_root)}:{lineno}", f"deprecated include: {line}"
-            )
-    return False
-
-
-# ---------------------------------------------------------------------------
 # Check 5 -- internal code must not include include/lvgl/* directly
 # ---------------------------------------------------------------------------
 
@@ -606,7 +544,6 @@ def check_no_direct_public_include(repo_root: Path) -> bool:
     src_dir = repo_root / "src"
     include_dir = (repo_root / "include" / "lvgl").resolve()
     ok = True
-    deprecated = [p.name for p in _find_deprecated_headers(src_dir)]
 
     for path in _source_files(src_dir):
         for lineno, line in enumerate(_read_lines(path), start=1):
@@ -616,7 +553,7 @@ def check_no_direct_public_include(repo_root: Path) -> bool:
             resolved = (path.parent / quoted.group(1)).resolve()
             if path.name == "lvgl_public.h":
                 continue
-            if resolved.is_relative_to(include_dir) and path.name not in deprecated:
+            if resolved.is_relative_to(include_dir):
                 _error(
                     f"{path.relative_to(repo_root)}:{lineno}",
                     f'direct public include "{quoted.group(1)}". '
@@ -701,7 +638,6 @@ CHECKS = {
     "private-api": check_private_api,
     "include-paths": check_include_paths,
     "allowed-list-audit": check_allowed_list_audit,
-    "deprecated": check_deprecated,
     "no-direct-public-include": check_no_direct_public_include,
 }
 

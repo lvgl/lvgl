@@ -4,7 +4,7 @@
 
  The table itself handles scrolling — when its `height` is smaller than
  the height needed to draw all rows, the rest are reachable by dragging.
- With `height="LV_SIZE_CONTENT"` (the default), the table grows to fit
+ With `height="content"` (the default), the table grows to fit
  every row and the parent decides if it scrolls. Here we fix the height
  so the bottom rows are off-screen and the user has to scroll the table
  itself.

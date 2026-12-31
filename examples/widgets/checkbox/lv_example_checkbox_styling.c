@@ -23,14 +23,13 @@ void lv_example_checkbox_styling(void)
 
     if(!inited) {
         lv_style_init(&style_cb_indicator);
+        lv_style_init(&style_cb_indicator_checked);
         lv_style_set_bg_opa(&style_cb_indicator, (255 * 100 / 100));
         lv_style_set_bg_color(&style_cb_indicator, lv_color_hex(0xf9fafb));
         lv_style_set_radius(&style_cb_indicator, 6);
         lv_style_set_border_color(&style_cb_indicator, lv_color_hex(0x9ca3af));
         lv_style_set_border_width(&style_cb_indicator, 2);
         lv_style_set_pad_all(&style_cb_indicator, 4);
-
-        lv_style_init(&style_cb_indicator_checked);
         lv_style_set_bg_color(&style_cb_indicator_checked, lv_color_hex(0x16a34a));
         lv_style_set_border_color(&style_cb_indicator_checked, lv_color_hex(0x14532d));
         lv_style_set_outline_color(&style_cb_indicator_checked, lv_color_hex(0x16a34a));
@@ -59,7 +58,7 @@ void lv_example_checkbox_styling(void)
     /* Pre-checked so the checked-state style is visible at load time */
     lv_obj_t * checkbox_2 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_2, "Pre-checked");
-    lv_obj_set_state(checkbox_2, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(checkbox_2, true);
     lv_obj_set_style_text_color(checkbox_2, lv_color_hex(0x111827), 0);
     lv_obj_set_style_pad_column(checkbox_2, 10, 0);
     lv_obj_add_style(checkbox_2, &style_cb_indicator, LV_PART_INDICATOR);

@@ -135,10 +135,13 @@ struct _lv_font_t {
       * @param draw_buf      caller-provided scratch buffer offered to the implementation
       *                      as a decode/render target for bitmap formats. May be ignored
       *                      by the implementation.
+      * @param ifc           the interface to create the glyph's draw buffer with, if the
+      *                      implementation creates one.
       * @return              pointer to glyph draw data appropriate for `g_dsc->format`,
       *                      or NULL on failure
       */
-    const void * (*get_glyph_bitmap)(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+    const void * (*get_glyph_bitmap)(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                     const lv_draw_buf_interface_t * ifc);
 
     /** Release a glyph and any resources acquired during `get_glyph_dsc` or `get_glyph_bitmap`.
      *
@@ -180,6 +183,7 @@ struct _lv_font_info_t {
     uint32_t style;                  /**< Font style, see `lv_freetype_font_style_t`*/
     int32_t weight;                  /**< Font weight for variable fonts (range 1-2000, CSS-like values 100-900; 0 = default: 400 normal, 700 if bold style) */
     lv_font_kerning_t kerning;       /**< Font kerning, see `lv_font_kerning_t`*/
+    uint32_t face_index;             /**< Face index in a font collection (e.g. TTC), 0 for single-face files*/
 };
 
 /**********************
@@ -195,10 +199,15 @@ struct _lv_font_info_t {
  * @param g_dsc         the glyph descriptor including which font to use, which supply the glyph_index
  *                      and the format.
  * @param draw_buf      a draw buffer that can be used to store the bitmap of the glyph.
+ *                      @nullable Fonts returning an image source do not use it.
+ * @param ifc           the interface to create the glyph's draw buffer with. For a glyph drawn on a
+ *                      display, use `lv_display_get_draw_buf_interface()`. If only the CPU reads it,
+ *                      use `lv_draw_buf_get_cpu_interface()`.
  * @return              pointer to the glyph's data.
  *                      It can be a draw buffer for bitmap fonts or an image source for imgfonts.
  */
-const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                      const lv_draw_buf_interface_t * ifc);
 
 
 /**

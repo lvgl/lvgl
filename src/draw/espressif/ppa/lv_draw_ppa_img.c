@@ -4,41 +4,42 @@
  */
 
 #include "lv_draw_ppa_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "lv_draw_ppa.h"
 
 #if LV_USE_PPA
 
 #include "../../lv_draw_image_private.h"
-#include "../../lv_image_decoder_private.h"
+#include "../../../image/lv_image_decoder_private.h"
+#include "../../sw/lv_draw_sw_private.h"
 
-static void lv_draw_img_ppa_core(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                  const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
-                                 const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
+                                 const lv_area_t * img_coords, const lv_area_t * clipped_img_area, void * user_data);
 
 
-void lv_draw_ppa_img(lv_draw_task_t * t, const lv_draw_image_dsc_t * dsc,
-                     const lv_area_t * coords)
+void lv_draw_ppa_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                     const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
     if(dsc->opa <= (lv_opa_t)LV_OPA_MIN)
         return;
-    lv_draw_image_normal_helper(t, dsc, coords, lv_draw_img_ppa_core, NULL);
+    lv_draw_image_normal_helper(layer, clip_area, dsc, coords, lv_draw_img_ppa_core, NULL, draw_unit);
 }
 
-static void lv_draw_img_ppa_core(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                  const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
-                                 const lv_area_t * img_coords, const lv_area_t * clipped_img_area)
+                                 const lv_area_t * img_coords, const lv_area_t * clipped_img_area, void * user_data)
 {
-    lv_layer_t * layer = t->target_layer;
     lv_draw_buf_t * draw_buf = layer->draw_buf;
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
-    lv_draw_ppa_unit_t * u = (lv_draw_ppa_unit_t *)t->draw_unit;
+    lv_draw_ppa_unit_t * u = user_data;
 
     lv_area_t rel_clip_area;
-    lv_area_copy(&rel_clip_area, clipped_img_area);
+    rel_clip_area = *clipped_img_area;
     lv_area_move(&rel_clip_area, -img_coords->x1, -img_coords->y1);
 
     lv_area_t rel_img_coords;
-    lv_area_copy(&rel_img_coords, img_coords);
+    rel_img_coords = *img_coords;
     lv_area_move(&rel_img_coords, -img_coords->x1, -img_coords->y1);
 
     lv_area_t src_area;
@@ -46,20 +47,32 @@ static void lv_draw_img_ppa_core(lv_draw_task_t * t, const lv_draw_image_dsc_t *
         return;
 
     lv_area_t dest_area;
-    lv_area_copy(&dest_area, clipped_img_area);
-    lv_area_move(&dest_area, -t->target_layer->buf_area.x1, -t->target_layer->buf_area.y1);
+    dest_area = *clipped_img_area;
+    lv_area_move(&dest_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    const uint8_t * src_buf = decoded->data;
+    const uint8_t * src_buf = lv_draw_buf_cpu_get(decoded)->data;
     lv_color_format_t src_cf = draw_dsc->header.cf;
     lv_color_format_t dest_cf = draw_buf->header.cf;
-    uint8_t * dest_buf = draw_buf->data;
+    uint8_t * dest_buf = lv_draw_buf_cpu_get(draw_buf)->data;
 
-    extern const lv_image_dsc_t img_benchmark_lvgl_logo_rgb;
+    const int32_t src_pic_w  = lv_ppa_pic_w(decoded->header.stride, draw_dsc->header.w, src_cf);
+    const int32_t dest_pic_w = lv_ppa_pic_w(draw_buf->header.stride, draw_buf->header.w, dest_cf);
+    if(src_pic_w == 0 || dest_pic_w == 0) {
+        LV_LOG_INFO("PPA draw_img: stride is not a whole number of pixels, using software");
+        /*Map the area so the software renderer's writes are cleaned when it's unmapped*/
+        if(lv_draw_buf_map(draw_buf, &dest_area, LV_DRAW_BUF_ACCESS_RW, &layer->draw_buf_mapping) != LV_RESULT_OK) {
+            LV_LOG_WARN("PPA draw_img: can't map the layer for the software fallback");
+            return;
+        }
+        lv_draw_sw_image_core(layer, draw_dsc, decoder_dsc, sup, img_coords, clipped_img_area, NULL);
+        lv_draw_buf_unmap(&layer->draw_buf_mapping);
+        return;
+    }
 
     ppa_blend_oper_config_t cfg = {
         .in_bg = {
             .buffer          = (void *)src_buf,
-            .pic_w           = draw_dsc->header.w,
+            .pic_w           = src_pic_w,
             .pic_h           = draw_dsc->header.h,
             .block_w         = lv_area_get_width(clipped_img_area),
             .block_h         = lv_area_get_height(clipped_img_area),
@@ -74,12 +87,12 @@ static void lv_draw_img_ppa_core(lv_draw_task_t * t, const lv_draw_image_dsc_t *
         .bg_ck_en              = false,
         .in_fg = {
             .buffer          = (void *)dest_buf,
-            .pic_w           = draw_dsc->header.w,
-            .pic_h           = draw_dsc->header.h,
+            .pic_w           = dest_pic_w,
+            .pic_h           = draw_buf->header.h,
             .block_w         = lv_area_get_width(clipped_img_area),
             .block_h         = lv_area_get_height(clipped_img_area),
-            .block_offset_x  = src_area.x1,
-            .block_offset_y  = src_area.y1,
+            .block_offset_x  = dest_area.x1,
+            .block_offset_y  = dest_area.y1,
             .blend_cm        = PPA_BLEND_COLOR_MODE_A8,
         },
         .fg_fix_rgb_val = {
@@ -94,8 +107,8 @@ static void lv_draw_img_ppa_core(lv_draw_task_t * t, const lv_draw_image_dsc_t *
         .fg_ck_en              = false,
         .out = {
             .buffer          = dest_buf,
-            .buffer_size     = draw_buf->data_size,
-            .pic_w           = draw_buf->header.w,
+            .buffer_size     = lv_draw_buf_cpu_get(draw_buf)->data_size,
+            .pic_w           = dest_pic_w,
             .pic_h           = draw_buf->header.h,
             .block_offset_x  = dest_area.x1,
             .block_offset_y  = dest_area.y1,

@@ -54,11 +54,9 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_obj_class_t lv_spangroup_class;
 
 #if LV_USE_OBJ_PROPERTY
 enum _lv_property_span_id_t {
-    LV_PROPERTY_ID(SPAN, ALIGN,     LV_PROPERTY_TYPE_INT, 0),
-    LV_PROPERTY_ID(SPAN, OVERFLOW,  LV_PROPERTY_TYPE_INT, 1),
-    LV_PROPERTY_ID(SPAN, INDENT,    LV_PROPERTY_TYPE_INT, 2),
-    LV_PROPERTY_ID(SPAN, MODE,      LV_PROPERTY_TYPE_INT, 3),
-    LV_PROPERTY_ID(SPAN, MAX_LINES, LV_PROPERTY_TYPE_INT, 4),
+    LV_PROPERTY_ID(SPAN, OVERFLOW,  LV_PROPERTY_TYPE_INT, 0),
+    LV_PROPERTY_ID(SPAN, INDENT,    LV_PROPERTY_TYPE_INT, 1),
+    LV_PROPERTY_ID(SPAN, MAX_LINES, LV_PROPERTY_TYPE_INT, 2),
     LV_PROPERTY_SPAN_END,
 };
 #endif
@@ -72,7 +70,8 @@ void lv_span_stack_deinit(void);
 
 /**
  * Create a spangroup object
- * @param parent    pointer to an object, it will be the parent of the new spangroup
+ * @param parent    pointer to a parent widget @nullable. When NULL, the widget
+ *                  is created as a screen on the default display.
  * @return          pointer to the created spangroup
  */
 lv_obj_t * lv_spangroup_create(lv_obj_t * parent);
@@ -87,9 +86,9 @@ lv_span_t * lv_spangroup_add_span(lv_obj_t * obj);
 /**
  * Remove the span from the spangroup and free memory.
  * @param obj   pointer to a spangroup object.
- * @param span  pointer to a span.
+ * @param span  pointer to a span. @nullable. When NULL nothing will be deleted
  * @note        Note that before calling `lv_spangroup_delete_span`
- *              `lv_observer_remove` needs to be called manually as LVGL can't remove the
+ *              `lv_observer_delete` needs to be called manually as LVGL can't remove the
  *              binding automatically.
  */
 void lv_spangroup_delete_span(lv_obj_t * obj, lv_span_t * span);
@@ -154,13 +153,6 @@ void lv_spangroup_set_span_text_static(lv_obj_t * obj, lv_span_t * span, const c
  */
 void lv_spangroup_set_span_text_fmt(lv_obj_t * obj, lv_span_t * span, const char * fmt, ...) LV_FORMAT_ATTRIBUTE(3, 4);
 
-/**
- * Set a static text. It will not be saved by the span so the 'text' variable
- * has to be 'alive' while the span exist.
- * @param span  pointer to a span.
- * @param text  pointer to a text.
- */
-void lv_span_set_text_static(lv_span_t * span, const char * text);
 
 /**
  * Copy all style properties of style to the bbuilt-in static style of the span.
@@ -169,15 +161,6 @@ void lv_span_set_text_static(lv_span_t * span, const char * text);
  * @param style     pointer to a style to copy into the span's built-in style
  */
 void lv_spangroup_set_span_style(lv_obj_t * obj, lv_span_t * span, const lv_style_t * style);
-
-/**
- * DEPRECATED. Use the text_align style property instead
- * Set the align of the spangroup.
- * @param obj   pointer to a spangroup object.
- * @param align see lv_text_align_t for details.
- */
-LV_DEPRECATED("Use text_align style property instead")
-void lv_spangroup_set_align(lv_obj_t * obj, lv_text_align_t align);
 
 /**
  * Set the overflow of the spangroup.
@@ -192,15 +175,6 @@ void lv_spangroup_set_overflow(lv_obj_t * obj, lv_span_overflow_t overflow);
  * @param indent    the first line indentation
  */
 void lv_spangroup_set_indent(lv_obj_t * obj, int32_t indent);
-
-/**
- * DEPRECATED, set the width to LV_SIZE_CONTENT or fixed value to control expanding/wrapping"
- * Set the mode of the spangroup.
- * @param obj       pointer to a spangroup object.
- * @param mode      see lv_span_mode_t for details.
- */
-LV_DEPRECATED("set the width to LV_SIZE_CONTENT or fixed value to control expanding/wrapping")
-void lv_spangroup_set_mode(lv_obj_t * obj, lv_span_mode_t mode);
 
 /**
  * Set maximum lines of the spangroup.
@@ -334,10 +308,10 @@ lv_span_coords_t lv_spangroup_get_span_coords(lv_obj_t * obj, const lv_span_t * 
 /**
  * Get the span object by point.
  * @param obj       pointer to a spangroup object.
- * @param point     pointer to point containing absolute coordinates
+ * @param p         pointer to point containing absolute coordinates
  * @return          pointer to the span under the point or `NULL` if not found.
  */
-lv_span_t * lv_spangroup_get_span_by_point(lv_obj_t * obj, const lv_point_t * point);
+lv_span_t * lv_spangroup_get_span_by_point(lv_obj_t * obj, const lv_point_t * p);
 
 /*=====================
  * Other functions
@@ -357,7 +331,7 @@ void lv_spangroup_refresh(lv_obj_t * obj);
  * @param span      pointer to Span
  * @param subject   pointer to Subject
  * @param fmt       optional printf-like format string with 1 format specifier (e.g. "%d °C")
- *                  or NULL to bind to the value directly.
+ *                  @nullable. See note below
  * @return          pointer to newly-created Observer
  * @note            If `fmt == NULL` strings and pointers (`\0` terminated string) will be shown
  *                  as text as they are, integers as %d, floats as %0.1f

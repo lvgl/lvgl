@@ -42,15 +42,18 @@ void lv_bin_decoder_init(void);
 lv_result_t lv_bin_decoder_info(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc, lv_image_header_t * header);
 
 lv_result_t lv_bin_decoder_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
-                                    const lv_area_t * full_area, lv_area_t * decoded_area);
+                                    const lv_draw_buf_interface_t * ifc, const lv_area_t * full_area,
+                                    lv_area_t * decoded_area);
 
 /**
  * Open a lvgl binary image
  * @param decoder the decoder where this function belongs
  * @param dsc pointer to decoder descriptor. `src`, `style` are already initialized in it.
+ * @param ifc the interface to create the decoded image with
  * @return LV_RESULT_OK: the info is successfully stored in `header`; LV_RESULT_INVALID: unknown format or other error.
  */
-lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                                const lv_draw_buf_interface_t * ifc);
 
 /**
  * Close the pending decoding. Free resources etc.
@@ -58,6 +61,16 @@ lv_result_t lv_bin_decoder_open(lv_image_decoder_t * decoder, lv_image_decoder_d
  * @param dsc pointer to decoder descriptor
  */
 void lv_bin_decoder_close(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+
+/**
+ * Decompress an RLE/LZ4 compressed bin image into a new draw buf.
+ * The data layout is the same as the uncompressed image (palette first for indexed formats).
+ * @param src       pointer to an `lv_image_dsc_t` variable, an `lv_draw_buf_t`, or a file path
+ * @param src_type  type of `src`
+ * @param header    the image header as stored in the source, with `LV_IMAGE_FLAGS_COMPRESSED` and a valid `stride`
+ * @return          the decompressed draw buf to be freed by `lv_draw_buf_destroy`, or NULL on failure
+ */
+lv_draw_buf_t * lv_bin_decoder_decompress(const void * src, lv_image_src_t src_type, const lv_image_header_t * header);
 
 /**********************
  *      MACROS

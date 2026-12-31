@@ -10,25 +10,23 @@
  */
 
 #include "lv_draw_g2d.h"
+#include "../../sw/lv_draw_sw_private.h"
 
-#if LV_USE_G2D
-#include "../../../misc/lv_area_private.h"
+#if LV_USE_DRAW_G2D
 #include <g2d.h>
-#include "lv_g2d_buf_map.h"
 #include "lv_g2d_utils.h"
 
 /*********************
  *      DEFINES
  *********************/
 
-#define DRAW_UNIT_ID_G2D 8
 
 /**
  * Enum name differs depending on g2d version (breaking API change, not handled in g2d.h)
  * Note: enum value is the same in either case
  * See https://github.com/nxp-imx/imx-g2d-pxp/commit/d7af84b5c8ad161b6898ffabe23918cb59fe2fe9
  */
-#if defined(LV_USE_PXP)
+#if LV_USE_DRAW_PXP
     #if (G2D_VERSION_MAJOR >= 2) && (G2D_VERSION_MINOR < 3)
         #define G2D_HARDWARE_PXP_V1 G2D_HARDWARE_PXP
     #endif
@@ -45,33 +43,40 @@
  **********************/
 
 /**
- * Evaluate a task and set the score and preferred G2D unit.
- * Return 1 if task is preferred, 0 otherwise (task is not supported).
+ * Tell whether G2D can draw on the layer.
  */
-static int32_t _g2d_evaluate(lv_draw_unit_t * draw_unit, lv_draw_task_t * task);
+static bool _g2d_layer_supported(const lv_layer_t * layer);
 
 /**
- * Dispatch a task to the G2D unit.
- * Return 1 if task was dispatched, 0 otherwise (task not supported).
+ * Tell whether G2D can draw a descriptor on the layer.
  */
-static int32_t _g2d_dispatch(lv_draw_unit_t * draw_unit, lv_layer_t * layer);
+static bool _g2d_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc);
+static bool _g2d_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc);
 
 /**
  * Delete the G2D draw unit.
  */
 static int32_t _g2d_delete(lv_draw_unit_t * draw_unit);
 
-#if LV_USE_G2D_DRAW_THREAD
-    static void _g2d_render_thread_cb(void * ptr);
-#endif
-
-static void _g2d_execute_drawing(lv_draw_task_t * t);
+static void _g2d_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
+static void _g2d_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
 
 /**********************
  *  STATIC VARIABLES
  **********************/
 
+static const lv_draw_unit_draw_cbs_t draw_cbs = {
+    .draw_fill_cb = _g2d_draw_fill,
+    .can_draw_fill_cb = _g2d_can_draw_fill,
+    .draw_image_cb = _g2d_draw_img,
+    .can_draw_image_cb = _g2d_can_draw_img,
+};
+
 static int32_t is_hw_pxp = 0;
+static bool init_successful = false;
+static lv_draw_g2d_unit_t * g2d_unit;
 
 /**********************
  *      MACROS
@@ -83,38 +88,40 @@ static int32_t is_hw_pxp = 0;
 
 void lv_draw_g2d_init(void)
 {
-    lv_draw_buf_g2d_init_handlers();
-#if LV_USE_DRAW_G2D
     lv_draw_g2d_unit_t * draw_g2d_unit = lv_draw_create_unit(sizeof(lv_draw_g2d_unit_t));
-    draw_g2d_unit->base_unit.evaluate_cb = _g2d_evaluate;
-    draw_g2d_unit->base_unit.dispatch_cb = _g2d_dispatch;
+    lv_draw_buf_g2d_init_interface(draw_g2d_unit);
+    draw_g2d_unit->base_unit.buf_ifc = &draw_g2d_unit->buf_ifc;
     draw_g2d_unit->base_unit.delete_cb = _g2d_delete;
     draw_g2d_unit->base_unit.name = "G2D";
+    draw_g2d_unit->base_unit.draw_cbs = &draw_cbs;
+    draw_g2d_unit->base_unit.fallback = lv_draw_sw_get_draw_unit();
+    g2d_unit = draw_g2d_unit;
 
-#if LV_USE_G2D_DRAW_THREAD
-    lv_draw_sw_thread_dsc_t * thread_dsc = &draw_g2d_unit->thread_dsc;
-    thread_dsc->idx = 0;
-    thread_dsc->draw_unit = (void *) draw_g2d_unit;
-    lv_thread_init(&thread_dsc->thread, "g2ddraw", LV_DRAW_THREAD_PRIO, _g2d_render_thread_cb, LV_DRAW_THREAD_STACK_SIZE,
-                   thread_dsc);
-#endif
-#endif
-    g2d_create_buf_map();
     void * handle;
-    LV_ASSERT_MSG(!g2d_open(&handle), "Cannot open G2D handle\r\n");
+    int ret = g2d_open(&handle);
+    if(ret != 0) {
+        LV_LOG_ERROR("Cannot open G2D handle");
+        return;
+    }
     g2d_query_hardware(handle, G2D_HARDWARE_PXP_V1, &is_hw_pxp);
     g2d_set_handle(handle);
+    init_successful = true;
 }
 
 void lv_draw_g2d_deinit(void)
 {
-    g2d_free_buf_map();
+    g2d_unit = NULL;
+    init_successful = false;
+}
+
+const lv_draw_buf_interface_t * lv_draw_g2d_get_buf_interface(void)
+{
+    return (g2d_unit && init_successful) ? &g2d_unit->buf_ifc : NULL;
 }
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
-#if LV_USE_DRAW_G2D
 static inline bool _g2d_dest_cf_supported(lv_color_format_t cf)
 {
     bool is_cf_supported = false;
@@ -137,6 +144,7 @@ static inline bool _g2d_dest_cf_supported(lv_color_format_t cf)
     return is_cf_supported;
 }
 
+#if 0
 static inline bool _g2d_src_cf_supported(lv_color_format_t cf)
 {
     bool is_cf_supported = false;
@@ -172,191 +180,67 @@ static bool _g2d_draw_img_supported(const lv_draw_image_dsc_t * draw_dsc)
 
     return true;
 }
-
-static int32_t _g2d_evaluate(lv_draw_unit_t * u, lv_draw_task_t * t)
-{
-    LV_UNUSED(u);
-
-    const lv_draw_dsc_base_t * draw_dsc_base = (lv_draw_dsc_base_t *) t->draw_dsc;
-    lv_draw_buf_t * draw_buf = draw_dsc_base->layer->draw_buf;
-
-    if(!_g2d_dest_cf_supported(draw_dsc_base->layer->color_format))
-        return 0;
-
-    if(draw_buf && !g2d_search_buf_map(draw_buf->data))
-        return 0;
-
-    switch(t->type) {
-        case LV_DRAW_TASK_TYPE_FILL: {
-                const lv_draw_fill_dsc_t * draw_dsc = (lv_draw_fill_dsc_t *) t->draw_dsc;
-
-                /* Most simple case: just a plain rectangle (no radius, no gradient). */
-                if((draw_dsc->radius != 0) || (draw_dsc->grad.dir != (lv_grad_dir_t)LV_GRAD_DIR_NONE))
-                    return 0;
-
-                if(t->preference_score > 70) {
-                    t->preference_score = 70;
-                    t->preferred_draw_unit_id = DRAW_UNIT_ID_G2D;
-                }
-                return 1;
-            }
-        case LV_DRAW_TASK_TYPE_IMAGE: {
-                /* TODO: Fix issue where images rendered to a different layer don't render in the final layer.*/
-                return 0;
-#if 0
-                const lv_draw_image_dsc_t * draw_dsc = (lv_draw_image_dsc_t *) t->draw_dsc;
-
-                if(!_g2d_src_cf_supported(draw_dsc->header.cf))
-                    return 0;
-
-                if(!_g2d_draw_img_supported(draw_dsc))
-                    return 0;
-
-                if(t->preference_score > 70) {
-                    t->preference_score = 70;
-                    t->preferred_draw_unit_id = DRAW_UNIT_ID_G2D;
-                }
-                return 1;
 #endif
-            }
-        default:
-            return 0;
-    }
 
-    return 0;
+static bool _g2d_layer_supported(const lv_layer_t * layer)
+{
+    if(!init_successful)
+        return false;
 
+    if(!_g2d_dest_cf_supported(layer->color_format))
+        return false;
+
+    return layer->draw_buf == NULL || lv_draw_g2d_buf_get_mem(layer->draw_buf) != NULL;
 }
 
-static int32_t _g2d_dispatch(lv_draw_unit_t * draw_unit, lv_layer_t * layer)
+static bool _g2d_can_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_fill_dsc_t * dsc)
 {
-    lv_draw_g2d_unit_t * draw_g2d_unit = (lv_draw_g2d_unit_t *) draw_unit;
+    LV_UNUSED(draw_unit);
 
-#if LV_USE_OS
-    lv_draw_sw_thread_dsc_t * thread_dsc = &draw_g2d_unit->thread_dsc;
+    if(!_g2d_layer_supported(layer))
+        return false;
 
-    /* Return immediately if it's busy with draw task. */
-    if(thread_dsc->task_act)
-        return 0;
-#else
-    /* Return immediately if it's busy with draw task. */
-    if(draw_g2d_unit->task_act)
-        return 0;
+    /* Most simple case: just a plain rectangle (no radius, no gradient). */
+    return (dsc->radius == 0) && (dsc->grad.dir == (lv_grad_dir_t)LV_GRAD_DIR_NONE);
+}
+
+static bool _g2d_can_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_draw_image_dsc_t * dsc)
+{
+    LV_UNUSED(draw_unit);
+    LV_UNUSED(layer);
+    LV_UNUSED(dsc);
+
+    /* TODO: Fix issue where images rendered to a different layer don't render in the final layer.*/
+    return false;
+#if 0
+    if(!_g2d_layer_supported(layer))
+        return false;
+
+    if(!_g2d_src_cf_supported(dsc->header.cf))
+        return false;
+
+    return _g2d_draw_img_supported(dsc);
 #endif
-
-    /* Try to get an ready to draw. */
-    lv_draw_task_t * t = lv_draw_get_available_task(layer, NULL, DRAW_UNIT_ID_G2D);
-
-    if(t == NULL || t->preferred_draw_unit_id != DRAW_UNIT_ID_G2D)
-        return LV_DRAW_UNIT_IDLE;
-
-    if(lv_draw_layer_alloc_buf(layer) == NULL)
-        return LV_DRAW_UNIT_IDLE;
-
-    t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
-    t->draw_unit = draw_unit;
-
-#if LV_USE_G2D_DRAW_THREAD
-    thread_dsc->task_act = t;
-
-    /* Let the render thread work. */
-    if(thread_dsc->inited)
-        lv_thread_sync_signal(&thread_dsc->sync);
-#else
-    draw_g2d_unit->task_act = t;
-
-    _g2d_execute_drawing(t);
-
-    draw_g2d_unit->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
-    draw_g2d_unit->task_act = NULL;
-
-    /* The draw unit is free now. Request a new dispatching as it can get a new task. */
-    lv_draw_dispatch_request();
-#endif
-
-    return 1;
 }
 
 static int32_t _g2d_delete(lv_draw_unit_t * draw_unit)
 {
-    lv_result_t res = LV_RESULT_OK;
-
-#if !LV_USE_G2D_DRAW_THREAD
     LV_UNUSED(draw_unit);
-#else
-    lv_draw_g2d_unit_t * draw_g2d_unit = (lv_draw_g2d_unit_t *) draw_unit;
-    lv_draw_sw_thread_dsc_t * thread_dsc = &draw_g2d_unit->thread_dsc;
-    LV_LOG_INFO("Cancel G2D draw thread.");
-    thread_dsc->exit_status = true;
-
-    if(thread_dsc->inited)
-        lv_thread_sync_signal(&thread_dsc->sync);
-
-    res = lv_thread_delete(&thread_dsc->thread);
-#endif
     g2d_close(g2d_get_handle());
 
-    return res;
+    return LV_RESULT_OK;
 }
 
-static void _g2d_execute_drawing(lv_draw_task_t * t)
+static void _g2d_draw_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_layer_t * layer = t->target_layer;
-    lv_draw_buf_t * draw_buf = layer->draw_buf;
-
-    /* Invalidate only the drawing area */
-    lv_draw_buf_invalidate_cache(draw_buf, NULL);
-
-    switch(t->type) {
-        case LV_DRAW_TASK_TYPE_FILL:
-            lv_draw_g2d_fill(t);
-            break;
-        case LV_DRAW_TASK_TYPE_IMAGE:
-            lv_draw_g2d_img(t);
-            break;
-        default:
-            break;
-    }
+    lv_draw_g2d_fill(draw_unit, layer, clip_area, dsc, coords);
 }
 
-#if LV_USE_G2D_DRAW_THREAD
-static void _g2d_render_thread_cb(void * ptr)
+static void _g2d_draw_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_sw_thread_dsc_t * thread_dsc = ptr;
-
-    lv_thread_sync_init(&thread_dsc->sync);
-    thread_dsc->inited = true;
-
-    while(1) {
-        /* Wait for sync if there is no task set. */
-        while(thread_dsc->task_act == NULL) {
-            if(thread_dsc->exit_status)
-                break;
-
-            lv_thread_sync_wait(&thread_dsc->sync);
-        }
-
-        if(thread_dsc->exit_status) {
-            LV_LOG_INFO("Ready to exit G2D draw thread.");
-            break;
-        }
-
-        _g2d_execute_drawing(thread_dsc->task_act);
-
-        /* Signal the ready state to dispatcher. */
-        thread_dsc->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
-
-        /* Cleanup. */
-        thread_dsc->task_act = NULL;
-
-        /* The draw unit is free now. Request a new dispatching as it can get a new task. */
-        lv_draw_dispatch_request();
-    }
-
-    thread_dsc->inited = false;
-    lv_thread_sync_delete(&thread_dsc->sync);
-    LV_LOG_INFO("Exit G2D draw thread.");
+    lv_draw_g2d_img(draw_unit, layer, clip_area, dsc, coords);
 }
-#endif
 
 #endif /*LV_USE_DRAW_G2D */
-#endif /*LV_USE_G2D*/

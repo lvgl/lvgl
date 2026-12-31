@@ -1,0 +1,13 @@
+{
+  "title": "STM32",
+  "pages": [
+    "overview",
+    "add_lvgl_to_your_stm32_project",
+    "---Display---",
+    "st_ltdc",
+    "lcd_stm32_guide",
+    "---GPU---",
+    "[NemaGFX](/hardware/gpu/nema_gfx)",
+    "[DMA2D](/hardware/gpu/dma2d)"
+  ]
+}

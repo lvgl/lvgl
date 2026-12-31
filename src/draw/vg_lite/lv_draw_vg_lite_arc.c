@@ -17,7 +17,7 @@
 #include "lv_vg_lite_pending.h"
 #include "lv_vg_lite_utils.h"
 #include "../../misc/lv_area_private.h"
-#include "../lv_image_decoder_private.h"
+#include "../../image/lv_image_decoder_private.h"
 
 /*********************
  *      DEFINES
@@ -49,13 +49,14 @@
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-void lv_draw_vg_lite_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
-                         const lv_area_t * coords)
+void lv_draw_vg_lite_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_vg_lite_unit_t * u = (lv_draw_vg_lite_unit_t *)t->draw_unit;
+    LV_UNUSED(layer);
+    lv_draw_vg_lite_unit_t * u = (lv_draw_vg_lite_unit_t *)draw_unit;
 
-    lv_area_t clip_area;
-    if(!lv_area_intersect(&clip_area, coords, &t->clip_area)) {
+    lv_area_t clipped_area;
+    if(!lv_area_intersect(&clipped_area, coords, clip_area)) {
         /*Fully clipped, nothing to do*/
         return;
     }
@@ -80,7 +81,7 @@ void lv_draw_vg_lite_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
     LV_PROFILER_DRAW_BEGIN;
 
     lv_vg_lite_path_t * path = lv_vg_lite_path_get(u, VG_LITE_FP32);
-    lv_vg_lite_path_set_bounding_box_area(path, &clip_area);
+    lv_vg_lite_path_set_bounding_box_area(path, &clipped_area);
 
     float radius_out = dsc->radius;
     float radius_in = dsc->radius - dsc->width;
@@ -161,13 +162,22 @@ void lv_draw_vg_lite_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
     if(dsc->img_src) {
         vg_lite_buffer_t src_buf;
         lv_image_decoder_dsc_t decoder_dsc;
-        if(lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->img_src, false, true)) {
+        if(lv_vg_lite_buffer_open_image(&src_buf, &decoder_dsc, dsc->img_src, &u->buf_ifc, false,
+                                        !lv_vg_lite_hw_premultiply())) {
 
+            const vg_lite_blend_t blend = VG_LITE_BLEND_SRC_OVER;
             vg_lite_color_t img_color = 0;
-            if(dsc->opa < LV_OPA_COVER) {
+            if(src_buf.format == VG_LITE_A8 || src_buf.format == VG_LITE_A4) {
+                /* alpha only image: the arc's color drawn through it (already in multiply mode) */
+                img_color = lv_vg_lite_color(dsc->color, dsc->opa,
+                                             !lv_vg_lite_gpu_premultiplies_image_color(src_buf.format, blend, true));
+            }
+            else if(dsc->opa < LV_OPA_COVER) {
                 /* normal image opa */
                 src_buf.image_mode = VG_LITE_MULTIPLY_IMAGE_MODE;
-                lv_memset(&img_color, dsc->opa, sizeof(img_color));
+                const bool pre_mul = !lv_vg_lite_gpu_premultiplies_image_color(src_buf.format, VG_LITE_BLEND_SRC_OVER,
+                                                                               true);
+                img_color = lv_vg_lite_color(lv_color_white(), dsc->opa, pre_mul);
             }
 
             vg_lite_matrix_t path_matrix = u->global_matrix;
@@ -184,7 +194,7 @@ void lv_draw_vg_lite_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
                 &path_matrix,
                 &src_buf,
                 &matrix,
-                VG_LITE_BLEND_SRC_OVER,
+                blend,
                 VG_LITE_PATTERN_COLOR,
                 0,
                 img_color,
@@ -201,7 +211,7 @@ void lv_draw_vg_lite_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
             fill,
             &matrix,
             VG_LITE_BLEND_SRC_OVER,
-            lv_vg_lite_color(dsc->color, dsc->opa, true));
+            lv_vg_lite_paint_color(dsc->color, dsc->opa));
     }
 
     lv_vg_lite_path_drop(u, path);

@@ -35,6 +35,8 @@
 
 void lv_draw_arc_dsc_init(lv_draw_arc_dsc_t * dsc)
 {
+    LV_CHECK_ARG(dsc != NULL, return);
+
     lv_memzero(dsc, sizeof(lv_draw_arc_dsc_t));
     dsc->width = 1;
     dsc->opa = LV_OPA_COVER;
@@ -42,13 +44,19 @@ void lv_draw_arc_dsc_init(lv_draw_arc_dsc_t * dsc)
     dsc->base.dsc_size = sizeof(lv_draw_arc_dsc_t);
 }
 
-lv_draw_arc_dsc_t * lv_draw_task_get_arc_dsc(lv_draw_task_t * task)
+lv_draw_arc_dsc_t * lv_draw_dsc_get_arc_dsc(lv_draw_dsc_t * dsc)
 {
-    return task->type == LV_DRAW_TASK_TYPE_ARC ? (lv_draw_arc_dsc_t *)task->draw_dsc : NULL;
+    LV_CHECK_ARG(dsc != NULL, return NULL);
+    LV_CHECK_ARG(dsc->type == LV_DRAW_DSC_TYPE_ARC, return NULL);
+
+    return (lv_draw_arc_dsc_t *)dsc;
 }
 
 void lv_draw_arc(lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
 {
+    LV_CHECK_ARG(layer != NULL, return);
+    LV_CHECK_ARG(dsc != NULL, return);
+
     if(dsc->opa <= LV_OPA_MIN) return;
     if(dsc->width == 0) return;
     if(dsc->start_angle == dsc->end_angle) return;
@@ -62,18 +70,16 @@ void lv_draw_arc(lv_layer_t * layer, const lv_draw_arc_dsc_t * dsc)
 
     if(dsc->base.drop_shadow_opa) {
         lv_layer_t * ds_layer = lv_draw_layer_create_drop_shadow(layer, &dsc->base, &a);
-        LV_ASSERT_NULL(ds_layer);
-        lv_draw_arc_dsc_t ds_dsc = *dsc;
-        ds_dsc.base.drop_shadow_opa = 0; /*Disable drop shadow so rendering below will render plain arc*/
-        lv_draw_arc(ds_layer, &ds_dsc);
-        lv_draw_layer_finish_drop_shadow(ds_layer, &dsc->base);
+        if(ds_layer) {
+            lv_draw_arc_dsc_t ds_dsc = *dsc;
+            ds_dsc.base.drop_shadow_opa = 0; /*Disable drop shadow so rendering below will render plain arc*/
+            lv_draw_arc(ds_layer, &ds_dsc);
+            lv_draw_layer_finish_drop_shadow(ds_layer, &dsc->base);
+        }
     }
 
-    lv_draw_task_t * t = lv_draw_add_task(layer, &a, LV_DRAW_TASK_TYPE_ARC);
-
-    lv_memcpy(t->draw_dsc, dsc, sizeof(*dsc));
-
-    lv_draw_finalize_task_creation(layer, t);
+    lv_draw_arc_dsc_t local = *dsc;
+    lv_draw_dsc_submit(&local.base, LV_DRAW_DSC_TYPE_ARC, layer, &a);
 
     LV_PROFILER_DRAW_END;
 }
@@ -82,9 +88,22 @@ void lv_draw_arc_get_area(int32_t x, int32_t y, uint16_t radius,  lv_value_preci
                           lv_value_precise_t end_angle,
                           int32_t w, bool rounded, lv_area_t * area)
 {
+    LV_CHECK_ARG(area != NULL, return);
+
     int32_t rout = radius;
     int32_t start_angle_int = (int32_t) start_angle;
     int32_t end_angle_int = (int32_t) end_angle;
+
+    /*Guard: radius too small for stroke width — return outer-radius bounding box
+     *to avoid negative rin causing inverted trig calculations.
+     *The arc never draws outside its outer radius regardless of stroke width. */
+    if(radius <= w) {
+        area->x1 = x - rout;
+        area->y1 = y - rout;
+        area->x2 = x + rout;
+        area->y2 = y + rout;
+        return;
+    }
 
     /*Special case: full arc invalidation */
     if(end_angle_int == start_angle_int + 360) {

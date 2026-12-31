@@ -44,12 +44,11 @@ extern "C" {
 #if LV_USE_NEMA_GFX
 
 #include "lv_draw_nema_gfx_utils.h"
-#include "lv_draw_nema_gfx_cache.h"
 
 #include "../lv_draw_private.h"
 #include "../lv_draw_buf_private.h"
 #include "../lv_draw_image_private.h"
-#include "../lv_image_decoder_private.h"
+#include "../../image/lv_image_decoder_private.h"
 #include "../lv_draw_label_private.h"
 #include "../lv_draw_vector_private.h"
 #include "../../misc/lv_area_private.h"
@@ -59,13 +58,7 @@ extern "C" {
  **********************/
 typedef struct {
     lv_draw_unit_t base_unit;
-    lv_draw_task_t * task_act;
-#if LV_USE_OS
-    lv_thread_sync_t sync;
-    lv_thread_t thread;
-    volatile bool inited;
-    volatile bool exit_status;
-#endif
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     uint32_t idx;
     nema_cmdlist_t cl;
 #if LV_USE_NEMA_VG
@@ -83,35 +76,43 @@ void lv_draw_nema_gfx_init(void);
 
 void lv_draw_nema_gfx_deinit(void);
 
-void lv_draw_nema_gfx_fill(lv_draw_task_t * t,
+void lv_draw_nema_gfx_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_nema_gfx_triangle(lv_draw_task_t * t, const lv_draw_triangle_dsc_t * dsc);
+void lv_draw_nema_gfx_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                               const lv_draw_triangle_dsc_t * dsc);
 
-void lv_draw_nema_gfx_img(lv_draw_task_t * t, const lv_draw_image_dsc_t * dsc,
-                          const lv_area_t * coords);
+void lv_draw_nema_gfx_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_nema_gfx_label(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc,
-                            const lv_area_t * coords);
+void lv_draw_nema_gfx_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_label_dsc_t * dsc, const lv_area_t * coords);
 
 void lv_draw_nema_gfx_label_init(lv_draw_unit_t * draw_unit);
 
-void lv_draw_nema_gfx_layer(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
-                            const lv_area_t * coords);
+void lv_draw_nema_gfx_layer(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_image_dsc_t * draw_dsc, const lv_area_t * coords);
 
-void lv_draw_nema_gfx_line(lv_draw_task_t * t, const lv_draw_line_dsc_t * dsc);
+void lv_draw_nema_gfx_line(lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_line_dsc_t * dsc, void * user_data);
 
-void lv_draw_nema_gfx_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc,
-                             const lv_area_t * coords);
+void lv_draw_nema_gfx_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                             const lv_draw_border_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_nema_gfx_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc,
-                          const lv_area_t * coords);
+void lv_draw_nema_gfx_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords);
 
 #if LV_USE_VECTOR_GRAPHIC && LV_USE_NEMA_VG
-void lv_draw_nema_gfx_vector(lv_draw_task_t * t, const lv_draw_vector_dsc_t * dsc,
-                             const lv_area_t * coords);
+void lv_draw_nema_gfx_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                             const lv_draw_vector_dsc_t * dsc);
 #endif
 
+
+/**
+ * Set up the draw buffer interface of the NemaGFX draw unit.
+ * @param u     the NemaGFX draw unit
+ */
+void lv_draw_buf_nema_gfx_init_interface(lv_draw_nema_gfx_unit_t * u);
 
 /**********************
  *      MACROS

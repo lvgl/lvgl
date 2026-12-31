@@ -131,6 +131,18 @@
       ]
     }
   },
+  "lv_barcode": {
+    "_auto": {
+      "fields": {
+        "dark_color": "color",
+        "light_color": "color",
+        "data": "string",
+        "direction": "int",
+        "encoding": "int",
+        "scale": "int"
+      }
+    }
+  },
   "lv_button": {
     "_auto": {
       "fields": {}
@@ -176,7 +188,8 @@
   "lv_canvas": {
     "_auto": {
       "fields": {
-        "draw_buf": "pointer"
+        "draw_buf": "pointer",
+        "draw_buf_owned": "bool"
       }
     },
     "summary_tpl": "",
@@ -192,7 +205,8 @@
         "vdiv_cnt": "int",
         "point_cnt": "int",
         "type": "enum:4",
-        "update_mode": "enum:2"
+        "update_mode": "enum:2",
+        "curve_mode": "enum:2"
       }
     },
     "summary_tpl": "{point_cnt}pts",
@@ -212,6 +226,10 @@
       "update_mode": [
         "SHIFT",
         "CIRCULAR"
+      ],
+      "curve_mode": [
+        "SMOOTH",
+        "MONOTONE"
       ]
     }
   },
@@ -235,6 +253,8 @@
         "text": "string",
         "symbol": "pointer",
         "options": "string",
+        "text_translation_tag": "string",
+        "options_translation_tag": "string",
         "option_cnt": "int",
         "sel_opt_id": "int",
         "sel_opt_id_orig": "int",
@@ -268,6 +288,35 @@
       }
     }
   },
+  "lv_ffmpeg_player": {
+    "_auto": {
+      "fields": {
+        "timer": "pointer",
+        "draw_buf": "pointer",
+        "auto_restart": "bool",
+        "decoder_name": "string"
+      }
+    }
+  },
+  "lv_gstreamer": {
+    "_auto": {
+      "fields": {
+        "frame": "pointer",
+        "retired_frame": "pointer",
+        "last_buffer": "pointer",
+        "last_sample": "pointer",
+        "pipeline": "pointer",
+        "audio_convert": "pointer",
+        "video_convert": "pointer",
+        "audio_volume": "pointer",
+        "aligned_frame": "pointer",
+        "color_format": "int",
+        "gstreamer_timer": "pointer",
+        "frame_queue": "pointer",
+        "is_video_info_valid": "bool"
+      }
+    }
+  },
   "lv_image": {
     "_auto": {
       "fields": {
@@ -280,7 +329,7 @@
         "scale_x": "int",
         "scale_y": "int",
         "pivot": "point",
-        "src_type": "enum:2",
+        "src_type": "enum:3",
         "cf": "enum:5",
         "antialias": "bool",
         "align": "enum:4",
@@ -383,14 +432,14 @@
         "max_lines": "int",
         "sel_start": "int",
         "sel_end": "int",
-        "size_cache": "point",
+        "text_size_width": "int",
         "offset": "point",
         "long_mode": "enum:4",
         "static_txt": "bool",
         "recolor": "bool",
         "expand": "bool",
-        "invalid_size_cache": "bool",
-        "need_refr_text": "bool",
+        "text_flow_invalid": "bool",
+        "self_size_invalid": "bool",
         "text_size": "point"
       }
     },
@@ -433,52 +482,14 @@
       }
     }
   },
-  "lv_menu": {
-    "_auto": {
-      "fields": {
-        "storage": "pointer",
-        "main": "pointer",
-        "main_page": "pointer",
-        "main_header": "pointer",
-        "main_header_title": "pointer",
-        "sidebar": "pointer",
-        "sidebar_page": "pointer",
-        "sidebar_header": "pointer",
-        "sidebar_header_title": "pointer",
-        "selected_tab": "pointer",
-        "cur_depth": "int",
-        "prev_depth": "int",
-        "sidebar_generated": "bool",
-        "mode_header": "enum:3",
-        "mode_root_back_btn": "enum:2"
-      }
-    },
-    "summary_tpl": "",
-    "primary": [
-      "cur_depth",
-      "sidebar_generated"
-    ]
-  },
-  "lv_menu_page": {
-    "_auto": {
-      "fields": {
-        "title": "string",
-        "static_title": "bool"
-      }
-    },
-    "summary_tpl": "{title}",
-    "primary": [
-      "title",
-      "static_title"
-    ]
-  },
   "lv_msgbox": {
     "_auto": {
       "fields": {
         "header": "pointer",
         "content": "pointer",
         "footer": "pointer",
-        "title": "pointer"
+        "title": "pointer",
+        "auto_parent": "bool"
       }
     },
     "summary_tpl": "",
@@ -489,9 +500,24 @@
       "title"
     ]
   },
+  "lv_qrcode": {
+    "_auto": {
+      "fields": {
+        "dark_color": "color",
+        "light_color": "color",
+        "data": "pointer",
+        "data_len": "enum:12",
+        "quiet_zone": "bool",
+        "update_mode": "bool",
+        "needs_update": "bool",
+        "render_valid": "bool"
+      }
+    }
+  },
   "lv_roller": {
     "_auto": {
       "fields": {
+        "options_translation_tag": "string",
         "option_cnt": "int",
         "sel_opt_id": "int",
         "sel_opt_id_ori": "int",
@@ -729,10 +755,5 @@
     "primary": [
       "dir"
     ]
-  },
-  "lv_win": {
-    "_auto": {
-      "fields": {}
-    }
   }
 }

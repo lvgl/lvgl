@@ -3,7 +3,8 @@
 
 #include "../../../misc/lv_area_private.h"
 
-void lv_draw_dave2d_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
+void lv_draw_dave2d_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
     lv_area_t draw_area;
     lv_area_t coordinates;
@@ -11,13 +12,10 @@ void lv_draw_dave2d_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, con
     int32_t x;
     int32_t y;
     d2_u8 current_alpha_mode = 0;
-    d2_s32 result;
-    d2_u32 flags = 0;
 
-    lv_point_t arc_centre;
-    lv_draw_dave2d_unit_t * u = (lv_draw_dave2d_unit_t *)t->draw_unit;
+    lv_draw_dave2d_unit_t * u = (lv_draw_dave2d_unit_t *)draw_unit;
 
-    is_common = lv_area_intersect(&draw_area, coords, &t->clip_area);
+    is_common = lv_area_intersect(&draw_area, coords, clip_area);
     if(!is_common) return;
 
 #if LV_USE_OS
@@ -26,16 +24,16 @@ void lv_draw_dave2d_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, con
     LV_ASSERT(LV_RESULT_OK == status);
 #endif
 
-    lv_area_copy(&coordinates, coords);
+    coordinates = *coords;
 
-    x = 0 - t->target_layer->buf_area.x1;
-    y = 0 - t->target_layer->buf_area.y1;
+    x = 0 - layer->buf_area.x1;
+    y = 0 - layer->buf_area.y1;
 
     lv_area_move(&draw_area, x, y);
     lv_area_move(&coordinates, x, y);
 
     d2_u8 current_alpha = d2_getalpha(u->d2_handle);
-    d2_framebuffer_from_layer(u->d2_handle, t->target_layer);
+    d2_framebuffer_from_layer(u->d2_handle, layer);
 
     if(LV_GRAD_DIR_NONE != dsc->grad.dir) {
         float a1;
@@ -133,148 +131,7 @@ void lv_draw_dave2d_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, con
         int32_t short_side = LV_MIN(coords_bg_w, coords_bg_h);
         int32_t radius = LV_MIN(dsc->radius, short_side >> 1);
 
-        arc_centre.x = coordinates.x1 + radius;
-        arc_centre.y = coordinates.y1 + radius;
-
-        if(((2 * radius) == coords_bg_w)  && ((2 * radius) == coords_bg_h)) {
-            result = d2_rendercircle(u->d2_handle,
-                                     (d2_point)D2_FIX4(arc_centre.x),
-                                     (d2_point) D2_FIX4(arc_centre.y),
-                                     (d2_width) D2_FIX4(radius),
-                                     (d2_width) D2_FIX4(0));
-            LV_ASSERT(D2_OK == result);
-        }
-        else {
-
-            lv_area_t arc_area;
-            lv_area_t clip_arc;
-            arc_centre.x = coordinates.x1 + radius;
-            arc_centre.y = coordinates.y1 + radius;
-
-            arc_area.x1 = coordinates.x1;
-            arc_area.y1 = coordinates.y1;
-            arc_area.x2 = coordinates.x1 + radius;
-            arc_area.y2 = coordinates.y1 + radius;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-
-                // d2_renderwedge internally changes the clip rectangle, only draw it if it is in side the current clip rectangle
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(arc_centre.x),
-                                        (d2_point) D2_FIX4(arc_centre.y),
-                                        (d2_width) D2_FIX4(radius),
-                                        (d2_width) D2_FIX4(0),
-                                        (d2_s32) D2_FIX16(0), // 180 Degrees
-                                        (d2_s32)  D2_FIX16((int16_t) -1),
-                                        (d2_s32)  D2_FIX16((int16_t) -1),//( 270 Degrees
-                                        (d2_s32) D2_FIX16(0),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
-
-            arc_centre.x = coordinates.x2 - radius;
-            arc_centre.y = coordinates.y1 + radius;
-
-            arc_area.x1 = coordinates.x2 - radius;
-            arc_area.y1 = coordinates.y1;
-            arc_area.x2 = coordinates.x2;
-            arc_area.y2 = coordinates.y1 + radius;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(arc_centre.x),
-                                        (d2_point) D2_FIX4(arc_centre.y),
-                                        (d2_width) D2_FIX4(radius),
-                                        (d2_width) D2_FIX4(0),
-                                        (d2_s32) D2_FIX16((int16_t)1), // 270 Degrees
-                                        (d2_s32)  D2_FIX16(0),
-                                        (d2_s32)  D2_FIX16(0),// 0 degrees
-                                        (d2_s32) D2_FIX16(-1),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
-
-            arc_centre.x = coordinates.x2 - radius;
-            arc_centre.y = coordinates.y2 - radius;
-
-            arc_area.x1 = coordinates.x2 - radius;
-            arc_area.y1 = coordinates.y2 - radius;
-            arc_area.x2 = coordinates.x2;
-            arc_area.y2 = coordinates.y2;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(arc_centre.x),
-                                        (d2_point) D2_FIX4(arc_centre.y),
-                                        (d2_width) D2_FIX4(radius),
-                                        (d2_width) D2_FIX4(0),
-                                        (d2_s32) D2_FIX16(0),// 0 degrees
-                                        (d2_s32)  D2_FIX16(1),
-                                        (d2_s32)  D2_FIX16(1),// 90 degrees
-                                        (d2_s32) D2_FIX16(0),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
-
-            arc_centre.x = coordinates.x1 + radius;
-            arc_centre.y = coordinates.y2 - radius;
-
-            arc_area.x1 = coordinates.x1;
-            arc_area.y1 = coordinates.y2 - radius;
-            arc_area.x2 = coordinates.x1 + radius;
-            arc_area.y2 = coordinates.y2;
-
-            if(lv_area_intersect(&clip_arc, &arc_area, &draw_area)) {
-                d2_cliprect(u->d2_handle, (d2_border)clip_arc.x1, (d2_border)clip_arc.y1, (d2_border)clip_arc.x2,
-                            (d2_border)clip_arc.y2);
-
-                result = d2_renderwedge(u->d2_handle,
-                                        (d2_point)D2_FIX4(arc_centre.x),
-                                        (d2_point) D2_FIX4(arc_centre.y),
-                                        (d2_width) D2_FIX4(radius),
-                                        (d2_width) D2_FIX4(0),
-                                        (d2_s32) D2_FIX16((int16_t) -1), //90 degrees
-                                        (d2_s32)  D2_FIX16(0),
-                                        (d2_s32)  D2_FIX16(0), //180 degrees
-                                        (d2_s32) D2_FIX16(1),
-                                        flags);
-                LV_ASSERT(D2_OK == result);
-            }
-
-            /* reset the clip rectangle */
-            d2_cliprect(u->d2_handle, (d2_border)draw_area.x1, (d2_border)draw_area.y1, (d2_border)draw_area.x2,
-                        (d2_border)draw_area.y2);
-
-            result = d2_renderbox(u->d2_handle,
-                                  (d2_width)D2_FIX4(coordinates.x1 + radius),
-                                  (d2_width)D2_FIX4(coordinates.y1),
-                                  (d2_width)D2_FIX4(lv_area_get_width(&coordinates) - (2 * radius)),
-                                  (d2_width)D2_FIX4(lv_area_get_height(&coordinates)));
-            LV_ASSERT(D2_OK == result);
-
-            result = d2_renderbox(u->d2_handle,
-                                  (d2_width)D2_FIX4(coordinates.x1),
-                                  (d2_width)D2_FIX4(coordinates.y1 + radius),
-                                  (d2_width)D2_FIX4(radius),
-                                  (d2_width)D2_FIX4(lv_area_get_height(&coordinates) - (2 * radius)));
-            LV_ASSERT(D2_OK == result);
-
-            result = d2_renderbox(u->d2_handle,
-                                  (d2_width)D2_FIX4(coordinates.x2 - radius + 1),
-                                  (d2_width)D2_FIX4(coordinates.y1 + radius),
-                                  (d2_width)D2_FIX4(radius),
-                                  (d2_width)D2_FIX4(lv_area_get_height(&coordinates) - (2 * radius)));
-            LV_ASSERT(D2_OK == result);
-        }
+        lv_draw_dave2d_render_rounded_box(u->d2_handle, &coordinates, radius, &draw_area);
     }
 
     if(LV_GRAD_DIR_NONE != dsc->grad.dir) {

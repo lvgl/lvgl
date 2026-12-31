@@ -11,6 +11,8 @@
 #if LV_USE_FLEX
 
 #include "../../core/lv_global.h"
+#include "../../core/lv_obj_style_internal.h"
+
 /*********************
  *      DEFINES
  *********************/
@@ -56,9 +58,13 @@ typedef struct {
  *  STATIC PROTOTYPES
  **********************/
 static bool calc_min_size(lv_obj_t * cont, int32_t * req_size, bool width, void * user_data);
-static void flex_update(lv_obj_t * cont, void * user_data);
+static void flex_update_size(lv_obj_t * cont, void * user_data);
+static void flex_update_position(lv_obj_t * cont, void * user_data);
 static int32_t find_track_end(lv_obj_t * cont, flex_t * f, int32_t item_start_id, int32_t max_main_size,
                               int32_t item_gap, track_t * t);
+
+static void children_set_grow(flex_t * f, track_t * t);
+
 static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, int32_t item_last_id, int32_t abs_x,
                            int32_t abs_y, int32_t max_main_size, int32_t item_gap, track_t * t);
 static void place_content(lv_flex_align_t place, int32_t max_size, int32_t content_size, int32_t item_cnt,
@@ -99,28 +105,34 @@ static inline int32_t div_round_closest(int32_t dividend, int32_t divisor)
 
 void lv_flex_init(void)
 {
-    layout_list_def[LV_LAYOUT_FLEX].callbacks.layout_update_cb = flex_update;
-    layout_list_def[LV_LAYOUT_FLEX].callbacks.get_min_size_cb = calc_min_size;
+    layout_list_def[LV_LAYOUT_FLEX].callbacks.update_positions_cb = flex_update_position;
+    layout_list_def[LV_LAYOUT_FLEX].callbacks.update_sizes_cb = flex_update_size;
     layout_list_def[LV_LAYOUT_FLEX].user_data = NULL;
 }
 
 void lv_obj_set_flex_flow(lv_obj_t * obj, lv_flex_flow_t flow)
 {
+    LV_CHECK_OBJ(obj, &lv_obj_class, return);
+
     lv_obj_set_style_flex_flow(obj, flow, 0);
     lv_obj_set_style_layout(obj, LV_LAYOUT_FLEX, 0);
 }
 
 void lv_obj_set_flex_align(lv_obj_t * obj, lv_flex_align_t main_place, lv_flex_align_t cross_place,
-                           lv_flex_align_t track_place)
+                           lv_flex_align_t track_cross_place)
 {
+    LV_CHECK_OBJ(obj, &lv_obj_class, return);
+
     lv_obj_set_style_flex_main_place(obj, main_place, 0);
     lv_obj_set_style_flex_cross_place(obj, cross_place, 0);
-    lv_obj_set_style_flex_track_place(obj, track_place, 0);
+    lv_obj_set_style_flex_track_place(obj, track_cross_place, 0);
     lv_obj_set_style_layout(obj, LV_LAYOUT_FLEX, 0);
 }
 
 void lv_obj_set_flex_grow(lv_obj_t * obj, uint8_t grow)
 {
+    LV_CHECK_OBJ(obj, &lv_obj_class, return);
+
     lv_obj_set_style_flex_grow(obj, grow, 0);
     lv_obj_t * parent = lv_obj_get_parent(obj);
     if(parent) lv_obj_mark_layout_as_dirty(parent);
@@ -132,18 +144,22 @@ void lv_obj_set_flex_grow(lv_obj_t * obj, uint8_t grow)
 
 static void get_flex_info(lv_obj_t * cont, flex_t * f)
 {
-    lv_flex_flow_t flow = lv_obj_get_style_flex_flow(cont, LV_PART_MAIN);
+    LV_ASSERT(cont != NULL);
+    LV_ASSERT(f != NULL);
+    lv_flex_flow_t flow = lv_obj_get_style_flex_flow_internal(cont, LV_PART_MAIN);
     f->row = flow & LV_FLEX_COLUMN ? 0 : 1;
     f->wrap = flow & LV_FLEX_WRAP ? 1 : 0;
     f->rev = flow & LV_FLEX_REVERSE ? 1 : 0;
-    f->main_place = lv_obj_get_style_flex_main_place(cont, LV_PART_MAIN);
-    f->cross_place = lv_obj_get_style_flex_cross_place(cont, LV_PART_MAIN);
-    f->track_place = lv_obj_get_style_flex_track_place(cont, LV_PART_MAIN);
+    f->main_place = lv_obj_get_style_flex_main_place_internal(cont, LV_PART_MAIN);
+    f->cross_place = lv_obj_get_style_flex_cross_place_internal(cont, LV_PART_MAIN);
+    f->track_place = lv_obj_get_style_flex_track_place_internal(cont, LV_PART_MAIN);
 }
 
 static bool calc_min_size(lv_obj_t * cont, int32_t * req_size, bool width, void * user_data)
 {
     LV_UNUSED(user_data);
+    LV_ASSERT(cont != NULL);
+    LV_ASSERT(req_size != NULL);
 
     if(cont->spec_attr == NULL)
         return false;
@@ -161,12 +177,15 @@ static bool calc_min_size(lv_obj_t * cont, int32_t * req_size, bool width, void 
     *req_size = 0;
 
     int32_t item_gap =
-        f.row ? lv_obj_get_style_pad_column(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row(cont, LV_PART_MAIN);
+        f.row ? lv_obj_get_style_pad_column_internal(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row_internal(cont,
+                                                                                                             LV_PART_MAIN);
 
     int32_t cont_space_start =
-        (f.row ? lv_obj_get_style_space_left(cont, LV_PART_MAIN) : lv_obj_get_style_space_top(cont, LV_PART_MAIN));
+        (f.row ? lv_obj_get_style_space_left_internal(cont, LV_PART_MAIN) : lv_obj_get_style_space_top_internal(cont,
+                                                                                                                LV_PART_MAIN));
     int32_t cont_space_end =
-        (f.row ? lv_obj_get_style_space_right(cont, LV_PART_MAIN) : lv_obj_get_style_space_bottom(cont, LV_PART_MAIN));
+        (f.row ? lv_obj_get_style_space_right_internal(cont, LV_PART_MAIN) : lv_obj_get_style_space_bottom_internal(cont,
+                                                                                                                    LV_PART_MAIN));
 
     int32_t track_first_item = f.rev ? cont->spec_attr->child_cnt - 1 : 0;
     int32_t next_track_first_item;
@@ -190,37 +209,104 @@ static bool calc_min_size(lv_obj_t * cont, int32_t * req_size, bool width, void 
     return true;
 }
 
-static void flex_update(lv_obj_t * cont, void * user_data)
+/**
+ * The space the items can be placed in, along the main axis.
+ * A content sized container still has its previous size here, because `update_content_size()`
+ * runs only after the items are sized and positioned. Work out the size it will end up with,
+ * so the grow items get the space a min or max size on the container adds, and so the items
+ * of a track that is narrower than the widest one are placed in the final width.
+ * @param cont  pointer to a flex container
+ * @param f     the container's flex settings
+ * @return      the content size along the main axis
+ */
+static int32_t get_max_main_size(lv_obj_t * cont, flex_t * f)
 {
+    if(!(f->row ? cont->w_content_pending : cont->h_content_pending)) {
+        return f->row ? lv_obj_get_content_width(cont) : lv_obj_get_content_height(cont);
+    }
+
+    int32_t req_size;
+    if(!calc_min_size(cont, &req_size, f->row, NULL)) {
+        return f->row ? lv_obj_get_content_width(cont) : lv_obj_get_content_height(cont);
+    }
+
+    int32_t min_size = f->row ? lv_obj_calc_dynamic_width(cont, LV_STYLE_MIN_WIDTH)
+                       : lv_obj_calc_dynamic_height(cont, LV_STYLE_MIN_HEIGHT);
+    int32_t max_size = f->row ? lv_obj_calc_dynamic_width(cont, LV_STYLE_MAX_WIDTH)
+                       : lv_obj_calc_dynamic_height(cont, LV_STYLE_MAX_HEIGHT);
+
+    /*Use min as the upper limit if the coordinates are swapped*/
+    if(min_size > max_size) max_size = min_size;
+
+    int32_t space = f->row
+                    ? lv_obj_get_style_space_left_internal(cont, LV_PART_MAIN) +
+                    lv_obj_get_style_space_right_internal(cont, LV_PART_MAIN)
+                    : lv_obj_get_style_space_top_internal(cont, LV_PART_MAIN) +
+                    lv_obj_get_style_space_bottom_internal(cont, LV_PART_MAIN);
+
+    return LV_CLAMP(min_size, req_size, max_size) - space;
+}
+
+static void flex_update_size(lv_obj_t * cont, void * user_data)
+{
+    LV_UNUSED(user_data);
+    flex_t f;
+    get_flex_info(cont, &f);
+
+    int32_t max_main_size = get_max_main_size(cont, &f);
+
+    int32_t item_gap =
+        f.row ? lv_obj_get_style_pad_column(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row_internal(cont, LV_PART_MAIN);
+
+    int32_t track_first_item = f.rev ? cont->spec_attr->child_cnt - 1 : 0;;
+
+    /*Iterate all tracks*/
+    while(track_first_item < (int32_t)cont->spec_attr->child_cnt && track_first_item >= 0) {
+        track_t t;
+        t.grow_dsc_calc = 1;
+        int32_t next_track_first_item = find_track_end(cont, &f, track_first_item, max_main_size, item_gap, &t);
+        children_set_grow(&f, &t);
+        lv_free(t.grow_dsc);
+        t.grow_dsc = NULL;
+        track_first_item = next_track_first_item;
+    }
+}
+
+static void flex_update_position(lv_obj_t * cont, void * user_data)
+{
+    LV_ASSERT(cont != NULL);
     LV_LOG_INFO("update %p container", (void *)cont);
     LV_UNUSED(user_data);
 
     flex_t f;
     get_flex_info(cont, &f);
 
-    bool rtl = lv_obj_get_style_base_dir(cont, LV_PART_MAIN) == LV_BASE_DIR_RTL;
+    bool rtl = lv_obj_get_style_base_dir_internal(cont, LV_PART_MAIN) == LV_BASE_DIR_RTL;
     int32_t track_gap =
-        !f.row ? lv_obj_get_style_pad_column(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row(cont, LV_PART_MAIN);
+        !f.row ? lv_obj_get_style_pad_column_internal(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row_internal(cont,
+                                                                                                              LV_PART_MAIN);
     int32_t item_gap =
-        f.row ? lv_obj_get_style_pad_column(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row(cont, LV_PART_MAIN);
-    int32_t max_main_size = (f.row ? lv_obj_get_content_width(cont) : lv_obj_get_content_height(cont));
-    int32_t abs_y = cont->coords.y1 + lv_obj_get_style_space_top(cont, LV_PART_MAIN) - lv_obj_get_scroll_y(cont);
-    int32_t abs_x = cont->coords.x1 + lv_obj_get_style_space_left(cont, LV_PART_MAIN) - lv_obj_get_scroll_x(cont);
+        f.row ? lv_obj_get_style_pad_column_internal(cont, LV_PART_MAIN) : lv_obj_get_style_pad_row_internal(cont,
+                                                                                                             LV_PART_MAIN);
+    int32_t max_main_size = get_max_main_size(cont, &f);
+    int32_t abs_y = cont->coords.y1 + lv_obj_get_style_space_top_internal(cont, LV_PART_MAIN) - lv_obj_get_scroll_y(cont);
+    int32_t abs_x = cont->coords.x1 + lv_obj_get_style_space_left_internal(cont, LV_PART_MAIN) - lv_obj_get_scroll_x(cont);
 
     lv_flex_align_t track_cross_place = f.track_place;
     int32_t * cross_pos = (f.row ? &abs_y : &abs_x);
 
-    int32_t w_set = lv_obj_get_style_width(cont, LV_PART_MAIN);
-    int32_t h_set = lv_obj_get_style_height(cont, LV_PART_MAIN);
-
     /*Content sized objects should squeeze the gap between the children, therefore any alignment will look like
      * `START`*/
-    if((f.row && h_set == LV_SIZE_CONTENT && cont->h_layout == 0) ||
-       (!f.row && w_set == LV_SIZE_CONTENT && cont->w_layout == 0)) {
+    if(f.row ? cont->h_content_pending : cont->w_content_pending) {
         track_cross_place = LV_FLEX_ALIGN_START;
     }
 
     if(rtl && !f.row) {
+        if(f.cross_place == LV_FLEX_ALIGN_START)
+            f.cross_place = LV_FLEX_ALIGN_END;
+        else if(f.cross_place == LV_FLEX_ALIGN_END)
+            f.cross_place = LV_FLEX_ALIGN_START;
+
         if(track_cross_place == LV_FLEX_ALIGN_START)
             track_cross_place = LV_FLEX_ALIGN_END;
         else if(track_cross_place == LV_FLEX_ALIGN_END)
@@ -228,11 +314,12 @@ static void flex_update(lv_obj_t * cont, void * user_data)
     }
 
     int32_t total_track_cross_size = 0;
-    int32_t gap = 0;
+    int32_t track_gap_modifier = 0;
     uint32_t track_cnt = 0;
     int32_t track_first_item;
     int32_t next_track_first_item;
 
+    /*Get the starting cross position and the track_gap between the tracks */
     if(track_cross_place != LV_FLEX_ALIGN_START) {
         track_first_item = f.rev ? cont->spec_attr->child_cnt - 1 : 0;
         track_t t;
@@ -250,7 +337,8 @@ static void flex_update(lv_obj_t * cont, void * user_data)
 
         /*Place the tracks to get the start position*/
         int32_t max_cross_size = (f.row ? lv_obj_get_content_height(cont) : lv_obj_get_content_width(cont));
-        place_content(track_cross_place, max_cross_size, total_track_cross_size, track_cnt, cross_pos, &gap);
+        place_content(track_cross_place, max_cross_size, total_track_cross_size, track_cnt, cross_pos, &track_gap_modifier);
+
     }
 
     track_first_item = f.rev ? cont->spec_attr->child_cnt - 1 : 0;
@@ -259,6 +347,7 @@ static void flex_update(lv_obj_t * cont, void * user_data)
         *cross_pos += total_track_cross_size;
     }
 
+    /*Iterate all tracks*/
     while(track_first_item < (int32_t)cont->spec_attr->child_cnt && track_first_item >= 0) {
         track_t t;
         t.grow_dsc_calc = 1;
@@ -273,19 +362,13 @@ static void flex_update(lv_obj_t * cont, void * user_data)
         lv_free(t.grow_dsc);
         t.grow_dsc = NULL;
         if(rtl && !f.row) {
-            *cross_pos -= gap + track_gap;
+            *cross_pos -= track_gap + track_gap_modifier;
         }
         else {
-            *cross_pos += t.track_cross_size + gap + track_gap;
+            *cross_pos += t.track_cross_size + track_gap + track_gap_modifier;
         }
     }
     LV_ASSERT_MEM_INTEGRITY();
-
-    if(w_set == LV_SIZE_CONTENT || h_set == LV_SIZE_CONTENT) {
-        lv_obj_refr_size(cont);
-    }
-
-    lv_obj_send_event(cont, LV_EVENT_LAYOUT_CHANGED, NULL);
 
     LV_TRACE_LAYOUT("finished");
 }
@@ -296,14 +379,17 @@ static void flex_update(lv_obj_t * cont, void * user_data)
 static int32_t find_track_end(lv_obj_t * cont, flex_t * f, int32_t item_start_id, int32_t max_main_size,
                               int32_t item_gap, track_t * t)
 {
-    int32_t w_set = lv_obj_get_style_width(cont, LV_PART_MAIN);
-    int32_t h_set = lv_obj_get_style_height(cont, LV_PART_MAIN);
+    LV_ASSERT(cont != NULL);
+    LV_ASSERT(f != NULL);
+    LV_ASSERT(t != NULL);
+    int32_t w_set = lv_obj_get_style_width_internal(cont, LV_PART_MAIN);
+    int32_t h_set = lv_obj_get_style_height_internal(cont, LV_PART_MAIN);
 
     lv_obj_t * parent = lv_obj_get_parent(cont);
     bool ignore_size_content = false;
     if(parent != NULL) {
-        bool parent_is_flex = lv_obj_get_style_layout(parent, LV_PART_MAIN) == LV_LAYOUT_FLEX;
-        uint8_t grow_value = lv_obj_get_style_flex_grow(cont, LV_PART_MAIN);
+        bool parent_is_flex = lv_obj_get_style_layout_internal(parent, LV_PART_MAIN) == LV_LAYOUT_FLEX;
+        uint8_t grow_value = lv_obj_get_style_flex_grow_internal(cont, LV_PART_MAIN);
 
         /* If the obj is grown then the size in that direction is known and overrides LV_SIZE_CONTENT if it is set. In
          * the next `if` statement we no longer need to prevent wrapping if the width/height (depending on flow) is
@@ -333,10 +419,10 @@ static int32_t find_track_end(lv_obj_t * cont, flex_t * f, int32_t item_start_id
     lv_obj_t * item = lv_obj_get_child(cont, item_id);
     bool first_item = true;
     while(item) {
-        if(!lv_obj_has_flag_any(item, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING)) {
-            if(!first_item && lv_obj_has_flag(item, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK))
+        if(!(lv_obj_is_ignore_layout(item) || lv_obj_is_hidden(item) || lv_obj_is_floating(item))) {
+            if(!first_item && lv_obj_is_flex_in_new_track(item))
                 break;
-            uint8_t grow_value = lv_obj_get_style_flex_grow(item, LV_PART_MAIN);
+            uint8_t grow_value = lv_obj_get_style_flex_grow_internal(item, LV_PART_MAIN);
             if(grow_value) {
                 int32_t min_size = f->row ? lv_obj_calc_dynamic_width(item, LV_STYLE_MIN_WIDTH)
                                    : lv_obj_calc_dynamic_height(item, LV_STYLE_MIN_HEIGHT);
@@ -412,23 +498,17 @@ static int32_t find_track_end(lv_obj_t * cont, flex_t * f, int32_t item_start_id
     return item_id;
 }
 
+
 /**
- * Position the children in the same track
+ * Set the size of the grow items
  */
-static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, int32_t item_last_id, int32_t abs_x,
-                           int32_t abs_y, int32_t max_main_size, int32_t item_gap, track_t * t)
+static void children_set_grow(flex_t * f, track_t * t)
 {
+    LV_ASSERT(f != NULL);
+    LV_ASSERT(t != NULL);
     void (*area_set_main_size)(lv_area_t *, int32_t) = (f->row ? lv_area_set_width : lv_area_set_height);
     int32_t (*area_get_main_size)(const lv_area_t *) = (f->row ? lv_area_get_width : lv_area_get_height);
-    int32_t (*area_get_cross_size)(const lv_area_t *) = (!f->row ? lv_area_get_width : lv_area_get_height);
 
-    typedef int32_t (*margin_func_t)(const lv_obj_t *, lv_part_t);
-    margin_func_t get_margin_main_start = (f->row ? lv_obj_get_style_margin_left : lv_obj_get_style_margin_top);
-    margin_func_t get_margin_main_end = (f->row ? lv_obj_get_style_margin_right : lv_obj_get_style_margin_bottom);
-    margin_func_t get_margin_cross_start = (!f->row ? lv_obj_get_style_margin_left : lv_obj_get_style_margin_top);
-    margin_func_t get_margin_cross_end = (!f->row ? lv_obj_get_style_margin_right : lv_obj_get_style_margin_bottom);
-
-    /*Calculate the size of grow items first*/
     uint32_t i;
     bool grow_reiterate = true;
     while(grow_reiterate && t->grow_item_cnt) {
@@ -461,7 +541,40 @@ static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, i
         }
     }
 
-    bool rtl = lv_obj_get_style_base_dir(cont, LV_PART_MAIN) == LV_BASE_DIR_RTL;
+    for(i = 0; i < t->grow_item_cnt; i++) {
+        lv_obj_t * item = t->grow_dsc[i].item;
+        int32_t size = t->grow_dsc[i].final_size;
+        if(area_get_main_size(&item->coords) != size) {
+            lv_obj_invalidate(item);
+            area_set_main_size(&item->coords, size);
+
+            item->size_changed = 1;
+            lv_obj_t * parent = lv_obj_get_parent(item);
+            if(parent) parent->child_coords_changed = 1;
+        }
+    }
+}
+
+/**
+ * Position the children in the same track
+ */
+static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, int32_t item_last_id, int32_t abs_x,
+                           int32_t abs_y, int32_t max_main_size, int32_t item_gap, track_t * t)
+{
+    int32_t (*area_get_main_size)(const lv_area_t *) = (f->row ? lv_area_get_width : lv_area_get_height);
+    int32_t (*area_get_cross_size)(const lv_area_t *) = (!f->row ? lv_area_get_width : lv_area_get_height);
+
+    typedef int32_t (*margin_func_t)(const lv_obj_t *, lv_part_t);
+    margin_func_t get_margin_main_start = (f->row ? lv_obj_get_style_margin_left_internal :
+                                           lv_obj_get_style_margin_top_internal);
+    margin_func_t get_margin_main_end = (f->row ? lv_obj_get_style_margin_right_internal :
+                                         lv_obj_get_style_margin_bottom_internal);
+    margin_func_t get_margin_cross_start = (!f->row ? lv_obj_get_style_margin_left_internal :
+                                            lv_obj_get_style_margin_top_internal);
+    margin_func_t get_margin_cross_end = (!f->row ? lv_obj_get_style_margin_right_internal :
+                                          lv_obj_get_style_margin_bottom_internal);
+
+    bool rtl = lv_obj_get_style_base_dir_internal(cont, LV_PART_MAIN) == LV_BASE_DIR_RTL;
 
     int32_t main_pos = 0;
 
@@ -472,51 +585,9 @@ static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, i
     lv_obj_t * item = lv_obj_get_child(cont, item_first_id);
     /*Reposition the children*/
     while(item && item_first_id != item_last_id) {
-        if(lv_obj_has_flag_any(item, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_FLOATING)) {
+        if((lv_obj_is_ignore_layout(item) || lv_obj_is_hidden(item) || lv_obj_is_floating(item))) {
             item = get_next_item(cont, f->rev, &item_first_id);
             continue;
-        }
-
-        uint16_t item_w_layout = item->w_layout;
-        uint16_t item_h_layout = item->h_layout;
-
-        int32_t grow_size = lv_obj_get_style_flex_grow(item, LV_PART_MAIN);
-        if(grow_size) {
-            int32_t s = 0;
-            for(i = 0; i < t->grow_item_cnt; i++) {
-                if(t->grow_dsc[i].item == item) {
-                    s = t->grow_dsc[i].final_size;
-                    break;
-                }
-            }
-
-            if(f->row) {
-                item->w_layout = 1;
-                item->h_layout = 0;
-            }
-            else {
-                item->h_layout = 1;
-                item->w_layout = 0;
-            }
-
-            if(s != area_get_main_size(&item->coords)) {
-                lv_obj_invalidate(item);
-
-                lv_area_t old_coords;
-                lv_area_copy(&old_coords, &item->coords);
-                area_set_main_size(&item->coords, s);
-                lv_obj_send_event(item, LV_EVENT_SIZE_CHANGED, &old_coords);
-                lv_obj_send_event(lv_obj_get_parent(item), LV_EVENT_CHILD_CHANGED, item);
-                lv_obj_invalidate(item);
-            }
-        }
-        else {
-            item->w_layout = 0;
-            item->h_layout = 0;
-        }
-
-        if(item->w_layout != item_w_layout || item->h_layout != item_h_layout) {
-            lv_obj_mark_layout_as_dirty(item);
         }
 
         int32_t cross_pos = 0;
@@ -540,8 +611,8 @@ static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, i
             main_pos -= area_get_main_size(&item->coords);
 
         /*Handle percentage value of translate*/
-        int32_t tr_x = lv_obj_get_style_translate_x(item, LV_PART_MAIN);
-        int32_t tr_y = lv_obj_get_style_translate_y(item, LV_PART_MAIN);
+        int32_t tr_x = lv_obj_get_style_translate_x_internal(item, LV_PART_MAIN);
+        int32_t tr_y = lv_obj_get_style_translate_y_internal(item, LV_PART_MAIN);
         int32_t w = lv_obj_get_width(item);
         int32_t h = lv_obj_get_height(item);
         if(LV_COORD_IS_PCT(tr_x))
@@ -560,8 +631,10 @@ static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, i
             item->coords.x2 += diff_x;
             item->coords.y1 += diff_y;
             item->coords.y2 += diff_y;
-            lv_obj_invalidate(item);
             lv_obj_move_children_by(item, diff_x, diff_y, false);
+
+            lv_obj_t * parent = lv_obj_get_parent(item);
+            if(parent) parent->child_coords_changed = 1;
         }
 
         if(!(f->row && rtl))
@@ -580,6 +653,8 @@ static void children_repos(lv_obj_t * cont, flex_t * f, int32_t item_first_id, i
 static void place_content(lv_flex_align_t place, int32_t max_size, int32_t content_size, int32_t item_cnt,
                           int32_t * start_pos, int32_t * gap)
 {
+    LV_ASSERT(start_pos != NULL);
+    LV_ASSERT(gap != NULL);
     if(item_cnt <= 1) {
         switch(place) {
             case LV_FLEX_ALIGN_SPACE_AROUND:
@@ -618,6 +693,7 @@ static void place_content(lv_flex_align_t place, int32_t max_size, int32_t conte
 
 static lv_obj_t * get_next_item(lv_obj_t * cont, bool rev, int32_t * item_id)
 {
+    LV_ASSERT(cont != NULL);
     if(rev) {
         (*item_id)--;
         if(*item_id >= 0) return cont->spec_attr->children[*item_id];
@@ -632,16 +708,18 @@ static lv_obj_t * get_next_item(lv_obj_t * cont, bool rev, int32_t * item_id)
 
 static int32_t lv_obj_get_width_with_margin(const lv_obj_t * obj)
 {
-    return lv_obj_get_style_margin_left(obj, LV_PART_MAIN)
+    LV_ASSERT(obj != NULL);
+    return lv_obj_get_style_margin_left_internal(obj, LV_PART_MAIN)
            + lv_obj_get_width(obj)
-           + lv_obj_get_style_margin_right(obj, LV_PART_MAIN);
+           + lv_obj_get_style_margin_right_internal(obj, LV_PART_MAIN);
 }
 
 static int32_t lv_obj_get_height_with_margin(const lv_obj_t * obj)
 {
-    return lv_obj_get_style_margin_top(obj, LV_PART_MAIN)
+    LV_ASSERT(obj != NULL);
+    return lv_obj_get_style_margin_top_internal(obj, LV_PART_MAIN)
            + lv_obj_get_height(obj)
-           + lv_obj_get_style_margin_bottom(obj, LV_PART_MAIN);
+           + lv_obj_get_style_margin_bottom_internal(obj, LV_PART_MAIN);
 }
 
 #endif /*LV_USE_FLEX*/

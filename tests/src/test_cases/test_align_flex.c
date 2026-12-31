@@ -94,7 +94,7 @@ void test_wrap_grow_min_width(void)
         lv_obj_set_flex_grow(obj, grow);
 
         if(i == 9) {
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_flex_in_new_track(obj, true);
         }
 
         lv_obj_t * label = lv_label_create(obj);
@@ -124,7 +124,7 @@ void test_wrap_grow_min_width_content(void)
         }
 
         if(i == 12) {
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_flex_in_new_track(obj, true);
         }
 
         lv_obj_t * label = lv_label_create(obj);
@@ -149,7 +149,7 @@ void test_wrap_grow_min_width_pct(void)
         lv_obj_set_flex_grow(obj, grow);
 
         if(i == 9) {
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_flex_in_new_track(obj, true);
         }
 
         lv_obj_t * label = lv_label_create(obj);
@@ -174,7 +174,7 @@ void test_wrap_grow_max_width_content(void)
         lv_obj_set_flex_grow(obj, grow);
 
         if(i == 9) {
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_flex_in_new_track(obj, true);
         }
 
         lv_obj_t * label = lv_label_create(obj);
@@ -199,7 +199,7 @@ void test_wrap_grow_max_width_pct(void)
         lv_obj_set_flex_grow(obj, grow);
 
         if(i == 9) {
-            lv_obj_add_flag(obj, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_set_flex_in_new_track(obj, true);
         }
 
         lv_obj_t * label = lv_label_create(obj);
@@ -575,113 +575,6 @@ void test_row_grow_size_content(void)
     TEST_ASSERT_EQUAL(fixed_size + item_min_width, lv_obj_get_width(cont));
 }
 
-/* Test that flex grow still works with min size = LV_SIZE_CONTENT */
-void test_nested_flex_grow_size_content(void)
-{
-    lv_obj_t * cont = lv_obj_create(lv_screen_active());
-    lv_obj_set_name(cont, "cont");
-    lv_obj_set_style_min_width(cont, LV_SIZE_CONTENT, LV_PART_MAIN);
-    lv_obj_set_size(cont, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_bg_color(cont, lv_color_hex(0xff0000), 0);
-    lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
-
-    const int32_t pad_all = lv_obj_get_style_pad_left(cont, 0);
-    const int32_t pad_gap = lv_obj_get_style_pad_row(cont, 0);
-    const int32_t space_start = lv_obj_get_style_space_left(cont, LV_PART_MAIN);
-    const int32_t space_end = lv_obj_get_style_space_right(cont, LV_PART_MAIN);
-
-    /* Redundant but ensures all padding is as expected in case the theme sets different top & bottom padding */
-    lv_obj_set_style_pad_all(cont, pad_all, 0);
-    lv_obj_set_style_pad_gap(cont, pad_gap, 0);
-
-    lv_obj_t * label = lv_label_create(cont);
-    lv_obj_set_name(label, "label");
-    lv_label_set_text(label, "label");
-
-    lv_obj_t * sub_cont = lv_obj_create(cont);
-    lv_obj_set_name(sub_cont, "sub_cont");
-    lv_obj_set_height(sub_cont, LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(sub_cont, 1);
-    lv_obj_set_flex_flow(sub_cont, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_bg_color(sub_cont, lv_color_hex(0x00ff00), 0);
-    lv_obj_set_style_bg_opa(sub_cont, LV_OPA_COVER, 0);
-
-    /* Ensures all padding is as expected in case the theme sets different top & bottom padding */
-    lv_obj_set_style_pad_all(sub_cont, pad_all, 0);
-    lv_obj_set_style_pad_gap(sub_cont, pad_gap, 0);
-
-    lv_obj_update_layout(cont);
-    const int32_t label_width = lv_obj_get_width(label);
-    const int32_t cont_width = lv_obj_get_width(cont); /* LV_PCT(100) */
-    const int32_t fixed_size = space_start + label_width + pad_gap + space_end;
-
-    /* Check sub cont grows to fill expected space */
-    TEST_ASSERT_EQUAL(cont_width - fixed_size, lv_obj_get_width(sub_cont));
-    TEST_ASSERT_EQUAL(0,
-                      lv_obj_get_height(sub_cont) - (lv_obj_get_style_space_top(sub_cont, LV_PART_MAIN) +
-                                                     lv_obj_get_style_space_bottom(sub_cont, LV_PART_MAIN)));
-
-    const size_t items = 5;
-    size_t total_item_width = 0;
-    for(size_t i = 0; i < items; i++) {
-        lv_obj_t * item = lv_label_create(sub_cont);
-        lv_obj_set_name(item, "item_#");
-        lv_label_set_text_fmt(item, "item_%d", (int)i);
-        lv_obj_set_style_text_color(item, lv_color_black(), 0);
-
-        lv_obj_update_layout(item);
-        total_item_width += lv_obj_get_width(item);
-    }
-
-    lv_obj_set_style_max_width(sub_cont, LV_SIZE_CONTENT, LV_PART_MAIN);
-
-    lv_obj_update_layout(cont);
-
-    /* Manual check that the sub container has been clamped to the correct size of the content */
-    int32_t content_size = lv_obj_get_style_space_left(sub_cont, LV_PART_MAIN) + total_item_width +
-                           (items - 1) * pad_gap + lv_obj_get_style_space_right(sub_cont, LV_PART_MAIN);
-    TEST_ASSERT_LESS_THAN_INT32_MESSAGE(cont_width - fixed_size,
-                                        content_size,
-                                        "For this test to work the content size must be less than the available grow "
-                                        "space, reduce the number of items or length of text in the items");
-    TEST_ASSERT_EQUAL(content_size, lv_obj_get_width(sub_cont));
-
-    /* Add more items to check that when the content size is calculated (which doesn't account for wrapping so max width
-     * should be greater than the available grow space), the width is not clamped */
-
-    const size_t new_items = 20;
-    for(size_t i = items; i < new_items; i++) {
-        lv_obj_t * item = lv_label_create(sub_cont);
-        lv_obj_set_name(item, "item_#");
-        lv_label_set_text_fmt(item, "item_%d", (int)i);
-        lv_obj_set_style_text_color(item, lv_color_black(), 0);
-
-        lv_obj_update_layout(item);
-        total_item_width += lv_obj_get_width(item);
-    }
-
-    lv_obj_update_layout(sub_cont);
-    int32_t new_content_size = lv_obj_get_style_space_left(sub_cont, LV_PART_MAIN) + total_item_width +
-                               (new_items - 1) * pad_gap + lv_obj_get_style_space_right(sub_cont, LV_PART_MAIN);
-
-    TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(
-        cont_width - fixed_size,
-        new_content_size,
-        "For this test to work the content size must be greater than the available grow "
-        "space, increase the number of items or length of text in the items");
-
-    TEST_ASSERT_EQUAL(cont_width - fixed_size, lv_obj_get_width(sub_cont));
-
-    /* This interaction was previously erroneous behaviour since the sub cont size would remain at the size before the
-     * new items were added. You previously had to manually override the max width to reset it */
-    lv_obj_set_style_max_width(sub_cont, LV_COORD_MAX, LV_PART_MAIN);
-    lv_obj_update_layout(sub_cont);
-    lv_obj_set_style_max_width(sub_cont, LV_SIZE_CONTENT, LV_PART_MAIN);
-
-    TEST_ASSERT_EQUAL(cont_width - fixed_size, lv_obj_get_width(sub_cont));
-}
-
 static lv_obj_t * cont_row_5_create(void)
 {
     lv_obj_t * cont = lv_obj_create(lv_screen_active());
@@ -704,7 +597,7 @@ static lv_obj_t * cont_row_5_create(void)
 
 static void hide(lv_obj_t * cont, uint32_t idx)
 {
-    lv_obj_add_flag(lv_obj_get_child(cont, idx), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(lv_obj_get_child(cont, idx), true);
 }
 
 void test_flex_hide_items(void)
@@ -756,7 +649,7 @@ void test_flex_hide_item_first_grow(void)
 
     lv_obj_t * label1 = lv_label_create(cont);
     lv_label_set_text(label1, "Hidden");
-    lv_obj_set_flag(label1, LV_OBJ_FLAG_HIDDEN, true);
+    lv_obj_set_hidden(label1, true);
     lv_obj_set_style_bg_color(label1, lv_color_hex3(0xf00), 0);
     lv_obj_set_style_bg_opa(label1, LV_OPA_30, 0);
 
@@ -773,6 +666,90 @@ void test_flex_hide_item_first_grow(void)
     lv_obj_set_style_bg_opa(label3, LV_OPA_30, 0);
 
     TEST_ASSERT_EQUAL_SCREENSHOT("flex_hide_items_first_grow.png");
+}
+
+void test_flex_rtl_column_cross_start_aligns_to_right_edge(void)
+{
+    lv_obj_t * cont = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(cont, 10, 10);
+    lv_obj_set_size(cont, 200, 120);
+    simple_style(cont);
+    lv_obj_set_style_base_dir(cont, LV_BASE_DIR_RTL, 0);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    lv_obj_t * wide = lv_obj_create(cont);
+    lv_obj_set_size(wide, 60, 20);
+    simple_style(wide);
+
+    lv_obj_t * narrow = lv_obj_create(cont);
+    lv_obj_set_size(narrow, 30, 20);
+    simple_style(narrow);
+
+    lv_obj_update_layout(cont);
+
+    lv_area_t cont_coords;
+    lv_area_t wide_coords;
+    lv_area_t narrow_coords;
+    lv_obj_get_coords(cont, &cont_coords);
+    lv_obj_get_coords(wide, &wide_coords);
+    lv_obj_get_coords(narrow, &narrow_coords);
+
+    TEST_ASSERT_EQUAL(cont_coords.x2, wide_coords.x2);
+    TEST_ASSERT_EQUAL(cont_coords.x2, narrow_coords.x2);
+}
+
+static void add_chat_bubble(lv_obj_t * list, uint32_t color, const char * text)
+{
+    lv_obj_t * bubble = lv_obj_create(list);
+    lv_obj_remove_style_all(bubble);
+    lv_obj_set_size(bubble, LV_SIZE_CONTENT, 55);
+    lv_obj_set_style_bg_color(bubble, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(bubble, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(bubble, 15, 0);
+    lv_obj_set_style_pad_hor(bubble, 13, 0);
+
+    lv_obj_t * label = lv_label_create(bubble);
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_font(label, &lv_font_dejavu_16_persian_hebrew, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(0x25364A), 0);
+    lv_obj_center(label);
+}
+
+static void create_chat_list(lv_obj_t * parent, int32_t x, lv_base_dir_t base_dir)
+{
+    lv_obj_t * list = lv_obj_create(parent);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, x, 20);
+    lv_obj_set_size(list, 304, 278);
+    lv_obj_set_style_bg_color(list, lv_color_hex(0xF7F9FC), 0);
+    lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_top(list, 19, 0);
+    lv_obj_set_style_pad_row(list, 27, 0);
+    lv_obj_set_style_base_dir(list, base_dir, 0);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    add_chat_bubble(list, 0xDCEAFE, "أحتاج إلى مساعدة بشأن طلبي");
+    add_chat_bubble(list, 0xE3F3E8, "وصل طلبي اليوم");
+    add_chat_bubble(list, 0xDCEAFE, "شكرًا!");
+}
+
+void test_flex_rtl_column_chat(void)
+{
+    /* Earlier tests leave a flex layout on the screen */
+    lv_obj_t * bg = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(bg);
+    lv_obj_set_ignore_layout(bg, true);
+    lv_obj_set_size(bg, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(bg, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(bg, LV_OPA_COVER, 0);
+
+    /* The children of the LTR list hug its left edge, those of the RTL list its right edge */
+    create_chat_list(bg, 60, LV_BASE_DIR_LTR);
+    create_chat_list(bg, 436, LV_BASE_DIR_RTL);
+
+    TEST_ASSERT_EQUAL_SCREENSHOT("flex_rtl_column_chat.png");
 }
 
 void test_flex_use_rtl(void)

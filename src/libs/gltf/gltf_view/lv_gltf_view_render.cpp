@@ -12,6 +12,7 @@
 #if LV_USE_GLTF
 
 #include "../gltf_data/lv_gltf_data_internal.hpp"
+#include "../../../core/lv_obj_style_internal.h"
 
 #include "../fastgltf/lv_fastgltf.hpp"
 #include "../../../drivers/opengles/lv_opengles_private.h"
@@ -109,7 +110,7 @@ static void setup_cleanup_opengl_output(lv_gltf_renwin_state_t * state);
 static lv_gltf_renwin_state_t setup_primary_output(int32_t texture_width, int32_t texture_height, bool mipmaps_enabled);
 
 static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t camera, lv_gltf_view_desc_t * view_desc,
-                                               lv_gltf_model_t * gltf_data, bool transmission_pass);
+                                               lv_gltf_model_t * gltf_data);
 
 static void setup_view_proj_matrix(lv_gltf_t * viewer, lv_gltf_view_desc_t * view_desc, lv_gltf_model_t * gltf_data,
                                    bool transmission_pass);
@@ -131,6 +132,20 @@ static void setup_environment_rotation_matrix(float env_rotation_angle, uint32_t
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
+
+void lv_gltf_view_render_deinit(lv_gltf_t * viewer)
+{
+    /* Releasing the render targets unbinds the framebuffer, and this runs while the rest
+     * of the screen is being drawn, so the binding has to be put back */
+    GLint prev_framebuffer = 0;
+    GL_CALL(glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_framebuffer));
+
+    setup_cleanup_opengl_output(&viewer->state.render_state);
+    setup_cleanup_opengl_output(&viewer->state.opaque_render_state);
+    viewer->state.render_state_ready = false;
+
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, prev_framebuffer));
+}
 
 GLuint lv_gltf_view_render(lv_gltf_t * viewer)
 {
@@ -201,6 +216,7 @@ static void lv_gltf_view_push_opengl_state(lv_opengl_state_t * state)
     GL_CALL(glGetIntegerv(GL_ARRAY_BUFFER_BINDING, (GLint *)&state->current_vbo));
     GL_CALL(glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, (GLint *)&state->current_ibo));
     GL_CALL(glGetIntegerv(GL_CURRENT_PROGRAM, (GLint *)&state->current_program));
+    GL_CALL(glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint *)&state->current_framebuffer));
 
     /* Texture state */
     GL_CALL(glGetIntegerv(GL_ACTIVE_TEXTURE, &state->active_texture));
@@ -259,6 +275,7 @@ static void lv_gltf_view_pop_opengl_state(const lv_opengl_state_t * state)
     GL_CALL(glStencilFunc(state->stencil_func, state->stencil_ref, state->stencil_value_mask));
 
     /* Restore buffer bindings */
+    GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, state->current_framebuffer));
     GL_CALL(glBindVertexArray(state->current_vao));
     GL_CALL(glBindBuffer(GL_ARRAY_BUFFER, state->current_vbo));
     GL_CALL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, state->current_ibo));
@@ -307,14 +324,10 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
     bool new_size = last_render_h != view_desc->render_height || last_render_w != view_desc->render_width;
 
     if(opt_aa_this_frame != modeld->last_frame_was_antialiased) {
-        /* Antialiasing state has changed since the last render */
+        /* Antialiasing state has changed since the last render, so the render target has to be
+         * rebuilt with the mipmap setting the new mode needs */
         if(is_first_model) {
-            if(vstate->render_state_ready) {
-                setup_cleanup_opengl_output(&vstate->render_state);
-                vstate->render_state = setup_primary_output((uint32_t)view_desc->render_width,
-                                                            (uint32_t)view_desc->render_height,
-                                                            opt_aa_this_frame);
-            }
+            new_size = true;
         }
         modeld->last_frame_was_antialiased = opt_aa_this_frame;
     }
@@ -322,6 +335,8 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
     view_desc->frame_was_antialiased = opt_aa_this_frame;
 
     if(new_size || !vstate->render_state_ready) {
+        /* The previous target is replaced, not kept, so it has to be released first */
+        setup_cleanup_opengl_output(&vstate->render_state);
         vstate->render_state_ready = true;
         vstate->render_state =
             setup_primary_output(view_desc->render_width, view_desc->render_height, opt_aa_this_frame);
@@ -372,7 +387,7 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
     });
 
     /* Reset the last material index to an unused value once per frame at the start*/
-    modeld->model->last_material_index = 99999;
+    modeld->last_material_index = 99999;
 
     if(vstate->render_opaque_buffer) {
         std::optional<lv_gltf_matrices_saver_t> saver;
@@ -382,7 +397,7 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
         }
 
         if(modeld->model->camera > 0) {
-            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model, true);
+            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model);
         }
         else {
             setup_view_proj_matrix(viewer, view_desc, modeld->model, true);
@@ -417,7 +432,7 @@ static GLuint lv_gltf_view_render_model(lv_gltf_t * viewer, lv_gltf_model_data_t
 
     if(is_first_model) {
         if(modeld->model->camera > 0) {
-            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model, false);
+            setup_view_proj_matrix_from_camera(viewer, modeld->model->camera - 1, view_desc, modeld->model);
         }
         else {
             setup_view_proj_matrix(viewer, view_desc, modeld->model, false);
@@ -566,17 +581,17 @@ static bool setup_primitive(int32_t prim_num, lv_gltf_t * viewer, lv_gltf_model_
 
     GL_CALL(glBindVertexArray(_prim_data->vertexArray));
 
-    lv_gltf_compiled_shader_t * compiled_shader = lv_gltf_get_compiled_shader(model, materialIndex);
+    lv_gltf_compiled_shader_t * compiled_shader = lv_gltf_get_compiled_shader(&modeld->compiled_shaders, materialIndex);
     const lv_gltf_uniform_locations_t * uniforms = &compiled_shader->uniforms;
 
     /* Fast path, primitive setup in the primitive draw render */
-    if((model->last_material_index == materialIndex) && (model->last_pass_was_transmission == is_transmission_pass)) {
+    if((modeld->last_material_index == materialIndex) && (modeld->last_pass_was_transmission == is_transmission_pass)) {
         GL_CALL(glUniformMatrix4fv(uniforms->model_matrix, 1, GL_FALSE, &matrix[0][0]));
         return true;
     }
 
-    model->last_material_index = materialIndex;
-    model->last_pass_was_transmission = is_transmission_pass;
+    modeld->last_material_index = materialIndex;
+    modeld->last_pass_was_transmission = is_transmission_pass;
 
     const GLuint program = compiled_shader->program;
 
@@ -605,9 +620,10 @@ static bool setup_primitive(int32_t prim_num, lv_gltf_t * viewer, lv_gltf_model_
     }
 
     const lv_gltf_view_state_t * vstate = &viewer->state;
-    if(!is_transmission_pass && vstate->render_opaque_buffer) {
+    if(uniforms->transmission_framebuffer_sampler >= 0) {
+        const bool backdrop_ready = !is_transmission_pass && vstate->render_opaque_buffer;
         GL_CALL(glActiveTexture(GL_TEXTURE0 + tex_num));
-        GL_CALL(glBindTexture(GL_TEXTURE_2D, vstate->opaque_render_state.texture));
+        GL_CALL(glBindTexture(GL_TEXTURE_2D, backdrop_ready ? vstate->opaque_render_state.texture : GL_NONE));
         GL_CALL(glUniform1i(uniforms->transmission_framebuffer_sampler, tex_num));
         GL_CALL(glUniform2i(uniforms->transmission_framebuffer_size, (int32_t)vstate->opaque_frame_buffer_width,
                             (int32_t)vstate->opaque_frame_buffer_height));
@@ -645,6 +661,11 @@ static bool setup_primitive(int32_t prim_num, lv_gltf_t * viewer, lv_gltf_model_
         GL_CALL(glActiveTexture(GL_TEXTURE0 + tex_num));
         GL_CALL(glBindTexture(GL_TEXTURE_2D, env_tex->charlie_lut));
         GL_CALL(glUniform1i(uniforms->env_charlie_lut_sampler, tex_num++));
+    }
+    if(uniforms->env_sheen_e_lut_sampler >= 0 && env_tex->charlie_lut != GL_NONE) {
+        GL_CALL(glActiveTexture(GL_TEXTURE0 + tex_num));
+        GL_CALL(glBindTexture(GL_TEXTURE_2D, env_tex->charlie_lut));
+        GL_CALL(glUniform1i(uniforms->env_sheen_e_lut_sampler, tex_num++));
     }
     return true;
 }
@@ -802,7 +823,6 @@ static bool draw_material(lv_gltf_t * viewer, const lv_gltf_uniform_locations_t 
         }
     }
 
-#if FASTGLTF_ENABLE_DEPRECATED_EXT
     if(gltfMaterial.specularGlossiness) {
         LV_LOG_WARN(
             "Model uses outdated legacy mode pbr_speculargloss. Please update this model to a new shading model ");
@@ -824,7 +844,6 @@ static bool draw_material(lv_gltf_t * viewer, const lv_gltf_uniform_locations_t 
                                       uniforms->specular_glossiness_uv_transform);
         }
     }
-#endif
 
     if(gltfMaterial.diffuseTransmission && gltfMaterial.diffuseTransmission->diffuseTransmissionFactor > 0.0f) {
         render_uniform_color(uniforms->diffuse_transmission_color_factor,
@@ -925,6 +944,10 @@ static void draw_lights(lv_gltf_model_data_t * modeld, GLuint program)
 lv_result_t render_primary_output(lv_gltf_t * viewer, const lv_gltf_renwin_state_t * state, int32_t texture_w,
                                   int32_t texture_h, bool prepare_bg)
 {
+    /* drain gl errors*/
+    while(glGetError() != GL_NO_ERROR) ;
+
+
     GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, state->framebuffer));
 
     if(glGetError() != GL_NO_ERROR) {
@@ -935,8 +958,8 @@ lv_result_t render_primary_output(lv_gltf_t * viewer, const lv_gltf_renwin_state
     GL_CALL(glViewport(0, 0, texture_w, texture_h));
     if(prepare_bg) {
         /* cast is safe because viewer is a lv_obj_t*/
-        setup_draw_solid_background(viewer, lv_obj_get_style_bg_color((lv_obj_t *)viewer, LV_PART_MAIN),
-                                    lv_obj_get_style_bg_opa((lv_obj_t *)viewer, LV_PART_MAIN));
+        setup_draw_solid_background(viewer, lv_obj_get_style_bg_color_internal((lv_obj_t *)viewer, LV_PART_MAIN),
+                                    lv_obj_get_style_bg_opa_internal((lv_obj_t *)viewer, LV_PART_MAIN));
     }
 
     return glGetError() == GL_NO_ERROR ? LV_RESULT_OK : LV_RESULT_INVALID;
@@ -1134,7 +1157,7 @@ static void setup_cleanup_opengl_output(lv_gltf_renwin_state_t * state)
     }
 }
 static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t camera, lv_gltf_view_desc_t * view_desc,
-                                               lv_gltf_model_t * model, bool transmission_pass)
+                                               lv_gltf_model_t * model)
 {
     /* The following matrix math is for the projection matrices as defined by the glTF spec:*/
     /* https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#projection-matrices*/
@@ -1142,16 +1165,9 @@ static void setup_view_proj_matrix_from_camera(lv_gltf_t * viewer, uint32_t came
     fastgltf::math::fmat4x4 projection;
     const auto & asset = lv_gltf_data_get_asset(model);
 
-    auto width = view_desc->render_width;
-    auto height = view_desc->render_height;
-    /* It's possible the transmission pass should simply use the regular passes aspect despite having different metrics itself. */
+    /* The transmission pass uses the aspect of the regular pass too, even if its size is different. */
     /* TODO: test both ways to see which has less distortion*/
-
-    float aspect = (float)width / (float)height;
-    if(transmission_pass) {
-        width = LV_GLTF_TRANSMISSION_PASS_SIZE;
-        height = LV_GLTF_TRANSMISSION_PASS_SIZE;
-    }
+    const float aspect = (float)view_desc->render_width / (float)view_desc->render_height;
 
     std::visit(fastgltf::visitor{
         [&](fastgltf::Camera::Perspective & perspective)
@@ -1204,10 +1220,11 @@ static void setup_view_proj_matrix(lv_gltf_t * viewer, lv_gltf_view_desc_t * vie
 
     fastgltf::math::fvec3 rcam_dir = fastgltf::math::fvec3(0.0f, 0.0f, 1.0f);
 
+    /* Pitch turns around X, yaw turns around Y */
     fastgltf::math::fmat3x3 rotation1 =
-        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(0.f, 0.f, fastgltf::math::radians(view_desc->pitch)));
+        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(fastgltf::math::radians(view_desc->pitch), 0.f, 0.f));
     fastgltf::math::fmat3x3 rotation2 =
-        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(fastgltf::math::radians(view_desc->yaw), 0.f, 0.f));
+        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(0.f, fastgltf::math::radians(view_desc->yaw), 0.f));
 
     rcam_dir = rotation1 * rcam_dir;
     rcam_dir = rotation2 * rcam_dir;
@@ -1273,14 +1290,19 @@ static lv_result_t setup_restore_opaque_output(lv_gltf_t * viewer, const lv_gltf
 {
     LV_LOG_TRACE("Color texture ID: %u, Depth texture ID: %u", renwin_state->texture, renwin_state->renderbuffer);
 
+    /* Drain errors raised earlier so that the check below only sees this setup */
+    while(glGetError() != GL_NO_ERROR) {
+        /* drain */
+    }
+
     GL_CALL(glBindFramebuffer(GL_FRAMEBUFFER, renwin_state->framebuffer));
     GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renwin_state->texture, 0));
     GL_CALL(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, renwin_state->renderbuffer, 0));
     GL_CALL(glViewport(0, 0, texture_w, texture_h));
     if(prepare_bg) {
         /* cast is safe because viewer is a lv_obj_t*/
-        setup_draw_solid_background(viewer, lv_obj_get_style_bg_color((lv_obj_t *)viewer, LV_PART_MAIN),
-                                    lv_obj_get_style_bg_opa((lv_obj_t *)viewer, LV_PART_MAIN));
+        setup_draw_solid_background(viewer, lv_obj_get_style_bg_color_internal((lv_obj_t *)viewer, LV_PART_MAIN),
+                                    lv_obj_get_style_bg_opa_internal((lv_obj_t *)viewer, LV_PART_MAIN));
     }
     return glGetError() == GL_NO_ERROR ? LV_RESULT_OK : LV_RESULT_INVALID;
 }
@@ -1449,7 +1471,7 @@ static void lv_gltf_view_recache_all_transforms(lv_gltf_model_data_t * modeld)
 static void setup_environment_rotation_matrix(float env_rotation_angle, uint32_t shader_program)
 {
     fastgltf::math::fmat3x3 rotmat =
-        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(env_rotation_angle, 0.f, 3.14159f));
+        fastgltf::math::asMatrix(lv_gltf_math_euler_to_quaternion(3.14159f, env_rotation_angle, 0.f));
 
     // Get the uniform location and set the uniform
     int32_t u_loc;

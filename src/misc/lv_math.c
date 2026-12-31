@@ -126,6 +126,10 @@ static int32_t do_cubic_bezier(int32_t t, int32_t a, int32_t b, int32_t c)
 
 int32_t lv_cubic_bezier(int32_t x, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
+    /*x is not checked as the range is clamped below*/
+    LV_CHECK_ARG(x1 >= 0 && x1 <= LV_BEZIER_VAL_MAX, return 0);
+    LV_CHECK_ARG(x2 >= 0 && x2 <= LV_BEZIER_VAL_MAX, return 0);
+
     int32_t ax, bx, cx, ay, by, cy;
     int32_t tl, tr, t;  /*t in cubic-bezier function, used for bisection */
     int32_t xs;  /*x sampled on curve */
@@ -208,6 +212,8 @@ found:
 
 void LV_ATTRIBUTE_FAST_MEM lv_sqrt(uint32_t x, lv_sqrt_res_t * q, uint32_t mask)
 {
+    LV_CHECK_ARG(q != NULL, return);
+
     x = x << 8; /*To get 4 bit precision. (sqrt(256) = 16 = 4 bit)*/
 
     uint32_t root = 0;
@@ -306,7 +312,7 @@ nr1:
     xn = (xn + 1 + x / xn) / 2;
 adj:
 
-    if(xn * xn > (int32_t)x)   /* Correct rounding if necessary */
+    if((uint32_t)xn * (uint32_t)xn > x)   /* Correct rounding if necessary. xn <= 65535 here, so this fits */
         xn--;
 
     return xn;
@@ -422,17 +428,22 @@ int32_t lv_map(int32_t x, int32_t min_in, int32_t max_in, int32_t min_out, int32
     if(max_in <= min_in && x <= max_in) return max_out;
     if(max_in <= min_in && x >= min_in) return min_out;
 
-    /**
-     * The equation should be:
-     *   ((x - min_in) * delta_out) / delta in) + min_out
-     * To avoid rounding error reorder the operations:
-     *   (x - min_in) * (delta_out / delta_min) + min_out
-     */
+    int64_t delta_in = (int64_t)max_in - min_in;
+    int64_t delta_out = (int64_t)max_out - min_out;
+    int64_t offset = (int64_t)x - min_in;
 
-    int32_t delta_in = max_in - min_in;
-    int32_t delta_out = max_out - min_out;
+    /* Clamping above makes offset / delta_in nonnegative. The product of two
+     * full-range int32_t differences can exceed INT64_MAX, but fits uint64_t. */
+    uint64_t numerator = (uint64_t)LV_ABS(offset) * (uint64_t)LV_ABS(delta_out);
+    uint32_t divisor = (uint32_t)LV_ABS(delta_in);
 
-    return ((x - min_in) * delta_out) / delta_in + min_out;
+    /* Use the much faster 32-bit division when the product fits */
+    int64_t mapped;
+    if(numerator <= UINT32_MAX) mapped = (uint32_t)numerator / divisor;
+    else mapped = (int64_t)(numerator / divisor);
+    if(delta_out < 0) mapped = -mapped;
+
+    return (int32_t)(mapped + min_out);
 }
 
 void lv_rand_set_seed(uint32_t seed)
@@ -442,6 +453,8 @@ void lv_rand_set_seed(uint32_t seed)
 
 uint32_t lv_rand(uint32_t min, uint32_t max)
 {
+    LV_CHECK_ARG(min <= max, return min);
+
     /*Algorithm "xor" from p. 4 of Marsaglia, "Xorshift RNGs"*/
     uint32_t x = rand_seed;
     x ^= x << 13;

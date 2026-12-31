@@ -1,8 +1,17 @@
 import gdb
 
-from .core import DumpObj, DumpIndev, DumpGroup, InfoObjClass, InfoSubject
+from .core import (
+    DumpObj,
+    DumpIndev,
+    DumpGroup,
+    InfoObjClass,
+    InfoSubject,
+    InfoWidget,
+    DumpWidget,
+    DumpWidgetProps,
+)
 from .display import DumpDisplayBuf
-from .draw import InfoDrawUnit, DumpDrawTask
+from .draw import InfoDrawUnit
 from .misc import (
     InfoStyle,
     DumpCache,
@@ -12,6 +21,7 @@ from .misc import (
     DumpTimer,
     DumpImageDecoder,
     DumpFsDrv,
+    InfoVersion,
 )
 from .dashboard import DumpDashboard
 from .debugger import Debugger
@@ -41,13 +51,16 @@ DumpImageDecoder()
 DumpFsDrv()
 DumpIndev()
 DumpGroup()
-DumpDrawTask()
+DumpWidget()  # prefix for 'dump widget props'
+DumpWidgetProps()
 
 # Infos
 InfoStyle()
 InfoDrawUnit()
 InfoObjClass()
 InfoSubject()
+InfoVersion()
+InfoWidget()
 
 # Drivers
 Lvglobal()

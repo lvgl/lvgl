@@ -89,6 +89,11 @@ void lv_port_disp_init(void)
     static uint8_t buf_3_2[MY_DISP_HOR_RES * MY_DISP_VER_RES * BYTE_PER_PIXEL];
     lv_display_set_buffers(disp, buf_3_1, buf_3_2, sizeof(buf_3_1), LV_DISPLAY_RENDER_MODE_DIRECT);
 
+    /* Example 4
+     * Let LVGL allocate two buffers of 10 rows for partial rendering.
+     * The display owns them and frees them when it's deleted.*/
+    lv_display_create_draw_buffers(disp, 2, MY_DISP_HOR_RES * 10 * BYTE_PER_PIXEL, LV_DISPLAY_RENDER_MODE_PARTIAL);
+
 }
 
 /**********************

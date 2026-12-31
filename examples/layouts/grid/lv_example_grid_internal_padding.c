@@ -36,12 +36,12 @@ void lv_example_grid_internal_padding(void)
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_row(screen, 8, 0);
 
-    /* Grid container with explicit row and column gaps */
+    /* style_pad_column controls the horizontal gap, style_pad_row the vertical gap. */
     lv_obj_t * container = lv_obj_create(screen);
     static const int32_t container_style_grid_column_dsc_array_0[] = {50, 50, 50, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container, container_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_style_grid_row_dsc_array_1[] = {40, 40, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_style_grid_row_dsc_array_0[] = {40, 40, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container, container_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_pad_column(container, 0, 0);
     lv_obj_set_style_pad_row(container, 66, 0);
     lv_obj_set_style_layout(container, LV_LAYOUT_GRID, 0);

@@ -15,9 +15,10 @@
 #include "../display/lv_display_private.h"
 #include "../misc/lv_timer_private.h"
 #include "../draw/lv_draw_private.h"
-#include "../draw/opengles/lv_draw_opengles.h"
+#include "../draw/lv_draw_buf_private.h"
 #include "lv_global.h"
 #include "../lvgl_public.h"
+#include "lv_obj_style_internal.h"
 
 /*********************
  *      DEFINES
@@ -41,17 +42,22 @@ static void refr_configured_layer(lv_layer_t * layer);
 static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj);
 static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h);
 static void draw_buf_flush(lv_display_t * disp);
-static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
-static void wait_for_flushing(lv_display_t * disp);
+static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 static void call_sync_cb(lv_display_t * disp, const lv_area_t * area);
 static void wait_for_syncing(lv_display_t * disp);
 static lv_result_t layer_get_area(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
                                   lv_area_t * layer_area_out, lv_area_t * obj_draw_size_out);
 static bool alpha_test_area_on_obj(lv_obj_t * obj, const lv_area_t * area);
+static LV_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
+                                                    uint32_t child_cnt);
+static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
+                                         lv_opa_t opa_layered);
 #if LV_DRAW_TRANSFORM_USE_MATRIX
     static bool refr_check_obj_clip_overflow(lv_layer_t * layer, lv_obj_t * obj);
-    static void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj);
+    static LV_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj);
 #endif
+static void invalidate_current_area(lv_obj_t * obj);
+static void clear_redraw_request_flag(lv_obj_t * obj);
 
 /**********************
  *  STATIC VARIABLES
@@ -140,7 +146,7 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
 #endif
 
     const lv_area_t * obj_coords;
-    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) {
+    if(lv_obj_is_overflow_visible(obj)) {
         obj_coords = &obj_coords_ext;
     }
     else {
@@ -164,11 +170,11 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
         }
         else {
             layer->_clip_area = clip_coords_for_children;
-            bool clip_corner = lv_obj_get_style_clip_corner(obj, LV_PART_MAIN);
+            bool clip_corner = lv_obj_get_style_clip_corner_internal(obj, LV_PART_MAIN);
 
             int32_t radius = 0;
             if(clip_corner) {
-                radius = lv_obj_get_style_radius(obj, LV_PART_MAIN);
+                radius = lv_obj_get_style_radius_internal(obj, LV_PART_MAIN);
                 if(radius == 0) clip_corner = false;
             }
 
@@ -185,78 +191,7 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
                 lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer);
             }
             else {
-                lv_layer_t * layer_children;
-                lv_draw_mask_rect_dsc_t mask_draw_dsc;
-                lv_draw_mask_rect_dsc_init(&mask_draw_dsc);
-                mask_draw_dsc.radius = radius;
-                mask_draw_dsc.area = obj->coords;
-
-                lv_draw_image_dsc_t img_draw_dsc;
-                lv_draw_image_dsc_init(&img_draw_dsc);
-
-                int32_t short_side = LV_MIN(lv_area_get_width(&obj->coords), lv_area_get_height(&obj->coords));
-                int32_t rout = LV_MIN(radius, short_side >> 1);
-
-                lv_area_t bottom = obj->coords;
-                bottom.y1 = bottom.y2 - rout + 1;
-                if(lv_area_intersect(&bottom, &bottom, &layer->_clip_area)) {
-                    layer_children = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &bottom);
-
-                    for(i = 0; i < child_cnt; i++) {
-                        lv_obj_t * child = obj->spec_attr->children[i];
-                        lv_obj_refr(layer_children, child);
-                    }
-
-                    /*If all the children are redrawn send 'post draw' draw*/
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer_children);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer_children);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer_children);
-
-                    lv_draw_mask_rect(layer_children, &mask_draw_dsc);
-
-                    img_draw_dsc.src = layer_children;
-                    lv_draw_layer(layer, &img_draw_dsc, &bottom);
-                }
-
-                lv_area_t top = obj->coords;
-                top.y2 = top.y1 + rout - 1;
-                if(lv_area_intersect(&top, &top, &layer->_clip_area)) {
-                    layer_children = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, &top);
-
-                    for(i = 0; i < child_cnt; i++) {
-                        lv_obj_t * child = obj->spec_attr->children[i];
-                        lv_obj_refr(layer_children, child);
-                    }
-
-                    /*If all the children are redrawn send 'post draw' draw*/
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer_children);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer_children);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer_children);
-
-                    lv_draw_mask_rect(layer_children, &mask_draw_dsc);
-
-                    img_draw_dsc.src = layer_children;
-                    lv_draw_layer(layer, &img_draw_dsc, &top);
-
-                }
-
-                lv_area_t mid = obj->coords;
-                mid.y1 += rout;
-                mid.y2 -= rout;
-                if(lv_area_intersect(&mid, &mid, &layer->_clip_area)) {
-                    layer->_clip_area = mid;
-                    for(i = 0; i < child_cnt; i++) {
-                        lv_obj_t * child = obj->spec_attr->children[i];
-                        lv_obj_refr(layer, child);
-                    }
-
-                    /*If all the children are redrawn make 'post draw' draw*/
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer);
-                    lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer);
-
-                }
-
+                redraw_children_clip_corner(layer, obj, radius, child_cnt);
             }
         }
     }
@@ -268,7 +203,6 @@ void lv_obj_redraw(lv_layer_t * layer, lv_obj_t * obj)
 
 lv_result_t lv_inv_area(lv_display_t * disp, const lv_area_t * area_p)
 {
-    if(!disp) disp = lv_display_get_default();
     if(!disp) return LV_RESULT_INVALID;
     if(!lv_display_is_invalidation_enabled(disp)) return LV_RESULT_INVALID;
 
@@ -279,17 +213,14 @@ lv_result_t lv_inv_area(lv_display_t * disp, const lv_area_t * area_p)
      *  2.User-customized widget modify widget properties/styles again within the DRAW event.
      *
      * Therefore, ensure that LVGL is used in a single-threaded manner, or refer to
-     * documentation: https://docs.lvgl.io/master/porting/os.html for proper locking mechanisms.
+     * the documentation for proper locking mechanisms:
+     * https://lvgl.io/docs/open/integration/overview#operating-systems-and-threads
      * Additionally, ensure that only drawing-related tasks are performed within the DRAW event,
      * and move widget property/style modifications to other events.
      */
     LV_ASSERT_MSG(!disp->rendering_in_progress, "Invalidate area is not allowed during rendering.");
 
-    /*Clear the invalidate buffer if the parameter is NULL*/
-    if(area_p == NULL) {
-        disp->inv_p = 0;
-        return LV_RESULT_OK;
-    }
+    LV_CHECK_ARG(area_p != NULL, return LV_RESULT_INVALID);
 
     lv_area_t scr_area;
     scr_area.x1 = 0;
@@ -322,7 +253,7 @@ lv_result_t lv_inv_area(lv_display_t * disp, const lv_area_t * area_p)
     if(res != LV_RESULT_OK) return LV_RESULT_INVALID;
 
     /*Save only if this area is not in one of the saved areas*/
-    uint16_t i;
+    uint32_t i;
     for(i = 0; i < disp->inv_p; i++) {
         if(lv_area_is_in(&com_area, &disp->inv_areas[i], 0) != false) return LV_RESULT_OK;
     }
@@ -333,12 +264,30 @@ lv_result_t lv_inv_area(lv_display_t * disp, const lv_area_t * area_p)
         disp->inv_p = 0;
         tmp_area_p = &scr_area;
     }
-    lv_area_copy(&disp->inv_areas[disp->inv_p], tmp_area_p);
+    disp->inv_areas[disp->inv_p] = *tmp_area_p;
     disp->inv_p++;
 
-    lv_display_send_event(disp, LV_EVENT_REFR_REQUEST, NULL);
+    /*Tell the display that there will be something to refresh*/
+    if(disp->inv_p == 1) {
+        lv_display_send_event(disp, LV_EVENT_REFR_REQUEST, NULL);
+    }
 
     return LV_RESULT_OK;
+}
+
+void lv_refr_clear_invalid_areas(lv_display_t * disp)
+{
+    LV_CHECK_ARG(disp != NULL, return);
+
+    disp->inv_p = 0;
+
+    /*Dropping only the areas is not enough: a Widget that asked for a redraw is turned
+     *into an area by the next refresh, which would put back what was just dropped.*/
+    clear_redraw_request_flag(disp->act_scr);
+    clear_redraw_request_flag(disp->prev_scr);
+    clear_redraw_request_flag(disp->bottom_layer);
+    clear_redraw_request_flag(disp->top_layer);
+    clear_redraw_request_flag(disp->sys_layer);
 }
 
 /**
@@ -359,19 +308,13 @@ void lv_refr_set_disp_refreshing(lv_display_t * disp)
     disp_refr = disp;
 }
 
-void lv_display_refr_timer(lv_timer_t * tmr)
+void lv_display_refr_timer(lv_timer_t * timer)
 {
     LV_PROFILER_REFR_BEGIN;
     LV_TRACE_REFR("begin");
 
-    if(tmr) {
-        disp_refr = tmr->user_data;
-        /* Ensure the timer does not run again automatically.
-         * This is done before refreshing in case refreshing invalidates something else.
-         * However if the performance monitor is enabled keep the timer running to count the FPS.*/
-#if !LV_USE_PERF_MONITOR
-        lv_timer_pause(tmr);
-#endif
+    if(timer) {
+        disp_refr = timer->user_data;
     }
     else {
         disp_refr = lv_display_get_default();
@@ -384,11 +327,20 @@ void lv_display_refr_timer(lv_timer_t * tmr)
     }
 
     lv_draw_buf_t * buf_act = disp_refr->buf_act;
-    if(!(buf_act && buf_act->data && buf_act->data_size)) {
+    if(!(buf_act && disp_refr->buf_size)) {
         LV_LOG_WARN("No draw buffer");
         LV_PROFILER_REFR_END;
         return;
     }
+
+    /* Ensure the timer does not run again automatically.
+     * This is done before refreshing in case refreshing invalidates something else.
+     * However if the performance monitor is enabled keep the timer running to count the FPS.
+     * Pause here where the draw buffer exists otherwise lv_display_refr_timer() may not be
+     * called again which would yield a blank screen */
+#if !LV_USE_PERF_MONITOR
+    if(timer) lv_timer_pause(timer);
+#endif
 
     lv_result_t res = lv_display_send_event(disp_refr, LV_EVENT_REFR_START, NULL);
     if(res == LV_RESULT_INVALID) {
@@ -397,15 +349,38 @@ void lv_display_refr_timer(lv_timer_t * tmr)
         return;
     }
 
-    /*Refresh the screen's layout if required*/
+    /*Refresh the screen's layout if required. Don't return on error to render what can be rendered*/
     LV_PROFILER_LAYOUT_BEGIN_TAG("layout");
-    lv_obj_update_layout(disp_refr->act_scr);
-    if(disp_refr->prev_scr) lv_obj_update_layout(disp_refr->prev_scr);
+    if(disp_refr->act_scr) {
+        res = lv_obj_update_layout(disp_refr->act_scr);
+        if(res != LV_RESULT_OK) LV_LOG_WARN("Failed to update the layout of the active screen %p", (void *)disp_refr->act_scr);
+    }
 
-    lv_obj_update_layout(disp_refr->bottom_layer);
-    lv_obj_update_layout(disp_refr->top_layer);
-    lv_obj_update_layout(disp_refr->sys_layer);
+    if(disp_refr->prev_scr) {
+        res = lv_obj_update_layout(disp_refr->prev_scr);
+        if(res != LV_RESULT_OK) LV_LOG_WARN("Failed to update the layout of the previous screen %p",
+                                                (void *)disp_refr->prev_scr);
+    }
+
+    res = lv_obj_update_layout(disp_refr->bottom_layer);
+    if(res != LV_RESULT_OK) LV_LOG_WARN("Failed to update the layout of the bottom layer %p",
+                                            (void *)disp_refr->bottom_layer);
+
+    res = lv_obj_update_layout(disp_refr->top_layer);
+    if(res != LV_RESULT_OK) LV_LOG_WARN("Failed to update the layout of the top layer %p", (void *)disp_refr->top_layer);
+
+    res = lv_obj_update_layout(disp_refr->sys_layer);
+    if(res != LV_RESULT_OK) LV_LOG_WARN("Failed to update the layout of the system layer %p", (void *)disp_refr->sys_layer);
+
     LV_PROFILER_LAYOUT_END_TAG("layout");
+
+    LV_PROFILER_LAYOUT_BEGIN_TAG("invadiate_new");
+    if(disp_refr->act_scr) invalidate_current_area(disp_refr->act_scr);
+    if(disp_refr->prev_scr) invalidate_current_area(disp_refr->prev_scr);
+    invalidate_current_area(disp_refr->top_layer);
+    invalidate_current_area(disp_refr->sys_layer);
+    invalidate_current_area(disp_refr->bottom_layer);
+    LV_PROFILER_LAYOUT_END_TAG("invadiate_new");
 
     /*Do nothing if there is no active screen*/
     if(disp_refr->act_scr == NULL) {
@@ -414,11 +389,15 @@ void lv_display_refr_timer(lv_timer_t * tmr)
         goto refr_finish;
     }
 
+    /*Skip the frame if nothing is invalid*/
+    if(disp_refr->inv_p == 0) goto refr_finish;
+
+    /*Expand the invalidated areas for blur objects before joining them*/
+    lv_obj_invalidate_expand_blur(disp_refr);
     lv_refr_join_area();
     refr_sync_areas();
     refr_invalid_areas();
 
-    if(disp_refr->inv_p == 0) goto refr_finish;
     /*In double buffered direct mode or if sync callback is set, save the updated areas.
      *They will be used on the next call to synchronize the buffers.*/
     if((lv_display_is_double_buffered(disp_refr) && disp_refr->render_mode == LV_DISPLAY_RENDER_MODE_DIRECT) ||
@@ -463,9 +442,9 @@ lv_obj_t * lv_refr_get_top_obj(const lv_area_t * area_p, lv_obj_t * obj)
     lv_obj_t * found_p = NULL;
 
     if(lv_area_is_in(area_p, &obj->coords, 0) == false) return NULL;
-    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    if(lv_obj_is_hidden(obj)) return NULL;
     if(lv_obj_get_layer_type(obj) != LV_LAYER_TYPE_NONE) return NULL;
-    if(lv_obj_get_style_opa(obj, LV_PART_MAIN) < LV_OPA_MAX) return NULL;
+    if(lv_obj_get_style_opa_internal(obj, LV_PART_MAIN) < LV_OPA_MAX) return NULL;
 
     /*If this object is fully cover the draw area then check the children too*/
     lv_cover_check_info_t info;
@@ -500,17 +479,20 @@ void lv_obj_refr(lv_layer_t * layer, lv_obj_t * obj)
     LV_CHECK_ARG(layer != NULL, return);
     LV_CHECK_ARG(obj != NULL, return);
 
-    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
+    if(lv_obj_is_hidden(obj)) return;
 
     /*If `opa_layered != LV_OPA_COVER` draw the widget on a new layer and blend that layer with the given opacity.*/
-    const lv_opa_t opa_layered = lv_obj_get_style_opa_layered(obj, LV_PART_MAIN);
+    const lv_opa_t opa_layered = lv_obj_get_style_opa_layered_internal(obj, LV_PART_MAIN);
     if(opa_layered <= LV_OPA_MIN) return;
+
+    if(lv_obj_get_style_transform_scale_x(obj, LV_PART_MAIN) <= 0) return;
+    if(lv_obj_get_style_transform_scale_y(obj, LV_PART_MAIN) <= 0) return;
 
     const lv_opa_t layer_opa_ori = layer->opa;
     const lv_color32_t layer_recolor = layer->recolor;
 
     /*Normal `opa` (not layered) will just scale down `bg_opa`, `text_opa`, etc, in the upcoming drawings.*/
-    const lv_opa_t opa_main = lv_obj_get_style_opa(obj, LV_PART_MAIN);
+    const lv_opa_t opa_main = lv_obj_get_style_opa_internal(obj, LV_PART_MAIN);
     if(opa_main < LV_OPA_MAX) {
         layer->opa = LV_OPA_MIX2(layer_opa_ori, opa_main);
     }
@@ -528,84 +510,7 @@ void lv_obj_refr(lv_layer_t * layer, lv_obj_t * obj)
     }
 #endif /* LV_DRAW_TRANSFORM_USE_MATRIX */
     else {
-        lv_area_t layer_area_full;
-        lv_area_t obj_draw_size;
-        lv_result_t res = layer_get_area(layer, obj, layer_type, &layer_area_full, &obj_draw_size);
-        if(res != LV_RESULT_OK) {
-            layer->opa = layer_opa_ori;
-            layer->recolor = layer_recolor;
-            return;
-        }
-
-        /*Simple layers can be subdivided into smaller layers*/
-        uint32_t max_rgb_row_height = lv_area_get_height(&layer_area_full);
-        uint32_t max_argb_row_height = lv_area_get_height(&layer_area_full);
-        if(layer_type == LV_LAYER_TYPE_SIMPLE) {
-            int32_t w = lv_area_get_width(&layer_area_full);
-            uint8_t px_size = lv_color_format_get_size(disp_refr->color_format);
-            max_rgb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / px_size;
-            max_argb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / sizeof(lv_color32_t);
-        }
-
-        lv_area_t layer_area_act;
-        layer_area_act.x1 = layer_area_full.x1;
-        layer_area_act.x2 = layer_area_full.x2;
-        layer_area_act.y1 = layer_area_full.y1;
-        layer_area_act.y2 = layer_area_full.y1;
-
-        while(layer_area_act.y2 < layer_area_full.y2) {
-            /* Test with an RGB layer size (which is larger than the ARGB layer size)
-             * If it really doesn't need alpha use it. Else switch to the ARGB size*/
-            layer_area_act.y2 = layer_area_act.y1 + max_rgb_row_height - 1;
-            if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
-
-            const void * bitmap_mask_src = lv_obj_get_style_bitmap_mask_src(obj, LV_PART_MAIN);
-            bool area_need_alpha = bitmap_mask_src || alpha_test_area_on_obj(obj, &layer_area_act);
-
-            if(area_need_alpha) {
-                layer_area_act.y2 = layer_area_act.y1 + max_argb_row_height - 1;
-                if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
-            }
-
-            lv_layer_t * new_layer = lv_draw_layer_create(layer,
-                                                          area_need_alpha ? LV_COLOR_FORMAT_ARGB8888 : LV_COLOR_FORMAT_NATIVE, &layer_area_act);
-            lv_obj_redraw(new_layer, obj);
-
-            lv_point_t pivot = {
-                .x = lv_obj_get_style_transform_pivot_x(obj, LV_PART_MAIN),
-                .y = lv_obj_get_style_transform_pivot_y(obj, LV_PART_MAIN)
-            };
-
-            if(LV_COORD_IS_PCT(pivot.x)) {
-                pivot.x = (LV_COORD_GET_PCT(pivot.x) * lv_area_get_width(&obj->coords)) / 100;
-            }
-            if(LV_COORD_IS_PCT(pivot.y)) {
-                pivot.y = (LV_COORD_GET_PCT(pivot.y) * lv_area_get_height(&obj->coords)) / 100;
-            }
-
-            lv_draw_image_dsc_t layer_draw_dsc;
-            lv_draw_image_dsc_init(&layer_draw_dsc);
-            layer_draw_dsc.pivot.x = obj->coords.x1 + pivot.x - new_layer->buf_area.x1;
-            layer_draw_dsc.pivot.y = obj->coords.y1 + pivot.y - new_layer->buf_area.y1;
-
-            layer_draw_dsc.opa = opa_layered;
-            layer_draw_dsc.rotation = lv_obj_get_style_transform_rotation(obj, LV_PART_MAIN);
-            while(layer_draw_dsc.rotation > 3600) layer_draw_dsc.rotation -= 3600;
-            while(layer_draw_dsc.rotation < 0) layer_draw_dsc.rotation += 3600;
-            layer_draw_dsc.scale_x = lv_obj_get_style_transform_scale_x(obj, LV_PART_MAIN);
-            layer_draw_dsc.scale_y = lv_obj_get_style_transform_scale_y(obj, LV_PART_MAIN);
-            layer_draw_dsc.skew_x = lv_obj_get_style_transform_skew_x(obj, LV_PART_MAIN);
-            layer_draw_dsc.skew_y = lv_obj_get_style_transform_skew_y(obj, LV_PART_MAIN);
-            layer_draw_dsc.blend_mode = lv_obj_get_style_blend_mode(obj, LV_PART_MAIN);
-            layer_draw_dsc.antialias = disp_refr->antialiasing;
-            layer_draw_dsc.bitmap_mask_src = bitmap_mask_src;
-            layer_draw_dsc.image_area = obj_draw_size;
-            layer_draw_dsc.src = new_layer;
-
-            lv_draw_layer(layer, &layer_draw_dsc, &layer_area_act);
-
-            layer_area_act.y1 = layer_area_act.y2 + 1;
-        }
+        refr_obj_layered(layer, obj, layer_type, opa_layered);
     }
 
     /* Restore the original layer opa and recolor */
@@ -626,33 +531,42 @@ static void lv_refr_join_area(void)
     uint32_t join_from;
     uint32_t join_in;
     lv_area_t joined_area;
-    for(join_in = 0; join_in < disp_refr->inv_p; join_in++) {
-        if(disp_refr->inv_area_joined[join_in] != 0) continue;
+    bool joined_any;
 
-        /*Check all areas to join them in 'join_in'*/
-        for(join_from = 0; join_from < disp_refr->inv_p; join_from++) {
-            /*Handle only unjoined areas and ignore itself*/
-            if(disp_refr->inv_area_joined[join_from] != 0 || join_in == join_from) {
-                continue;
-            }
+    /*An area that grows after it was compared may now be worth joining with
+     *one it skipped, so repeat until stable. Each join retires one area, so
+     *this ends after at most inv_p passes.*/
+    do {
+        joined_any = false;
+        for(join_in = 0; join_in < disp_refr->inv_p; join_in++) {
+            if(disp_refr->inv_area_joined[join_in] != 0) continue;
 
-            /*Check if the areas are on each other*/
-            if(lv_area_is_on(&disp_refr->inv_areas[join_in], &disp_refr->inv_areas[join_from]) == false) {
-                continue;
-            }
+            /*Check all areas to join them in 'join_in'*/
+            for(join_from = 0; join_from < disp_refr->inv_p; join_from++) {
+                /*Handle only unjoined areas and ignore itself*/
+                if(disp_refr->inv_area_joined[join_from] != 0 || join_in == join_from) {
+                    continue;
+                }
 
-            lv_area_join(&joined_area, &disp_refr->inv_areas[join_in], &disp_refr->inv_areas[join_from]);
+                /*Check if the areas are on each other*/
+                if(lv_area_is_on(&disp_refr->inv_areas[join_in], &disp_refr->inv_areas[join_from]) == false) {
+                    continue;
+                }
 
-            /*Join two area only if the joined area size is smaller*/
-            if(lv_area_get_size(&joined_area) < (lv_area_get_size(&disp_refr->inv_areas[join_in]) +
-                                                 lv_area_get_size(&disp_refr->inv_areas[join_from]))) {
-                lv_area_copy(&disp_refr->inv_areas[join_in], &joined_area);
+                lv_area_join(&joined_area, &disp_refr->inv_areas[join_in], &disp_refr->inv_areas[join_from]);
 
-                /*Mark 'join_form' is joined into 'join_in'*/
-                disp_refr->inv_area_joined[join_from] = 1;
+                /*Join two area only if the joined area size is smaller*/
+                if(lv_area_get_size(&joined_area) < (lv_area_get_size(&disp_refr->inv_areas[join_in]) +
+                                                     lv_area_get_size(&disp_refr->inv_areas[join_from]))) {
+                    disp_refr->inv_areas[join_in] = joined_area;
+
+                    /*Mark 'join_form' is joined into 'join_in'*/
+                    disp_refr->inv_area_joined[join_from] = 1;
+                    joined_any = true;
+                }
             }
         }
-    }
+    } while(joined_any);
     LV_PROFILER_REFR_END;
 }
 
@@ -673,10 +587,10 @@ static void refr_sync_areas(void)
     LV_PROFILER_REFR_BEGIN;
     /*With double buffered direct mode synchronize the rendered areas to the other buffer*/
     /*We need to wait for ready here to not mess up the active screen*/
-    wait_for_flushing(disp_refr);
+    lv_display_wait_flush(disp_refr);
 
     /*Iterate through invalidated areas to see if sync area should be copied*/
-    uint16_t i;
+    uint32_t i;
     int8_t j;
     lv_area_t res[4] = {0};
     int8_t res_c;
@@ -747,11 +661,9 @@ static void refr_sync_areas(void)
         if(!lv_area_intersect(sync_area, sync_area, &disp_area)) {
             continue;
         }
-#if LV_DRAW_TRANSFORM_USE_MATRIX
         if(lv_display_get_matrix_rotation(disp_refr)) {
             lv_display_rotate_area(disp_refr, sync_area);
         }
-#endif
         /*Call sync callback (if set)*/
         if(disp_refr->sync_cb) {
             /*Set syncing flags*/
@@ -840,7 +752,6 @@ static void refr_invalid_areas(void)
                 sub_area.y2 = inv_a.y2;
                 disp_refr->last_part = 1;
                 refr_area(&sub_area, y_off);
-                y_off += lv_area_get_height(&sub_area);
                 draw_buf_flush(disp_refr);
             }
         }
@@ -885,7 +796,6 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
     layer->_clip_area = *area_p;
     layer->phy_clip_area = *area_p;
     layer->partial_y_offset = y_offset;
-    layer->all_tasks_added = false;
 
     if(disp_refr->render_mode == LV_DISPLAY_RENDER_MODE_PARTIAL) {
         /*In partial mode render this area to the buffer*/
@@ -897,6 +807,7 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
         /*In direct mode and full mode the buffer area is always the whole screen, not considering rotation*/
         layer->buf_area.x1 = 0;
         layer->buf_area.y1 = 0;
+
         if(lv_display_get_matrix_rotation(disp_refr)) {
             layer->buf_area.x2 = lv_display_get_original_horizontal_resolution(disp_refr) - 1;
             layer->buf_area.y2 = lv_display_get_original_vertical_resolution(disp_refr) - 1;
@@ -917,7 +828,7 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
          * and set the tile count and tile height accordingly.
          */
         uint32_t max_tile_cnt = disp_refr->tile_cnt;
-        uint32_t total_buf_size = layer->draw_buf->data_size;
+        uint32_t total_buf_size = disp_refr->buf_size;
         uint32_t ideal_tile_size = total_buf_size / max_tile_cnt;
         uint32_t area_buf_size = lv_area_get_size(area_p) * lv_color_format_get_size(layer->color_format);
 
@@ -927,7 +838,6 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
 
     if(tile_cnt == 1) {
         refr_configured_layer(layer);
-        layer->all_tasks_added = true;
     }
     else {
         /* Don't draw to the layers buffer of the display but create smaller dummy layers which are using the
@@ -951,37 +861,16 @@ static void refr_area(const lv_area_t * area_p, int32_t y_offset)
             }
 
             lv_layer_t * tile_layer = &tile_layers[i];
-            lv_draw_layer_init(tile_layer, NULL, layer->color_format, &tile_area);
+            lv_draw_layer_init_with_buf(tile_layer, NULL, layer->draw_buf, layer->color_format, &tile_area);
             tile_layer->buf_area = layer->buf_area; /*the buffer is still large*/
-            tile_layer->draw_buf = layer->draw_buf;
             refr_configured_layer(tile_layer);
-            tile_layer->all_tasks_added = true;
         }
 
-
-        /*Wait until all tiles are ready and destroy remove them*/
+        /*The tiles are drawn: remove them*/
         for(i = 0; i < tile_cnt; i++) {
-            lv_layer_t * tile_layer = &tile_layers[i];
-            while(tile_layer->draw_task_head) {
-                lv_draw_dispatch_wait_for_request();
-                lv_draw_dispatch();
-            }
-
-            lv_layer_t * layer_i = disp_refr->layer_head;
-            while(layer_i) {
-                if(layer_i->next == tile_layer) {
-                    layer_i->next = tile_layer->next;
-                    break;
-                }
-                layer_i = layer_i->next;
-            }
-
-            lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_DELETED, tile_layer);
-            if(disp_refr->layer_deinit) disp_refr->layer_deinit(disp_refr, tile_layer);
+            lv_draw_layer_deinit(&tile_layers[i]);
         }
         lv_free(tile_layers);
-
-        layer->all_tasks_added = true;
     }
 
     disp_refr->refreshed_area = *area_p;
@@ -996,8 +885,8 @@ static void refr_configured_layer(lv_layer_t * layer)
 
 #if LV_DRAW_TRANSFORM_USE_MATRIX
     if(lv_display_get_matrix_rotation(disp_refr)) {
-        const lv_display_rotation_t rotation = lv_display_get_rotation(disp_refr);
-        if(rotation != LV_DISPLAY_ROTATION_0) {
+        const lv_rotation_t rotation = lv_display_get_rotation(disp_refr);
+        if(rotation != LV_ROTATION_0) {
             lv_display_rotate_area(disp_refr, &layer->phy_clip_area);
 
             /**
@@ -1005,7 +894,7 @@ static void refr_configured_layer(lv_layer_t * layer)
              * Use direct matrix assignment to reduce precision loss and improve efficiency.
              */
             switch(rotation) {
-                case LV_DISPLAY_ROTATION_90:
+                case LV_ROTATION_90:
                     /**
                      * lv_matrix_rotate(&layer->matrix, 270);
                      * lv_matrix_translate(&layer->matrix, -disp_refr->ver_res, 0);
@@ -1018,7 +907,7 @@ static void refr_configured_layer(lv_layer_t * layer)
                     layer->matrix.m[1][2] = disp_refr->ver_res;
                     break;
 
-                case LV_DISPLAY_ROTATION_180:
+                case LV_ROTATION_180:
                     /**
                      * lv_matrix_rotate(&layer->matrix, 180);
                      * lv_matrix_translate(&layer->matrix, -disp_refr->hor_res, -disp_refr->ver_res);
@@ -1031,7 +920,7 @@ static void refr_configured_layer(lv_layer_t * layer)
                     layer->matrix.m[1][2] = disp_refr->ver_res;
                     break;
 
-                case LV_DISPLAY_ROTATION_270:
+                case LV_ROTATION_270:
                     /**
                      * lv_matrix_rotate(&layer->matrix, 90);
                      * lv_matrix_translate(&layer->matrix, 0, -disp_refr->hor_res);
@@ -1055,34 +944,13 @@ static void refr_configured_layer(lv_layer_t * layer)
     /* In single buffered mode wait here until the buffer is freed.
      * Else we would draw into the buffer while it's still being transferred to the display*/
     if(!lv_display_is_double_buffered(disp_refr)) {
-        wait_for_flushing(disp_refr);
+        lv_display_wait_flush(disp_refr);
     }
     /*If the screen is transparent initialize it when the flushing is ready*/
     if(lv_color_format_has_alpha(disp_refr->color_format)) {
-#if LV_USE_DRAW_OPENGLES
-        lv_layer_t * clear_target_layer = disp_refr->layer_head ? disp_refr->layer_head : layer;
-        /* TODO: this driver-specific branch is a temporary workaround.
-         * The proper fix may be a generic per-draw-unit clear callback (e.g.
-         * a `clear_area_cb` on `lv_draw_unit_t`) so `lv_refr` can just dispatch
-         * the right clear function. LVGL does not currently expose that hook now.
-         * This is a special-case for Draw_OpenGLES to fix issue #9912 (PR #9987).
-         */
-        /*With Draw_OpenGLES the layer's draw_buf is a dummy CPU buffer and the
-         *real pixels live in a GL texture. Clearing the CPU buffer is a no-op
-         *on the texture, so perform a GPU-side clear of the dirty area.
-         *Key this off the refreshing display's real backing layer instead of
-         *the current layer, because tiled rendering can use temporary tile
-         *layers with NULL user_data.*/
-        if(disp_refr->layer_head != NULL && disp_refr->layer_head->user_data != NULL) {
-            lv_draw_opengles_clear_layer_area(clear_target_layer, &layer->_clip_area);
-        }
-        else
-#endif
-        {
-            lv_area_t clear_area = layer->_clip_area;
-            lv_area_move(&clear_area, -layer->buf_area.x1, -layer->buf_area.y1);
-            lv_draw_buf_clear(layer->draw_buf, &clear_area);
-        }
+        lv_area_t clear_area = layer->_clip_area;
+        lv_area_move(&clear_area, -layer->buf_area.x1, -layer->buf_area.y1);
+        lv_draw_buf_clear(layer->draw_buf, &clear_area);
     }
 
     lv_obj_t * top_act_scr = NULL;
@@ -1129,8 +997,8 @@ static void refr_configured_layer(lv_layer_t * layer)
 
 /**
  * Make the refreshing from an object. Draw all its children and the youngers too.
- * @param top_p pointer to an objects. Start the drawing from it.
- * @param mask_p pointer to an area, the objects will be drawn only here
+ * @param layer pointer to the layer to draw into
+ * @param top_obj pointer to an object. Start the drawing from it.
  */
 static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj)
 {
@@ -1146,6 +1014,8 @@ static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj)
     lv_obj_t * border_p = top_obj;
 
     parent = lv_obj_get_parent(top_obj);
+
+    const lv_color32_t layer_recolor = layer->recolor;
 
     /*Calculate the recolor before the parent*/
     if(parent) {
@@ -1182,7 +1052,188 @@ static void refr_obj_and_children(lv_layer_t * layer, lv_obj_t * top_obj)
         /*Go a level deeper*/
         parent = lv_obj_get_parent(parent);
     }
+
+    layer->recolor = layer_recolor;
     LV_PROFILER_REFR_END;
+}
+
+static LV_NOINLINE void redraw_children_clip_corner(lv_layer_t * layer, lv_obj_t * obj, int32_t radius,
+                                                    uint32_t child_cnt)
+{
+    uint32_t i;
+    lv_layer_t * layer_children;
+    lv_draw_mask_rect_dsc_t mask_draw_dsc;
+    lv_draw_mask_rect_dsc_init(&mask_draw_dsc);
+    mask_draw_dsc.radius = radius;
+    mask_draw_dsc.area = obj->coords;
+
+    lv_draw_image_dsc_t img_draw_dsc;
+    lv_draw_image_dsc_init(&img_draw_dsc);
+
+    int32_t short_side = LV_MIN(lv_area_get_width(&obj->coords), lv_area_get_height(&obj->coords));
+    int32_t rout = LV_MIN(radius, short_side >> 1);
+
+    lv_area_t bottom = obj->coords;
+    bottom.y1 = bottom.y2 - rout + 1;
+    if(lv_area_intersect(&bottom, &bottom, &layer->_clip_area)) {
+        layer_children = lv_draw_layer_create(layer, lv_draw_layer_get_alpha_cf(layer), &bottom);
+        if(!layer_children) {
+            LV_LOG_WARN("Couldn't create a layer, this part of the children is not drawn");
+        }
+    }
+    else {
+        layer_children = NULL;
+    }
+
+    if(layer_children) {
+
+        for(i = 0; i < child_cnt; i++) {
+            lv_obj_t * child = obj->spec_attr->children[i];
+            lv_obj_refr(layer_children, child);
+        }
+
+        /*If all the children are redrawn send 'post draw' draw*/
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer_children);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer_children);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer_children);
+
+        lv_draw_mask_rect(layer_children, &mask_draw_dsc);
+
+        img_draw_dsc.src = layer_children;
+        lv_draw_layer(layer, &img_draw_dsc, &bottom);
+    }
+
+    lv_area_t top = obj->coords;
+    top.y2 = top.y1 + rout - 1;
+    if(lv_area_intersect(&top, &top, &layer->_clip_area)) {
+        layer_children = lv_draw_layer_create(layer, lv_draw_layer_get_alpha_cf(layer), &top);
+        if(!layer_children) {
+            LV_LOG_WARN("Couldn't create a layer, this part of the children is not drawn");
+        }
+    }
+    else {
+        layer_children = NULL;
+    }
+
+    if(layer_children) {
+
+        for(i = 0; i < child_cnt; i++) {
+            lv_obj_t * child = obj->spec_attr->children[i];
+            lv_obj_refr(layer_children, child);
+        }
+
+        /*If all the children are redrawn send 'post draw' draw*/
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer_children);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer_children);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer_children);
+
+        lv_draw_mask_rect(layer_children, &mask_draw_dsc);
+
+        img_draw_dsc.src = layer_children;
+        lv_draw_layer(layer, &img_draw_dsc, &top);
+
+    }
+
+    lv_area_t mid = obj->coords;
+    mid.y1 += rout;
+    mid.y2 -= rout;
+    if(lv_area_intersect(&mid, &mid, &layer->_clip_area)) {
+        layer->_clip_area = mid;
+        for(i = 0; i < child_cnt; i++) {
+            lv_obj_t * child = obj->spec_attr->children[i];
+            lv_obj_refr(layer, child);
+        }
+
+        /*If all the children are redrawn make 'post draw' draw*/
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_BEGIN, layer);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST, layer);
+        lv_obj_send_event(obj, LV_EVENT_DRAW_POST_END, layer);
+
+    }
+}
+
+static LV_NOINLINE void refr_obj_layered(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
+                                         lv_opa_t opa_layered)
+{
+    lv_area_t layer_area_full;
+    lv_area_t obj_draw_size;
+    lv_result_t res = layer_get_area(layer, obj, layer_type, &layer_area_full, &obj_draw_size);
+    if(res != LV_RESULT_OK) return;
+
+    /*Simple layers can be subdivided into smaller layers*/
+    uint32_t max_rgb_row_height = lv_area_get_height(&layer_area_full);
+    uint32_t max_argb_row_height = lv_area_get_height(&layer_area_full);
+    if(layer_type == LV_LAYER_TYPE_SIMPLE) {
+        int32_t w = lv_area_get_width(&layer_area_full);
+        uint8_t px_size = lv_color_format_get_size(disp_refr->color_format);
+        max_rgb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / px_size;
+        max_argb_row_height = LV_DRAW_LAYER_SIMPLE_BUF_SIZE / w / sizeof(lv_color32_t);
+    }
+
+    lv_area_t layer_area_act;
+    layer_area_act.x1 = layer_area_full.x1;
+    layer_area_act.x2 = layer_area_full.x2;
+    layer_area_act.y1 = layer_area_full.y1;
+    layer_area_act.y2 = layer_area_full.y1;
+
+    while(layer_area_act.y2 < layer_area_full.y2) {
+        /* Test with an RGB layer size (which is larger than the ARGB layer size)
+         * If it really doesn't need alpha use it. Else switch to the ARGB size*/
+        layer_area_act.y2 = layer_area_act.y1 + max_rgb_row_height - 1;
+        if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
+
+        const void * bitmap_mask_src = lv_obj_get_style_bitmap_mask_src_internal(obj, LV_PART_MAIN);
+        bool area_need_alpha = bitmap_mask_src || alpha_test_area_on_obj(obj, &layer_area_act);
+
+        if(area_need_alpha) {
+            layer_area_act.y2 = layer_area_act.y1 + max_argb_row_height - 1;
+            if(layer_area_act.y2 > layer_area_full.y2) layer_area_act.y2 = layer_area_full.y2;
+        }
+
+        lv_layer_t * new_layer = lv_draw_layer_create(layer,
+                                                      area_need_alpha ? lv_draw_layer_get_alpha_cf(layer) : LV_COLOR_FORMAT_DEFAULT, &layer_area_act);
+        if(!new_layer) {
+            LV_LOG_WARN("Couldn't create a layer, this part of the object is not drawn");
+            layer_area_act.y1 = layer_area_act.y2 + 1;
+            continue;
+        }
+        lv_obj_redraw(new_layer, obj);
+
+        lv_point_t pivot = {
+            .x = lv_obj_get_style_transform_pivot_x_internal(obj, LV_PART_MAIN),
+            .y = lv_obj_get_style_transform_pivot_y_internal(obj, LV_PART_MAIN)
+        };
+
+        if(LV_COORD_IS_PCT(pivot.x)) {
+            pivot.x = (LV_COORD_GET_PCT(pivot.x) * lv_area_get_width(&obj->coords)) / 100;
+        }
+        if(LV_COORD_IS_PCT(pivot.y)) {
+            pivot.y = (LV_COORD_GET_PCT(pivot.y) * lv_area_get_height(&obj->coords)) / 100;
+        }
+
+        lv_draw_image_dsc_t layer_draw_dsc;
+        lv_draw_image_dsc_init(&layer_draw_dsc);
+        layer_draw_dsc.pivot.x = obj->coords.x1 + pivot.x - new_layer->buf_area.x1;
+        layer_draw_dsc.pivot.y = obj->coords.y1 + pivot.y - new_layer->buf_area.y1;
+
+        layer_draw_dsc.opa = opa_layered;
+        layer_draw_dsc.rotation = lv_obj_get_style_transform_rotation_internal(obj, LV_PART_MAIN);
+        while(layer_draw_dsc.rotation > 3600) layer_draw_dsc.rotation -= 3600;
+        while(layer_draw_dsc.rotation < 0) layer_draw_dsc.rotation += 3600;
+        layer_draw_dsc.scale_x = lv_obj_get_style_transform_scale_x_internal(obj, LV_PART_MAIN);
+        layer_draw_dsc.scale_y = lv_obj_get_style_transform_scale_y_internal(obj, LV_PART_MAIN);
+        layer_draw_dsc.skew_x = lv_obj_get_style_transform_skew_x_internal(obj, LV_PART_MAIN);
+        layer_draw_dsc.skew_y = lv_obj_get_style_transform_skew_y_internal(obj, LV_PART_MAIN);
+        layer_draw_dsc.blend_mode = lv_obj_get_style_blend_mode_internal(obj, LV_PART_MAIN);
+        layer_draw_dsc.antialias = disp_refr->antialiasing;
+        layer_draw_dsc.bitmap_mask_src = bitmap_mask_src;
+        layer_draw_dsc.image_area = obj_draw_size;
+        layer_draw_dsc.src = new_layer;
+
+        lv_draw_layer(layer, &layer_draw_dsc, &layer_area_act);
+
+        layer_area_act.y1 = layer_area_act.y2 + 1;
+    }
 }
 
 static lv_result_t layer_get_area(lv_layer_t * layer, lv_obj_t * obj, lv_layer_type_t layer_type,
@@ -1258,23 +1309,21 @@ static bool obj_get_matrix(lv_obj_t * obj, lv_matrix_t * matrix)
     }
 
     lv_point_t pivot = {
-        .x = lv_obj_get_style_transform_pivot_x(obj, LV_PART_MAIN),
-        .y = lv_obj_get_style_transform_pivot_y(obj, LV_PART_MAIN)
+        .x = lv_obj_get_style_transform_pivot_x_internal(obj, LV_PART_MAIN),
+        .y = lv_obj_get_style_transform_pivot_y_internal(obj, LV_PART_MAIN)
     };
 
     pivot.x = obj->coords.x1 + lv_pct_to_px(pivot.x, lv_area_get_width(&obj->coords));
     pivot.y = obj->coords.y1 + lv_pct_to_px(pivot.y, lv_area_get_height(&obj->coords));
 
-    int32_t rotation = lv_obj_get_style_transform_rotation(obj, LV_PART_MAIN);
-    int32_t scale_x = lv_obj_get_style_transform_scale_x(obj, LV_PART_MAIN);
-    int32_t scale_y = lv_obj_get_style_transform_scale_y(obj, LV_PART_MAIN);
-    int32_t skew_x = lv_obj_get_style_transform_skew_x(obj, LV_PART_MAIN);
-    int32_t skew_y = lv_obj_get_style_transform_skew_y(obj, LV_PART_MAIN);
+    int32_t rotation = lv_obj_get_style_transform_rotation_internal(obj, LV_PART_MAIN);
+    int32_t scale_x = lv_obj_get_style_transform_scale_x_internal(obj, LV_PART_MAIN);
+    int32_t scale_y = lv_obj_get_style_transform_scale_y_internal(obj, LV_PART_MAIN);
+    int32_t skew_x = lv_obj_get_style_transform_skew_x_internal(obj, LV_PART_MAIN);
+    int32_t skew_y = lv_obj_get_style_transform_skew_y_internal(obj, LV_PART_MAIN);
 
-    if(scale_x <= 0 || scale_y <= 0) {
-        /* NOT draw if scale is negative or zero */
-        return false;
-    }
+    /* Checked by caller */
+    LV_ASSERT(scale_x > 0 && scale_y > 0);
 
     /* generate the obj matrix */
     lv_matrix_translate(matrix, pivot.x, pivot.y);
@@ -1298,7 +1347,7 @@ static bool obj_get_matrix(lv_obj_t * obj, lv_matrix_t * matrix)
     return true;
 }
 
-static void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj)
+static LV_NOINLINE void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj)
 {
     LV_PROFILER_REFR_BEGIN;
     lv_matrix_t obj_matrix;
@@ -1345,14 +1394,14 @@ static void refr_obj_matrix(lv_layer_t * layer, lv_obj_t * obj)
 
 static bool refr_check_obj_clip_overflow(lv_layer_t * layer, lv_obj_t * obj)
 {
-    if(lv_obj_get_style_transform_rotation(obj, LV_PART_MAIN) == 0) {
+    if(lv_obj_get_style_transform_rotation_internal(obj, LV_PART_MAIN) == 0) {
         return false;
     }
 
     /*Truncate the area to the object*/
     lv_area_t obj_coords;
     int32_t ext_size = lv_obj_get_ext_draw_size(obj);
-    lv_area_copy(&obj_coords, &obj->coords);
+    obj_coords = obj->coords;
     lv_area_increase(&obj_coords, ext_size, ext_size);
 
     lv_obj_get_transformed_area(obj, &obj_coords, LV_OBJ_POINT_TRANSFORM_FLAG_RECURSIVE);
@@ -1371,7 +1420,7 @@ static bool refr_check_obj_clip_overflow(lv_layer_t * layer, lv_obj_t * obj)
 static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h)
 {
     lv_color_format_t cf = disp->color_format;
-    uint32_t stride = lv_draw_buf_width_to_stride(area_w, cf);
+    uint32_t stride = lv_draw_buf_get_stride(lv_display_get_draw_buf_interface(disp), area_w, cf);
     uint32_t overhead = LV_COLOR_INDEXED_PALETTE_SIZE(cf) * sizeof(lv_color32_t);
 
     if(stride == 0) {
@@ -1379,7 +1428,7 @@ static uint32_t get_max_row(lv_display_t * disp, int32_t area_w, int32_t area_h)
         return 0;
     }
 
-    int32_t max_row = (uint32_t)(disp->buf_act->data_size - overhead) / stride;
+    int32_t max_row = (uint32_t)(disp->buf_size - overhead) / stride;
 
     if(max_row > area_h) max_row = area_h;
 
@@ -1421,17 +1470,18 @@ static void draw_buf_flush(lv_display_t * disp)
     /*Flush the rendered content to the display*/
     lv_layer_t * layer = disp->layer_head;
 
-    while(layer->draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        lv_draw_dispatch();
-    }
+    /*Units may have queued work (GPU command lists) that has to be done before the buffer is sent*/
+    lv_draw_wait_for_finish();
+
+    /* Every layer must've been drawn*/
+    LV_ASSERT_MSG(layer->next == NULL, "Expected every layer to have been drawn at this point");
 
     /* In double buffered mode wait until the other buffer is freed
      * and driver is ready to receive the new buffer.
      * If we need to wait here it means that the content of one buffer is being sent to display
      * and other buffer already contains the new rendered image. */
     if(lv_display_is_double_buffered(disp)) {
-        wait_for_flushing(disp_refr);
+        lv_display_wait_flush(disp_refr);
     }
 
     disp->flushing = 1;
@@ -1441,8 +1491,8 @@ static void draw_buf_flush(lv_display_t * disp)
 
     bool flushing_last = disp->flushing_last;
 
-    if(disp->flush_cb) {
-        call_flush_cb(disp, &disp->refreshed_area, layer->draw_buf->data);
+    if(disp->flush_cb || disp->draw_buf_flush_cb) {
+        call_flush_cb(disp, &disp->refreshed_area, layer->draw_buf);
     }
     /*If there are 2 buffers swap them. With direct mode swap only on the last area*/
     if(lv_display_is_double_buffered(disp) && (disp->render_mode != LV_DISPLAY_RENDER_MODE_DIRECT || flushing_last)) {
@@ -1458,11 +1508,9 @@ static void draw_buf_flush(lv_display_t * disp)
     }
 }
 
-static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
 {
     LV_PROFILER_REFR_BEGIN;
-    LV_TRACE_REFR("Calling flush_cb on (%d;%d)(%d;%d) area with %p image pointer",
-                  (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)px_map);
 
     lv_area_t offset_area = {
         .x1 = area->x1 + disp->offset_x,
@@ -1471,40 +1519,36 @@ static void call_flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t *
         .y2 = area->y2 + disp->offset_y
     };
 
+    /*The driver takes the draw buffer itself */
+    if(disp->draw_buf_flush_cb) {
+        LV_TRACE_REFR("Calling draw_buf_flush_cb on (%d;%d)(%d;%d) area with %p draw buffer",
+                      (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_START, &offset_area);
+        disp->draw_buf_flush_cb(disp, &offset_area, draw_buf);
+        lv_display_send_event(disp, LV_EVENT_FLUSH_FINISH, &offset_area);
+        LV_PROFILER_REFR_END;
+        return;
+    }
+
+    /* the original flush_cb takes in a pointer to the whole frame buffer
+     * so in order to keep compatibility we need to map the whole draw buffer here
+     * Ideally we would only map the actual area that was updated but this would silently break user's code
+     * Drivers that want this optimized can instead use a `draw_buf_flush_cb`
+     * where they can choose the mapping area
+     */
+    if(lv_draw_buf_map(draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &disp->flush_mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Failed to map draw buffer for flushing");
+        lv_display_flush_ready(disp);
+        LV_PROFILER_REFR_END;
+        return;
+    }
+    LV_TRACE_REFR("Calling flush_cb on (%d;%d)(%d;%d) area with %p image pointer",
+                  (int)area->x1, (int)area->y1, (int)area->x2, (int)area->y2, (void *)disp->flush_mapping.data);
     lv_display_send_event(disp, LV_EVENT_FLUSH_START, &offset_area);
 
-    /*For backward compatibility support LV_COLOR_16_SWAP (from v8)*/
-#if defined(LV_COLOR_16_SWAP) && LV_COLOR_16_SWAP
-    lv_draw_sw_rgb565_swap(px_map, lv_area_get_size(&offset_area));
-#endif
-
-    disp->flush_cb(disp, &offset_area, px_map);
+    disp->flush_cb(disp, &offset_area, disp->flush_mapping.data);
     lv_display_send_event(disp, LV_EVENT_FLUSH_FINISH, &offset_area);
 
-    LV_PROFILER_REFR_END;
-}
-
-static void wait_for_flushing(lv_display_t * disp)
-{
-    LV_PROFILER_REFR_BEGIN;
-    LV_LOG_TRACE("begin");
-
-    lv_display_send_event(disp, LV_EVENT_FLUSH_WAIT_START, NULL);
-
-    if(disp->flush_wait_cb) {
-        if(disp->flushing) {
-            disp->flush_wait_cb(disp);
-            disp->flushing = 0;
-        }
-    }
-    else {
-        while(disp->flushing);
-    }
-    disp->flushing_last = 0;
-
-    lv_display_send_event(disp, LV_EVENT_FLUSH_WAIT_FINISH, NULL);
-
-    LV_LOG_TRACE("end");
     LV_PROFILER_REFR_END;
 }
 
@@ -1554,4 +1598,42 @@ static void wait_for_syncing(lv_display_t * disp)
 
     LV_LOG_TRACE("end");
     LV_PROFILER_REFR_END;
+}
+
+static void clear_children_redraw_request_flag(lv_obj_t * obj)
+{
+    uint32_t child_cnt = lv_obj_get_child_count(obj);
+    for(uint32_t i = 0; i < child_cnt; i++) {
+        lv_obj_t * child = obj->spec_attr->children[i];
+        child->redraw_requested = 0;
+        clear_children_redraw_request_flag(child);
+    }
+}
+
+static void clear_redraw_request_flag(lv_obj_t * obj)
+{
+    if(obj == NULL) return;
+    obj->redraw_requested = 0;
+    clear_children_redraw_request_flag(obj);
+}
+
+static void invalidate_current_area(lv_obj_t * obj)
+{
+    /*Request a redraw on the new area too*/
+    if(obj->redraw_requested) {
+        obj->redraw_requested = 0;
+        lv_obj_invalidate(obj);
+        obj->redraw_requested = 0;
+
+        /*All children will be covered by this invalidation, so just clear their flag*/
+        clear_children_redraw_request_flag(obj);
+    }
+    else {
+        uint32_t child_cnt = lv_obj_get_child_count(obj);
+        for(uint32_t i = 0; i < child_cnt; i++) {
+            lv_obj_t * child = obj->spec_attr->children[i];
+            invalidate_current_area(child);
+        }
+
+    }
 }

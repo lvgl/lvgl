@@ -7,7 +7,7 @@
 
 /**
  * @title Label long modes
- * @brief Show every long_mode behavior side by side.
+ * @brief Compare every long_mode behavior.
  *
  * Five labels share the same width but use different long_mode values: wrap, dots, scroll,
  * scroll_circular, and clip. Each label is colored differently and contains text that does

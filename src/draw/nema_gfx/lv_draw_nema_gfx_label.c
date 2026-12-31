@@ -33,13 +33,15 @@
  *      INCLUDES
  *********************/
 #include "lv_draw_nema_gfx.h"
+#include "../lv_draw_buf_private.h"
 
 #if LV_USE_NEMA_GFX
 #include "../../misc/lv_utils.h"
 #include "../../misc/lv_bidi_private.h"
 #include "../../misc/lv_text_private.h"
 #include "../../lvgl.h"
-#include "../../libs/freetype/lv_freetype_private.h"
+#include "../../font/lv_font_private.h"
+#include "../../font/freetype/lv_freetype_private.h"
 #include "../../core/lv_global.h"
 
 /*********************
@@ -50,7 +52,6 @@
 #define FT_F26DOT6_SHIFT 6
 #define NEMA_COORD_LIMIT 2046
 
-#define font_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->font_draw_buf_handlers)
 
 /** After converting the font reference size, it is also necessary to scale the 26dot6 data
  * in the path to the real physical size
@@ -75,16 +76,17 @@ typedef unsigned char cmd_state_t;
  *  STATIC PROTOTYPES
  **********************/
 
-static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyph_draw_dsc,
-                                  lv_draw_fill_dsc_t * fill_draw_dsc, const lv_area_t * fill_area);
+static void _draw_nema_gfx_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                                  lv_draw_glyph_dsc_t * glyph_draw_dsc, lv_draw_fill_dsc_t * fill_draw_dsc,
+                                  const lv_area_t * fill_area);
 
-static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc,
-                                           const lv_area_t * coords);
+static void _draw_label_iterate_characters(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                                           const lv_draw_label_dsc_t * dsc, const lv_area_t * coords);
 
 static inline uint8_t _bpp_nema_gfx_format(lv_draw_glyph_dsc_t * glyph_draw_dsc);
 
-static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const lv_point_t * pos,
-                         const lv_font_t * font, uint32_t letter);
+static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         lv_draw_glyph_dsc_t * dsc,  const lv_point_t * pos, const lv_font_t * font, uint32_t letter);
 
 static uint8_t hex_char_to_num(char hex);
 
@@ -92,15 +94,16 @@ static bool is_raw_bitmap;
 
 #if LV_USE_FREETYPE && LV_USE_NEMA_VG
 
-    #include "lv_nema_gfx_path.h"
+#include "lv_nema_gfx_path.h"
 
-    static void _draw_nema_gfx_outline(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyph_draw_dsc);
+static void _draw_nema_gfx_outline(lv_draw_unit_t * draw_unit, const lv_area_t * clip_area,
+                                   lv_draw_glyph_dsc_t * glyph_draw_dsc);
 
-    static void freetype_outline_event_cb(lv_event_t * e);
+static void freetype_outline_event_cb(lv_event_t * e);
 
-    static void lv_nema_gfx_outline_push(const lv_freetype_outline_event_param_t * param);
+static void lv_nema_gfx_outline_push(const lv_freetype_outline_event_param_t * param);
 
-    static void lv_nema_outline_event_alloc(const lv_freetype_outline_event_param_t * param);
+static void lv_nema_outline_event_alloc(const lv_freetype_outline_event_param_t * param);
 #endif
 
 /**********************
@@ -116,30 +119,24 @@ void lv_draw_nema_gfx_label_init(lv_draw_unit_t * draw_unit)
 #endif /* LV_USE_FREETYPE */
 }
 
-void lv_draw_nema_gfx_label(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
+void lv_draw_nema_gfx_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
     if(dsc->opa <= LV_OPA_MIN) return;
 
-    lv_layer_t * layer = t->target_layer;
+    lv_area_t rel_clip_area;
+    rel_clip_area = *clip_area;
+    lv_area_move(&rel_clip_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    lv_area_t clip_area;
-    lv_area_copy(&clip_area, &t->clip_area);
-    lv_area_move(&clip_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
-    lv_color_format_t dst_cf = layer->draw_buf->header.cf;
-    uint32_t dst_nema_cf = lv_nemagfx_cf_to_nema(dst_cf);
+    lv_nemagfx_bind_dst(layer);
 
-    int32_t stride = (dst_cf >= LV_COLOR_FORMAT_NEMA_TSC_START && dst_cf <= LV_COLOR_FORMAT_NEMA_TSC_END) ?
-                     -1 : lv_area_get_width(&(layer->buf_area)) * lv_color_format_get_size(dst_cf);
+    nema_set_clip(rel_clip_area.x1, rel_clip_area.y1, lv_area_get_width(&rel_clip_area),
+                  lv_area_get_height(&rel_clip_area));
 
-    nema_bind_dst_tex((uintptr_t)NEMA_VIRT2PHYS(layer->draw_buf->data), lv_area_get_width(&(layer->buf_area)),
-                      lv_area_get_height(&(layer->buf_area)), dst_nema_cf, stride);
+    _draw_label_iterate_characters(draw_unit, layer, clip_area, dsc, coords);
 
-    nema_set_clip(clip_area.x1, clip_area.y1, lv_area_get_width(&clip_area), lv_area_get_height(&clip_area));
-
-    _draw_label_iterate_characters(t, dsc, coords);
-
-    lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)t->draw_unit;
+    lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)draw_unit;
     nema_cl_submit(&(draw_nema_gfx_unit->cl));
     nema_cl_wait(&(draw_nema_gfx_unit->cl));
 }
@@ -149,14 +146,15 @@ void lv_draw_nema_gfx_label(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc,
  **********************/
 #if LV_USE_FREETYPE && LV_USE_NEMA_VG
 
-static void _draw_nema_gfx_outline(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyph_draw_dsc)
+static void _draw_nema_gfx_outline(lv_draw_unit_t * draw_unit, const lv_area_t * clip_area,
+                                   lv_draw_glyph_dsc_t * glyph_draw_dsc)
 {
 
     lv_area_t blend_area;
-    if(!_lv_area_intersect(&blend_area, glyph_draw_dsc->letter_coords, &t->clip_area))
+    if(!_lv_area_intersect(&blend_area, glyph_draw_dsc->letter_coords, clip_area))
         return;
 
-    lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)t->draw_unit;
+    lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)draw_unit;
 
     lv_nema_gfx_path_t * nema_gfx_path = (lv_nema_gfx_path_t *)glyph_draw_dsc->glyph_data;
 
@@ -303,8 +301,9 @@ static inline void _set_color_blend(uint32_t color, uint8_t alpha)
     }
 }
 
-static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyph_draw_dsc,
-                                  lv_draw_fill_dsc_t * fill_draw_dsc, const lv_area_t * fill_area)
+static void _draw_nema_gfx_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                                  lv_draw_glyph_dsc_t * glyph_draw_dsc, lv_draw_fill_dsc_t * fill_draw_dsc,
+                                  const lv_area_t * fill_area)
 {
     if(glyph_draw_dsc) {
         if(glyph_draw_dsc->format == LV_FONT_GLYPH_FORMAT_NONE) {
@@ -315,7 +314,8 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
             border_draw_dsc.opa = glyph_draw_dsc->opa;
             border_draw_dsc.color = glyph_draw_dsc->color;
             border_draw_dsc.width = 1;
-            lv_draw_nema_gfx_border(t, &border_draw_dsc, glyph_draw_dsc->bg_coords);
+            lv_draw_nema_gfx_border(draw_unit, layer, clip_area, &border_draw_dsc,
+                                    glyph_draw_dsc->bg_coords);
 
             /*lv_draw_nema_gfx_border alters the GPU blend state; restore it so
              *subsequent glyphs are blitted correctly.*/
@@ -331,10 +331,8 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
             if(glyph_draw_dsc->opa <= LV_OPA_MIN)
                 return;
 
-            lv_layer_t * layer = t->target_layer;
-
             lv_area_t blend_area;
-            if(!lv_area_intersect(&blend_area, glyph_draw_dsc->letter_coords, &t->clip_area))
+            if(!lv_area_intersect(&blend_area, glyph_draw_dsc->letter_coords, clip_area))
                 return;
 
             const lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
@@ -343,7 +341,7 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
             lv_area_t mask_area = *glyph_draw_dsc->letter_coords;
 
             lv_area_t rel_coords;
-            lv_area_copy(&rel_coords, &blend_area);
+            rel_coords = blend_area;
             lv_area_move(&rel_coords, -layer->buf_area.x1, -layer->buf_area.y1);
 
             int32_t x, y, w, h;
@@ -359,9 +357,9 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
             }
             /*Read the draw buffer*/
             else {
-                mask_buf = draw_buf->data;
+                mask_buf = lv_draw_buf_cpu_get(draw_buf)->data;
                 src_cf = lv_nemagfx_cf_to_nema(draw_buf->header.cf);
-                mask_area.x2 = mask_area.x1 + lv_draw_buf_width_to_stride(lv_area_get_width(&mask_area), LV_COLOR_FORMAT_A8) - 1;
+                mask_area.x2 = mask_area.x1 + (int32_t)draw_buf->header.stride - 1;
                 mask_buf += draw_buf->header.stride * (blend_area.y1 - mask_area.y1) + (blend_area.x1 - mask_area.x1);
                 x = rel_coords.x1;
                 y = rel_coords.y1;
@@ -384,7 +382,7 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
                                   glyph_draw_dsc->g->stride ? glyph_draw_dsc->g->stride : lv_area_get_width(&mask_area),
                                   NEMA_FILTER_BL);
                 nema_blit_rect(x, y, w, h);
-                lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)t->draw_unit;
+                lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)draw_unit;
                 nema_cl_submit(&(draw_nema_gfx_unit->cl));
                 nema_cl_wait(&(draw_nema_gfx_unit->cl));
             }
@@ -397,14 +395,15 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
             img_dsc.zoom = LV_ZOOM_NONE;
             img_dsc.opa = glyph_draw_dsc->opa;
             img_dsc.src = glyph_draw_dsc->glyph_data;
-            lv_draw_nema_gfx_img(t, &img_dsc, glyph_draw_dsc->letter_coords);
+            lv_draw_nema_gfx_img(draw_unit, layer, clip_area, &img_dsc,
+                                 glyph_draw_dsc->letter_coords);
 #endif
         }
 
 #if LV_USE_FREETYPE && LV_USE_NEMA_VG
         else if(glyph_draw_dsc->format == LV_FONT_GLYPH_FORMAT_VECTOR) {
             if(lv_freetype_is_outline_font(glyph_draw_dsc->g->resolved_font)) {
-                _draw_nema_gfx_outline(t, glyph_draw_dsc);
+                _draw_nema_gfx_outline(draw_unit, clip_area, glyph_draw_dsc);
             }
         }
 #endif
@@ -412,13 +411,13 @@ static void _draw_nema_gfx_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * glyp
     }
 
     if(fill_draw_dsc && fill_area) {
-        lv_draw_nema_gfx_fill(t, fill_draw_dsc, fill_area);
+        lv_draw_nema_gfx_fill(draw_unit, layer, clip_area, fill_draw_dsc, fill_area);
     }
 
 }
 
-static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc,
-                                           const lv_area_t * coords)
+static void _draw_label_iterate_characters(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                                           const lv_draw_label_dsc_t * dsc, const lv_area_t * coords)
 {
     const lv_font_t * font = dsc->font;
     lv_text_attributes_t attributes = {0};
@@ -428,13 +427,13 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
     attributes.text_flags = dsc->flag;
 
     lv_area_t clipped_area;
-    bool clip_ok = lv_area_intersect(&clipped_area, coords, &t->clip_area);
+    bool clip_ok = lv_area_intersect(&clipped_area, coords, clip_area);
     if(!clip_ok) return;
 
     lv_text_align_t align = dsc->align;
     lv_base_dir_t base_dir = dsc->bidi_dir;
 
-    lv_bidi_calculate_align(&align, &base_dir, dsc->text);
+    lv_bidi_calculate_align_internal(&align, &base_dir, dsc->text);
 
     if((dsc->flag & LV_TEXT_FLAG_EXPAND) == 0) {
         /*Normally use the label's width as width*/
@@ -447,7 +446,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
         attributes.max_width = p.x;
     }
 
-    int32_t line_height_font = lv_font_get_line_height(font);
+    int32_t line_height_font = lv_font_get_line_height_internal(font);
     int32_t line_height = line_height_font + dsc->line_space;
 
     /*Init variables for the first line*/
@@ -484,7 +483,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
     uint32_t line_end = line_start + lv_text_get_next_line(&dsc->text[line_start], remaining_len, font, NULL, &attributes);
 
     /*Go the first visible line*/
-    while(pos.y + line_height_font < t->clip_area.y1) {
+    while(pos.y + line_height_font < clip_area->y1) {
         /*Go to next line*/
         line_start = line_end;
         line_end += lv_text_get_next_line(&dsc->text[line_start], remaining_len, font, NULL, &attributes);
@@ -502,14 +501,14 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
 
     /*Align to middle*/
     if(align == LV_TEXT_ALIGN_CENTER) {
-        line_width = lv_text_get_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
+        line_width = lv_text_get_line_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
 
         pos.x += (lv_area_get_width(coords) - line_width) / 2;
 
     }
     /*Align to the right*/
     else if(align == LV_TEXT_ALIGN_RIGHT) {
-        line_width = lv_text_get_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
+        line_width = lv_text_get_line_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
         pos.x += lv_area_get_width(coords) - line_width;
     }
 
@@ -534,6 +533,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
     fill_dsc.opa = dsc->opa;
     int32_t underline_width = font->underline_thickness ? font->underline_thickness : 1;
     int32_t line_start_x;
+    int32_t decor_end_x;
     uint32_t next_char_offset;
     uint32_t recolor_command_start_index = 0;
     int32_t letter_w;
@@ -559,6 +559,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
     while(remaining_len && dsc->text[line_start] != '\0') {
         pos.x += x_ofs;
         line_start_x = pos.x;
+        decor_end_x = pos.x - 1;
 
         /*Write all letter of a line*/
         next_char_offset = 0;
@@ -664,32 +665,36 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
 
             letter_w = lv_font_get_glyph_width(font, letter, letter_next);
 
+            if(!lv_text_is_hanging_space(letter)) {
+                decor_end_x = pos.x + letter_w - 1;
+            }
+
             /*Always set the bg_coordinates for placeholder drawing*/
             bg_coords.x1 = pos.x;
             bg_coords.y1 = pos.y;
             bg_coords.x2 = pos.x + letter_w - 1;
             bg_coords.y2 = pos.y + line_height - 1;
 
-            if(next_char_offset >= line_end - line_start) {
+            if(next_char_offset >= line_end - line_start && decor_end_x >= line_start_x) {
                 if(dsc->decor & LV_TEXT_DECOR_UNDERLINE) {
                     lv_area_t fill_area;
                     fill_area.x1 = line_start_x;
-                    fill_area.x2 = pos.x + letter_w - 1;
+                    fill_area.x2 = decor_end_x;
                     fill_area.y1 = pos.y + font->line_height - font->base_line - font->underline_position;
                     fill_area.y2 = fill_area.y1 + underline_width - 1;
 
                     fill_dsc.color = dsc->color;
-                    lv_draw_nema_gfx_fill(t, &fill_dsc, &fill_area);
+                    lv_draw_nema_gfx_fill(draw_unit, layer, clip_area, &fill_dsc, &fill_area);
                 }
                 if(dsc->decor & LV_TEXT_DECOR_STRIKETHROUGH) {
                     lv_area_t fill_area;
                     fill_area.x1 = line_start_x;
-                    fill_area.x2 = pos.x + letter_w - 1;
+                    fill_area.x2 = decor_end_x;
                     fill_area.y1 = pos.y + (font->line_height - font->base_line) * 2 / 3 + font->underline_thickness / 2;
                     fill_area.y2 = fill_area.y1 + underline_width - 1;
 
                     fill_dsc.color = dsc->color;
-                    lv_draw_nema_gfx_fill(t, &fill_dsc, &fill_area);
+                    lv_draw_nema_gfx_fill(draw_unit, layer, clip_area, &fill_dsc, &fill_area);
                 }
             }
 
@@ -698,7 +703,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
                && logical_char_pos >= sel_start && logical_char_pos < sel_end) {
                 draw_letter_dsc.color = dsc->sel_color;
                 fill_dsc.color = dsc->sel_bg_color;
-                lv_draw_nema_gfx_fill(t, &fill_dsc, &bg_coords);
+                lv_draw_nema_gfx_fill(draw_unit, layer, clip_area, &fill_dsc, &bg_coords);
                 cur_state = 0 ;
                 blend_alpha = dsc_sel_col32.alpha;
                 blend_color = nema_dsc_sel_color;
@@ -723,7 +728,7 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
                 prev_state = cur_state;
             }
 
-            _draw_letter(t, &draw_letter_dsc, &pos, font, letter);
+            _draw_letter(draw_unit, layer, clip_area, &draw_letter_dsc, &pos, font, letter);
 
             if(letter_w > 0) {
                 pos.x += letter_w + dsc->letter_space;
@@ -745,21 +750,21 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
         /*Align to middle*/
         if(align == LV_TEXT_ALIGN_CENTER) {
             line_width =
-                lv_text_get_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
+                lv_text_get_line_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
 
             pos.x += (lv_area_get_width(coords) - line_width) / 2;
         }
         /*Align to the right*/
         else if(align == LV_TEXT_ALIGN_RIGHT) {
             line_width =
-                lv_text_get_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
+                lv_text_get_line_width(&dsc->text[line_start], line_end - line_start, font, &attributes);
             pos.x += lv_area_get_width(coords) - line_width;
         }
 
         /*Go the next line position*/
         pos.y += line_height;
 
-        if(pos.y > t->clip_area.y2) break;
+        if(pos.y > clip_area->y2) break;
     }
 
     if(draw_letter_dsc._draw_buf) lv_draw_buf_destroy(draw_letter_dsc._draw_buf);
@@ -767,8 +772,8 @@ static void _draw_label_iterate_characters(lv_draw_task_t * t, const lv_draw_lab
     LV_ASSERT_MEM_INTEGRITY();
 }
 
-static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const lv_point_t * pos,
-                         const lv_font_t * font, uint32_t letter)
+static void _draw_letter(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         lv_draw_glyph_dsc_t * dsc,  const lv_point_t * pos, const lv_font_t * font, uint32_t letter)
 {
     lv_font_glyph_dsc_t g;
 
@@ -776,7 +781,7 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
         return;
 
     LV_PROFILER_DRAW_BEGIN;
-    bool g_ret = lv_font_get_glyph_dsc(font, &g, letter, '\0');
+    bool g_ret = lv_font_get_glyph_dsc_internal(font, &g, letter, '\0');
     if(g_ret == false) {
         /*Add warning if the dsc is not found*/
         LV_LOG_WARN("lv_draw_letter: glyph dsc. not found for U+%" LV_PRIX32, letter);
@@ -796,12 +801,14 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
     lv_area_move(&letter_coords, -dsc->pivot.x, -dsc->pivot.y);
 
     /*If the letter is completely out of mask don't draw it*/
-    if(lv_area_is_out(&letter_coords, &t->clip_area, 0) &&
+    if(lv_area_is_out(&letter_coords, clip_area, 0) &&
        dsc->bg_coords &&
-       lv_area_is_out(dsc->bg_coords, &t->clip_area, 0)) {
+       lv_area_is_out(dsc->bg_coords, clip_area, 0)) {
         LV_PROFILER_DRAW_END;
         return;
     }
+
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
 
     if(g.resolved_font) {
         lv_draw_buf_t * draw_buf = NULL;
@@ -812,7 +819,7 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
                 if(dsc->_draw_buf) lv_draw_buf_destroy(dsc->_draw_buf);
 
                 uint32_t h = LV_ROUND_UP(g.box_h, 32); /*Assume a larger size to avoid many reallocations*/
-                draw_buf = lv_draw_buf_create_ex(font_draw_buf_handlers, g.box_w, h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+                draw_buf = lv_draw_buf_create_glyph(ifc, g.box_w, h, LV_COLOR_FORMAT_A8);
                 LV_ASSERT_MALLOC(draw_buf);
                 draw_buf->header.h = g.box_h;
                 dsc->_draw_buf = draw_buf;
@@ -826,13 +833,16 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
             g.req_raw_bitmap = 1;
             if(font->get_glyph_bitmap == lv_font_get_bitmap_fmt_txt) {
                 lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)font->dsc;
-                if(fdsc->bitmap_format == LV_FONT_FMT_TXT_PLAIN) {
+                if(fdsc->are_glyphs_dynamic_loaded) {
+                    g.req_raw_bitmap = 0;
+                }
+                else if(fdsc->bitmap_format == LV_FONT_FMT_TXT_PLAIN) {
                     is_raw_bitmap = true;
                 }
             }
         }
 
-        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf);
+        dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf, ifc);
 
         dsc->format = dsc->glyph_data ? g.format : LV_FONT_GLYPH_FORMAT_NONE;
     }
@@ -842,10 +852,10 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
 
     dsc->letter_coords = &letter_coords;
     dsc->g = &g;
-    _draw_nema_gfx_letter(t, dsc, NULL, NULL);
+    _draw_nema_gfx_letter(draw_unit, layer, clip_area, dsc, NULL, NULL);
 
     if(g.resolved_font && font->release_glyph) {
-        lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)t->draw_unit;
+        lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)draw_unit;
         nema_cl_submit(&(draw_nema_gfx_unit->cl));
         nema_cl_wait(&(draw_nema_gfx_unit->cl));
         font->release_glyph(font, &g);

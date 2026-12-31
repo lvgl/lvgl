@@ -24,6 +24,7 @@ extern "C" {
 
 #include "lv_draw_eve_ram_g.h"
 #include "../lv_draw_private.h"
+#include "../lv_draw_buf_private.h"
 #include "../../core/lv_global.h"
 
 #if LV_DRAW_EVE_WRITE_BUFFER_SIZE != 0 && LV_DRAW_EVE_WRITE_BUFFER_SIZE < 4
@@ -55,7 +56,7 @@ typedef struct {
 
 struct _lv_draw_eve_unit_t {
     lv_draw_unit_t base_unit;
-    lv_draw_task_t * task_act;
+    lv_draw_buf_interface_t buf_ifc;
     lv_display_t * disp;
     lv_draw_eve_ramg_t ramg;
     lv_draw_eve_parameters_t params;
@@ -70,27 +71,37 @@ struct _lv_draw_eve_unit_t {
  * GLOBAL PROTOTYPES
  **********************/
 
-void lv_draw_eve_image(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
-                       const lv_area_t * coords);
+void lv_draw_eve_image(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
 bool lv_draw_eve_image_src_check(const void * src);
 uint32_t lv_draw_eve_image_upload_image(bool burst_is_active, const lv_image_dsc_t * img_dsc);
 
-void lv_draw_eve_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
+void lv_draw_eve_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_eve_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc,
-                        const lv_area_t * coords);
+void lv_draw_eve_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_border_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_eve_line(lv_draw_task_t * t, const lv_draw_line_dsc_t * dsc);
+void lv_draw_eve_line(lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_line_dsc_t * dsc, void * user_data);
 
-void lv_draw_eve_label(lv_draw_task_t * t, const lv_draw_label_dsc_t * dsc,
-                       const lv_area_t * coords);
+void lv_draw_eve_label(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                       const lv_draw_label_dsc_t * dsc, const lv_area_t * coords);
 bool lv_draw_eve_label_font_check(const lv_font_t * font);
 uint32_t lv_draw_eve_label_upload_glyph(bool burst_is_active, const lv_font_fmt_txt_dsc_t * font_dsc,
                                         uint32_t gid_index);
 
-void lv_draw_eve_arc(lv_draw_task_t * t, const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords);
+void lv_draw_eve_arc(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                     const lv_draw_arc_dsc_t * dsc, const lv_area_t * coords);
 
-void lv_draw_eve_triangle(lv_draw_task_t * t, const lv_draw_triangle_dsc_t * dsc);
+void lv_draw_eve_triangle(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                          const lv_draw_triangle_dsc_t * dsc);
+
+/**
+ * Set up the draw buffer interface of the EVE draw unit.
+ * @param u     the EVE draw unit
+ */
+void lv_draw_buf_eve_init_interface(lv_draw_eve_unit_t * u);
 
 /**********************
  *      MACROS

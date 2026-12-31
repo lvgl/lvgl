@@ -93,7 +93,7 @@ void lv_demo_widgets_profile_create(lv_obj_t * parent)
 
     /*Create a keyboard*/
     lv_obj_t * kb = lv_keyboard_create(lv_screen_active());
-    lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(kb, true);
 
     /*Create the second panel*/
     lv_obj_t * panel2 = lv_obj_create(parent);
@@ -146,7 +146,7 @@ void lv_demo_widgets_profile_create(lv_obj_t * parent)
     lv_obj_t * slider1 = lv_slider_create(panel3);
     lv_obj_set_width(slider1, LV_PCT(95));
     lv_obj_add_event_cb(slider1, slider_event_cb, LV_EVENT_ALL, NULL);
-    lv_obj_add_flag(slider1, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_obj_set_send_draw_dsc_events(slider1, true);
     lv_obj_refresh_ext_draw_size(slider1);
 
     lv_obj_t * team_player_label = lv_label_create(panel3);
@@ -376,7 +376,7 @@ static void ta_event_cb(lv_event_t * e)
             lv_obj_set_style_max_height(kb, LV_HOR_RES * 2 / 3, 0);
             lv_obj_update_layout(tv);   /*Be sure the sizes are recalculated*/
             lv_obj_set_height(tv, LV_VER_RES - lv_obj_get_height(kb));
-            lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(kb, false);
             lv_obj_scroll_to_view_recursive(ta, LV_ANIM_OFF);
             lv_indev_wait_release(lv_event_get_param(e));
         }
@@ -384,14 +384,15 @@ static void ta_event_cb(lv_event_t * e)
     else if(code == LV_EVENT_DEFOCUSED) {
         lv_keyboard_set_textarea(kb, NULL);
         lv_obj_set_height(tv, LV_VER_RES);
-        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(kb, true);
         lv_indev_reset(NULL, ta);
 
     }
     else if(code == LV_EVENT_READY || code == LV_EVENT_CANCEL) {
         lv_obj_set_height(tv, LV_VER_RES);
-        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(kb, true);
         lv_indev_reset(NULL, ta);   /*To forget the last clicked object to make it focusable again*/
+        lv_obj_readjust_scroll(tv, LV_ANIM_OFF);
     }
 }
 
@@ -403,7 +404,7 @@ static void birthday_event_cb(lv_event_t * e)
     if(code == LV_EVENT_FOCUSED) {
         if(lv_indev_get_type(lv_indev_active()) == LV_INDEV_TYPE_POINTER) {
             if(calendar == NULL) {
-                lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_CLICKABLE);
+                lv_obj_set_clickable(lv_layer_top(), true);
                 calendar = lv_calendar_create(lv_layer_top());
                 lv_obj_set_style_bg_opa(lv_layer_top(), LV_OPA_50, 0);
                 lv_obj_set_style_bg_color(lv_layer_top(), lv_palette_main(LV_PALETTE_GREY), 0);
@@ -434,7 +435,7 @@ static void calendar_event_cb(lv_event_t * e)
 
         lv_obj_delete(calendar);
         calendar = NULL;
-        lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(lv_layer_top(), false);
         lv_obj_set_style_bg_opa(lv_layer_top(), LV_OPA_TRANSP, 0);
     }
 }
@@ -448,12 +449,14 @@ static void slider_event_cb(lv_event_t * e)
         int32_t * s = lv_event_get_param(e);
         *s = LV_MAX(*s, 60);
     }
-    else if(code == LV_EVENT_DRAW_TASK_ADDED) {
-        lv_draw_task_t * draw_task = lv_event_get_param(e);
-        if(draw_task == NULL || lv_draw_task_get_type(draw_task) != LV_DRAW_TASK_TYPE_FILL) return;
-        lv_draw_rect_dsc_t * draw_rect_dsc = lv_draw_task_get_draw_dsc(draw_task);
+    else if(code == LV_EVENT_DRAW_DSC_END) {
+        /*Draw the value above the knob, on top of it*/
+        lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+        if(lv_draw_dsc_get_type(base_dsc) != LV_DRAW_DSC_TYPE_FILL) {
+            return;
+        }
 
-        if(draw_rect_dsc->base.part == LV_PART_KNOB && lv_obj_has_state(obj, LV_STATE_PRESSED)) {
+        if(base_dsc->part == LV_PART_KNOB && lv_obj_has_state(obj, LV_STATE_PRESSED)) {
             char buf[8];
             lv_snprintf(buf, sizeof(buf), "%"LV_PRId32, lv_slider_get_value(obj));
 
@@ -461,11 +464,11 @@ static void slider_event_cb(lv_event_t * e)
             lv_text_get_size(&text_size, buf, font_normal, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 
             lv_area_t txt_area;
-            lv_area_t draw_task_area;
-            lv_draw_task_get_area(draw_task, &draw_task_area);
-            txt_area.x1 = draw_task_area.x1 + lv_area_get_width(&draw_task_area) / 2 - text_size.x / 2;
+            lv_draw_fill_dsc_t * fill_dsc = lv_draw_dsc_get_fill_dsc(base_dsc);
+            lv_area_t knob_area = fill_dsc->coords;
+            txt_area.x1 = knob_area.x1 + lv_area_get_width(&knob_area) / 2 - text_size.x / 2;
             txt_area.x2 = txt_area.x1 + text_size.x;
-            txt_area.y2 = draw_task_area.y1 - 10;
+            txt_area.y2 = knob_area.y1 - 10;
             txt_area.y1 = txt_area.y2 - text_size.y;
 
             lv_area_t bg_area;
@@ -478,15 +481,14 @@ static void slider_event_cb(lv_event_t * e)
             lv_draw_rect_dsc_init(&rect_dsc);
             rect_dsc.bg_color = lv_palette_darken(LV_PALETTE_GREY, 3);
             rect_dsc.radius = LV_DPX(5);
-            lv_draw_rect(draw_rect_dsc->base.layer, &rect_dsc, &bg_area);
+            lv_draw_rect(base_dsc->layer, &rect_dsc, &bg_area);
 
             lv_draw_label_dsc_t label_dsc;
             lv_draw_label_dsc_init(&label_dsc);
             label_dsc.color = lv_color_white();
             label_dsc.font = font_normal;
             label_dsc.text = buf;
-            label_dsc.text_local = 1;
-            lv_draw_label(draw_rect_dsc->base.layer, &label_dsc, &txt_area);
+            lv_draw_label(base_dsc->layer, &label_dsc, &txt_area);
         }
     }
 }

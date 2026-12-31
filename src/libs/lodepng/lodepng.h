@@ -872,6 +872,8 @@ typedef struct LodePNGState {
     LodePNGColorMode info_raw; /*specifies the format in which you would like to get the raw pixel buffer*/
     LodePNGInfo info_png; /*info of the PNG image obtained after decoding*/
     unsigned error;
+    /*LVGL: the interface of the decoded draw buffer. `lodepng_state_init()` sets the CPU interface.*/
+    const lv_draw_buf_interface_t * draw_buf_ifc;
 } LodePNGState;
 
 /*init, cleanup and copy functions to use with this struct*/

@@ -30,9 +30,8 @@ Rename this file to lodepng.cpp to use it for C++, or to lodepng.c to use it for
 
 #include "lodepng.h"
 #if LV_USE_LODEPNG
-#include "../../core/lv_global.h"
+#include "../../draw/lv_draw_buf_private.h"
 
-#define image_cache_draw_buf_handlers &(LV_GLOBAL_DEFAULT()->image_cache_draw_buf_handlers)
 
 #ifdef LODEPNG_COMPILE_DISK
     #include <limits.h> /* LONG_MAX */
@@ -418,12 +417,16 @@ unsigned lodepng_load_file(unsigned char ** out, size_t * outsize, const char * 
 unsigned lodepng_save_file(const unsigned char * buffer, size_t buffersize, const char * filename)
 {
     lv_fs_file_t f;
-    lv_fs_res_t res = lv_fs_open(&f, filename, LV_FS_MODE_WR);
+    lv_fs_res_t res = lv_fs_open(&f, filename, LV_FS_MODE_WR | LV_FS_MODE_TRUNC | LV_FS_MODE_CREATE);
     if(res != LV_FS_RES_OK) return 79;
 
     uint32_t bw;
     res = lv_fs_write(&f, buffer, buffersize, &bw);
     lv_fs_close(&f);
+
+    /*The file was truncated on open, so don't report success for a failed or partial write*/
+    if(res != LV_FS_RES_OK || (size_t)bw != buffersize) return 79;
+
     return 0;
 }
 
@@ -5797,17 +5800,13 @@ static void decodeGeneric(unsigned char ** out, unsigned * w, unsigned * h,
     lodepng_free(idat);
 
     if(!state->error) {
-        lv_draw_buf_t * decoded = lv_draw_buf_create_ex(image_cache_draw_buf_handlers, *w, *h, LV_COLOR_FORMAT_ARGB8888, 4 * *w);
-        if(decoded) {
-            *out = (unsigned char*)decoded;
-            outsize = decoded->data_size;
-        }
-        else state->error = 83; /*alloc fail*/
+        outsize = lodepng_get_raw_size(*w, *h, &state->info_png.color);
+        *out = (unsigned char *)lodepng_malloc(outsize);
+        if(!*out) state->error = 83; /*alloc fail*/
     }
     if(!state->error) {
-        lv_draw_buf_t * decoded = (lv_draw_buf_t *)*out;
-        lodepng_memset(decoded->data, 0, outsize);
-        state->error = postProcessScanlines(decoded->data, scanlines, *w, *h, &state->info_png);
+        lodepng_memset(*out, 0, outsize);
+        state->error = postProcessScanlines(*out, scanlines, *w, *h, &state->info_png);
     }
     lodepng_free(scanlines);
 }
@@ -5818,43 +5817,57 @@ unsigned lodepng_decode(unsigned char ** out, unsigned * w, unsigned * h,
 {
     *out = NULL;
     decodeGeneric(out, w, h, state, in, insize);
-    if(state->error) return state->error;
-    if(!state->decoder.color_convert || lodepng_color_mode_equal(&state->info_raw, &state->info_png.color)) {
+    if(!state->error && (!state->decoder.color_convert ||
+                         lodepng_color_mode_equal(&state->info_raw, &state->info_png.color))) {
         /*same color type, no copying or converting of data needed*/
         /*store the info_png color settings on the info_raw so that the info_raw still reflects what colortype
         the raw image has to the end user*/
         if(!state->decoder.color_convert) {
             state->error = lodepng_color_mode_copy(&state->info_raw, &state->info_png.color);
-            if(state->error) return state->error;
         }
     }
-    else {   /*color conversion needed*/
-        lv_draw_buf_t * old_buf = (lv_draw_buf_t *)*out;
-
+    else if(!state->error) {   /*color conversion needed*/
         /*TODO: check if this works according to the statement in the documentation: "The converter can convert
         from grayscale input color type, to 8-bit grayscale or grayscale with alpha"*/
         if(!(state->info_raw.colortype == LCT_RGB || state->info_raw.colortype == LCT_RGBA)
            && !(state->info_raw.bitdepth == 8)) {
+            lodepng_free(*out);
+            *out = NULL;
             return 56; /*unsupported color mode conversion*/
         }
 
-        lv_draw_buf_t * new_buf = lv_draw_buf_create_ex(image_cache_draw_buf_handlers,*w, *h, LV_COLOR_FORMAT_ARGB8888, 4 * *w);
-        if(new_buf == NULL) {
+        unsigned char * converted = (unsigned char *)lodepng_malloc(lodepng_get_raw_size(*w, *h, &state->info_raw));
+        if(converted == NULL) {
             state->error = 83; /*alloc fail*/
         }
         else {
-            state->error = lodepng_convert(new_buf->data, old_buf->data,
-                                            &state->info_raw, &state->info_png.color, *w, *h);
-
-            if (state->error) {
-                lv_draw_buf_destroy(new_buf);
-                new_buf = NULL;
-            }
+            state->error = lodepng_convert(converted, *out, &state->info_raw, &state->info_png.color, *w, *h);
         }
-
-        *out = (unsigned char*)new_buf;
-        lv_draw_buf_destroy(old_buf);
+        lodepng_free(*out);
+        *out = converted;
     }
+
+    /*The caller gets a draw buffer or NULL, never the packed rows*/
+    if(state->error) {
+        lodepng_free(*out);
+        *out = NULL;
+        return state->error;
+    }
+
+    /*Give the packed rows to a draw buffer, which may have another stride*/
+    lv_draw_buf_t * decoded = lv_draw_buf_create_image(state->draw_buf_ifc, *w, *h, LV_COLOR_FORMAT_ARGB8888);
+    lv_draw_buf_mapping_t mapping;
+    if(decoded == NULL || lv_draw_buf_map(decoded, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        lv_draw_buf_destroy(decoded);
+        decoded = NULL;
+        state->error = 83; /*alloc fail*/
+    }
+    else {
+        lv_draw_buf_data_copy(mapping.data, mapping.stride, *out, 4 * *w, LV_COLOR_FORMAT_ARGB8888, *w, *h);
+        lv_draw_buf_unmap(&mapping);
+    }
+    lodepng_free(*out);
+    *out = (unsigned char *)decoded;
     return state->error;
 }
 
@@ -5943,6 +5956,7 @@ void lodepng_state_init(LodePNGState * state)
     lodepng_color_mode_init(&state->info_raw);
     lodepng_info_init(&state->info_png);
     state->error = 1;
+    state->draw_buf_ifc = lv_draw_buf_get_cpu_interface(); /*LVGL: callers of the decode functions read with the CPU*/
 }
 
 void lodepng_state_cleanup(LodePNGState * state)

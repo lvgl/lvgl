@@ -47,88 +47,101 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_obj_class_t lv_barcode_class;
 
 /**
  * Create an empty barcode (an `lv_canvas`) object.
- * @param parent point to an object where to create the barcode
+ * @param parent    pointer to a parent widget @nullable. When NULL, the widget
+ *                  is created as a screen on the active display.
  * @return pointer to the created barcode object
  */
 lv_obj_t * lv_barcode_create(lv_obj_t * parent);
 
 /**
- * Set the dark color of a barcode object
- * @param obj pointer to barcode object
+ * Set the pixel width of a single bar.
+ * @param obj   pointer to barcode object
+ * @param scale bar width in pixels, at least 1 (default 1)
+ */
+void lv_barcode_set_scale(lv_obj_t * obj, uint16_t scale);
+
+/**
+ * Set the direction of a barcode object, i.e. which way the bars run.
+ * @param obj       pointer to barcode object
+ * @param direction `LV_DIR_HOR` (the default) or `LV_DIR_VER`
+ */
+void lv_barcode_set_direction(lv_obj_t * obj, lv_dir_t direction);
+
+/**
+ * Set the encoding of a barcode object.
+ * @param obj      pointer to barcode object
+ * @param encoding encoding (default is `LV_BARCODE_ENCODING_CODE128_GS1`)
+ */
+void lv_barcode_set_encoding(lv_obj_t * obj, lv_barcode_encoding_t encoding);
+
+/**
+ * Set the dark color of a barcode object.
+ * Only rewrites the palette, so it never regenerates the bars.
+ * @param obj   pointer to barcode object
  * @param color dark color of the barcode
  */
 void lv_barcode_set_dark_color(lv_obj_t * obj, lv_color_t color);
 
 /**
- * Set the light color of a barcode object
- * @param obj pointer to barcode object
+ * Set the light color of a barcode object.
+ * Only rewrites the palette, so it never regenerates the bars.
+ * @param obj   pointer to barcode object
  * @param color light color of the barcode
  */
 void lv_barcode_set_light_color(lv_obj_t * obj, lv_color_t color);
 
 /**
- * Set the scale of a barcode object
- * @param obj pointer to barcode object
- * @param scale scale factor
+ * Set the data of a barcode object and generate the bitmap.
+ * A copy of the data is stored, so a later property change can regenerate it. The
+ * properties may therefore be set before or after the data, in any order.
+ * An empty string clears the barcode.
+ * @param obj  pointer to barcode object
+ * @param data data to encode as a NUL terminated string
  */
-void lv_barcode_set_scale(lv_obj_t * obj, uint16_t scale);
+void lv_barcode_set_data(lv_obj_t * obj, const char * data);
 
 /**
- * Set the direction of a barcode object
+ * Get the data of a barcode object.
  * @param obj pointer to barcode object
- * @param direction draw direction (`LV_DIR_HOR` or `LB_DIR_VER`)
+ * @return the stored NUL terminated data, or NULL if none has been set. It is owned by the
+ *         Widget and is freed or replaced by the next `lv_barcode_set_data()`.
  */
-void lv_barcode_set_direction(lv_obj_t * obj, lv_dir_t direction);
+const char * lv_barcode_get_data(lv_obj_t * obj);
 
 /**
- * Set the tiled mode of a barcode object
+ * Get the pixel width of a single bar.
  * @param obj pointer to barcode object
- * @param tiled true: tiled mode, false: normal mode (default)
+ * @return bar width in pixels
  */
-void lv_barcode_set_tiled(lv_obj_t * obj, bool tiled);
+uint16_t lv_barcode_get_scale(lv_obj_t * obj);
 
 /**
- * Set the encoding of a barcode object
+ * Get the direction of a barcode object.
  * @param obj pointer to barcode object
- * @param encoding encoding (default is `LV_BARCODE_CODE128_GS1`)
+ * @return `LV_DIR_HOR` or `LV_DIR_VER`
  */
-void lv_barcode_set_encoding(lv_obj_t * obj, lv_barcode_encoding_t encoding);
+lv_dir_t lv_barcode_get_direction(lv_obj_t * obj);
 
 /**
- * Set the data of a barcode object
+ * Get the encoding of a barcode object.
  * @param obj pointer to barcode object
- * @param data data to display
- * @return LV_RESULT_OK: if no error; LV_RESULT_INVALID: on error
+ * @return encoding
  */
-lv_result_t lv_barcode_update(lv_obj_t * obj, const char * data);
+lv_barcode_encoding_t lv_barcode_get_encoding(lv_obj_t * obj);
 
 /**
- * Get the dark color of a barcode object
+ * Get the dark color of a barcode object.
  * @param obj pointer to barcode object
  * @return dark color of the barcode
  */
 lv_color_t lv_barcode_get_dark_color(lv_obj_t * obj);
 
 /**
- * Get the light color of a barcode object
+ * Get the light color of a barcode object.
  * @param obj pointer to barcode object
  * @return light color of the barcode
  */
 lv_color_t lv_barcode_get_light_color(lv_obj_t * obj);
-
-/**
- * Get the scale of a barcode object
- * @param obj pointer to barcode object
- * @return scale factor
- */
-uint16_t lv_barcode_get_scale(lv_obj_t * obj);
-
-/**
- * Get the encoding of a barcode object
- * @param obj pointer to barcode object
- * @return encoding
- */
-lv_barcode_encoding_t lv_barcode_get_encoding(const lv_obj_t * obj);
 
 /**********************
  *      MACROS

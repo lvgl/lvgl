@@ -30,6 +30,20 @@ void test_table_should_set_row_count_to_zero(void)
     TEST_ASSERT_EQUAL_UINT32(0, lv_table_get_row_count(table));
 }
 
+void test_table_should_readjust_scroll_when_rows_are_removed(void)
+{
+    lv_obj_set_size(table, 100, 100);
+    lv_table_set_row_count(table, 10);
+    lv_obj_update_layout(table);
+    lv_obj_scroll_to_y(table, LV_COORD_MAX, LV_ANIM_OFF);
+
+    TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_scroll_y(table));
+
+    lv_table_set_row_count(table, 1);
+
+    TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_scroll_y(table));
+}
+
 void test_table_should_return_assigned_cell_value(void)
 {
     uint16_t row = 0;
@@ -136,40 +150,37 @@ void test_table_should_wrap_long_texts(void)
 
 static void draw_part_event_cb(lv_event_t * e)
 {
-    /* Test lv_event_get_invalidated_area error handling. */
-    TEST_ASSERT_NULL(lv_event_get_invalidated_area(e));
-
-    lv_draw_task_t * draw_task = lv_event_get_draw_task(e);
-    lv_draw_dsc_base_t * base_dsc = draw_task->draw_dsc;
+    lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
     /*If the cells are drawn...*/
     if(base_dsc->part == LV_PART_ITEMS) {
+        lv_draw_dsc_type_t type = lv_draw_dsc_get_type(base_dsc);
         uint32_t row = base_dsc->id1;
         uint32_t col = base_dsc->id2;
 
         /*Make the texts in the first cell center aligned*/
         if(row == 0) {
-            lv_draw_label_dsc_t * label_draw_dsc = lv_draw_task_get_label_dsc(draw_task);
-            if(label_draw_dsc) {
+            if(type == LV_DRAW_DSC_TYPE_LABEL) {
+                lv_draw_label_dsc_t * label_draw_dsc = lv_draw_dsc_get_label_dsc(base_dsc);
                 label_draw_dsc->align = LV_TEXT_ALIGN_CENTER;
             }
-            lv_draw_fill_dsc_t * fill_draw_dsc = lv_draw_task_get_fill_dsc(draw_task);
-            if(fill_draw_dsc) {
+            if(type == LV_DRAW_DSC_TYPE_FILL) {
+                lv_draw_fill_dsc_t * fill_draw_dsc = lv_draw_dsc_get_fill_dsc(base_dsc);
                 fill_draw_dsc->color = lv_color_mix(lv_palette_main(LV_PALETTE_BLUE), fill_draw_dsc->color, LV_OPA_20);
                 fill_draw_dsc->opa = LV_OPA_COVER;
             }
         }
         /*In the first column align the texts to the right*/
         else if(col == 0) {
-            lv_draw_label_dsc_t * label_draw_dsc = lv_draw_task_get_label_dsc(draw_task);
-            if(label_draw_dsc) {
+            if(type == LV_DRAW_DSC_TYPE_LABEL) {
+                lv_draw_label_dsc_t * label_draw_dsc = lv_draw_dsc_get_label_dsc(base_dsc);
                 label_draw_dsc->align = LV_TEXT_ALIGN_RIGHT;
             }
         }
 
         /*Make every 2nd row grayish*/
         if((row != 0 && row % 2) == 0) {
-            lv_draw_fill_dsc_t * fill_draw_dsc = lv_draw_task_get_fill_dsc(draw_task);
-            if(fill_draw_dsc) {
+            if(type == LV_DRAW_DSC_TYPE_FILL) {
+                lv_draw_fill_dsc_t * fill_draw_dsc = lv_draw_dsc_get_fill_dsc(base_dsc);
                 fill_draw_dsc->color = lv_color_mix(lv_palette_main(LV_PALETTE_GREY), fill_draw_dsc->color, LV_OPA_10);
                 fill_draw_dsc->opa = LV_OPA_COVER;
             }
@@ -188,8 +199,8 @@ static void invalidate_area_event_cb(lv_event_t * e)
 void test_table_rendering(void)
 {
     lv_obj_center(table);
-    lv_obj_add_event_cb(table, draw_part_event_cb, LV_EVENT_DRAW_TASK_ADDED, NULL);
-    lv_obj_add_flag(table, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_obj_add_event_cb(table, draw_part_event_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+    lv_obj_set_send_draw_dsc_events(table, true);
     lv_obj_set_style_border_side(table, LV_BORDER_SIDE_FULL, LV_PART_ITEMS);
     lv_obj_set_style_pad_all(table, 10, LV_PART_ITEMS);
     lv_obj_set_style_border_width(table, 5, LV_PART_ITEMS);
@@ -225,25 +236,34 @@ void test_table_rendering(void)
     g_inv_count = 0;
     lv_display_add_event_cb(lv_display_get_default(), invalidate_area_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
     lv_table_set_cell_value(table, 1, 0, "changed");
-    TEST_ASSERT_EQUAL_INT32(1, g_inv_count);
-    int32_t merged_col_width = lv_table_get_column_width(table, 0) + lv_table_get_column_width(table, 1)
-                               + lv_table_get_column_width(table, 2) + lv_table_get_column_width(table, 3)
-                               + lv_table_get_column_width(table, 4);
+
+    /* In FULL render mode lv_inv_area() requests a whole-screen redraw and never emits
+     * LV_EVENT_INVALIDATE_AREA, so the precise per-cell invalidated-area check below only
+     * applies to partial/direct rendering. In FULL mode just verify the change is accepted. */
+    if(lv_display_get_render_mode(lv_display_get_default()) == LV_DISPLAY_RENDER_MODE_FULL) {
+        TEST_ASSERT_EQUAL_INT32(0, g_inv_count);
+    }
+    else {
+        TEST_ASSERT_EQUAL_INT32(1, g_inv_count);
+        int32_t merged_col_width = lv_table_get_column_width(table, 0) + lv_table_get_column_width(table, 1)
+                                   + lv_table_get_column_width(table, 2) + lv_table_get_column_width(table, 3)
+                                   + lv_table_get_column_width(table, 4);
 
 #if LV_DRAW_TRANSFORM_USE_MATRIX
-    /**
-     * From `lv_obj_pos`:
-     *
-     * When using the global matrix, the vertex coordinates of clip_area lose precision after transformation,
-     * which can be solved by expanding the redrawing area.
-     * lv_area_increase(&area_tmp, 5, 5);
-     *
-     * This accommodates for this specific calculation.
-     */
-    TEST_ASSERT_EQUAL_INT32(lv_area_get_width(&g_inv_area), merged_col_width + 10);
+        /**
+         * From `lv_obj_pos`:
+         *
+         * When using the global matrix, the vertex coordinates of clip_area lose precision after
+         * transformation, which can be solved by expanding the redrawing area.
+         * lv_area_increase(&area_tmp, 5, 5);
+         *
+         * This accommodates for this specific calculation.
+         */
+        TEST_ASSERT_EQUAL_INT32(lv_area_get_width(&g_inv_area), merged_col_width + 10);
 #else
-    TEST_ASSERT_EQUAL_INT32(lv_area_get_width(&g_inv_area), merged_col_width);
+        TEST_ASSERT_EQUAL_INT32(lv_area_get_width(&g_inv_area), merged_col_width);
 #endif
+    }
 }
 
 /* See #3120 for context */
@@ -381,6 +401,97 @@ void test_table_properties(void)
 
     lv_obj_delete(tbl);
 #endif
+}
+
+/*The row heights come from the cells' font, so changing it after creation has to resize the table*/
+void test_table_items_font_change_updates_the_height(void)
+{
+    lv_table_set_cell_value(table, 0, 0, "A");
+    lv_obj_update_layout(table);
+    int32_t h_ori = lv_obj_get_height(table);
+
+    lv_obj_set_style_text_font(table, &lv_font_montserrat_24, LV_PART_ITEMS);
+    lv_obj_update_layout(table);
+
+    lv_obj_t * ref = lv_table_create(scr);
+    lv_obj_set_style_text_font(ref, &lv_font_montserrat_24, LV_PART_ITEMS);
+    lv_table_set_cell_value(ref, 0, 0, "A");
+    lv_obj_update_layout(ref);
+
+    TEST_ASSERT_GREATER_THAN(h_ori, lv_obj_get_height(ref));
+    TEST_ASSERT_EQUAL_INT32(lv_obj_get_height(ref), lv_obj_get_height(table));
+}
+
+void test_table_should_refuse_a_too_large_size(void)
+{
+    /*The number of cells doesn't fit in 32 bits*/
+    const uint32_t cnt = 1U << 16;
+
+    lv_table_set_column_count(table, cnt);
+    lv_table_set_row_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+
+    lv_table_set_column_count(table, 1);
+    lv_table_set_row_count(table, cnt);
+    lv_table_set_column_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_column_count(table));
+}
+
+void test_table_auto_expand_should_refuse_a_too_large_size(void)
+{
+    /*With this many columns the last row index would need 2^32 cells*/
+    const uint32_t cnt = 1U << 16;
+    const uint32_t last = cnt - 1;
+    int32_t dummy;
+
+    lv_table_set_column_count(table, cnt);
+
+    lv_table_set_cell_value(table, last, 0, "x");
+    lv_table_set_cell_value_fmt(table, last, 0, "%d", 1);
+    lv_table_set_cell_ctrl(table, last, 0, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
+    lv_table_clear_cell_ctrl(table, last, 0, LV_TABLE_CELL_CTRL_MERGE_RIGHT);
+    lv_table_set_cell_user_data(table, last, 0, &dummy);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(cnt, lv_table_get_column_count(table));
+
+    lv_table_set_column_count(table, 1);
+    lv_table_set_row_count(table, cnt);
+    lv_table_set_column_width(table, last, 10);
+    lv_table_set_cell_value(table, 0, last, "x");
+    TEST_ASSERT_EQUAL_UINT32(cnt, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_column_count(table));
+}
+
+void test_table_should_refuse_a_too_large_size_without_cells(void)
+{
+    /*The row heights and column widths alone don't fit in 32 bits*/
+    const uint32_t cnt = 1U << 30;
+
+    lv_table_set_column_count(table, 0);
+    lv_table_set_row_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(1, lv_table_get_row_count(table));
+
+    lv_table_set_row_count(table, 0);
+    lv_table_set_column_count(table, cnt);
+    TEST_ASSERT_EQUAL_UINT32(0, lv_table_get_column_count(table));
+}
+
+void test_table_should_not_change_if_it_can_not_expand(void)
+{
+    lv_table_set_row_count(table, 2);
+    lv_table_set_column_count(table, 2);
+    lv_table_set_cell_value(table, 1, 1, "x");
+
+    /*The columns alone would fit*/
+    lv_table_set_cell_value(table, (1U << 30) - 1, 9, "y");
+    /*The count for the largest index doesn't fit in 32 bits*/
+    lv_table_set_cell_value(table, UINT32_MAX, 0, "y");
+    lv_table_set_cell_value(table, 0, UINT32_MAX, "y");
+    lv_table_set_column_width(table, UINT32_MAX, 10);
+
+    TEST_ASSERT_EQUAL_UINT32(2, lv_table_get_row_count(table));
+    TEST_ASSERT_EQUAL_UINT32(2, lv_table_get_column_count(table));
+    TEST_ASSERT_EQUAL_STRING("x", lv_table_get_cell_value(table, 1, 1));
 }
 
 #endif

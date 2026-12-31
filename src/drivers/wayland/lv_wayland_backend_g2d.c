@@ -18,17 +18,22 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include "../../draw/nxp/g2d/lv_draw_g2d.h"
 #include "../../draw/nxp/g2d/lv_g2d_utils.h"
 #include <stdio.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <errno.h>
+#include <poll.h>
 
 /*********************
  *      DEFINES
  *********************/
 
 #define LV_WL_G2D_BUF_COUNT 2
+
+#define LV_WL_G2D_RELEASE_TIMEOUT_MS 500
+#define LV_WL_G2D_RELEASE_POLL_MS 20
 
 /**********************
  *      TYPEDEFS
@@ -50,8 +55,7 @@ typedef struct {
      * and rotate it to one off the two main buffers*/
     lv_wl_buffer_t rotate_buffer;
     uint32_t drm_cf;
-    uint8_t last_used;
-    bool flushing;
+    uint8_t next_buf_idx;
 } lv_wl_g2d_display_data_t;
 
 typedef struct {
@@ -64,7 +68,7 @@ typedef struct {
  *  STATIC PROTOTYPES
  **********************/
 
-static void * wl_g2d_init(void);
+static lv_result_t wl_g2d_init(void ** backend_data);
 static void wl_g2d_deinit(void * backend_ctx);
 static void wl_g2d_global_handler(void * backend_ctx, struct wl_registry * registry, uint32_t name,
                                   const char * interface, uint32_t version);
@@ -113,7 +117,7 @@ static void init_buffer(lv_wl_g2d_ctx_t * ctx, lv_wl_buffer_t * buffer, uint32_t
 static void delete_buffer(lv_wl_buffer_t * buffer);
 static void flush_wait_cb(lv_display_t * disp);
 
-static lv_wl_buffer_t * get_next_buffer(lv_wl_g2d_display_data_t * ddata);
+static bool wait_for_buffer_release(lv_wl_buffer_t * buffer);
 
 /**********************
  *  STATIC VARIABLES
@@ -121,10 +125,13 @@ static lv_wl_buffer_t * get_next_buffer(lv_wl_g2d_display_data_t * ddata);
 
 static lv_wl_g2d_ctx_t ctx;
 
-const lv_wayland_backend_ops_t wl_backend_ops = {
+const lv_wayland_backend_ops_t wl_g2d_ops = {
     .init = wl_g2d_init,
     .deinit = wl_g2d_deinit,
     .global_handler = wl_g2d_global_handler,
+};
+
+const lv_wayland_backend_display_ops_t wl_g2d_display_ops = {
     .init_display =   wl_g2d_init_display,
     .deinit_display = wl_g2d_deinit_display,
     .resize_display = wl_g2d_resize_display,
@@ -175,10 +182,11 @@ static const struct wl_callback_listener frame_listener = {
  **********************/
 
 
-static void * wl_g2d_init(void)
+static lv_result_t wl_g2d_init(void ** backend_data)
 {
     lv_memset(&ctx, 0, sizeof(ctx));
-    return &ctx;
+    *backend_data = &ctx;
+    return LV_RESULT_OK;
 }
 
 static void wl_g2d_deinit(void * backend_ctx)
@@ -198,10 +206,10 @@ static void wl_g2d_global_handler(void * backend_ctx, struct wl_registry * regis
                                   const char * interface, uint32_t version)
 {
 
-    LV_UNUSED(version);
     lv_wl_g2d_ctx_t * ctx = (lv_wl_g2d_ctx_t *)backend_ctx;
 
     if(lv_streq(interface, zwp_linux_dmabuf_v1_interface.name)) {
+        version = LV_MIN(version, (uint32_t)zwp_linux_dmabuf_v1_interface.version);
         ctx->handler = wl_registry_bind(registry, name, &zwp_linux_dmabuf_v1_interface, version);
 
         if(version >= 4) {
@@ -221,10 +229,14 @@ static void init_buffer(lv_wl_g2d_ctx_t * ctx, lv_wl_buffer_t * buffer, uint32_t
                         lv_color_format_t cf)
 {
     uint32_t drm_cf = lv_cf_to_drm_cf(cf);
-    uint32_t stride = lv_draw_buf_width_to_stride(width, cf);
-    buffer->lv_draw_buf = lv_draw_buf_create(width, height, cf, stride);
+    /*G2D memory, so the compositor can import it as a dmabuf*/
+    buffer->lv_draw_buf = lv_draw_buf_create_display(lv_draw_g2d_get_buf_interface(), width, height, cf);
+    if(buffer->lv_draw_buf == NULL) {
+        LV_LOG_ERROR("Failed to allocate the G2D draw buffer");
+        return;
+    }
     buffer->dmabuf_fd = g2d_get_buf_fd(buffer->lv_draw_buf);
-    buffer->stride = stride;
+    buffer->stride = buffer->lv_draw_buf->header.stride;
     buffer->offset = 0;
     buffer->busy = false;
 
@@ -260,6 +272,11 @@ static void delete_buffer(lv_wl_buffer_t * buffer)
 static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * ctx, lv_display_t * display,
                                                              int32_t width, int32_t height)
 {
+    LV_ASSERT(ctx != NULL);
+    if(!ctx->handler) {
+        LV_LOG_WARN("dmabuf registry not bound. Can't initialize a display with the g2d backend");
+        return NULL;
+    }
     lv_wl_g2d_display_data_t * ddata = lv_zalloc(sizeof(*ddata));
     LV_ASSERT_MALLOC(ddata);
     if(!ddata) {
@@ -278,11 +295,11 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
         init_buffer(ctx, &ddata->buffers[i], width, height, cf);
     }
 
-    lv_display_rotation_t rotation = lv_display_get_rotation(display);
-    if(rotation == LV_DISPLAY_ROTATION_90 || rotation == LV_DISPLAY_ROTATION_270) {
+    lv_rotation_t rotation = lv_display_get_rotation(display);
+    if(rotation == LV_ROTATION_90 || rotation == LV_ROTATION_270) {
         init_buffer(ctx, &ddata->rotate_buffer, height, width, cf);
     }
-    else if(rotation == LV_DISPLAY_ROTATION_180) {
+    else if(rotation == LV_ROTATION_180) {
         init_buffer(ctx, &ddata->rotate_buffer, width, height, cf);
     }
 
@@ -296,8 +313,8 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
         }
     }
 
-    if(rotation == LV_DISPLAY_ROTATION_0) {
-        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf);
+    if(rotation == LV_ROTATION_0) {
+        lv_display_set_draw_buffers(display, ddata->buffers[0].lv_draw_buf, ddata->buffers[1].lv_draw_buf, NULL);
         return ddata;
     }
 
@@ -307,7 +324,7 @@ static lv_wl_g2d_display_data_t * wl_g2d_create_display_data(lv_wl_g2d_ctx_t * c
         LV_LOG_ERROR("DMABUF creation failed");
         return NULL;
     }
-    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL);
+    lv_display_set_draw_buffers(display, ddata->rotate_buffer.lv_draw_buf, NULL, NULL);
 
     return ddata;
 }
@@ -325,11 +342,14 @@ static void wl_g2d_delete_display_data(lv_wl_g2d_display_data_t * ddata)
 
 static void * wl_g2d_init_display(void * backend_ctx, lv_display_t * display, int32_t width, int32_t height)
 {
-
     lv_wl_g2d_ctx_t * ctx = (lv_wl_g2d_ctx_t *)backend_ctx;
+    if(!ctx->handler) {
+        LV_LOG_WARN("dmabuf registry not bound. Can't initialize a display with the g2d backend");
+        return NULL;
+    }
     lv_wl_g2d_display_data_t * ddata = wl_g2d_create_display_data(ctx, display, width, height);
     if(!ddata) {
-        LV_LOG_ERROR("Failed to create display data");
+        LV_LOG_WARN("Failed to create display data");
         return NULL;
     }
 
@@ -571,15 +591,32 @@ static void dmabuf_format(void * data, struct zwp_linux_dmabuf_v1 * zwp_linux_dm
     }
 }
 
-static lv_wl_buffer_t * get_next_buffer(lv_wl_g2d_display_data_t * ddata)
+static bool wait_for_buffer_release(lv_wl_buffer_t * buffer)
 {
-    lv_wl_buffer_t * ret =  &ddata->buffers[ddata->last_used];
-    if(ret->busy) {
-        /* In theory this should never happen, log a warning in case it does */
-        LV_LOG_WARN("Failed to acquire a non-busy buffer");
+    struct pollfd pfd = { .fd = wl_display_get_fd(lv_wl_ctx.wl_display), .events = POLLIN };
+    const uint32_t start = lv_tick_get();
+
+    while(buffer->busy) {
+        if(lv_tick_elaps(start) >= LV_WL_G2D_RELEASE_TIMEOUT_MS) {
+            return false;
+        }
+
+        wl_display_flush(lv_wl_ctx.wl_display);
+        if(wl_display_prepare_read(lv_wl_ctx.wl_display) == 0) {
+            int ret = poll(&pfd, 1, LV_WL_G2D_RELEASE_POLL_MS);
+            if(ret > 0 && (pfd.revents & POLLIN)) {
+                wl_display_read_events(lv_wl_ctx.wl_display);
+            }
+            else {
+                wl_display_cancel_read(lv_wl_ctx.wl_display);
+            }
+        }
+        if(wl_display_dispatch_pending(lv_wl_ctx.wl_display) == -1) {
+            return false;
+        }
     }
-    ddata->last_used = (ddata->last_used + 1) % (LV_WL_G2D_BUF_COUNT);
-    return ret;
+
+    return true;
 }
 
 static void flush_wait_cb(lv_display_t * disp)
@@ -596,7 +633,7 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
     lv_wl_g2d_display_data_t * ddata = lv_wayland_get_backend_display_data(disp);
     int32_t src_width = lv_area_get_width(area);
     int32_t src_height = lv_area_get_height(area);
-    lv_display_rotation_t rotation = lv_display_get_rotation(disp);
+    lv_rotation_t rotation = lv_display_get_rotation(disp);
 
     struct wl_surface * surface = lv_wayland_get_window_surface(disp);
     /* Mark surface damage */
@@ -607,22 +644,17 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
         return;
     }
 
-    lv_wl_buffer_t * buf = get_next_buffer(ddata);
-
-    if(!buf) {
-        LV_LOG_ERROR("Failed to acquire a wayland window body buffer");
-        return;
+    lv_wl_buffer_t * buf = &ddata->buffers[ddata->next_buf_idx];
+    if(buf->busy) {
+        LV_LOG_WARN("Rendered into a buffer the compositor still owns");
     }
 
-    lv_draw_buf_invalidate_cache(buf->lv_draw_buf, NULL);
-
     /*Rerender the whole surface if we're using rotation*/
-    if(rotation != LV_DISPLAY_ROTATION_0) {
+    if(rotation != LV_ROTATION_0) {
         wl_surface_damage(surface, 0, 0,
                           lv_display_get_original_horizontal_resolution(disp),
                           lv_display_get_original_vertical_resolution(disp));
 
-        lv_draw_buf_invalidate_cache(ddata->rotate_buffer.lv_draw_buf, NULL);
         g2d_rotate(ddata->rotate_buffer.lv_draw_buf, buf->lv_draw_buf,
                    lv_display_get_original_horizontal_resolution(disp),
                    lv_display_get_original_vertical_resolution(disp),
@@ -630,6 +662,9 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
                    lv_display_get_color_format(disp));
 
     }
+
+    /*The compositor reads the buffer through its dmabuf: write back what the CPU drew*/
+    lv_draw_g2d_buf_access(buf->lv_draw_buf, LV_DRAW_BUF_ACCESS_READ);
 
     /* Finally, attach buffer and commit to surface */
     struct wl_callback * cb = wl_surface_frame(surface);
@@ -639,7 +674,11 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, unsigned char 
     wl_surface_commit(surface);
 
     buf->busy = true;
-    return;
+
+    ddata->next_buf_idx = (ddata->next_buf_idx + 1) % LV_WL_G2D_BUF_COUNT;
+    if(!wait_for_buffer_release(&ddata->buffers[ddata->next_buf_idx])) {
+        LV_LOG_WARN("Timed out waiting for the compositor to release a buffer");
+    }
 }
 
 #endif /*LV_USE_WAYLAND_G2D*/

@@ -6,7 +6,7 @@
  bitmap. Set it on `selector="main"` for the background track and on
  `selector="indicator"` for the filled portion. As the value rises, the indicator
  image is revealed left-to-right, showing cyan segments that transition to yellow
- then red at the high end. Both images are 280×30, matching the bar widget size.
+ then red at the high end. Both images are 280×30, about the size of the bar.
 -->
 <screen>
 	<styles>
@@ -17,7 +17,7 @@
 	</styles>
 
 	<view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="16">
-		<!-- 💡 Drag the slider to change subject_value; the bar reveals more of the segmented indicator image as the value rises. -->
+		<!-- 💡 Tap or hold +/- to change `subject_value2`; the bar reveals more of the segmented indicator image as the value rises. -->
 		<lv_bar name="bar" width="280" height="35" min_value="0" max_value="20" bind_value="subject_value2">
 			<style name="style_bar_track" selector="main" />
 			<style name="style_bar_indicator" selector="indicator" />
@@ -25,8 +25,8 @@
 
 		<lv_obj name="container"
 			flex_flow="row"
-            style_flex_cross_place="center"
-            style_flex_main_place="space_between"
+			style_flex_cross_place="center"
+			style_flex_main_place="space_between"
 			style_pad_column="12"
 			style_bg_opa="0"
 			style_border_width="0"
@@ -34,15 +34,15 @@
 			height="content"
 		>
 			<lv_button name="button_1">
-				<lv_label name="label_1" align="center" text="-"  />
-				<subject_increment_event subject="subject_value2" trigger="clicked" step="-1"/>
-				<subject_increment_event subject="subject_value2" trigger="long_pressed_repeat"  step="-1"/>
+				<lv_label name="label_1" align="center" text="-" />
+				<set_subject_event subject="subject_value2" value="{subject_value2 - 1}" trigger="clicked" />
+				<set_subject_event subject="subject_value2" value="{subject_value2 - 1}" trigger="long_pressed_repeat" />
 			</lv_button>
 			<lv_label name="label_2" bind_text="subject_value2" />
 			<lv_button name="button_2">
-				<lv_label name="label_3" align="center" text="+"  />
-				<subject_increment_event subject="subject_value2" trigger="clicked"  step="1"/>
-				<subject_increment_event subject="subject_value2" trigger="long_pressed_repeat" step="1" />
+				<lv_label name="label_3" align="center" text="+" />
+				<set_subject_event subject="subject_value2" value="{subject_value2 GE 20 ? 20 : subject_value2 + 1}" trigger="clicked" />
+				<set_subject_event subject="subject_value2" value="{subject_value2 GE 20 ? 20 : subject_value2 + 1}" trigger="long_pressed_repeat" />
 			</lv_button>
 		</lv_obj>
 	</view>

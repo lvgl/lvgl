@@ -3,15 +3,15 @@
  */
 
 #include "../lv_examples.h"
-#if LV_BUILD_EXAMPLES
+#if LV_USE_LABEL && LV_BUILD_EXAMPLES
 
-#define ACCENT lv_color_hex(0x6366f1)
+#define ACCENT (lv_color_hex(0x6366f1))
 
 /**
  * @title Size and padding
  * @brief Set a Widget's width and padding; its height follows the content.
  *
- * Both cards share one style but set a different `width` (140 vs 240) and
+ * Both cards share one style but set a different `width` (140 vs 260) and
  * `style_pad_all` (12 vs 28). `height="content"` lets each grow to exactly
  * fit its label plus that padding, so the same style yields a tight chip
  * and a roomy panel — size comes only from these properties.

@@ -14,6 +14,7 @@ extern "C" {
  *      INCLUDES
  *********************/
 #include "../lvgl_public.h"
+#include "../misc/lv_event_private.h"
 
 #if LV_USE_SYSMON
 #include "../debugging/sysmon/lv_sysmon_private.h"
@@ -66,12 +67,21 @@ struct _lv_display_t {
     lv_draw_buf_t * buf_2;
     lv_draw_buf_t * buf_3;
 
+    /** Draws the display's layers. NULL: the main draw unit. Must outlive the display */
+    lv_draw_unit_t * draw_unit;
+
     /** Internal, used by the library*/
     lv_draw_buf_t * buf_act;
+    /** Bytes each draw buffer holds, from its shape when it was set: rendering reshapes the buffers*/
+    uint32_t buf_size;
+    lv_draw_buf_mapping_t flush_mapping;
 
     /** MANDATORY: Write the internal buffer (draw_buf) to the display. 'lv_display_flush_ready()' has to be
      * called when finished*/
     lv_display_flush_cb_t flush_cb;
+
+    /** Called instead of `flush_cb` when set: gets the draw buffer instead of its pixels*/
+    lv_display_draw_buf_flush_cb_t draw_buf_flush_cb;
 
     /**
      * Used to wait while flushing is ready.
@@ -115,6 +125,9 @@ struct _lv_display_t {
     uint32_t antialiasing : 1;       /**< 1: anti-aliasing is enabled on this display.*/
     uint32_t tile_cnt     : 8;       /**< Divide the display buffer into these number of tiles */
     uint32_t stride_is_auto : 1;     /**< 1: The stride of the buffers was not set explicitly. */
+    uint32_t buf_1_owned : 1;        /**< 1: `buf_1` was created by the display, which frees it. */
+    uint32_t buf_2_owned : 1;        /**< 1: `buf_2` was created by the display, which frees it. */
+    uint32_t buf_3_owned : 1;        /**< 1: `buf_3` was created by the display, which frees it. */
 
 
     /** 1: The current screen rendering is in progress*/
@@ -128,14 +141,10 @@ struct _lv_display_t {
     uint32_t inv_p;
     int32_t inv_en_cnt;
 
-    lv_draw_buf_t _static_buf1; /**< Used when user pass in a raw buffer as display draw buffer */
-    lv_draw_buf_t _static_buf2;
     /*---------------------
      * Layer
      *--------------------*/
     lv_layer_t * layer_head;
-    void (*layer_init)(lv_display_t * disp, lv_layer_t * layer);
-    void (*layer_deinit)(lv_display_t * disp, lv_layer_t * layer);
 
     /*---------------------
      * Screens
@@ -163,7 +172,7 @@ struct _lv_display_t {
 
     lv_event_list_t event_list;
 
-    uint32_t rotation  : 3; /**< Element of  lv_display_rotation_t*/
+    uint32_t rotation  : 3; /**< Element of  lv_rotation_t*/
 
     uint32_t matrix_rotation : 1; /**< 1: Use matrix for display rotation*/
 
@@ -188,7 +197,6 @@ struct _lv_display_t {
 #if LV_USE_MEM_MONITOR
     lv_obj_t * mem_label;
 #endif
-
 };
 
 /**********************

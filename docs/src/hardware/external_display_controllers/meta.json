@@ -1,0 +1,16 @@
+{
+  "title": "Display Controllers",
+  "pages": [
+    "---External GPU---",
+    "eve",
+    "---Display Controllers---",
+    "mipi",
+    "ili9341",
+    "st7735",
+    "st7789",
+    "st7796",
+    "nv3007",
+    "---Libraries---",
+    "lovyan_gfx"
+  ]
+}

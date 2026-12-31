@@ -18,7 +18,7 @@
 			name="style_shared"
 			radius="14"
 			bg_opa="100%"
-			bg_color="#accent"
+			bg_color="{accent}"
 			border_width="3"
 			border_color="0x312e81"
 			pad_all="14"

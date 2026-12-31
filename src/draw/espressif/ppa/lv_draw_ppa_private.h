@@ -25,14 +25,16 @@ extern "C" {
 #endif
 
 #include "../../lv_draw_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "../../../display/lv_display_private.h"
 #include "../../../misc/lv_area_private.h"
 
 /* The ppa driver depends heavily on the esp-idf headers*/
 #include <sdkconfig.h>
 
-#if (CONFIG_LV_DRAW_BUF_ALIGN != CONFIG_CACHE_L2_CACHE_LINE_SIZE)
-#error "CONFIG_LV_DRAW_BUF_ALIGN must be equal to CONFIG_CACHE_L2_CACHE_LINE_SIZE!"
+/*The driver invalidates the output without cleaning it first: the CPU's writes must be cleaned when they are unmapped*/
+#if LV_DCACHE_PROVIDER == LV_DCACHE_NONE
+#error "The PPA draw unit needs a data cache provider, set LV_DCACHE_PROVIDER"
 #endif
 
 
@@ -55,7 +57,7 @@ extern "C" {
 **********************/
 typedef struct lv_draw_ppa_unit {
     lv_draw_unit_t base_unit;
-    lv_draw_task_t * task_act;
+    lv_draw_buf_interface_t buf_ifc;    /**< The unit's buffer interface; `base_unit.buf_ifc` points here */
     ppa_client_handle_t srm_client;
     ppa_client_handle_t fill_client;
     ppa_client_handle_t blend_client;
@@ -69,6 +71,18 @@ typedef struct lv_draw_ppa_unit {
 /**********************
 * GLOBAL PROTOTYPES
 **********************/
+
+/**
+ * Get the SRM client registered by the PPA draw unit.
+ * @return      the client, or NULL if the draw unit is not initialized
+ */
+ppa_client_handle_t lv_draw_ppa_get_handle(void);
+
+/**
+ * Set up the draw buffer interface of the PPA draw unit.
+ * @param u     the PPA draw unit
+ */
+void lv_draw_buf_ppa_init_interface(lv_draw_ppa_unit_t * u);
 
 /**********************
 *      MACROS
@@ -138,6 +152,16 @@ static inline ppa_blend_color_mode_t lv_color_format_to_ppa_blend(lv_color_forma
         default:
             return PPA_BLEND_COLOR_MODE_RGB565;
     }
+}
+
+static inline int32_t lv_ppa_pic_w(uint32_t stride, int32_t w, lv_color_format_t cf)
+{
+    if(stride == LV_STRIDE_AUTO) return w;
+
+    uint8_t px_size = lv_color_format_get_size(cf);
+    if(px_size == 0 || (stride % px_size) != 0) return 0;
+
+    return (int32_t)(stride / px_size);
 }
 
 static inline ppa_srm_color_mode_t lv_color_format_to_ppa_srm(lv_color_format_t lv_fmt)

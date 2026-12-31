@@ -22,7 +22,8 @@ static void theme_apply(lv_theme_t * th, lv_obj_t * obj)
 
 void test_theme(void)
 {
-    lv_theme_t * theme = lv_display_get_theme(NULL);
+    lv_display_t * display = lv_display_get_default();
+    lv_theme_t * theme = lv_display_get_theme(display);
     TEST_ASSERT_NOT_NULL(theme);
 
     lv_theme_t new_theme;
@@ -41,8 +42,7 @@ void test_theme(void)
 
     lv_theme_set_apply_cb(&new_theme, NULL);
     TEST_ASSERT_NULL(new_theme.apply_cb);
-
-    lv_display_set_theme(NULL, &new_theme);
+    lv_display_set_theme(display, &new_theme);
 
     lv_obj_t * obj = lv_obj_create(lv_screen_active());
     TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_16, lv_theme_get_font_small(obj));
@@ -52,7 +52,7 @@ void test_theme(void)
     TEST_ASSERT_EQUAL_COLOR(lv_color_hex(0x00FF00), lv_theme_get_color_secondary(NULL));
 
     /* Verify default values */
-    lv_display_set_theme(NULL, NULL);
+    lv_display_set_theme(display, NULL);
     TEST_ASSERT_EQUAL_PTR(LV_FONT_DEFAULT, lv_theme_get_font_small(obj));
     TEST_ASSERT_EQUAL_PTR(LV_FONT_DEFAULT, lv_theme_get_font_normal(obj));
     TEST_ASSERT_EQUAL_PTR(LV_FONT_DEFAULT, lv_theme_get_font_large(obj));
@@ -63,16 +63,14 @@ void test_theme(void)
 static void test_widgets(const char * img_name)
 {
     lv_obj_t * scr_act = lv_screen_active();
+
+    lv_obj_clean(scr_act);
+
     lv_obj_set_flex_flow(scr_act, LV_FLEX_FLOW_ROW_WRAP);
 
     lv_obj_t * tabview = lv_tabview_create(scr_act);
     lv_obj_set_size(tabview, 100, 100);
     lv_tabview_add_tab(tabview, "Tab 1");
-
-    lv_obj_t * win = lv_win_create(scr_act);
-    lv_obj_set_size(win, 100, 100);
-    lv_win_add_title(win, "Window");
-    lv_win_add_button(win, LV_SYMBOL_CLOSE, 20);
 
     lv_button_create(scr_act);
 
@@ -121,11 +119,6 @@ static void test_widgets(const char * img_name)
     lv_obj_t * keyboard = lv_keyboard_create(scr_act);
     lv_obj_set_size(keyboard, 300, 150);
 
-    lv_obj_t * list = lv_list_create(scr_act);
-    lv_obj_set_size(list, 100, 100);
-    lv_list_add_text(list, "List item");
-    lv_list_add_button(list, LV_SYMBOL_OK, "List button");
-
     lv_spinbox_create(scr_act);
 
     lv_obj_t * tileview = lv_tileview_create(scr_act);
@@ -135,9 +128,6 @@ static void test_widgets(const char * img_name)
     lv_label_set_text(tile_label, "Tile: 0;0");
 
     lv_led_create(scr_act);
-
-    lv_obj_t * menu = lv_menu_create(scr_act);
-    lv_obj_set_size(menu, 100, 100);
 
     lv_spinner_create(scr_act);
 
@@ -150,27 +140,34 @@ static void test_widgets(const char * img_name)
 
 void test_theme_default_resolution_change_no_recursion(void)
 {
-    lv_theme_t * theme = lv_theme_default_init(NULL,
+    /* This test changes the default display resolution, which the NanoVG headless
+     * test display (fixed-size FBO) does not support. */
+#if LV_USE_DRAW_NANOVG
+    TEST_PASS();
+#else
+    lv_display_t * display = lv_display_get_default();
+    lv_theme_t * theme = lv_theme_default_init(display,
                                                lv_palette_main(LV_PALETTE_BLUE),
                                                lv_palette_main(LV_PALETTE_RED),
                                                true, LV_FONT_DEFAULT);
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
 
     lv_obj_t * label = lv_label_create(lv_screen_active());
     lv_label_set_text(label, "Resolution change test");
     lv_button_create(lv_screen_active());
 
-    lv_display_set_resolution(NULL, 320, 240);
+    lv_display_set_resolution(display, 320, 240);
 
     TEST_ASSERT_NOT_NULL(lv_screen_active());
     TEST_ASSERT_TRUE(lv_theme_default_is_inited());
 
-    lv_display_set_resolution(NULL, 800, 480);
+    lv_display_set_resolution(display, 800, 480);
 
     TEST_ASSERT_NOT_NULL(lv_screen_active());
     TEST_ASSERT_TRUE(lv_theme_default_is_inited());
 
     lv_obj_clean(lv_screen_active());
+#endif /* LV_USE_DRAW_NANOVG */
 }
 
 void test_theme_default(void)
@@ -178,23 +175,24 @@ void test_theme_default(void)
     TEST_ASSERT_TRUE(lv_theme_default_is_inited());
     TEST_ASSERT_NOT_NULL(lv_theme_default_get());
 
-    lv_theme_t * theme = lv_theme_default_init(NULL,
+    lv_display_t * display = lv_display_get_default();
+    lv_theme_t * theme = lv_theme_default_init(display,
                                                lv_palette_main(LV_PALETTE_BLUE),
                                                lv_palette_main(LV_PALETTE_RED),
                                                false, LV_FONT_DEFAULT);
     TEST_ASSERT_EQUAL_PTR(theme, lv_theme_default_get());
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
     test_widgets("theme_default_light.png");
 
-    theme = lv_theme_default_init(NULL,
+    theme = lv_theme_default_init(display,
                                   lv_palette_main(LV_PALETTE_BLUE),
                                   lv_palette_main(LV_PALETTE_RED),
                                   true, LV_FONT_DEFAULT);
     TEST_ASSERT_EQUAL_PTR(theme, lv_theme_default_get());
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
     test_widgets("theme_default_dark.png");
 
-    lv_display_set_theme(NULL, NULL);
+    lv_display_set_theme(display, NULL);
 
     lv_theme_default_deinit();
     TEST_ASSERT_FALSE(lv_theme_default_is_inited());
@@ -203,17 +201,18 @@ void test_theme_default(void)
 
 void test_theme_mono(void)
 {
-    lv_theme_t * theme = lv_theme_mono_init(NULL, false, LV_FONT_DEFAULT);
+    lv_display_t * display = lv_display_get_default();
+    lv_theme_t * theme = lv_theme_mono_init(display, false, LV_FONT_DEFAULT);
     TEST_ASSERT_EQUAL_PTR(theme, lv_theme_mono_get());
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
     test_widgets("theme_mono_light.png");
 
-    theme = lv_theme_mono_init(NULL, true, LV_FONT_DEFAULT);
+    theme = lv_theme_mono_init(display, true, LV_FONT_DEFAULT);
     TEST_ASSERT_EQUAL_PTR(theme, lv_theme_mono_get());
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
     test_widgets("theme_mono_dark.png");
 
-    lv_display_set_theme(NULL, NULL);
+    lv_display_set_theme(display, NULL);
 
     lv_theme_mono_deinit();
     TEST_ASSERT_FALSE(lv_theme_mono_is_inited());
@@ -222,16 +221,32 @@ void test_theme_mono(void)
 
 void test_theme_simple(void)
 {
-    lv_theme_t * theme = lv_theme_simple_init(NULL);
+    lv_display_t * display = lv_display_get_default();
+    lv_theme_t * theme = lv_theme_simple_init(display);
     TEST_ASSERT_EQUAL_PTR(theme, lv_theme_simple_get());
-    lv_display_set_theme(NULL, theme);
+    lv_display_set_theme(display, theme);
     test_widgets("theme_simple.png");
 
-    lv_display_set_theme(NULL, NULL);
+    lv_display_set_theme(display, NULL);
 
     lv_theme_simple_deinit();
     TEST_ASSERT_FALSE(lv_theme_simple_is_inited());
     TEST_ASSERT_NULL(lv_theme_simple_get());
 }
 
+void test_theme_user_data(void)
+{
+    lv_theme_t theme;
+    lv_memzero(&theme, sizeof(theme));
+    int dummy = 42;
+
+    // NULL user_data must be accepted
+    lv_theme_set_user_data(&theme, NULL);
+    TEST_ASSERT_EQUAL_PTR(NULL, theme.user_data);
+
+
+    // A non NULL value can be retrieved
+    lv_theme_set_user_data(&theme, &dummy);
+    TEST_ASSERT_EQUAL_PTR(&dummy, lv_theme_get_user_data(&theme));
+}
 #endif

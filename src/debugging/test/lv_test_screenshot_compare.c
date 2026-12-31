@@ -25,6 +25,7 @@
 #include LV_STDARG_INCLUDE
 #include <errno.h>
 #include "../../libs/lodepng/lodepng.h"
+#include "../../draw/lv_draw_buf_private.h"
 
 #ifdef _WIN32
     #include <direct.h>
@@ -46,8 +47,8 @@
     #define REF_IMG_TOLERANCE 0
 #endif
 
-#define ERR_FILE_NOT_FOUND  -1
-#define ERR_PNG             -2
+#define ERR_FILE_NOT_FOUND  (-1)
+#define ERR_PNG             (-2)
 
 /**********************
  *      TYPEDEFS
@@ -76,10 +77,12 @@ static void create_folders_if_needed(const char * path) ;
 
 lv_test_screenshot_result_t lv_test_screenshot_compare(const char * fn_ref)
 {
+    LV_CHECK_ARG(fn_ref != NULL, return LV_TEST_SCREENSHOT_RESULT_FAILED);
 
     lv_obj_t * scr = lv_screen_active();
     lv_obj_invalidate(scr);
     lv_refr_now(NULL);
+
 
     lv_test_screenshot_result_t res;
     res = lv_test_screenshot_compare_core(fn_ref);
@@ -88,6 +91,8 @@ lv_test_screenshot_result_t lv_test_screenshot_compare(const char * fn_ref)
 
 lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
 {
+    LV_CHECK_ARG(fn_ref != NULL, return LV_TEST_SCREENSHOT_RESULT_FAILED);
+
     char fn_ref_full[256];
     lv_snprintf(fn_ref_full, sizeof(fn_ref_full), "%s%s", REF_IMGS_PATH, fn_ref);
 
@@ -95,7 +100,7 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
     create_folders_if_needed(fn_ref_full);
 #endif
 
-    lv_draw_buf_t * draw_buf = lv_display_get_buf_active(NULL);
+    lv_draw_buf_t * draw_buf = lv_display_get_buf_active(lv_display_get_default());
 
     uint8_t * screen_buf_xrgb8888 = lv_malloc(draw_buf->header.w * draw_buf->header.h * 4);
     if(!screen_buf_xrgb8888) {
@@ -113,8 +118,14 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
         lv_test_screenshot_result_t comp_res;
 #if LV_TEST_SCREENSHOT_CREATE_REFERENCE_IMAGE
         LV_LOG_WARN("%s%s", fn_ref_full, " was not found, creating it now from the rendered screen");
-        write_png_file(screen_buf_xrgb8888, draw_buf->header.w, draw_buf->header.h, fn_ref_full);
-        comp_res = LV_TEST_SCREENSHOT_RESULT_PASSED;
+
+        if(write_png_file(screen_buf_xrgb8888, draw_buf->header.w, draw_buf->header.h, fn_ref_full)) {
+            LV_LOG_ERROR("Couldn't write the %s reference image", fn_ref_full);
+            comp_res = LV_TEST_SCREENSHOT_RESULT_FAILED;
+        }
+        else {
+            comp_res = LV_TEST_SCREENSHOT_RESULT_PASSED;
+        }
 #else
         comp_res = LV_TEST_SCREENSHOT_RESULT_NO_REFERENCE_IMAGE;
 #endif
@@ -131,11 +142,19 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
     }
 
 
+    lv_draw_buf_mapping_t ref_mapping;
+    if(lv_draw_buf_map(ref_draw_buf, NULL, LV_DRAW_BUF_ACCESS_READ, &ref_mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the %s reference image", fn_ref_full);
+        lv_free(screen_buf_xrgb8888);
+        lv_draw_buf_destroy(ref_draw_buf);
+        return LV_TEST_SCREENSHOT_RESULT_FAILED;
+    }
+
     unsigned x, y;
     bool err = false;
     for(y = 0; y < ref_img_height; y++) {
         uint8_t * screen_buf_tmp = screen_buf_xrgb8888 + draw_buf->header.w * 4 * y;
-        uint8_t * ref_row = (uint8_t *)ref_draw_buf->data + y * ref_draw_buf->header.stride;
+        uint8_t * ref_row = ref_mapping.data + y * ref_mapping.stride;
         for(x = 0; x < ref_img_width; x++) {
             uint8_t * ptr_ref = &(ref_row[x * 4]);
             uint8_t * ptr_act = &screen_buf_tmp[x * 4];
@@ -143,6 +162,8 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
             if(LV_ABS((int32_t) ptr_act[0] - (int32_t) ptr_ref[0]) > REF_IMG_TOLERANCE ||
                LV_ABS((int32_t) ptr_act[1] - (int32_t) ptr_ref[1]) > REF_IMG_TOLERANCE ||
                LV_ABS((int32_t) ptr_act[2] - (int32_t) ptr_ref[2]) > REF_IMG_TOLERANCE) {
+                err = true;
+#if LV_USE_LOG
                 uint32_t act_px = (ptr_act[2] << 16) + (ptr_act[1] << 8) + (ptr_act[0] << 0);
                 uint32_t ref_px = 0;
                 memcpy(&ref_px, ptr_ref, 3);
@@ -152,13 +173,14 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
                        "  - Expected: %X\n"
                        "  - Actual:   %X\n"
                        "  - Tolerance: %d\n",
-                       fn_ref_full,  x, y, ref_px, act_px, REF_IMG_TOLERANCE);
-                err = true;
+                       fn_ref_full,  x, y, (unsigned int)ref_px, (unsigned int)act_px, REF_IMG_TOLERANCE);
+#endif
                 break;
             }
         }
         if(err) break;
     }
+    lv_draw_buf_unmap(&ref_mapping);
 
     if(err) {
         char fn_ref_no_ext[128];
@@ -171,7 +193,7 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
         write_png_file(screen_buf_xrgb8888, draw_buf->header.w, draw_buf->header.h, fn_err_full);
     }
 
-    fflush(stdout);
+    (void)fflush(stdout);
     lv_free(screen_buf_xrgb8888);
     if(ref_draw_buf) lv_draw_buf_destroy(ref_draw_buf);
     return err ? LV_TEST_SCREENSHOT_RESULT_FAILED : LV_TEST_SCREENSHOT_RESULT_PASSED;
@@ -185,6 +207,10 @@ lv_test_screenshot_result_t lv_test_screenshot_compare_core(const char * fn_ref)
 static unsigned  read_png_file(lv_draw_buf_t ** refr_draw_buf, unsigned * width, unsigned * height,
                                const char * file_name)
 {
+    LV_ASSERT(refr_draw_buf != NULL);
+    LV_ASSERT(width != NULL);
+    LV_ASSERT(height != NULL);
+    LV_ASSERT(file_name != NULL);
     unsigned  error = lodepng_decode32_file((void *)refr_draw_buf, width, height, file_name);
     if(error) LV_LOG_WARN("error %u: %s\n", error, lodepng_error_text(error));
     return error;
@@ -192,6 +218,8 @@ static unsigned  read_png_file(lv_draw_buf_t ** refr_draw_buf, unsigned * width,
 
 static unsigned  write_png_file(void * raw_img, uint32_t width, uint32_t height, char * file_name)
 {
+    LV_ASSERT(raw_img != NULL);
+    LV_ASSERT(file_name != NULL);
     unsigned  error = lodepng_encode32_file(file_name, raw_img, width, height);
     if(error) LV_LOG_WARN("error %u: %s\n", error, lodepng_error_text(error));
     return error;
@@ -199,13 +227,23 @@ static unsigned  write_png_file(void * raw_img, uint32_t width, uint32_t height,
 
 static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
 {
-    uint32_t stride = draw_buf->header.stride;
+    LV_ASSERT(draw_buf != NULL);
+    LV_ASSERT(buf_out != NULL);
     lv_color_format_t cf_in = draw_buf->header.cf;
-    const uint8_t * buf_in = draw_buf->data;
+
+    /*RGB565_SWAPPED is swapped in place*/
+    lv_draw_buf_access_t access = cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED ? LV_DRAW_BUF_ACCESS_RW : LV_DRAW_BUF_ACCESS_READ;
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map((lv_draw_buf_t *)draw_buf, NULL, access, &mapping) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Couldn't map the display buffer");
+        return;
+    }
+    uint32_t stride = mapping.stride;
+    const uint8_t * buf_in = mapping.data;
 
     if(cf_in == LV_COLOR_FORMAT_RGB565 || cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
         if(cf_in == LV_COLOR_FORMAT_RGB565_SWAPPED) {
-            lv_draw_sw_rgb565_swap(draw_buf->data, draw_buf->header.w * draw_buf->header.h);
+            lv_draw_rgb565_swap(mapping.data, draw_buf->header.w * draw_buf->header.h);
         }
         uint32_t y;
         for(y = 0; y < draw_buf->header.h; y++) {
@@ -286,7 +324,6 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
         }
     }
     else if(cf_in == LV_COLOR_FORMAT_I1) {
-        buf_in += 8;
         uint32_t y;
         for(y = 0; y < draw_buf->header.h; y++) {
             uint32_t x;
@@ -305,10 +342,13 @@ static void buf_to_xrgb8888(const lv_draw_buf_t * draw_buf, uint8_t * buf_out)
             buf_out += draw_buf->header.w * 4;
         }
     }
+
+    lv_draw_buf_unmap(&mapping);
 }
 
 static void create_folders_if_needed(const char * path)
 {
+    LV_ASSERT(path != NULL);
     char * ptr;
     char * path_copy = lv_strdup(path);
     if(path_copy == NULL) {
@@ -318,6 +358,11 @@ static void create_folders_if_needed(const char * path)
 
     char * token = strtok_r(path_copy, "/", &ptr);
     char current_path[1024] = {'\0'}; /* Adjust the size as needed */
+
+    /*leading '/' means an absolute path, keep it */
+    if(path[0] == '/') {
+        lv_strcat(current_path, "/");
+    }
 
     while(token && ptr && *ptr != '\0') {
         lv_strcat(current_path, token);

@@ -64,12 +64,13 @@
 #include "draw/lv_draw_mask.h"
 #include "draw/lv_draw_rect.h"
 #include "draw/lv_draw_triangle.h"
+#include "draw/lv_draw_unit.h"
 #include "draw/lv_draw_vector.h"
 #include "draw/lv_grad.h"
 #include "draw/lv_image_dsc.h"
 #include "draw/lv_palette.h"
 #include "draw/lv_snapshot.h"
-#include "draw/sw/lv_draw_sw_utils.h"
+#include "draw/lv_draw_utils.h"
 #include "drivers/display/lv_linux_drm.h"
 #include "drivers/display/lv_draw_eve_display.h"
 #include "drivers/display/lv_draw_eve_display_defines.h"
@@ -87,7 +88,6 @@
 #include "drivers/display/lv_st7796.h"
 #include "drivers/display/lv_st_ltdc.h"
 #include "drivers/display/lv_tft_espi.h"
-#include "drivers/ffmpeg/lv_ffmpeg.h"
 #include "drivers/indev/lv_evdev.h"
 #include "drivers/indev/lv_libinput.h"
 #include "drivers/indev/lv_xkb.h"
@@ -149,14 +149,11 @@
 #include "layouts/lv_layout.h"
 #include "logging/lv_log.h"
 #include "lv_types.h"
-#include "misc/lv_array.h"
 #include "misc/lv_async.h"
 #include "misc/lv_math.h"
 #include "misc/lv_ll.h"
-#include "misc/lv_tree.h"
 #include "osal/lv_os.h"
-#include "others/file_explorer/lv_file_explorer.h"
-#include "others/fragment/lv_fragment.h"
+#include "dcache/lv_dcache.h"
 #include "stdlib/lv_mem.h"
 #include "stdlib/lv_sprintf.h"
 #include "stdlib/lv_string.h"
@@ -181,6 +178,7 @@
 #include "widgets/lv_chart.h"
 #include "widgets/lv_checkbox.h"
 #include "widgets/lv_dropdown.h"
+#include "widgets/lv_ffmpeg.h"
 #include "widgets/lv_gif.h"
 #include "widgets/lv_gltf.h"
 #include "widgets/lv_gstreamer.h"
@@ -191,12 +189,9 @@
 #include "widgets/lv_label.h"
 #include "widgets/lv_led.h"
 #include "widgets/lv_line.h"
-#include "widgets/lv_list.h"
 #include "widgets/lv_lottie.h"
-#include "widgets/lv_menu.h"
 #include "widgets/lv_msgbox.h"
 #include "widgets/lv_qrcode.h"
-#include "widgets/lv_rlottie.h"
 #include "widgets/lv_roller.h"
 #include "widgets/lv_scale.h"
 #include "widgets/lv_slider.h"
@@ -208,7 +203,6 @@
 #include "widgets/lv_tabview.h"
 #include "widgets/lv_textarea.h"
 #include "widgets/lv_tileview.h"
-#include "widgets/lv_win.h"
 
 /* Define LV_DISABLE_API_MAPPING using a compiler option
  * to make sure your application is not using deprecated names */
@@ -220,30 +214,40 @@
     #include "api_map/lv_api_map_v9_3.h"
     #include "api_map/lv_api_map_v9_4.h"
     #include "api_map/lv_api_map_v9_5.h"
+    #include "api_map/lv_api_map_v9_6.h"
 #endif /*LV_DISABLE_API_MAPPING*/
 
-/** Gives 1 if the x.y.z version is supported in the current version
+/**
+ * Gives 1 if the x.y.z version is supported in the current version
+ *
  * Usage:
  *
- * - Require v6
- * #if LV_VERSION_CHECK(6,0,0)
- *   new_func_in_v6();
+ * Require v6:
+ * @code{.c}
+ * #if LV_VERSION_CHECK(6, 0, 0)
+ *     new_func_in_v6();
  * #endif
+ * @endcode
  *
- *
- * - Require at least v5.3
- * #if LV_VERSION_CHECK(5,3,0)
- *   new_feature_from_v5_3();
+ * Require at least v5.3:
+ * @code{.c}
+ * #if LV_VERSION_CHECK(5, 3, 0)
+ *     new_feature_from_v5_3();
  * #endif
+ * @endcode
  *
- *
- * - Require v5.3.2 bugfixes
- * #if LV_VERSION_CHECK(5,3,2)
- *   bugfix_in_v5_3_2();
+ * Require v5.3.2 bugfixes:
+ * @code{.c}
+ * #if LV_VERSION_CHECK(5, 3, 2)
+ *     bugfix_in_v5_3_2();
  * #endif
+ * @endcode
  *
+ * @param x  major version to check against
+ * @param y  minor version to check against
+ * @param z  patch version to check against
  */
-#define LV_VERSION_CHECK(x,y,z) (x == LVGL_VERSION_MAJOR && (y < LVGL_VERSION_MINOR || (y == LVGL_VERSION_MINOR && z <= LVGL_VERSION_PATCH)))
+#define LV_VERSION_CHECK(x, y, z) ((x) == LVGL_VERSION_MAJOR && ((y) < LVGL_VERSION_MINOR || ((y) == LVGL_VERSION_MINOR && (z) <= LVGL_VERSION_PATCH)))
 
 /**
  * Wrapper functions for VERSION macros

@@ -9,7 +9,8 @@
 
 #include "lv_os_private.h"
 
-#if defined(__linux__)
+#if defined(__linux__) && \
+    (LV_USE_OS == LV_OS_NONE || LV_USE_OS == LV_OS_PTHREAD || LV_USE_OS == LV_OS_SDL2)
 
 #include "../core/lv_global.h"
 #include "lv_linux.h"
@@ -103,12 +104,12 @@ uint32_t lv_os_get_proc_idle_percent(void)
     char self_stat_buffer[LV_SELF_PROC_STAT_BUFFER_SIZE];
 
     if(!fgets(self_stat_buffer, sizeof(self_stat_buffer), self)) {
-        fclose(self);
+        (void)fclose(self);
         LV_LOG_ERROR("Failed to read " LV_UPTIME_MONITOR_SELF_FILE);
         return UINT32_MAX;
     }
 
-    fclose(self);
+    (void)fclose(self);
 
     /* The comm field can contain spaces and parentheses, so we find the last ')'
      * Skip the whitespace after finding the last ')' */
@@ -198,7 +199,7 @@ static lv_result_t lv_read_proc_stat(lv_linux_proc_stat_t * result)
                      &result->fields.irq, &result->fields.softirq,
                      &result->fields.steal);
 
-    fclose(fp);
+    (void)fclose(fp);
 
     if(err != LV_PROC_STAT_PARAMS_LEN) {
         LV_LOG_ERROR("Failed to parse " LV_UPTIME_MONITOR_FILE);

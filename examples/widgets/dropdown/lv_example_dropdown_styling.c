@@ -9,8 +9,8 @@
  * @title Dropdown styling
  * @brief Style the dropdown button (MAIN) with rounded corners and a focused border.
  *
- * The dropdown's primary surface is MAIN (the button users tap). Local `style_*` props
- * give it a card-like rounded look with padding and a custom border. A `focused` state
+ * The dropdown's primary surface is MAIN (the button users tap). A named style
+ * gives it a card-like rounded look with padding and a custom border. A `focused` state
  * style applied to MAIN brightens the border ring when the dropdown receives focus, so
  * the example also demonstrates a state-specific style on a non-button widget.
  */
@@ -23,6 +23,7 @@ void lv_example_dropdown_styling(void)
 
     if(!inited) {
         lv_style_init(&style_dropdown_main);
+        lv_style_init(&style_dropdown_focused);
         lv_style_set_bg_opa(&style_dropdown_main, (255 * 100 / 100));
         lv_style_set_bg_color(&style_dropdown_main, lv_color_hex(0xffffff));
         lv_style_set_radius(&style_dropdown_main, 10);
@@ -33,8 +34,6 @@ void lv_example_dropdown_styling(void)
         lv_style_set_pad_right(&style_dropdown_main, 14);
         lv_style_set_pad_top(&style_dropdown_main, 10);
         lv_style_set_pad_bottom(&style_dropdown_main, 10);
-
-        lv_style_init(&style_dropdown_focused);
         lv_style_set_border_color(&style_dropdown_focused, lv_color_hex(0x6366f1));
         lv_style_set_outline_color(&style_dropdown_focused, lv_color_hex(0x6366f1));
         lv_style_set_outline_width(&style_dropdown_focused, 3);

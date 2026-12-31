@@ -74,6 +74,8 @@ void test_custom_prop_ids(void)
 const lv_style_const_prop_t const_style_props[] = {
     LV_STYLE_CONST_WIDTH(51),
     LV_STYLE_CONST_HEIGHT(50),
+    LV_STYLE_CONST_BG_COLOR(LV_COLOR_MAKE(0x11, 0x22, 0x33)),
+    LV_STYLE_CONST_TEXT_COLOR({.red = 0x44, .green = 0x55, .blue = 0x66}),
     LV_STYLE_CONST_PROPS_END
 };
 
@@ -85,6 +87,8 @@ void test_const_style(void)
     lv_obj_add_style(obj, &const_style, LV_PART_MAIN);
     TEST_ASSERT_EQUAL(51, lv_obj_get_style_width(obj, LV_PART_MAIN));
     TEST_ASSERT_EQUAL(50, lv_obj_get_style_height(obj, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_COLOR(lv_color_hex(0x112233), lv_obj_get_style_bg_color(obj, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_COLOR(lv_color_hex(0x445566), lv_obj_get_style_text_color(obj, LV_PART_MAIN));
 }
 
 void test_style_replacement(void)
@@ -116,6 +120,31 @@ void test_style_replacement(void)
 
     lv_obj_delete(obj);
 
+    lv_style_reset(&style_red);
+    lv_style_reset(&style_blue);
+}
+
+void test_style_replacement_with_wildcard_selector(void)
+{
+    lv_style_t style_red;
+    lv_style_t style_blue;
+
+    lv_style_init(&style_red);
+    lv_style_set_bg_color(&style_red, lv_color_hex(0xff0000));
+
+    lv_style_init(&style_blue);
+    lv_style_set_bg_color(&style_blue, lv_color_hex(0x0000ff));
+
+    lv_obj_t * obj = lv_obj_create(lv_screen_active());
+    lv_obj_add_style(obj, &style_red, LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_add_state(obj, LV_STATE_PRESSED);
+    TEST_ASSERT_EQUAL_COLOR(lv_color_hex(0xff0000), lv_obj_get_style_bg_color(obj, LV_PART_MAIN));
+
+    bool replaced = lv_obj_replace_style(obj, &style_red, &style_blue, LV_PART_ANY | LV_STATE_ANY);
+    TEST_ASSERT_TRUE(replaced);
+    TEST_ASSERT_EQUAL_COLOR(lv_color_hex(0x0000ff), lv_obj_get_style_bg_color(obj, LV_PART_MAIN));
+
+    lv_obj_delete(obj);
     lv_style_reset(&style_red);
     lv_style_reset(&style_blue);
 }
@@ -247,6 +276,45 @@ void test_style_remove_theme(void)
 
     /*Bg. opa is back to the default 0*/
     TEST_ASSERT_EQUAL(0, lv_obj_get_style_bg_opa(sw, LV_PART_KNOB));
+}
+
+void test_add_style_out_of_memory(void)
+{
+#if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
+    static lv_style_t style;
+    static void * blocks[4096];
+    lv_style_init(&style);
+    lv_style_set_bg_opa(&style, LV_OPA_COVER);
+
+    lv_obj_t * obj = lv_obj_create(lv_screen_active());
+    uint32_t style_cnt = obj->style_cnt;
+    const lv_obj_style_t * styles = obj->styles;
+
+    /*Take all the memory, so that growing the style list fails*/
+    uint32_t block_cnt = 0;
+    for(size_t size = LV_MEM_SIZE; size >= sizeof(void *); size /= 2) {
+        while(block_cnt < 4096 && (blocks[block_cnt] = lv_malloc(size)) != NULL) block_cnt++;
+    }
+
+    lv_result_t res = lv_obj_add_style(obj, &style, LV_PART_MAIN);
+    uint32_t style_cnt_after = obj->style_cnt;
+    const lv_obj_style_t * styles_after = obj->styles;
+
+    /*Give the memory back before the checks, so that a failed check
+     *doesn't leave the next tests without memory*/
+    for(uint32_t i = 0; i < block_cnt; i++) lv_free(blocks[i]);
+
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
+    TEST_ASSERT_EQUAL_UINT32(style_cnt, style_cnt_after);
+    TEST_ASSERT_EQUAL_PTR(styles, styles_after);
+
+    /*With memory the style is added*/
+    TEST_ASSERT_EQUAL(LV_RESULT_OK, lv_obj_add_style(obj, &style, LV_PART_MAIN));
+    TEST_ASSERT_EQUAL_UINT32(style_cnt + 1, obj->style_cnt);
+
+    lv_obj_delete(obj);
+    lv_style_reset(&style);
+#endif
 }
 
 #endif

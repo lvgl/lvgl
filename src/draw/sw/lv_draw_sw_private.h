@@ -31,23 +31,8 @@ extern "C" {
  *      TYPEDEFS
  **********************/
 
-typedef struct {
-    lv_draw_task_t * task_act;
-    lv_thread_t thread;
-    lv_thread_sync_t sync;
-    lv_draw_unit_t * draw_unit;
-    uint32_t idx;
-    volatile bool inited;
-    volatile bool exit_status;
-} lv_draw_sw_thread_dsc_t;
-
 struct _lv_draw_sw_unit_t {
     lv_draw_unit_t base_unit;
-#if LV_USE_OS
-    lv_draw_sw_thread_dsc_t thread_dscs[LV_DRAW_SW_DRAW_UNIT_CNT];
-#else
-    lv_draw_task_t * task_act;
-#endif
 };
 
 #if LV_DRAW_SW_SHADOW_CACHE_SIZE
@@ -61,6 +46,24 @@ typedef struct {
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
+
+/** The software unit's draw callbacks */
+extern const lv_draw_unit_draw_cbs_t lv_draw_sw_draw_cbs;
+
+/**
+ * Draw a decoded image.
+ *
+ * @param layer             the target layer
+ * @param draw_dsc          the draw descriptor of the image
+ * @param decoder_dsc       pointer to the decoded image's descriptor
+ * @param sup               supplementary data
+ * @param img_coords        the absolute coordinates of the image
+ * @param clipped_img_area  the absolute coordinates of the image area to draw (already clipped)
+ * @param user_data         unused
+ */
+void lv_draw_sw_image_core(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
+                           const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
+                           const lv_area_t * img_coords, const lv_area_t * clipped_img_area, void * user_data);
 
 /**********************
  *      MACROS

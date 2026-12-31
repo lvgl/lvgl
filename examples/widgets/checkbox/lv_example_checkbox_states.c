@@ -7,11 +7,10 @@
 
 /**
  * @title Checkbox states
- * @brief Show unchecked, checked, and disabled tick boxes side by side.
+ * @brief Show unchecked, checked, and disabled tick boxes.
  *
- * Each checkbox carries the same text but advertises a different state. State is
- * toggled at runtime with `lv_obj_add_state(cb, LV_STATE_CHECKED)` and friends; in
- * XML the same effect is achieved by setting the state attribute directly.
+ * Each checkbox carries the same text but advertises a different state. The
+ * `checked` and `disabled` attributes set the initial state and can be combined.
  */
 void lv_example_checkbox_states(void)
 {
@@ -29,17 +28,17 @@ void lv_example_checkbox_states(void)
     /* Checked */
     lv_obj_t * checkbox_2 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_2, "Checked");
-    lv_obj_set_state(checkbox_2, LV_STATE_CHECKED, true);
+    lv_obj_set_checked(checkbox_2, true);
 
     /* Disabled */
     lv_obj_t * checkbox_3 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_3, "Disabled");
-    lv_obj_set_state(checkbox_3, LV_STATE_DISABLED, true);
+    lv_obj_set_disabled(checkbox_3, true);
 
-    /* Disabled and Checked */
+    /* Disabled and checked */
     lv_obj_t * checkbox_4 = lv_checkbox_create(screen);
     lv_checkbox_set_text(checkbox_4, "Disabled + Checked");
-    lv_obj_set_state(checkbox_4, LV_STATE_DISABLED, true);
-    lv_obj_set_state(checkbox_4, LV_STATE_CHECKED, true);
+    lv_obj_set_disabled(checkbox_4, true);
+    lv_obj_set_checked(checkbox_4, true);
 }
 #endif

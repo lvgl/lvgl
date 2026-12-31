@@ -32,6 +32,7 @@ void lv_example_spinbox_styling(void)
 
     if(!inited) {
         lv_style_init(&style_spinbox_main);
+        lv_style_init(&style_spinbox_cursor);
         lv_style_set_bg_color(&style_spinbox_main, lv_color_hex(0xf3f4f6));
         lv_style_set_bg_opa(&style_spinbox_main, (255 * 100 / 100));
         lv_style_set_radius(&style_spinbox_main, 8);
@@ -40,8 +41,6 @@ void lv_example_spinbox_styling(void)
         lv_style_set_pad_all(&style_spinbox_main, 8);
         lv_style_set_text_color(&style_spinbox_main, lv_color_hex(0x111827));
         lv_style_set_text_letter_space(&style_spinbox_main, 4);
-
-        lv_style_init(&style_spinbox_cursor);
         lv_style_set_bg_opa(&style_spinbox_cursor, 0);
         lv_style_set_text_opa(&style_spinbox_cursor, 0);
         lv_style_set_border_color(&style_spinbox_cursor, lv_color_hex(0x6366f1));

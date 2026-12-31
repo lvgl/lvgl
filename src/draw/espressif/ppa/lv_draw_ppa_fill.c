@@ -4,24 +4,25 @@
  */
 
 #include "lv_draw_ppa_private.h"
+#include "../../lv_draw_buf_private.h"
 #include "lv_draw_ppa.h"
 
 #if LV_USE_PPA
 
-void lv_draw_ppa_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc,
-                      const lv_area_t * coords)
+void lv_draw_ppa_fill(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                      const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords)
 {
     ppa_fill_oper_config_t fill_cfg = {0};
-    lv_draw_ppa_unit_t * u = (lv_draw_ppa_unit_t *)t->draw_unit;
-    lv_draw_buf_t * draw_buf = t->target_layer->draw_buf;
+    lv_draw_ppa_unit_t * u = (lv_draw_ppa_unit_t *)draw_unit;
+    lv_draw_buf_t * draw_buf = layer->draw_buf;
 
     lv_area_t rel_coords;
-    lv_area_copy(&rel_coords, coords);
-    lv_area_move(&rel_coords, -t->target_layer->buf_area.x1, -t->target_layer->buf_area.y1);
+    rel_coords = *coords;
+    lv_area_move(&rel_coords, -layer->buf_area.x1, -layer->buf_area.y1);
 
     lv_area_t rel_clip_area;
-    lv_area_copy(&rel_clip_area, &t->clip_area);
-    lv_area_move(&rel_clip_area, -t->target_layer->buf_area.x1, -t->target_layer->buf_area.y1);
+    rel_clip_area = *clip_area;
+    lv_area_move(&rel_clip_area, -layer->buf_area.x1, -layer->buf_area.y1);
 
     lv_area_t blend_area;
     if(!lv_area_intersect(&blend_area, &rel_coords, &rel_clip_area))
@@ -33,8 +34,8 @@ void lv_draw_ppa_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc,
     fill_cfg.out.fill_cm        = lv_color_format_to_ppa_fill(draw_buf->header.cf);
     fill_cfg.fill_block_w       = lv_area_get_width(&blend_area);
     fill_cfg.fill_block_h       = lv_area_get_height(&blend_area);
-    fill_cfg.out.buffer         = draw_buf->data;
-    fill_cfg.out.buffer_size    = draw_buf->data_size;
+    fill_cfg.out.buffer         = lv_draw_buf_cpu_get(draw_buf)->data;
+    fill_cfg.out.buffer_size    = lv_draw_buf_cpu_get(draw_buf)->data_size;
     fill_cfg.out.pic_w          = draw_buf->header.w;
     fill_cfg.out.pic_h          = draw_buf->header.h;;
     fill_cfg.mode            = PPA_TRANS_MODE_BLOCKING;

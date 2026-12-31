@@ -1,0 +1,11 @@
+{
+  "title": "Chip Vendors",
+  "pages": [
+    "alif",
+    "arm",
+    "espressif",
+    "nxp",
+    "renesas",
+    "stm32"
+  ]
+}

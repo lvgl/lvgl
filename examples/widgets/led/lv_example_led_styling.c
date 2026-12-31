@@ -12,7 +12,7 @@
  * The color attribute drives the base lit look, but the LED is still a base widget so
  * the border / outline / shadow / radius stack all apply. The first LED keeps the round
  * default with a ring outline + glow; the second uses a small radius to render as a
- * square indicator with a hard border instead.
+ * square indicator with a hard border; the third is dimmed and has a wider ring.
  */
 void lv_example_led_styling(void)
 {

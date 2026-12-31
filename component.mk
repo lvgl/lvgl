@@ -10,6 +10,7 @@ COMPONENT_SRCDIRS := . \
                   src/display \
                   src/indev \
                   src/osal \
+                  src/dcache \
                   src/misc \
                   src/misc/cache \
                   src/misc/cache/class \
@@ -22,6 +23,7 @@ COMPONENT_SRCDIRS := . \
                   src/draw/sw \
                   src/draw/sw/blend \
                   src/draw/swm342_dma2d \
+                  src/draw/sifli/epic \
                   src/others \
                   src/layouts \
                   src/layouts/flex \
@@ -37,13 +39,11 @@ COMPONENT_SRCDIRS := . \
                   src/libs/lodepng \
                   src/libs/png \
                   src/libs/qrcode \
-                  src/libs/rlottie \
                   src/libs/rle \
                   src/libs/sjgp \
                   src/libs/tiny_ttf \
                   src/libs/tjpgd \
                   src/libs/libjpeg_turbo \
-                  src/others/fragment \
                   src/others/gridnav \
                   src/others/ime \
                   src/others/imgfont \
@@ -77,7 +77,6 @@ COMPONENT_SRCDIRS := . \
                   src/widgets/label \
                   src/widgets/led \
                   src/widgets/line \
-                  src/widgets/list \
                   src/widgets/menu \
                   src/widgets/meter \
                   src/widgets/msgbox \
@@ -92,7 +91,6 @@ COMPONENT_SRCDIRS := . \
                   src/widgets/tabview \
                   src/widgets/textarea \
                   src/widgets/tileview \
-                  src/widgets/win     \
                   src/stdlib \
                   src/stdlib/builtin
 

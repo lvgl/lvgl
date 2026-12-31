@@ -2,21 +2,18 @@
   "pages": [
     "introduction",
     "getting_started",
-    "examples",
     "integration",
+    "platforms",
+    "hardware",
     "main-modules",
     "common-widget-features",
     "widgets",
     "xml",
-    "auxiliary-modules",
     "libs",
     "debugging",
-    "guides",
-    "migration-v10",
+    "examples",
     "contributing",
     "api",
-    "api-private",
-    "CHANGELOG",
-    "deprecated"
+    "changelog"
   ]
 }

@@ -40,8 +40,8 @@ void lv_example_grid_subgrid(void)
     lv_obj_t * container_1 = lv_obj_create(screen);
     static const int32_t container_1_style_grid_column_dsc_array_0[] = {60, 60, 60, LV_GRID_TEMPLATE_LAST};
     lv_obj_set_style_grid_column_dsc_array(container_1, container_1_style_grid_column_dsc_array_0, 0);
-    static const int32_t container_1_style_grid_row_dsc_array_1[] = {40, 40, LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_style_grid_row_dsc_array(container_1, container_1_style_grid_row_dsc_array_1, 0);
+    static const int32_t container_1_style_grid_row_dsc_array_0[] = {40, 40, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_style_grid_row_dsc_array(container_1, container_1_style_grid_row_dsc_array_0, 0);
     lv_obj_set_style_layout(container_1, LV_LAYOUT_GRID, 0);
     lv_obj_set_size(container_1, 280, LV_SIZE_CONTENT);
     /* Label in the parent grid: left tile */
@@ -53,7 +53,7 @@ void lv_example_grid_subgrid(void)
     lv_obj_add_style(label_1, &style_tile, 0);
 
     /* Sub-grid container spanning 2 columns and 2 rows
-       Do not set the grid descriptor to let them inherit the parent tracks */
+       Its descriptors are not set, so it inherits the parent tracks */
     lv_obj_t * container_2 = lv_obj_create(container_1);
     lv_obj_set_style_grid_cell_x_align(container_2, LV_GRID_ALIGN_STRETCH, 0);
     lv_obj_set_style_grid_cell_column_pos(container_2, 1, 0);

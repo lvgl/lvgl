@@ -15,6 +15,7 @@ extern "C" {
  *********************/
 
 #include "../lvgl_public.h"
+#include "../misc/lv_array.h"
 
 /*********************
  *      DEFINES
@@ -41,12 +42,20 @@ struct _lv_event_t {
     void * param;
     lv_event_t * prev;
     uint8_t deleted : 1;
+    uint8_t current_target_deleted : 1; /**< The owner of the event list being sent was deleted */
     uint8_t stop_processing : 1;
     uint8_t stop_bubbling : 1;
     uint8_t stop_trickling : 1;
 #if LV_USE_EXT_DATA
     lv_ext_data_t ext_data;
 #endif
+};
+
+struct _lv_event_list_t {
+    lv_array_t array;
+    uint8_t is_traversing: 1;          /**< True: the list is being nested traversed */
+    uint8_t has_marked_deleting: 1;    /**< True: the list has marked deleting objects
+                                         when some of events are marked as deleting */
 };
 
 

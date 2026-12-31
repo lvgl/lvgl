@@ -1,0 +1,62 @@
+---
+title: Policies
+description: Learn about release policies and version support
+---
+
+## Repository layout
+
+All repositories of the LVGL project are hosted on [GitHub](https://github.com/lvgl).
+
+You will find these repositories at the following locations:
+
+- [lvgl](https://github.com/lvgl/lvgl): The library itself with many [examples](https://github.com/lvgl/lvgl/tree/master/examples) and [demos](https://github.com/lvgl/lvgl/tree/master/demos).
+- [blog](https://github.com/lvgl/blog): Source of the [blog's site](https://blog.lvgl.io)
+- [sim](https://github.com/lvgl/sim): Source of the [online simulator's site](https://sim.lvgl.io)
+- [lv_port_*](https://github.com/lvgl?q=lv_port&type=&language=): LVGL ports to development boards and other platforms
+- [lv_binding_*](https://github.com/lvgl?q=lv_binding&type=&language=): Bindings to other languages
+
+## Release policy
+
+The core repositories follow the rules of [Semantic Versioning](https://semver.org/):
+
+- Major version: incompatible API changes. E.g. v5.0.0, v6.0.0
+- Minor version: new but backward-compatible functionalities. E.g. v6.1.0, v6.2.0
+- Patch version: backward-compatible bug fixes. E.g. v6.1.1, v6.1.2
+
+Tags like `vX.Y.Z` are created for every release.
+
+## Release cycle
+
+- Bug fixes: released on demand even weekly
+- Minor releases: every 3-4 months
+- Major releases: approximately yearly
+
+## Branches
+
+The core repositories have at least the following branches:
+
+- `master`: latest version, patches are merged directly here
+- `release/vX.Y`: stable versions of the minor releases
+
+## Change log
+
+The changes are recorded in [Change Log](/changelog/CHANGELOG_v9.6).
+
+## Version support
+
+Bug and security fixes are released as patch versions of the **latest minor
+release** of the current major version (e.g. v9.6.1). Minor releases are
+backward compatible, so to receive fixes, update to the latest minor release
+of your major version.
+
+Older releases are not updated. Security advisories list all affected
+versions, including unsupported ones.
+
+| Version | Release date | Support status |
+| --- | --- | --- |
+| v5 | 1 Feb, 2019 | Ended on 1 Feb, 2020 |
+| v6 | 26 Nov, 2019 | Ended on 26 Nov, 2020 |
+| v7 | 16 Mar, 2021 | Ended on 16 Mar, 2022 |
+| v8 | 19 Mar, 2024 | Ended on 20 Mar, 2025 |
+| v9 | 16 Sep, 2026 | Supported until 16 Sep, 2027 |
+| v10 | Targeting March, 2027  | Under development |

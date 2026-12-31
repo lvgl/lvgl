@@ -4,6 +4,12 @@
 
 #include "unity/unity.h"
 
+/*The interface of the buffers that the default display draws*/
+static inline const lv_draw_buf_interface_t * display_ifc(void)
+{
+    return lv_display_get_draw_buf_interface(lv_display_get_default());
+}
+
 
 void setUp(void)
 {
@@ -68,8 +74,8 @@ void test_jpg_2(void)
 
     TEST_ASSERT_EQUAL_SCREENSHOT("libs/jpg_2.png");
 
-    size_t mem_before = lv_test_get_free_mem();
-    for(uint32_t i = 0; i < 20; i++) {
+    size_t allocs_before = lv_test_get_allocation_count();
+    for(uint32_t i = 0; i < 40; i++) {
         create_images();
 
         lv_obj_invalidate(lv_screen_active());
@@ -78,7 +84,7 @@ void test_jpg_2(void)
 
     TEST_ASSERT_EQUAL_SCREENSHOT("libs/jpg_2.png");
 
-    TEST_ASSERT_MEM_LEAK_LESS_THAN(mem_before, 64);
+    TEST_ASSERT_NO_MEM_LEAK(allocs_before);
 }
 
 void test_jpg_cmyk(void)
@@ -110,9 +116,17 @@ void test_jpg_decode_failed(void)
     const char * image_path = "A:src/test_assets/test_img_lvgl_logo_with_decode_failed.jpg";
 
     /* Try to decode the image */
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, NULL);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, image_path, display_ifc(), NULL);
 
     /* Should fail when decoder is removed */
+    TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
+}
+
+void test_jpg_info_fails_on_corrupt_header(void)
+{
+    lv_image_header_t header;
+    lv_result_t res = lv_image_decoder_get_info("A:src/test_assets/test_img_lvgl_logo_with_decode_failed.jpg", &header);
+
     TEST_ASSERT_EQUAL(LV_RESULT_INVALID, res);
 }
 

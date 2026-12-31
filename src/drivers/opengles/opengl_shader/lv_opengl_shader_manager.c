@@ -111,6 +111,7 @@ void lv_opengl_shader_manager_init(lv_opengl_shader_manager_t * manager, const l
 
     manager->bg_index_buf = 0;
     manager->bg_vertex_buf = 0;
+    manager->bg_vao = 0;
     manager->bg_program = 0;
 }
 
@@ -173,7 +174,7 @@ lv_result_t lv_opengl_shader_manager_select_shader(lv_opengl_shader_manager_t * 
     char define[512];
     uint32_t hash = lv_opengl_shader_hash(shader_identifier);
     for(size_t i = 0; i < permutations_len; ++i) {
-        LV_ASSERT_NULL(permutations[i].name);
+        LV_ASSERT(permutations[i].name != NULL);
         if(permutations[i].value) {
             lv_snprintf(define, sizeof(define), "%s%s", permutations[i].name, permutations[i].value);
         }
@@ -447,10 +448,10 @@ static char * replace_word(const char * source, const char * f, const char * r)
 
     while((pos = strstr(src, f)) != NULL) {
         size_t prefix_len = pos - src;
-        memcpy(dest, src, prefix_len);
+        lv_memcpy(dest, src, prefix_len);
         dest += prefix_len;
 
-        memcpy(dest, r, r_len);
+        lv_memcpy(dest, r, r_len);
         dest += r_len;
 
         src = pos + f_len;

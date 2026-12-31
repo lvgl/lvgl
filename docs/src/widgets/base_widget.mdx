@@ -21,7 +21,7 @@ The Base Widget can have:
 - [Layouts](/common-widget-features/layouts)
 - [Styles](/common-widget-features/styles)
 - [Events](/common-widget-features/events)
-- [Data bindings](/main-modules/observer)
+- [Data bindings](/main-modules/data_binding)
 - [Flags](/common-widget-features/flags)
 - [Parts and States](/common-widget-features/parts_and_states)
 - And many more
@@ -39,15 +39,15 @@ with some CSS and JS, can become almost anything.
 ## Data binding
 
 Every widget inherits the Base Widget's binding helpers, which let a Subject
-drive styles, flags, or states declaratively. The most common one is
-`bind_style`: attach a named style to a widget only while a Subject equals a
-reference value — perfect for theme switches and "mode" toggles. See the
-[Observer](/main-modules/observer/observer) page for an introduction to the
+drive styles, flags, or states declaratively. The most common use is
+turning a named style on and off from a Subject — perfect for theme switches and "mode" toggles. See the
+[Observer](/main-modules/data_binding/observers) page for an introduction to the
 underlying mechanism.
 
-- <ApiLink name="lv_obj_bind_style" display="lv_obj_bind_style(obj, &style, selector, &subject, ref_value)" />
-- <ApiLink name="lv_obj_bind_flag_if_eq" display="lv_obj_bind_flag_if_eq(obj, &subject, flag, ref_value)" /> and the matching `_not_eq`/`_gt`/`_ge`/`_lt`/`_le` variants
-- <ApiLink name="lv_obj_bind_state_if_eq" display="lv_obj_bind_state_if_eq(obj, &subject, state, ref_value)" /> and the matching `_not_eq`/`_gt`/`_ge`/`_lt`/`_le` variants
+- <ApiLink name="lv_obj_set_style_enabled" display="lv_obj_set_style_enabled(obj, &style, selector, en)" /> — turn an added style on or off, for example from an Observer
+- <ApiLink name="lv_obj_bind_style" display="lv_obj_bind_style(obj, &style, selector, subject, ref_value)" />
+- <ApiLink name="lv_obj_bind_bool" display="lv_obj_bind_bool(obj, subject, set_flag_cb)" /> — drive a flag from a boolean Subject; a per-flag setter such as `lv_obj_set_hidden` can be passed directly
+- <ApiLink name="lv_subject_add_observer_obj" display="lv_subject_add_observer_obj(subject, observer_cb, obj, user_data)" /> — for a state, or when the Subject must be compared against a reference value
 
 <LvglExample name="lv_example_obj_bind_style" path="widgets/obj/lv_example_obj_bind_style" />
 

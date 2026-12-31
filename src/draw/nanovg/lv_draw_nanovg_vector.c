@@ -14,9 +14,7 @@
 #include "lv_nanovg_utils.h"
 #include "lv_nanovg_image_cache.h"
 #include "../lv_draw_vector_private.h"
-#include "../lv_image_decoder_private.h"
-#include <float.h>
-#include <math.h>
+#include "../../image/lv_image_decoder_private.h"
 
 /*********************
 *      DEFINES
@@ -33,7 +31,6 @@
 **********************/
 
 static void task_draw_cb(void * ctx, const lv_vector_path_t * path, const lv_vector_path_ctx_t * dsc);
-static void lv_path_to_nvg(NVGcontext * ctx, const lv_vector_path_t * src, lv_fpoint_t * offset);
 static enum NVGcompositeOperation lv_blend_to_nvg(lv_vector_blend_t blend);
 static enum NVGwinding lv_fill_to_nvg(lv_vector_fill_t fill_rule);
 
@@ -49,25 +46,28 @@ static enum NVGwinding lv_fill_to_nvg(lv_vector_fill_t fill_rule);
 *   GLOBAL FUNCTIONS
 **********************/
 
-void lv_draw_nanovg_vector(lv_draw_task_t * t, const lv_draw_vector_dsc_t * dsc)
+void lv_draw_nanovg_vector(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                           const lv_draw_vector_dsc_t * dsc)
 {
     LV_PROFILER_DRAW_BEGIN;
+    LV_UNUSED(layer);
+    LV_UNUSED(clip_area);
     if(dsc->task_list == NULL) {
         LV_PROFILER_DRAW_END;
         return;
     }
 
-    lv_layer_t * layer = dsc->base.layer;
-    if(layer->draw_buf == NULL) {
+    lv_layer_t * dsc_layer = dsc->base.layer;
+    if(dsc_layer->draw_buf == NULL) {
         LV_PROFILER_DRAW_END;
         return;
     }
 
-    lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)t->draw_unit;
+    lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)draw_unit;
 
-    nvgGlobalAlpha(u->vg, t->opa / (float)LV_OPA_COVER);
+    nvgGlobalAlpha(u->vg, dsc->opa / (float)LV_OPA_COVER);
 
-    lv_vector_for_each_destroy_tasks(dsc->task_list, task_draw_cb, u);
+    lv_vector_for_each_task(dsc->task_list, task_draw_cb, u);
     LV_PROFILER_DRAW_END;
 }
 
@@ -88,7 +88,8 @@ static void draw_fill(lv_draw_nanovg_unit_t * u, const lv_vector_fill_dsc_t * fi
 
     const enum NVGwinding winding = lv_fill_to_nvg(fill_dsc->fill_rule);
 
-    lv_nanovg_transform(u->vg, &fill_dsc->matrix);
+    /*The fill matrix is for the paint only: keep it out of the stroke*/
+    nvgSave(u->vg);
 
     switch(fill_dsc->style) {
         case LV_VECTOR_DRAW_STYLE_SOLID: {
@@ -98,21 +99,19 @@ static void draw_fill(lv_draw_nanovg_unit_t * u, const lv_vector_fill_dsc_t * fi
         case LV_VECTOR_DRAW_STYLE_PATTERN: {
                 const lv_draw_image_dsc_t * img_dsc = &fill_dsc->img_dsc;
                 lv_image_header_t header;
-                int image_handle = lv_nanovg_image_cache_get_handle(u, img_dsc->src, 0, &header);
+                int image_flags = NVG_IMAGE_CLAMP_TO_BORDER;
+                int image_handle = lv_nanovg_image_cache_get_handle(u, img_dsc->src, &image_flags, &header);
                 if(image_handle < 0) {
-                    LV_PROFILER_DRAW_END;
-                    return;
+                    break;
                 }
 
-                float offset_x = 0;
-                float offset_y = 0;
-
+                /*The bounding box offset comes before the fill matrix, so it isn't scaled by it*/
                 if(fill_dsc->fill_units == LV_VECTOR_FILL_UNITS_OBJECT_BOUNDING_BOX) {
-                    offset_x = offset->x;
-                    offset_y = offset->y;
+                    nvgTranslate(u->vg, offset->x, offset->y);
                 }
+                lv_nanovg_transform(u->vg, &fill_dsc->matrix);
 
-                NVGpaint paint = nvgImagePattern(u->vg, offset_x, offset_y, header.w, header.h, 0, image_handle,
+                NVGpaint paint = nvgImagePattern(u->vg, 0, 0, header.w, header.h, 0, image_handle,
                                                  img_dsc->opa / (float)LV_OPA_COVER);
 
                 nvgFillPaint(u->vg, paint);
@@ -120,6 +119,7 @@ static void draw_fill(lv_draw_nanovg_unit_t * u, const lv_vector_fill_dsc_t * fi
             }
             break;
         case LV_VECTOR_DRAW_STYLE_GRADIENT: {
+                lv_nanovg_transform(u->vg, &fill_dsc->matrix);
                 lv_nanovg_draw_grad(u->vg, &fill_dsc->gradient, winding, comp_op);
             }
             break;
@@ -127,6 +127,8 @@ static void draw_fill(lv_draw_nanovg_unit_t * u, const lv_vector_fill_dsc_t * fi
             LV_LOG_WARN("unsupported style: %d", fill_dsc->style);
             break;
     }
+
+    nvgRestore(u->vg);
 
     LV_PROFILER_DRAW_END;
 }
@@ -186,12 +188,12 @@ static void task_draw_cb(void * ctx, const lv_vector_path_t * path, const lv_vec
     }
 
     nvgSave(u->vg);
+    /*Set the scissor before the transform, nvgScissor() is transformed by the current matrix*/
+    lv_nanovg_set_clip_area(u->vg, &dsc->scissor_area);
     lv_nanovg_transform(u->vg, &dsc->matrix);
 
     lv_fpoint_t offset = {0, 0};
-    lv_path_to_nvg(u->vg, path, &offset);
-
-    lv_nanovg_set_clip_area(u->vg, &dsc->scissor_area);
+    lv_nanovg_path_append_vector_path(u->vg, path, dsc->fill_dsc.fill_rule == LV_VECTOR_FILL_NONZERO, &offset);
 
     const enum NVGcompositeOperation comp_op = lv_blend_to_nvg(dsc->blend_mode);
     nvgGlobalCompositeOperation(u->vg, comp_op);
@@ -206,73 +208,6 @@ static void task_draw_cb(void * ctx, const lv_vector_path_t * path, const lv_vec
 
     nvgRestore(u->vg);
 
-    LV_PROFILER_DRAW_END;
-}
-
-static void lv_path_to_nvg(NVGcontext * ctx, const lv_vector_path_t * src, lv_fpoint_t * offset)
-{
-    LV_PROFILER_DRAW_BEGIN;
-
-    float min_x = FLT_MAX;
-    float min_y = FLT_MAX;
-    float max_x = -FLT_MAX;
-    float max_y = -FLT_MAX;
-
-#define CMP_BOUNDS(point)                           \
-    do {                                            \
-        if((point)->x < min_x) min_x = (point)->x;  \
-        if((point)->y < min_y) min_y = (point)->y;  \
-        if((point)->x > max_x) max_x = (point)->x;  \
-        if((point)->y > max_y) max_y = (point)->y;  \
-    } while(0)
-
-    const lv_vector_path_op_t * ops = lv_array_front(&src->ops);
-    const lv_fpoint_t * point = lv_array_front(&src->points);
-    const uint32_t op_size = lv_array_size(&src->ops);
-
-    nvgBeginPath(ctx);
-
-    for(uint32_t i = 0; i < op_size; i++) {
-        switch(ops[i]) {
-            case LV_VECTOR_PATH_OP_MOVE_TO: {
-                    nvgMoveTo(ctx, point->x, point->y);
-                    CMP_BOUNDS(point);
-                    point++;
-                }
-                break;
-            case LV_VECTOR_PATH_OP_LINE_TO: {
-                    nvgLineTo(ctx, point->x, point->y);
-                    CMP_BOUNDS(point);
-                    point++;
-                }
-                break;
-            case LV_VECTOR_PATH_OP_QUAD_TO: {
-                    nvgQuadTo(ctx, point[0].x, point[0].y, point[1].x, point[1].y);
-                    CMP_BOUNDS(&point[0]);
-                    CMP_BOUNDS(&point[1]);
-                    point += 2;
-                }
-                break;
-            case LV_VECTOR_PATH_OP_CUBIC_TO: {
-                    nvgBezierTo(ctx, point[0].x, point[0].y, point[1].x, point[1].y, point[2].x, point[2].y);
-                    CMP_BOUNDS(&point[0]);
-                    CMP_BOUNDS(&point[1]);
-                    CMP_BOUNDS(&point[2]);
-                    point += 3;
-                }
-                break;
-            case LV_VECTOR_PATH_OP_CLOSE: {
-                    nvgClosePath(ctx);
-                }
-                break;
-            default:
-                LV_LOG_WARN("unknown op: %d", ops[i]);
-                break;
-        }
-    }
-
-    offset->x = lroundf(min_x);
-    offset->y = lroundf(min_y);
     LV_PROFILER_DRAW_END;
 }
 
@@ -299,12 +234,13 @@ static enum NVGwinding lv_fill_to_nvg(lv_vector_fill_t fill_rule)
 {
     switch(fill_rule) {
         case LV_VECTOR_FILL_NONZERO:
-            return NVG_CCW;
+            /*The winding of each contour was set by lv_path_to_nvg(), don't override the last one*/
+            return LV_NANOVG_WINDING_KEEP;
         case LV_VECTOR_FILL_EVENODD:
             return NVG_CW;
         default:
             LV_LOG_WARN("Unknown supported fill rule: %d", fill_rule);
-            return NVG_CCW;
+            return LV_NANOVG_WINDING_KEEP;
     }
 }
 

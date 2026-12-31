@@ -1,8 +1,8 @@
 <!--
  @title Button states
- @brief Show normal, checked, and disabled buttons side by side.
+ @brief Show normal, checked, and disabled buttons in a column.
 
- Three buttons share the same shape but advertise different states via flags. The
+ Three buttons share the same shape but advertise different states via attributes. The
  second one is checkable and starts in the checked state, picking up the checked-style
  colors. The third uses the disabled state so it ignores input and renders faded.
 -->

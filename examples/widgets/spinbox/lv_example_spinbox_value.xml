@@ -10,8 +10,8 @@
 -->
 <screen>
 	<view>
-		<!-- 💡 Edit `step` to 5 or 10; each press now changes by that delta until a bound is hit. -->
-		<lv_label text="Use the arrows to change the value" align="center" y="-50" />
+		<!-- 💡 Edit `step` to 5 or 10; each press changes the value by that much until a bound is hit. -->
+		<lv_label name="label" text="Use the arrow keys to change the value" align="center" y="-50" />
 
 		<lv_spinbox
 			name="spinbox"

@@ -238,7 +238,7 @@ TAB_SIZE               = 4
 # "Side Effects:". You can put \n's in the value part of an alias to insert
 # newlines.
 
-ALIASES                =
+ALIASES  = "nullable=@b May be `NULL`."
 
 # This tag can be used to specify a number of word-keyword mappings (TCL only).
 # A mapping has the form "name=value". For example adding "class=itcl::class"
@@ -762,7 +762,7 @@ WARN_NO_PARAMDOC       = NO
 # a warning is encountered.
 # The default value is: NO.
 
-WARN_AS_ERROR          = NO
+WARN_AS_ERROR          = YES
 
 # The WARN_FORMAT tag determines the format of the warning messages that doxygen
 # can produce. The string should contain the $file, $line, and $text tags, which
@@ -778,7 +778,7 @@ WARN_FORMAT            = "WARNING: $file:$line: $text"
 # messages should be written. If left blank the output is written to standard
 # error (stderr).
 
-WARN_LOGFILE           = doxygen_warnings.txt
+WARN_LOGFILE           =
 
 #---------------------------------------------------------------------------
 # Configuration options related to the input files
@@ -2080,7 +2080,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_ASSERT_MALLOC=1          \
                          LV_USE_ASSERT_MEM_INTEGRITY=1   \
                          LV_USE_ASSERT_NULL=1            \
-                         LV_USE_ASSERT_OBJ=1             \
                          LV_USE_ASSERT_STYLE=1           \
                          LV_USE_BAR=1                    \
                          LV_USE_BARCODE=1                \
@@ -2107,7 +2106,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_DRAW_NANOVG=1            \
                          LV_USE_DRAW_OPENGLES=1          \
                          LV_USE_DRAW_PXP=1               \
-                         LV_USE_DRAW_SDL=1               \
                          LV_USE_DRAW_SW=1                \
                          LV_USE_DRAW_SW_ASM=1            \
                          LV_USE_DRAW_SW_COMPLEX_GRADIENTS=1 \
@@ -2117,13 +2115,11 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_EVDEV=1                  \
                          LV_USE_EXT_DATA=1               \
                          LV_USE_FFMPEG=1                 \
-                         LV_USE_FILE_EXPLORER=1          \
                          LV_USE_FLEX=1                   \
                          LV_USE_FLOAT=1                  \
                          LV_USE_FONT_COMPRESSED=1        \
                          LV_USE_FONT_MANAGER=1           \
                          LV_USE_FONT_PLACEHOLDER=1       \
-                         LV_USE_FRAGMENT=1               \
                          LV_USE_FREERTOS_TASK_NOTIFY=1   \
                          LV_USE_FREETYPE=1               \
                          LV_USE_FS_ARDUINO_ESP_LITTLEFS=1 \
@@ -2137,7 +2133,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_FS_UEFI=1                \
                          LV_USE_FS_WIN32=1               \
                          LV_USE_FT81X=1                  \
-                         LV_USE_G2D=1                    \
                          LV_USE_G2D_ASSERT=1             \
                          LV_USE_GENERIC_MIPI=1           \
                          LV_USE_GESTURE_RECOGNITION=1    \
@@ -2163,17 +2158,14 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_LINE=1                   \
                          LV_USE_LINUX_DRM=1              \
                          LV_USE_LINUX_FBDEV=1            \
-                         LV_USE_LIST=1                   \
                          LV_USE_LODEPNG=1                \
                          LV_USE_LOG=1                    \
                          LV_USE_LOTTIE=1                 \
                          LV_USE_LOVYAN_GFX=1             \
                          LV_USE_LZ4=1                    \
-                         LV_USE_LZ4_EXTERNAL=1           \
                          LV_USE_LZ4_INTERNAL=1           \
                          LV_USE_MATRIX=1                 \
                          LV_USE_MEM_MONITOR=1            \
-                         LV_USE_MENU=1                   \
                          LV_USE_MONKEY=1                 \
                          LV_USE_MSGBOX=1                 \
                          LV_USE_NANOVG=1                 \
@@ -2197,6 +2189,7 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_OBSERVER=1               \
                          LV_USE_OPENGLES=1               \
                          LV_USE_OPENGLES_DEBUG=1          \
+                         LV_USE_OPENGLES_PBUFFER=1       \
                          LV_USE_OS=1                     \
                          LV_USE_PARALLEL_DRAW_DEBUG=1    \
                          LV_USE_PERF_MONITOR=1           \
@@ -2205,14 +2198,12 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_PROFILER=1               \
                          LV_USE_PROFILER_BUILTIN=1       \
                          LV_USE_PROFILER_BUILTIN_POSIX=1 \
-                         LV_USE_PXP=1                    \
                          LV_USE_PXP_ASSERT=1             \
                          LV_USE_QNX=1                    \
                          LV_USE_QRCODE=1                 \
                          LV_USE_REFR_DEBUG=1             \
                          LV_USE_RENESAS_GLCDC=1          \
                          LV_USE_RLE=1                    \
-                         LV_USE_RLOTTIE=1                \
                          LV_USE_ROLLER=1                 \
                          LV_USE_ROTATE_G2D=1             \
                          LV_USE_ROTATE_PXP=1             \
@@ -2246,7 +2237,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_THEME_MONO=1             \
                          LV_USE_THEME_SIMPLE=1           \
                          LV_USE_THORVG=1                 \
-                         LV_USE_THORVG_EXTERNAL=1        \
                          LV_USE_THORVG_INTERNAL=1        \
                          LV_USE_TILEVIEW=1               \
                          LV_USE_TINY_TTF=1               \
@@ -2257,7 +2247,6 @@ PREDEFINED             = DOXYGEN                         \
                          LV_USE_VG_LITE_DRIVER=1         \
                          LV_USE_VG_LITE_THORVG=1         \
                          LV_USE_WAYLAND=1                \
-                         LV_USE_WIN=1                    \
                          LV_USE_WINDOWS=1                \
                          LV_USE_X11=1                    \
                          LV_LIBINPUT_XKB=1

@@ -161,6 +161,8 @@ bool lv_vg_lite_draw_grad(
     LV_VG_LITE_ASSERT_MATRIX(grad_matrix);
     LV_VG_LITE_ASSERT_MATRIX(matrix);
 
+    blend = lv_vg_lite_hw_blend(blend);
+
     /* check radial gradient is supported */
     if(grad->style == LV_VECTOR_GRADIENT_STYLE_RADIAL) {
         if(!vg_lite_query_feature(gcFEATURE_BIT_VG_RADIAL_GRADIENT)) {
@@ -498,10 +500,7 @@ static bool linear_grad_create(grad_item_t * item)
     vg_lite_uint32_t stops[VLC_MAX_GRADIENT_STOPS];
 
     /* Gradient setup */
-    if(item->lv.stops_count > VLC_MAX_GRADIENT_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_GRADIENT_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     for(uint16_t i = 0; i < item->lv.stops_count; i++) {
         stops[i] = item->lv.stops[i].frac;
@@ -510,7 +509,7 @@ static bool linear_grad_create(grad_item_t * item)
 
         /* lvgl color -> gradient color */
         lv_color_t grad_color = lv_color_make(c->blue, c->green, c->red);
-        colors[i] = lv_vg_lite_color(grad_color, opa, true);
+        colors[i] = lv_vg_lite_paint_color(grad_color, opa);
     }
 
     LV_VG_LITE_CHECK_ERROR(
@@ -533,10 +532,7 @@ static bool linear_ext_grad_create(grad_item_t * item, vg_lite_color_ramp_t * co
 {
     LV_PROFILER_DRAW_BEGIN;
 
-    if(item->lv.stops_count > VLC_MAX_COLOR_RAMP_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_COLOR_RAMP_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     const vg_lite_linear_gradient_parameter_t grad_param = {
         .X0 = item->lv.x1,
@@ -578,10 +574,7 @@ static bool radial_grad_create(grad_item_t * item, vg_lite_color_ramp_t * color_
 {
     LV_PROFILER_DRAW_BEGIN;
 
-    if(item->lv.stops_count > VLC_MAX_COLOR_RAMP_STOPS) {
-        LV_LOG_WARN("Gradient stops limited: %d, max: %d", item->lv.stops_count, VLC_MAX_GRADIENT_STOPS);
-        item->lv.stops_count = VLC_MAX_COLOR_RAMP_STOPS;
-    }
+    LV_ASSERT(item->lv.stops_count <= LV_GRADIENT_MAX_STOPS);
 
     convert_color_ramp(color_ramp, &item->lv);
 
@@ -839,7 +832,8 @@ static void lv_vg_lite_color_ramp_dump_info(const vg_lite_color_ramp_t * ramp, c
 {
     for(vg_lite_uint32_t i = 0; i < length; i++) {
         LV_LOG_USER("[%d] stop: %f, red: %f, green: %f, blue: %f, alpha: %f",
-                    (int)i, ramp[i].stop, ramp[i].red, ramp[i].green, ramp[i].blue, ramp[i].alpha);
+                    (int)i, (double)ramp[i].stop, (double)ramp[i].red, (double)ramp[i].green, (double)ramp[i].blue,
+                    (double)ramp[i].alpha);
     }
 }
 
@@ -849,7 +843,8 @@ static void lv_vg_lite_ext_linear_gradient_dump_info(const vg_lite_ext_linear_gr
     lv_vg_lite_matrix_dump_info(&grad->matrix);
     lv_vg_lite_buffer_dump_info(&grad->image);
     LV_LOG_USER("linear_grad: X0: %f, Y0: %f, X1: %f, Y1: %f",
-                grad->linear_grad.X0, grad->linear_grad.Y0, grad->linear_grad.X1, grad->linear_grad.Y1);
+                (double)grad->linear_grad.X0, (double)grad->linear_grad.Y0, (double)grad->linear_grad.X1,
+                (double)grad->linear_grad.Y1);
 
     LV_LOG_USER("ramp_length: %d", (int)grad->ramp_length);
     lv_vg_lite_color_ramp_dump_info(grad->color_ramp, grad->ramp_length);
@@ -867,7 +862,8 @@ static void lv_vg_lite_radial_gradient_dump_info(const vg_lite_radial_gradient_t
     lv_vg_lite_matrix_dump_info(&grad->matrix);
     lv_vg_lite_buffer_dump_info(&grad->image);
     LV_LOG_USER("radial_grad: cx: %f, cy: %f, r: %f, fx: %f, fy: %f",
-                grad->radial_grad.cx, grad->radial_grad.cy, grad->radial_grad.r, grad->radial_grad.fx, grad->radial_grad.fy);
+                (double)grad->radial_grad.cx, (double)grad->radial_grad.cy, (double)grad->radial_grad.r,
+                (double)grad->radial_grad.fx, (double)grad->radial_grad.fy);
 
     LV_LOG_USER("ramp_length: %d", (int)grad->ramp_length);
     lv_vg_lite_color_ramp_dump_info(grad->color_ramp, grad->ramp_length);

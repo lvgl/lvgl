@@ -5,6 +5,19 @@
 
 #include "unity/unity.h"
 
+/* NanoVG's GPU rasterization produces blur edges that differ between architectures
+ * beyond a usable tolerance, so it keeps a per-architecture reference set. The SW
+ * renderer is architecture-stable and shares a single reference image. */
+#if LV_USE_DRAW_NANOVG
+    #ifndef NON_AMD64_BUILD
+        #define REF_IMG_EXT ".nvg.lp64.png"
+    #else
+        #define REF_IMG_EXT ".nvg.lp32.png"
+    #endif
+#else
+    #define REF_IMG_EXT ".png"
+#endif
+
 void setUp(void)
 {
     /* Function run before every test */
@@ -20,12 +33,13 @@ void tearDown(void)
 
 #define CANVAS_WIDTH 140
 #define CANVAS_HEIGHT 100
+#define CANVAS_BUF_SIZE (LV_TEST_WIDTH_TO_STRIDE(CANVAS_WIDTH, 4) * CANVAS_HEIGHT + LV_DRAW_BUF_ALIGN)
 
 static void small_canvas_render(const char * name_sub, lv_color_format_t cf, void * canvas_buf, int32_t blur_radius,
                                 uint32_t corner_radius)
 {
     lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
-    lv_canvas_set_buffer(canvas, canvas_buf, CANVAS_WIDTH, CANVAS_HEIGHT, cf);
+    lv_canvas_set_buffer(canvas, canvas_buf, CANVAS_BUF_SIZE, CANVAS_WIDTH, CANVAS_HEIGHT, cf);
     lv_canvas_fill_bg(canvas, lv_color_hex3(0xccc), LV_OPA_COVER);
 
     lv_layer_t layer;
@@ -80,8 +94,7 @@ static void small_canvas_render(const char * name_sub, lv_color_format_t cf, voi
 
 void test_blur(void)
 {
-    static LV_ATTRIBUTE_MEM_ALIGN uint8_t canvas_buf[20][LV_TEST_WIDTH_TO_STRIDE(CANVAS_WIDTH,
-                                                                                 4) * CANVAS_HEIGHT + LV_DRAW_BUF_ALIGN];
+    static uint8_t canvas_buf[20][CANVAS_BUF_SIZE];
     uint32_t corner_radius_options[4] = {0, 4, 16, 32};
     uint32_t r;
 
@@ -114,7 +127,7 @@ void test_blur(void)
         small_canvas_render("argb8888", LV_COLOR_FORMAT_ARGB8888, canvas_buf[19], 60, radius_current);
 
         char buf[128];
-        lv_snprintf(buf, sizeof(buf), "draw/draw_blur_corner_%u.png", radius_current);
+        lv_snprintf(buf, sizeof(buf), "draw/draw_blur_corner_%u" REF_IMG_EXT, radius_current);
         TEST_ASSERT_EQUAL_SCREENSHOT(buf);
     }
 }

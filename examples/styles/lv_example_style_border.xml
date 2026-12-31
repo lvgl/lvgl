@@ -18,7 +18,7 @@
 			radius="20"
 			bg_opa="100%"
 			bg_color="0xffffff"
-			border_color="#accent"
+			border_color="{accent}"
 			border_width="4"
 			border_opa="60%"
 		/>

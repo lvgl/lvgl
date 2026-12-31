@@ -13,7 +13,6 @@ extern "C" {
 /*********************
  *      INCLUDES
  *********************/
-#include "../misc/lv_array.h"
 #include "../core/lv_matrix.h"
 #include "lv_draw_image.h"
 
@@ -136,7 +135,7 @@ void lv_vector_path_clear(lv_vector_path_t * path);
 
 /**
  * Delete the graphic path object
- * @param path              pointer to a path
+ * @param path              pointer to a path @nullable
  */
 void lv_vector_path_delete(lv_vector_path_t * path);
 
@@ -218,14 +217,7 @@ void lv_vector_path_append_rectangle(lv_vector_path_t * path, float x, float y, 
  * @param rx                the horizontal radius for rounded rectangle
  * @param ry                the vertical radius for rounded rectangle
  */
-static inline void lv_vector_path_append_rect(lv_vector_path_t * path, const lv_area_t * rect, float rx, float ry)
-{
-    LV_ASSERT_NULL(path);
-    LV_ASSERT_NULL(rect);
-
-    lv_vector_path_append_rectangle(path, rect->x1, rect->y1, (float)lv_area_get_width(rect),
-                                    (float)lv_area_get_height(rect), rx, ry);
-}
+void lv_vector_path_append_rect(lv_vector_path_t * path, const lv_area_t * rect, float rx, float ry);
 
 /**
  * Add a circle to the path
@@ -264,7 +256,7 @@ lv_draw_vector_dsc_t * lv_draw_vector_dsc_create(lv_layer_t * layer);
 
 /**
  * Delete the vector graphic descriptor
- * @param dsc              pointer to a vector graphic descriptor
+ * @param dsc              pointer to a vector graphic descriptor @nullable
  */
 void lv_draw_vector_dsc_delete(lv_draw_vector_dsc_t * dsc);
 
@@ -415,7 +407,7 @@ void lv_draw_vector_dsc_set_stroke_width(lv_draw_vector_dsc_t * dsc, float width
  * Set stroke line dash pattern for descriptor
  * The new path shapes added by `lv_draw_vector_dsc_add_path` will use this dash.
  * @param dsc              pointer to a vector graphic descriptor
- * @param dash_pattern     an array of values that specify the segments of dash line
+ * @param dash_pattern     an array of values that specify the segments of dash line @nullable
  * @param dash_count       the length of dash pattern array
  */
 void lv_draw_vector_dsc_set_stroke_dash(lv_draw_vector_dsc_t * dsc, float * dash_pattern, uint16_t dash_count);
@@ -554,11 +546,12 @@ void lv_draw_vector_dsc_clear_area(lv_draw_vector_dsc_t * dsc, const lv_area_t *
 void lv_draw_vector(lv_draw_vector_dsc_t * dsc);
 
 /**
- * Try to get a vector draw descriptor from a draw task.
- * @param task      draw task
- * @return          the task's draw descriptor or NULL if the task is not of type LV_DRAW_TASK_TYPE_VECTOR
+ * Get the vector draw descriptor from a generic draw descriptor.
+ * `dsc` must be of type LV_DRAW_DSC_TYPE_VECTOR, use `lv_draw_dsc_get_type()` to check it first.
+ * @param dsc       draw descriptor
+ * @return          the vector draw descriptor
  */
-lv_draw_vector_dsc_t * lv_draw_task_get_vector_dsc(lv_draw_task_t * task);
+lv_draw_vector_dsc_t * lv_draw_dsc_get_vector_dsc(lv_draw_dsc_t * dsc);
 
 /* Traverser for task list */
 typedef void (*vector_draw_task_cb)(void * ctx, const lv_vector_path_t * path, const lv_vector_path_ctx_t * dsc);

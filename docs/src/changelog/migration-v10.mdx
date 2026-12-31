@@ -1,0 +1,1602 @@
+---
+title: Migrating from v9 to v10-dev
+description: How to update your LVGL v9 project to v10, covering all breaking changes and deprecations introduced across the v9.x series.
+---
+
+{/*
+  CONTRIBUTOR GUIDE
+  -----------------
+  Add an entry here in the same PR where you introduce a breaking change
+  or deprecation.
+
+  Structure:
+  - Top-level sections: ## Widgets, ## Core, ## Drawing, etc.
+  - Second level: ### lv_foo  (the widget or module)
+  - Entries: a short bullet per changed symbol, with before/after code if helpful.
+*/}
+
+<Callout type="info" title="v10.0.0">
+  LVGL v10.0.0 is currently in development and not yet released.
+</Callout>
+
+---
+
+## Configuration
+
+Starting with v9.6, LVGL's configuration was overhauled. [Kconfig](https://github.com/lvgl/lvgl/blob/master/Kconfig)
+is now the **single source of truth** for every configuration option. The files
+you actually use, `lv_conf_template.h` (the file you copy to `lv_conf.h`), the
+internal headers that apply defaults, and the `CONFIG_*` bridge, are all
+*generated* from the Kconfig tree, so the three ways of configuring LVGL
+(`lv_conf.h`, Kconfig, and compiler `-D` defines) can no longer drift apart.
+
+<Callout type="info" title="lv_conf.h is not going away">
+  Configuring LVGL with a hand-written `lv_conf.h` is still **fully supported**
+  and remains the default for most projects. Kconfig being the source of truth
+  is an internal change: `lv_conf_template.h` is now generated from it, but you
+  copy and edit it exactly as before.
+</Callout>
+
+### `lv_conf_template.h` overhaul
+
+`lv_conf_template.h` is now generated from Kconfig rather than hand-maintained.
+The practical effects when you upgrade:
+
+- Options now appear in a consistent order with consistent comments, and every
+  option's default matches the `Kconfig` default exactly.
+- A few options were renamed or restructured (see below). Old names still work
+  for now, they produce warnings or errors at compile time but they will be
+  **removed in v10.0**, so update them.
+
+The simplest way to migrate an existing `lv_conf.h` is to copy the new
+`lv_conf_template.h` over a fresh `lv_conf.h` and re-apply your changes, or to
+re-run `scripts/generate_lv_conf.py` if you're using `lv_conf.defaults`. Either way,
+watch the compiler output for the deprecation `#warning`s listed below.
+
+### Minimal configuration
+
+The `LV_CONF_MINIMAL` switch, which disabled all widgets, themes, layouts and
+fonts in one go, has been **removed**. A one-off switch like this doesn't fit a
+Kconfig-driven model, where presets are expressed as *defconfigs*. The minimal
+preset now lives at `configs/defconfigs/empty.defconfig`:
+
+```bash
+# Build LVGL from the empty preset
+cmake -B build -DLV_BUILD_USE_KCONFIG=ON -DLV_BUILD_DEFCONFIG_PATH=configs/defconfigs/empty.defconfig
+```
+
+### Renamed and restructured options
+
+Every old name below **still compiles** for now: it emits a `#warning` at build
+time and continues to work (it is mapped to its replacement, or still honored in
+place), and is **removed in v10.0**.
+
+Watch your build log after upgrading and update each one the warning/error points at.
+
+#### Color format
+
+`LV_COLOR_DEPTH` is replaced by `LV_COLOR_FORMAT_DEFAULT`, which names the format
+you want directly instead of describing how many bits it takes.
+
+The reasoning is that a bit count is ambiguous: `LV_COLOR_DEPTH 16` means either
+`RGB565` or `RGB565_SWAPPED`, and `32` means either `XRGB8888` or `ARGB8888`
+
+This new configuration makes the choice explicit:
+
+| Before | After |
+|---|---|
+| `LV_COLOR_DEPTH 1` | `LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_I1` |
+| `LV_COLOR_DEPTH 8` | `LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_L8` |
+| `LV_COLOR_DEPTH 16` | `LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565` |
+| `LV_COLOR_DEPTH 24` | `LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB888` |
+| `LV_COLOR_DEPTH 32` | `LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888` |
+
+Beyond those five, `LV_COLOR_FORMAT_DEFAULT` also accepts formats that no
+`LV_COLOR_DEPTH` value could reach:
+
+- `LV_COLOR_FORMAT_RGB565_SWAPPED`: big-endian RGB565 panels, previously handled
+  by swapping bytes in the flush callback
+- `LV_COLOR_FORMAT_ARGB8888` — a screen with a real alpha channel
+- `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` — premultiplied alpha, what compositors
+  such as Wayland expect
+
+`LV_COLOR_DEPTH` is still defined and still readable from your own code
+(`#if LV_COLOR_DEPTH == 32` keeps working), but it is now **derived** from
+`LV_COLOR_FORMAT_DEFAULT` rather than something you set, and it no longer appears
+in `lv_conf_template.h`. Being a bit count it is lossy: both RGB565 formats report
+`16`, and all three 8888 formats report `32`.
+
+`LV_COLOR_FORMAT_NATIVE` and `LV_COLOR_FORMAT_NATIVE_WITH_ALPHA` were
+`lv_color_format_t` enumerators picked by `LV_COLOR_DEPTH`. They are no longer part of
+the enum and live on as compatibility macros in `lv_api_map_v9_5.h`, so they keep
+working unless you build with `LV_DISABLE_API_MAPPING`. `NATIVE` is a plain alias of
+`LV_COLOR_FORMAT_DEFAULT`; `NATIVE_WITH_ALPHA` maps each format to its alpha-capable
+companion, unchanged from v9.5 for the five formats a color depth could select:
+
+| `LV_COLOR_FORMAT_DEFAULT` | `LV_COLOR_FORMAT_NATIVE_WITH_ALPHA` |
+|---|---|
+| `I1` | `I1` (there is no alpha-capable 1-bit format) |
+| `L8` | `AL88` |
+| `RGB565`, `RGB565_SWAPPED` | `RGB565A8` |
+| `RGB888`, `XRGB8888`, `ARGB8888` | `ARGB8888` |
+| `ARGB8888_PREMULTIPLIED` | `ARGB8888_PREMULTIPLIED` |
+
+In new code name the format you want explicitly (`LV_COLOR_FORMAT_ARGB8888` in most
+cases), or read a display's actual format with `lv_display_get_color_format()`.
+
+<Callout type="info" title="Kconfig configs migrate themselves">
+  The deprecated color depth choice is still there, and the default color format is
+  seeded from it: an existing `.config` or `defconfig` holding
+  `CONFIG_LV_COLOR_DEPTH_32=y` selects `XRGB8888` with no change on your side.
+  Replace it with `CONFIG_LV_COLOR_FORMAT_XRGB8888=y`
+ </Callout>
+
+<Callout type="tip">
+`LV_COLOR_FORMAT_DEFAULT` sets the format each display *starts* with, not a global
+constant. Any display's format can be changed at runtime with
+<ApiLink name="lv_display_set_color_format" display="lv_display_set_color_format(display, LV_COLOR_FORMAT_...)" />,
+and two displays can run different formats. This needs support from the driver:
+its flush callback has to handle the pixel layout it is handed, and the draw
+buffer(s) must be large enough for the new format.
+</Callout>
+
+#### LV_COLOR_16_SWAP
+
+`LV_COLOR_16_SWAP` was kept for compatibility with LVGL v8, with the addition of <ApiLink name="LV_COLOR_FORMAT_DEFAULT"/> which you can use to make LVGL
+render natively in big-endian RGB565 format, this config has been removed in v10 and produces an error.
+
+If you're still using this configuration, simply define <ApiLink name="LV_COLOR_FORMAT_DEFAULT"/> as <ApiLink name="LV_COLOR_FORMAT_RGB565_SWAPPED"/>
+or set the display's color format at runtime with <ApiLink name="lv_display_set_color_format" display="lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565_SWAPPED)"/>.
+
+As a last resort option, if none of the above options work for you, the following snippet of code can be used in your flush callback.
+
+```c
+void my_flush_cb(lv_display_t * display, const lv_area_t * area, uint8_t * px_map)
+{
+    if(lv_display_get_render_mode(display) == LV_DISPLAY_RENDER_MODE_DIRECT) {
+        lv_draw_buf_t * draw_buf = lv_display_get_buf_active(display);
+        uint16_t * fb = (uint16_t *)px_map;
+        uint32_t stride_px = lv_draw_buf_get_header(draw_buf)->stride / 2; /* RGB565: 2 bytes/px */
+        int32_t w = lv_area_get_width(area);
+        int32_t h = lv_area_get_height(area);
+        for(int32_t y = 0; y < h; y++) {
+            lv_draw_rgb565_swap(fb + (uint32_t)(area->y1 + y) * stride_px + area->x1, w);
+        }
+    }
+    else {
+        lv_draw_rgb565_swap(px_map, lv_area_get_size(area));
+    }
+    ...
+}
+```
+
+#### Memory
+
+| Removed | Replacement |
+|---|---|
+| `LV_MEM_SIZE_KILOBYTES` | `LV_MEM_SIZE` (value in **bytes**) |
+| `LV_MEM_POOL_EXPAND_SIZE_KILOBYTES` | `LV_MEM_SIZE` (set the full size in **bytes**) |
+| `LV_MEM_POOL_EXPAND_SIZE` | `LV_MEM_SIZE` (set the full pool size) |
+
+```c
+/* Before */
+#define LV_MEM_SIZE_KILOBYTES 64
+/* After */
+#define LV_MEM_SIZE (64 * 1024)
+```
+
+#### Threading
+
+| Removed | Replacement |
+|---|---|
+| `LV_DRAW_THREAD_STACKSIZE` | `LV_DRAW_THREAD_STACK_SIZE` |
+
+#### LZ4 / ThorVG
+
+`LZ4` and `ThorVG` no longer have separate `_INTERNAL`/`_EXTERNAL` enables.
+Instead, enable the library itself with `LV_USE_LZ4` / `LV_USE_THORVG`,
+and use the `_INTERNAL` flag to choose between the bundled source and an externally provided one:
+
+| Removed | Replacement |
+|---|---|
+| `LV_USE_LZ4_EXTERNAL` | `LV_USE_LZ4` = 1 and `LV_USE_LZ4_INTERNAL` = 0 |
+| `LV_USE_THORVG_EXTERNAL` | `LV_USE_THORVG` = 1 and `LV_USE_THORVG_INTERNAL` = 0 |
+
+#### GPU (VG-Lite)
+
+The VG-Lite GPU is now chosen with a single `LV_VG_LITE_GPU` option instead of a free-form series/revision pair.
+Set it to one of the predefined GPU/revision combinations:
+
+| Removed | Replacement |
+|---|---|
+| `LV_VG_LITE_HAL_GPU_SERIES` | `LV_VG_LITE_GPU` |
+| `LV_VG_LITE_HAL_GPU_REVISION` | `LV_VG_LITE_GPU` |
+
+`LV_VG_LITE_GPU` accepts one of the following values:
+
+| Value | GPU | Revision |
+|---|---|---|
+| `LV_VG_LITE_GPU_GC255_0X40A` | GC255 | 0x40A |
+| `LV_VG_LITE_GPU_GC355_0X0_1215` | GC355 | 0x0_1215 |
+| `LV_VG_LITE_GPU_GC355_0X0_1216` | GC355 | 0x0_1216 |
+| `LV_VG_LITE_GPU_GC555_0X423` | GC555 | 0x423 |
+| `LV_VG_LITE_GPU_GC555_0X423_ECO` | GC555 | 0x423 ECO |
+| `LV_VG_LITE_GPU_GCNANOULTRAV_0X1003` | GCNanoUltraV | 0x1003 |
+
+#### GPU (NemaGFX)
+
+NemaGFX keeps the CPU's data cache in sync through LVGL's [data cache provider](/integration/data_cache) instead of
+its own options:
+
+| Removed | Replacement |
+|---|---|
+| `LV_NEMA_USE_CACHE` | `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS` (or your platform's provider) |
+| `LV_NEMA_CACHE_HAL_INCLUDE` | `LV_DCACHE_USE_CUSTOM_INCLUDE` and `LV_DCACHE_CUSTOM_INCLUDE` |
+
+#### GPU (DMA2D)
+
+On Cortex-M7 and Cortex-M55, DMA2D no longer cleans and invalidates the data cache by itself: select a
+[data cache provider](/integration/data_cache), e.g. `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS`. Without one, DMA2D
+and the CPU can see stale pixels on cores with the data cache enabled.
+
+#### GPU (IPA)
+
+On Cortex-M7 and Cortex-M55, IPA no longer cleans and invalidates the data cache by itself: select a
+[data cache provider](/integration/data_cache), e.g. `LV_DCACHE_PROVIDER` = `LV_DCACHE_CMSIS`. Without one, IPA and
+the CPU can see stale pixels on cores with the data cache enabled.
+
+#### GPU (PXP)
+
+The NXP PXP draw unit no longer cleans and invalidates the data cache through `DEMO_CleanInvalidateCacheByAddr()`
+from the platform's `lvgl_support.h`: select a [data cache provider](/integration/data_cache) instead,
+`LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the MCUXpresso SDK. The buffers LVGL creates for the PXP are
+aligned to 64 bytes by the draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to be a multiple of 32.
+
+#### GPU (EPIC)
+
+The SiFli EPIC draw unit no longer cleans and invalidates the data cache itself: select a
+[data cache provider](/integration/data_cache) instead, `LV_DCACHE_ZEPHYR` on Zephyr or `LV_DCACHE_CMSIS` with the
+SiFli SDK (enable `LV_DCACHE_USE_CUSTOM_INCLUDE` and set `LV_DCACHE_CUSTOM_INCLUDE` to the device header).
+
+#### GPU (PPA)
+
+The Espressif PPA draw unit no longer maintains the data cache itself and needs a
+[data cache provider](/integration/data_cache), otherwise the build fails: `LV_DCACHE_ESP_IDF` with ESP-IDF,
+`LV_DCACHE_ZEPHYR` on Zephyr. The buffers LVGL creates for the PPA are aligned to the cache line size by the
+draw unit, so `LV_DRAW_BUF_ALIGN` no longer has to equal it.
+
+#### GPU (Dave2D)
+
+The Dave2D draw unit no longer cleans and invalidates the data cache itself: on cores with a data cache, select a
+[data cache provider](/integration/data_cache) instead. Use `LV_DCACHE_CMSIS` on Cortex-M cores such as the RA8 or
+Alif Ensemble, `LV_DCACHE_ZEPHYR` on Zephyr, and `LV_DCACHE_CUSTOM` with the Renesas BSP cache functions on RZ/A.
+
+#### GPU (G2D)
+
+`LV_G2D_HASH_TABLE_SIZE` is removed: the G2D draw unit no longer keeps a table of the buffers it can use, so there is
+no limit on their number. Layers and display buffers are allocated in G2D memory by the draw unit, so
+`LV_DRAW_BUF_ALIGN` no longer has to be 64.
+
+#### Drivers
+
+No driver infers its rendering backend from the enabled draw units any more. SDL and DRM now expose an explicit `LV_<DRIVER>_BACKEND` choice; Wayland instead lets you
+enable each of its backends individually and resolves between them at runtime. See below.
+
+- **SDL** — select a backend explicitly with `LV_SDL_BACKEND`:
+
+  | Value | Backend |
+  |---|---|
+  | `LV_SDL_BACKEND_SW` | Software (SDL surface) |
+  | `LV_SDL_BACKEND_EGL` | EGL (OpenGL ES, hardware-accelerated; requires `LV_USE_DRAW_OPENGLES` or `LV_USE_DRAW_NANOVG`) |
+
+  On Kconfig's side, buffer count is now a single integer instead of two separate flags:
+
+  | Removed | Replacement |
+  |---|---|
+  | `LV_SDL_SINGLE_BUFFER` | `LV_SDL_BUF_COUNT` = 1 |
+  | `LV_SDL_DOUBLE_BUFFER` | `LV_SDL_BUF_COUNT` = 2 |
+
+- **Linux DRM** — Select a backend explicitly with `LV_LINUX_DRM_BACKEND`:
+
+  | Value | Backend |
+  |---|---|
+  | `LV_LINUX_DRM_BACKEND_FBDEV` | Dumb buffers (no GPU) |
+  | `LV_LINUX_DRM_BACKEND_GBM` | GBM DMA buffers |
+  | `LV_LINUX_DRM_BACKEND_EGL` | EGL (OpenGL ES, hardware-accelerated; enable: `LV_USE_OPENGLES`) |
+
+  `LV_USE_LINUX_DRM_GBM_BUFFERS` is no longer a user-facing setting. It is now set internally and automatically enabled whenever the `EGL` or `GBM` backend is selected; it should no longer be set directly in `lv_conf.h`.
+
+- **Wayland** — the backend is no longer inferred, and no longer has to be a single one.
+
+  Previously `LV_WAYLAND_USE_SHM`, `LV_WAYLAND_USE_EGL` and `LV_WAYLAND_USE_G2D` were derived internally and mutually exclusive: enabling `LV_USE_OPENGLES` gave you EGL,
+  otherwise enabling `LV_USE_G2D` gave you G2D, otherwise you got SHM. Setting them in `lv_conf.h` had no effect.
+
+  They are now ordinary options that you set yourself, and **more than one may be enabled at a time**:
+
+  | Symbol | Backend | Default |
+  |---|---|---|
+  | `LV_WAYLAND_USE_SHM` | SHM (Shared Memory) | on, except with a GPU draw unit |
+  | `LV_WAYLAND_USE_EGL` | EGL (OpenGL ES, hardware-accelerated; enable: `LV_USE_OPENGLES`) | off; under Kconfig, on with a GPU draw unit |
+  | `LV_WAYLAND_USE_G2D` | G2D (NXP i.MX hardware accelerator; enable: `LV_USE_DRAW_G2D`) | off |
+
+  There is also a new fourth backend, `LV_WAYLAND_USE_DMABUF`, which presents software-rendered frames as linear DMA-BUFs.
+  See the [Wayland driver docs](/platforms/embedded_linux/drivers/wayland#dma-buf).
+
+  To reproduce exactly what you had before, enable the one backend the old rules would have picked for your config. `LV_USE_G2D` no longer plays a part in the choice:
+  it is a deprecated no-op (see [No-op options kept for compatibility](#no-op-options-kept-for-compatibility)) and the G2D backend is now tied to `LV_USE_DRAW_G2D`.
+
+  | You had | Backend you got | Add |
+  |---|---|---|
+  | `LV_USE_OPENGLES` = 1 | EGL | `LV_WAYLAND_USE_EGL` = 1 (keep `LV_USE_OPENGLES`) |
+  | `LV_USE_G2D` = 1 | G2D | `LV_WAYLAND_USE_G2D` = 1 and `LV_USE_DRAW_G2D` = 1 |
+  | neither | SHM | nothing — `LV_WAYLAND_USE_SHM` is on by default |
+
+  See the [Wayland driver docs](/platforms/embedded_linux/drivers/wayland#runtime-backend-selection) for more information.
+
+- **NuttX** — `LV_USE_NUTTX_INDEPENDENT_IMAGE_HEAP` and `LV_NUTTX_DEFAULT_DRAW_BUF_USE_INDEPENDENT_IMAGE_HEAP` have been removed. Images are allocated like any other draw buffer.
+
+- **X11** — render mode (unrelated to backend selection) is now a single value mapped onto the standard `LV_DISPLAY_RENDER_MODE_*` constants:
+
+  | Removed | Replacement |
+  |---|---|
+  | `LV_X11_RENDER_MODE_PARTIAL` | `LV_X11_RENDER_MODE` = `LV_DISPLAY_RENDER_MODE_PARTIAL` |
+  | `LV_X11_RENDER_MODE_DIRECT` | `LV_X11_RENDER_MODE` = `LV_DISPLAY_RENDER_MODE_DIRECT` |
+  | `LV_X11_RENDER_MODE_FULL` | `LV_X11_RENDER_MODE` = `LV_DISPLAY_RENDER_MODE_FULL` |
+
+#### Calendar day/month names
+
+The two array macros became individual short strings, so each name is now a plain
+Kconfig-settable string and you can localize one without redefining the whole
+array. `LV_CALENDAR_WEEK_STARTS_MONDAY` is unchanged, ordering is handled
+internally. The old array macros still work (with a `#warning`).
+
+| Removed | Replacement |
+|---|---|
+| `LV_CALENDAR_DEFAULT_DAY_NAMES` | `LV_MONDAY_STR` ... `LV_SUNDAY_STR` |
+| `LV_CALENDAR_DEFAULT_MONTH_NAMES` | `LV_JANUARY_STR` ... `LV_DECEMBER_STR` |
+
+#### libinput XKB keymap
+
+The single keymap struct became individual string options (again, so Kconfig can
+set each one). The old struct macro still works (with a `#warning`):
+
+| Removed | Replacement |
+|---|---|
+| `LV_LIBINPUT_XKB_KEY_MAP` | `LV_LIBINPUT_XKB_RULES`, `LV_LIBINPUT_XKB_MODEL`, `LV_LIBINPUT_XKB_LAYOUT`, `LV_LIBINPUT_XKB_VARIANT`, `LV_LIBINPUT_XKB_OPTIONS` |
+
+```c
+/* Before */
+#define LV_LIBINPUT_XKB_KEY_MAP { .rules = NULL, .model = "pc101", .layout = "us", .variant = NULL, .options = NULL }
+
+/* After */
+#define LV_LIBINPUT_XKB_MODEL  "pc101"
+#define LV_LIBINPUT_XKB_LAYOUT "us"
+/* rules / variant / options default to "" */
+```
+
+### Macros that can't be set from Kconfig
+
+Some configuration values are function-like or expression macros — for example
+`LV_FONT_CUSTOM_DECLARE`, the custom `LV_ASSERT_HANDLER`, the `LV_ATTRIBUTE_*`
+hooks, and NemaGFX pool attributes. Kconfig only stores booleans, integers and
+strings, so it cannot hold these.
+
+**If you configure with `lv_conf.h`, nothing changes** — keep defining these
+macros inline exactly as before. `LV_FONT_CUSTOM_DECLARE`, `LV_ASSERT_HANDLER`,
+the attribute hooks, etc. are all still honored when defined in `lv_conf.h`.
+
+**If you configure with Kconfig**, you can't write such a macro as a Kconfig
+value, so each module now offers a `LV_<MODULE>_USE_CUSTOM_INCLUDE` switch plus a
+`LV_<MODULE>_CUSTOM_INCLUDE` path. Point it at a small header that defines the
+macros, e.g.:
+
+```c
+/* my_lvgl_extra.h, referenced by LV_FONT_CUSTOM_INCLUDE */
+#define LV_FONT_CUSTOM_DECLARE  LV_FONT_DECLARE(my_font_24)
+#define LV_FONT_DEFAULT         &my_font_24
+```
+
+This pair exists for `FONT`, `ASSERT`, `ATTRIBUTE`, `SYSMON`, `NEMA` and the
+global custom include. As part of unifying this convention, a couple of old
+include/enable names were renamed (each still works with a `#warning`):
+
+| Removed | Replacement |
+|---|---|
+| `LV_ASSERT_HANDLER_INCLUDE` | `LV_ASSERT_CUSTOM_INCLUDE` (enable with `LV_ASSERT_USE_CUSTOM_INCLUDE`) |
+
+If you still rely on the old `LV_ASSERT_HANDLER_INCLUDE` and can't migrate
+immediately, you can silence the deprecation warning with
+`LV_DISABLE_ASSERT_HANDLER_INCLUDE_WARNING`. This only suppresses the
+compiler warning, `LV_ASSERT_HANDLER_INCLUDE` itself still works the same
+way. New projects should use `LV_ASSERT_CUSTOM_INCLUDE` and define their
+custom assertion handler directly instead.
+
+A related effect: `lv_conf_template.h` no longer prints an empty stub for every
+overridable macro (`LV_ATTRIBUTE_*`, `LV_PROFILER_*`, `LV_EXPORT_CONST_INT`,
+`LV_ASSERT_HANDLER`, ...). They are **not removed** — define them in `lv_conf.h`
+or via a `*_CUSTOM_INCLUDE` and LVGL still picks them up; they just default to
+empty/no-op otherwise.
+
+### No-op options kept for compatibility
+
+`LV_USE_PXP` and `LV_USE_G2D` never enabled drawing on their own, you always
+also needed `LV_USE_DRAW_PXP` / `LV_USE_DRAW_G2D`. They are kept as **deprecated
+no-ops** (and excluded from the generated headers) purely so existing
+`defconfig`s that set `CONFIG_LV_USE_PXP` / `CONFIG_LV_USE_G2D` keep loading.
+They have no effect and emit no warning. Use the real switches:
+
+| No-op | Real switch |
+|---|---|
+| `LV_USE_PXP` | `LV_USE_DRAW_PXP` |
+| `LV_USE_G2D` | `LV_USE_DRAW_G2D` |
+
+See [Configuring LVGL](/integration/configuration) for the full picture of how
+configuration works now.
+
+---
+
+## Integration
+
+Starting in v9.6, LVGL's public API headers were moved into `include/lvgl`.
+The canonical way to bring in LVGL is to add `lvgl/include` to your
+include paths and use:
+
+```c
+#include <lvgl/lvgl.h>
+```
+
+Including the top-level `lvgl/lvgl.h` file is also fully supported if adding a new include path
+isn't an option for your project.
+
+The header files remaining under `src` are now LVGL's **private API**
+and are not meant to be included directly.
+
+### Wayland
+
+- `lv_wayland_display_close_cb_t` and the `close_cb` parameter of
+  <ApiLink name="lv_wayland_window_create"/> have been removed. Add an
+  `LV_EVENT_DELETE` event to the display the function returns instead.
+
+  ```c
+  /* Before */
+  lv_display_t * disp = lv_wayland_window_create(H_RES, V_RES, "Title", my_close_cb);
+
+  /* After */
+  void my_close_cb(lv_event_t* e) {
+      ...
+  }
+  lv_display_t * disp = lv_wayland_window_create(H_RES, V_RES, "Title");
+  lv_display_add_event_cb(disp, my_close_cb, LV_EVENT_DELETE, NULL);
+  ```
+
+  The v9.4 alias `lv_wayland_display_close_f_t` is gone with it.
+
+---
+
+## Rendering
+
+### Draw functions
+
+- The `lv_draw_*()` functions draw (or hand the drawing to the draw unit) before they return, instead of queuing
+  a draw task. The descriptor and the data it points to (text, points, image source...) only need to be valid
+  during the call; LVGL doesn't copy or free them. The same applies to what an `LV_EVENT_DRAW_DSC_BEGIN` handler
+  puts in the descriptor.
+
+### Draw tasks
+
+Draw tasks are gone: the draw functions draw before they return (see "Draw functions"), so there is no task list to
+inspect or dispatch.
+
+- `lv_draw_task_t`, `lv_draw_task_state_t`, `lv_draw_task_get_type()`, `lv_draw_task_get_draw_dsc()`,
+  `lv_draw_task_get_area()` and the `lv_draw_task_get_<type>_dsc()` getters have been removed. In draw events, use
+  the descriptor passed to the event (see "Draw events").
+- `lv_draw_add_task()`, `lv_draw_finalize_task_creation()`, `lv_draw_dispatch()`, `lv_draw_dispatch_layer()`,
+  `lv_draw_dispatch_request()`, `lv_draw_dispatch_wait_for_request()`, `lv_draw_get_available_task()`,
+  `lv_draw_get_next_available_task()`, `lv_draw_get_dependent_count()` and `lv_draw_layer_alloc_buf()` have been
+  removed, and so have the `draw_task_head` and `all_tasks_added` fields of `lv_layer_t`.
+- To wait until the draw units have finished drawing (e.g. before reading a buffer), call
+  <ApiLink name="lv_draw_wait_for_finish"/>.
+- Custom draw units: `dispatch_cb`, `LV_DRAW_UNIT_IDLE` and `LV_DRAW_UNIT_NONE` have been removed. A unit implements
+  the callbacks of its `draw_cbs` table, which are called directly with the layer, clip area and descriptor. If it
+  queues work instead of drawing before the callback returns, it copies what it needs and implements
+  `wait_for_finish_cb`; the layer's buffer is allocated when the layer is created.
+
+### Draw threads
+
+Drawing runs on the thread that calls the draw functions: the software renderer and the PXP, G2D, SiFli EPIC
+and NemaGFX draw units no longer start render threads. Draw units that queue their work in the hardware (VG-Lite,
+NanoVG, DMA2D and IPA with the interrupt enabled) still let the CPU continue while the GPU draws. Parallel
+software rendering may come back in a later release.
+
+These options have been removed:
+
+| Removed | Notes |
+|---|---|
+| `LV_DRAW_SW_DRAW_UNIT_CNT` | Also set ThorVG's thread count: use <ApiLink name="LV_THORVG_THREAD_COUNT"/> for that. A value above 1 in `lv_conf.h` gives a warning. The default tile count (<ApiLink name="lv_display_set_tile_cnt"/>) is now 1. |
+| `LV_USE_PXP_DRAW_THREAD`, `LV_USE_G2D_DRAW_THREAD`, `LV_USE_SIFLI_EPIC_DRAW_THREAD` | |
+| `LV_DRAW_THREAD_STACK_SIZE`, `LV_DRAW_THREAD_PRIO` | The drawing uses the calling thread's stack: give it 32 KB or more with FreeType or ThorVG. |
+| `LV_DAVE2D_MAX_DRAW_PRESSURE` | Dave2D renders each drawing when it's called. |
+
+### Draw events
+
+- `LV_DRAW_TASK_TYPE_MASK_BITMAP` has been removed. No draw task of this type was ever created.
+- `lv_draw_task_type_t` has been renamed to <ApiLink name="lv_draw_dsc_type_t"/>, and the `LV_DRAW_TASK_TYPE_*`
+  values to `LV_DRAW_DSC_TYPE_*`. The old names can still be used via LVGL's v9.6 API map.
+- `lv_draw_dsc_base_t` has been renamed to <ApiLink name="lv_draw_dsc_t"/>. The `base` field of the draw descriptors
+  keeps its name. The old name can still be used via LVGL's v9.6 API map.
+- `LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS`, `lv_obj_set_send_draw_task_events()` and `lv_obj_is_send_draw_task_events()`
+  have been renamed to `LV_OBJ_FLAG_SEND_DRAW_DSC_EVENTS`, <ApiLink name="lv_obj_set_send_draw_dsc_events"/> and
+  <ApiLink name="lv_obj_is_send_draw_dsc_events"/>, and the `LV_PROPERTY_OBJ_(FLAG_)SEND_DRAW_TASK_EVENTS` properties
+  to `LV_PROPERTY_OBJ_(FLAG_)SEND_DRAW_DSC_EVENTS`. The old names can still be used via LVGL's v9.6 API map, but the
+  property names used to look up properties by string are now `"send_draw_dsc_events"` and
+  `"flag_send_draw_dsc_events"`.
+- `LV_EVENT_DRAW_TASK_ADDED` and `lv_event_get_draw_task()` have been removed. Use
+  <ApiLink name="LV_EVENT_DRAW_DSC_BEGIN"/> or <ApiLink name="LV_EVENT_DRAW_DSC_END"/> and
+  <ApiLink name="lv_event_get_draw_dsc"/>, which return the draw descriptor instead of a draw task:
+  - `LV_EVENT_DRAW_DSC_BEGIN` is sent before the descriptor is drawn. Change the descriptor here. Anything drawn
+    in this event goes **below** it.
+  - `LV_EVENT_DRAW_DSC_END` is sent after it. Anything drawn in this event goes **on top** of it, as it did in
+    `LV_EVENT_DRAW_TASK_ADDED`.
+  - The type is read with <ApiLink name="lv_draw_dsc_get_type"/>. The area of the descriptors that are drawn to an
+    area (fill, border, box shadow, label, letter, image, blur and 3D) is in their `coords` field instead of
+    `lv_draw_task_get_area()`, and can be changed in `LV_EVENT_DRAW_DSC_BEGIN` to move or resize the draw.
+  - `lv_draw_task_get_label_dsc()` and the similar functions become `lv_draw_dsc_get_label_dsc()` etc. Unlike the old
+    ones they **don't return NULL** for a descriptor of another type (it's a failed argument check), so check the type
+    first.
+
+  ```c
+  /* Before */
+  static void event_cb(lv_event_t * e)
+  {
+      lv_draw_task_t * t = lv_event_get_draw_task(e);
+      lv_draw_dsc_base_t * base_dsc = lv_draw_task_get_draw_dsc(t);
+      lv_draw_fill_dsc_t * fill_dsc = lv_draw_task_get_fill_dsc(t);
+      if(base_dsc->part == LV_PART_ITEMS && fill_dsc) fill_dsc->color = lv_color_hex(0xff0000);
+  }
+  lv_obj_add_event_cb(obj, event_cb, LV_EVENT_DRAW_TASK_ADDED, NULL);
+
+  /* After */
+  static void event_cb(lv_event_t * e)
+  {
+      lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+      if(base_dsc->part == LV_PART_ITEMS && lv_draw_dsc_get_type(base_dsc) == LV_DRAW_DSC_TYPE_FILL) {
+          lv_draw_fill_dsc_t * fill_dsc = lv_draw_dsc_get_fill_dsc(base_dsc);
+          fill_dsc->color = lv_color_hex(0xff0000);
+      }
+  }
+  lv_obj_add_event_cb(obj, event_cb, LV_EVENT_DRAW_DSC_BEGIN, NULL);
+  ```
+
+### SW draw unit
+
+- `lv_draw_sw_blend_handler_t` callback no longer takes a `lv_draw_task_t *`, instead the target layer and the clip area are passed directly.
+
+   ```c
+   /* Before */
+   void my_custom_blend_handler(lv_draw_task_t * task, const lv_draw_sw_blend_dsc_t * dsc);
+
+   /* After */
+   void my_custom_blend_handler(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_sw_blend_dsc_t * dsc);
+   ```
+
+### VG-Lite draw unit
+
+- On GPUs that premultiply in hardware (for example GC355 and GC555), VG-Lite no longer writes premultiplied pixels
+  into straight-alpha buffers (`LV_COLOR_FORMAT_ARGB8888`, `ARGB1555`, `ARGB4444`, `ARGB2222`, `ARGB8565`) and no
+  longer marks them with `LV_IMAGE_FLAGS_PREMULTIPLIED`: it writes them in straight alpha, as their format says. If a
+  `flush_cb`, or other code, read an `ARGB8888` display buffer or canvas as premultiplied because of the flag, read
+  it as straight alpha now.
+- On GPUs without hardware premultiplication (for example GC255), `ARGB8888` buffers are drawn by the software
+  renderer if it's enabled with `LV_DRAW_SW_SUPPORT_ARGB8888`. Otherwise VG-Lite still draws them, premultiplied and
+  marked as before, so translucent pixels are too dark for code that reads them as straight alpha. The other
+  straight-alpha buffers are drawn the same way (`ARGB8565` only on GPUs with `gcFEATURE_BIT_VG_24BIT`). A warning is
+  logged once in both cases. Use `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED`, or a format without alpha, to keep the
+  display or canvas on the GPU.
+- LVGL's own intermediate layers are created in the color format <ApiLink name="lv_draw_layer_get_alpha_cf" />
+  returns: `LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED` when VG-Lite draws them. Use it for the layers you create with
+  <ApiLink name="lv_draw_layer_create" /> too. <ApiLink name="LV_USE_DRAW_VG_LITE" /> selects
+  <ApiLink name="LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED" />. With an `lv_conf.h`, enable it when the software
+  renderer is enabled too.
+  See [Render Target Color Formats](/hardware/gpu/vg_lite#render-target-color-formats).
+
+### SDL draw unit
+
+The SDL draw unit is removed, together with the SDL driver's texture backend that existed only for it:
+`LV_USE_DRAW_SDL` and `LV_SDL_BACKEND_TEXTURE` are gone. The SDL driver renders in software by default
+(`LV_SDL_BACKEND_SW`). For GPU rendering in an SDL window, select `LV_SDL_BACKEND_EGL` with the
+[NanoVG draw unit](/hardware/gpu/nanovg).
+
+### Image
+
+- `lv_draw_image_core_cb` callback no longer takes a `lv_draw_task_t *`, instead the target layer is passed directly.
+  It also takes a new `user_data` parameter, which receives the value passed to `lv_draw_image_normal_helper()` or `lv_draw_image_tiled_helper()`.
+
+   ```c
+   /* Before */
+   void my_draw_image_cb(lv_draw_task_t * task,
+                         const lv_draw_image_dsc_t * draw_dsc,
+                         const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
+                         const lv_area_t * img_coords, const lv_area_t * clipped_img_area);
+
+   /* After */
+   void my_draw_image_cb(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
+                         const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup,
+                         const lv_area_t * img_coords, const lv_area_t * clipped_img_area,
+                         void * user_data);
+   ```
+
+- `lv_draw_image_normal_helper()` and `lv_draw_image_tiled_helper()` take a new last `user_data` parameter, which is forwarded to the `lv_draw_image_core_cb`. Pass `NULL` if it's not needed.
+
+   ```c
+   /* Before */
+   lv_draw_image_normal_helper(layer, clip_area, draw_dsc, coords, my_draw_image_cb, NULL);
+
+   /* After */
+   lv_draw_image_normal_helper(layer, clip_area, draw_dsc, coords, my_draw_image_cb, NULL, my_user_data);
+   ```
+
+- A draw buffer is now its own image source type. <ApiLink name="lv_image_src_get_type"/> returns `LV_IMAGE_SRC_DRAW_BUF` for it, where it used to return `LV_IMAGE_SRC_VARIABLE`.
+  `LV_IMAGE_SRC_VARIABLE` now means only an `lv_image_dsc_t`.
+
+   - A `switch` over `lv_image_src_t` needs a `LV_IMAGE_SRC_DRAW_BUF` case.
+   - A custom image decoder that handles `LV_IMAGE_SRC_VARIABLE` no longer gets draw buffers. A draw buffer is already decoded, so the built-in decoder uses it as it is.
+   - Don't cast a draw buffer to `lv_image_dsc_t`. Read its pixels with <ApiLink name="lv_draw_buf_map"/>.
+
+- <ApiLink name="lv_image_decoder_open"/> takes the draw buffer interface of the decoded image. The decoded image goes
+  into the memory of that interface. If a display draws the image, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads the pixels, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   lv_image_decoder_open(&dsc, src, &args);
+
+   /* After */
+   lv_image_decoder_open(&dsc, src, lv_display_get_draw_buf_interface(display), &args);
+   ```
+
+- The `open_cb` and `get_area_cb` of an image decoder get the interface as a new `ifc` parameter. Create the decoded
+  buffers with it, and give it to `lv_image_decoder_add_to_cache()`. The image cache keeps one entry for each
+  interface of the same image.
+
+   ```c
+   /* Before */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+
+   /* After */
+   lv_result_t my_open(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                       const lv_draw_buf_interface_t * ifc);
+   lv_result_t my_get_area(lv_image_decoder_t * decoder, lv_image_decoder_dsc_t * dsc,
+                           const lv_draw_buf_interface_t * ifc,
+                           const lv_area_t * full_area, lv_area_t * decoded_area);
+   ```
+
+### Line
+
+- `lv_draw_line_iterate()` no longer takes a `lv_draw_task_t *`, instead it takes the target layer and the clip area.
+  It also takes a new last `user_data` parameter, which is forwarded to the callback. The callback's signature changes accordingly.
+
+   ```c
+   /* Before */
+   void my_draw_line_cb(lv_draw_task_t * t, const lv_draw_line_dsc_t * dsc);
+
+   lv_draw_line_iterate(t, dsc, my_draw_line_cb);
+
+   /* After */
+   void my_draw_line_cb(lv_layer_t * layer, const lv_area_t * clip_area,
+                        const lv_draw_line_dsc_t * dsc, void * user_data);
+
+   lv_draw_line_iterate(layer, clip_area, dsc, my_draw_line_cb, my_user_data);
+   ```
+
+### Label
+
+- `lv_draw_label_iterate_characters()` and `lv_draw_unit_draw_letter()` no longer take a `lv_draw_task_t *`, instead
+  they take the target layer and the clip area. They also take a new last `user_data` parameter, which is forwarded to
+  the callback. The `lv_draw_glyph_cb_t` callback's signature changes accordingly.
+
+   ```c
+   /* Before */
+   void my_draw_glyph_cb(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,
+                         lv_draw_fill_dsc_t * fill_dsc, const lv_area_t * fill_area);
+
+   lv_draw_label_iterate_characters(t, dsc, coords, my_draw_glyph_cb);
+   lv_draw_unit_draw_letter(t, glyph_dsc, pos, font, letter, my_draw_glyph_cb);
+
+   /* After */
+   void my_draw_glyph_cb(lv_layer_t * layer, const lv_area_t * clip_area, lv_draw_glyph_dsc_t * dsc,
+                         lv_draw_fill_dsc_t * fill_dsc, const lv_area_t * fill_area, void * user_data);
+
+   lv_draw_label_iterate_characters(layer, clip_area, dsc, coords, my_draw_glyph_cb, my_user_data);
+   lv_draw_unit_draw_letter(layer, clip_area, glyph_dsc, pos, font, letter, my_draw_glyph_cb, my_user_data);
+   ```
+
+- The `text_local` field of <ApiLink name="lv_draw_label_dsc_t"/> has been removed: the text is no longer copied,
+  it only has to be valid during the `lv_draw_label()` call (see "Draw functions"). Remove the lines that set it.
+
+- <ApiLink name="lv_font_get_glyph_bitmap"/> and the `get_glyph_bitmap` callback of <ApiLink name="lv_font_t"/> take
+  the draw buffer interface of the glyph as a new `ifc` parameter. A font engine that creates a draw buffer for the
+  glyph must create it with this interface. If the font engine keeps a glyph cache, it must keep one entry for each
+  interface of the same glyph. If a display draws the glyph, give
+  <ApiLink name="lv_display_get_draw_buf_interface"/>. If only the CPU reads it, give
+  <ApiLink name="lv_draw_buf_get_cpu_interface"/>.
+
+   ```c
+   /* Before */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf);
+
+   /* After */
+   const void * my_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf,
+                                    const lv_draw_buf_interface_t * ifc);
+
+   lv_font_get_glyph_bitmap(&g_dsc, draw_buf, lv_display_get_draw_buf_interface(display));
+   ```
+
+### Custom draw units
+
+- `evaluate_cb` and the `preference_score` field of the draw tasks have been removed. A draw unit no longer bids for
+  the tasks; instead it tells whether it can draw a descriptor with the `can_draw_*_cb` callbacks of its `draw_cbs`
+  table (one per descriptor type, `NULL` means it can draw every descriptor of the types it has a draw callback for).
+- The last created draw unit is the default, unless its `explicit_only` field is set. Each unit sets its new
+  `fallback` field when it's created; the built-in GPU units set it to the software unit (`NULL` if
+  <ApiLink name="LV_USE_DRAW_SW"/> is disabled). A descriptor goes to the default unit, or to its fallback if the
+  default can't draw it; it never goes to another GPU unit. With several GPU units enabled, only the default unit
+  draws the displays that do not select a draw unit. A unit that leaves `fallback` `NULL` drops the descriptors it
+  can't draw.
+- The NanoVG and OpenGL ES draw units are never the default. They draw only the displays that select them. The
+  OpenGL display drivers select them for their displays. If you create the OpenGL context, call
+  <ApiLink name="lv_display_set_draw_unit" display="lv_display_set_draw_unit(disp, lv_draw_nanovg_get_draw_unit())" />
+  or <ApiLink name="lv_display_set_draw_unit" display="lv_display_set_draw_unit(disp, lv_draw_opengles_get_draw_unit())" />
+  before you set the buffers of the display. If you do not, the default unit draws the display.
+- With two GPU units enabled, the default unit may have changed: with DMA2D and NemaGFX, NemaGFX draws (DMA2D draws
+  nothing); with PXP or G2D and VGLite, VGLite draws (PXP and G2D draw nothing). What the default unit
+  can't draw goes to the software unit, not to the other GPU unit.
+
+   ```c
+   /* Before */
+   static int32_t my_evaluate(lv_draw_unit_t * u, lv_draw_task_t * t)
+   {
+       if(t->type == LV_DRAW_DSC_TYPE_FILL && t->preference_score > 80) {
+           t->preference_score = 80;
+           t->preferred_draw_unit_id = MY_DRAW_UNIT_ID;
+       }
+       return 0;
+   }
+   my_unit->base_unit.evaluate_cb = my_evaluate;
+
+   /* After */
+   static const lv_draw_unit_draw_cbs_t my_draw_cbs = {
+       .draw_fill_cb = my_fill,
+       .can_draw_fill_cb = NULL, /* can draw every fill */
+   };
+   my_unit->base_unit.draw_cbs = &my_draw_cbs;
+   my_unit->base_unit.fallback = lv_draw_sw_get_draw_unit(); /* or NULL to drop what it can't draw */
+   ```
+
+- A vector draw callback iterates the paths with `lv_vector_for_each_task()` (was
+  `lv_vector_for_each_destroy_tasks()`), which doesn't free them: LVGL frees the list after the draw.
+
+### Layers
+
+- A layer's buffer is allocated when the layer is created by <ApiLink name="lv_draw_layer_create"/> or
+  <ApiLink name="lv_draw_layer_init"/>, not when the first draw on it is dispatched.
+- <ApiLink name="lv_draw_layer_init"/> returns an <ApiLink name="lv_result_t"/>: `LV_RESULT_INVALID` if the buffer
+  can't be allocated. A layer initialized with it owns its buffer and frees it in
+  <ApiLink name="lv_draw_layer_deinit"/>; don't replace `draw_buf` afterwards.
+- When <ApiLink name="LV_DRAW_LAYER_MAX_MEMORY"/> is reached, the layer isn't created and that part of the widget
+  isn't drawn (a warning is logged). Before, the draw waited until other layers had freed their memory.
+- <ApiLink name="lv_draw_layer_create"/> and <ApiLink name="lv_draw_layer_init"/> must have a parent layer. Without
+  a parent layer, they return `NULL` and `LV_RESULT_INVALID`. The draw unit of the parent's display draws the new layer.
+
+
+---
+
+## Core
+
+### Argument checking
+
+LVGL v9.6 standardizes public-API argument validation. `LV_ASSERT_OBJ` and
+`LV_ASSERT_STYLE` have been removed. Use <ApiLink name="LV_CHECK_OBJ" /> and
+<ApiLink name="LV_CHECK_ARG" />, which log a warning and let the caller recover
+gracefully instead of halting the program.
+
+```c
+/* Before */
+LV_ASSERT_OBJ(obj, &lv_label_class);
+LV_ASSERT_STYLE(style);
+/* After */
+LV_CHECK_OBJ(obj, &lv_label_class, return);
+LV_CHECK_ARG(style != NULL && LV_STYLE_SENTINEL_OK(style), return);
+```
+
+The `LV_USE_ASSERT_OBJ` config option is gone with `LV_ASSERT_OBJ`. The
+equivalent checks are configured per layer with `LV_USE_CHECK_OBJ_CLASSTYPE`
+and `LV_USE_CHECK_OBJ_VALIDITY`, see below. `LV_USE_ASSERT_STYLE` remains, it
+still controls the style sentinel field that `LV_STYLE_SENTINEL_OK()` reads.
+
+#### What `LV_CHECK_OBJ` actually checks
+
+The macro is layered — each layer is independently configurable in `lv_conf.h`:
+
+| Layer | Guard | What it checks |
+|---|---|---|
+| Base | `LV_USE_CHECK_ARG` | Enables the whole system; when 0 all three macros expand to nothing. Also enables NULL checks on all arguments regardless of whether Class or Validity guards are set. |
+| Class | `LV_USE_CHECK_OBJ_CLASSTYPE` | `lv_obj_has_class(obj, cls)` — verifies the object is the expected widget type. |
+| Validity | `LV_USE_CHECK_OBJ_VALIDITY` | `lv_obj_is_in_widget_tree(obj)` — verifies the object is still part of the live widget tree. |
+
+All three layers default to `0` (disabled). Enable them selectively:
+
+```c
+/* lv_conf.h */
+#define LV_USE_CHECK_ARG           1   /* master switch */
+#define LV_USE_CHECK_OBJ_CLASSTYPE 1   /* also check class type */
+#define LV_USE_CHECK_OBJ_VALIDITY  1   /* also check widget-tree membership */
+```
+
+When `LV_USE_CHECK_OBJ_CLASSTYPE` is `0`, `LV_CHECK_OBJ` still performs a
+NULL check; when `LV_USE_CHECK_OBJ_VALIDITY` is `0`, it still performs the
+class check (if enabled). The checks are cumulative.
+
+<Callout type="warning" title="Enable only during development">
+  `lv_obj_is_in_widget_tree()` walks the widget tree and `lv_obj_has_class()` traverses
+  the class hierarchy — both add non-trivial overhead on every call site.
+  Leave `LV_USE_CHECK_OBJ_CLASSTYPE` and `LV_USE_CHECK_OBJ_VALIDITY` at `0`
+  in production builds.
+</Callout>
+
+#### Failure behavior
+
+Two further options control what happens when a check fails:
+
+```c
+/* lv_conf.h */
+
+/* Also call LV_ASSERT_HANDLER (halts / breakpoints like the old assert). */
+#define LV_CHECK_ARG_ASSERT_ON_FAIL  0
+
+/* How much to log when a check fails (requires LV_USE_LOG = 1). */
+/* LV_CHECK_ARG_LOG_MODE_NONE    (0) – no output                               */
+/* LV_CHECK_ARG_LOG_MODE_MINIMAL (1) – "Check failed" + file/line              */
+/* LV_CHECK_ARG_LOG_MODE_VERBOSE (2) – "Check failed: <cond>" + caller message */
+#define LV_CHECK_ARG_LOG_MODE  LV_CHECK_ARG_LOG_MODE_VERBOSE
+```
+
+Setting `LV_CHECK_ARG_ASSERT_ON_FAIL 1` restores the hard-abort behavior of
+`LV_ASSERT_OBJ`, which can be useful during a debugging session.
+`LV_CHECK_ARG_LOG_MODE` has no effect when `LV_USE_LOG` is `0`.
+
+See the [Argument Checking](/contributing/assertions#argument-checking) docs for
+the full <ApiLink name="LV_CHECK_ARG" /> and <ApiLink name="LV_CHECK_OBJ" /> API
+if you need finer control.
+
+### Assertions
+
+Assertions in LVGL are now disabled by default and can be enabled with <ApiLink name="LV_USE_ASSERT"/>.
+
+Note that these assertions are not required and should be disabled to improve performance when deploying your LVGL application.
+
+### lv_obj
+
+- `lv_obj_find_by_id()` has been removed, use <ApiLink name="lv_obj_find_by_name"/> instead:
+  ```c
+  /* Before */
+  lv_obj_t * obj = lv_obj_find_by_id(parent, my_id);
+
+  /* After */
+  lv_obj_t * obj = lv_obj_find_by_name(parent, "my_widget");
+  ```
+
+- The generic flag API — `lv_obj_add_flag()`, `lv_obj_remove_flag()`,
+  `lv_obj_set_flag()`, `lv_obj_has_flag()` and `lv_obj_has_flag_any()` — has been
+  removed, along with the v8/v9 aliases `lv_obj_clear_flag()` and
+  `lv_obj_update_flag()`. Each flag now has a dedicated setter
+  (`lv_obj_set_<flag>(obj, en)`) and getter (`lv_obj_is_<flag>(obj)`):
+  ```c
+  /* Before */
+  lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_flag(obj, LV_OBJ_FLAG_SCROLLABLE, en);
+  bool h = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+
+  /* After */
+  lv_obj_set_hidden(obj, true);
+  lv_obj_set_clickable(obj, false);
+  lv_obj_set_scrollable(obj, en);
+  bool h = lv_obj_is_hidden(obj);
+  ```
+  The custom-bit flags (`LV_OBJ_FLAG_USER_1`–`4`) can be accessed via
+  `lv_obj_set/get_user_flag()`, which take a bit from 0 to 3 e.g `lv_obj_set_user_flag(obj, 0, true)`
+  instead of lv_obj_get/set-flag(obj, LV_OBJ_FLAG_USER_1).
+
+  The `lv_obj_flag_t` enum itself is kept: the `LV_PROPERTY_OBJ_FLAG_*` property
+  range still uses it, and the GDB pretty-printer decodes a widget's flags from it.
+
+  A migration script is available at `scripts/migration/migrate_obj_flags.py`:
+  ```bash
+  	python3 scripts/migration/migrate_obj_flags.py path/to/your/project
+  ```
+  _Note: Only raw flag constants can be converted automatically. Expressions using variables will be skipped for safety._
+
+- `lv_obj_style_set_disabled()` and `lv_obj_style_get_disabled()` have been removed
+  in favor of the positive-logic <ApiLink name="lv_obj_set_style_enabled"/> and
+  <ApiLink name="lv_obj_get_style_enabled"/>. Note that the meaning of the
+  `bool` is inverted:
+  ```c
+  /* Before */
+  lv_obj_style_set_disabled(obj, &style, LV_PART_MAIN, true);   /*Disable the style*/
+  bool dis = lv_obj_style_get_disabled(obj, &style, LV_PART_MAIN);
+
+  /* After */
+  lv_obj_set_style_enabled(obj, &style, LV_PART_MAIN, false);   /*Disable the style*/
+  bool en = lv_obj_get_style_enabled(obj, &style, LV_PART_MAIN);
+  ```
+
+- <ApiLink name="lv_obj_invalidate"/> takes a non-`const` `lv_obj_t *`.
+
+### Object properties
+
+- The numeric values of the `LV_PROPERTY_*` IDs are not stable across major versions.
+  With the removal of deprecated properties (e.g. `LV_PROPERTY_SPAN_ALIGN` and
+  `LV_PROPERTY_SPAN_MODE`) the remaining IDs of a widget have been renumbered.
+  Always refer to properties by their enum name, or look them up by name at runtime
+  with <ApiLink name="lv_obj_property_get_id"/>, and don't store raw ID values:
+  ```c
+  /* Before: an ID value saved from a v9 build may now point to a different property */
+  lv_obj_set_property(obj, &(lv_property_t){ .id = saved_id, .num = 1 });
+
+  /* After */
+  lv_obj_set_property(obj, &(lv_property_t){ .id = LV_PROPERTY_SPAN_OVERFLOW, .num = 1 });
+  lv_prop_id_t id = lv_obj_property_get_id(obj, "overflow");
+  ```
+  Code built against the v10 headers is unaffected.
+
+---
+
+## Drawing/Rendering
+
+The `lv_draw_sw_xxx` functions are renamed to `lv_draw_xxx`.
+
+- `lv_draw_sw_i1_to_argb8888` -> <ApiLink name="lv_draw_i1_to_argb8888"/>
+- `lv_draw_sw_rgb565_swap` -> <ApiLink name="lv_draw_rgb565_swap"/>
+- `lv_draw_sw_rotate` -> <ApiLink name="lv_draw_rotate"/>
+- `lv_draw_sw_i1_invert` -> <ApiLink name="lv_draw_i1_invert"/>
+- `lv_draw_sw_i1_convert_to_vtiled` -> <ApiLink name="lv_draw_i1_convert_to_vtiled"/>
+
+The `LV_DRAW_ROTATE180_RGB565` and `LV_DRAW_ROTATE180_L8` hooks now receive the destination
+stride as a sixth argument, like the other rotate hooks. Custom implementations need to take
+`(src, dst, width, height, src_stride, dest_stride)`.
+
+The old names can still be used via LVGL's v9.5 API map which is automatically included via `lvgl.h`.
+
+---
+
+## Display
+
+Calling the following functions with `NULL` as the display parameter is now considered an error. You can use <ApiLink name="lv_display_get_default"/> to query the default display.
+
+- <ApiLink name="lv_display_set_resolution"/>
+- <ApiLink name="lv_display_set_physical_resolution"/>
+- <ApiLink name="lv_display_set_offset"/>
+- <ApiLink name="lv_display_set_dpi"/>
+- <ApiLink name="lv_display_get_horizontal_resolution"/>
+- <ApiLink name="lv_display_get_vertical_resolution"/>
+- <ApiLink name="lv_display_get_original_horizontal_resolution"/>
+- <ApiLink name="lv_display_get_original_vertical_resolution"/>
+- <ApiLink name="lv_display_get_physical_horizontal_resolution"/>
+- <ApiLink name="lv_display_get_physical_vertical_resolution"/>
+- <ApiLink name="lv_display_get_offset_x"/>
+- <ApiLink name="lv_display_get_offset_y"/>
+- <ApiLink name="lv_display_get_dpi"/>
+- <ApiLink name="lv_display_set_draw_buffers"/>
+- <ApiLink name="lv_display_set_render_mode"/>
+- <ApiLink name="lv_display_get_flush_cb"/>
+- <ApiLink name="lv_display_set_flush_cb"/>
+- <ApiLink name="lv_display_set_flush_wait_cb"/>
+- <ApiLink name="lv_display_set_sync_cb"/>
+- <ApiLink name="lv_display_set_sync_wait_cb"/>
+- <ApiLink name="lv_display_set_color_format"/>
+- <ApiLink name="lv_display_get_color_format"/>
+- <ApiLink name="lv_display_get_tile_cnt"/>
+- <ApiLink name="lv_display_get_antialiasing"/>
+- <ApiLink name="lv_display_get_render_mode"/>
+- <ApiLink name="lv_display_get_screen_active"/>
+- <ApiLink name="lv_display_get_screen_loading"/>
+- <ApiLink name="lv_display_get_screen_prev"/>
+- <ApiLink name="lv_display_get_layer_top"/>
+- <ApiLink name="lv_display_get_layer_sys"/>
+- <ApiLink name="lv_display_get_layer_bottom"/>
+- <ApiLink name="lv_display_get_screen_by_name"/>
+- <ApiLink name="lv_display_set_rotation"/>
+- <ApiLink name="lv_display_get_rotation"/>
+- <ApiLink name="lv_display_get_matrix_rotation"/>
+- <ApiLink name="lv_display_set_theme"/>
+- <ApiLink name="lv_display_get_theme"/>
+- <ApiLink name="lv_display_trigger_activity"/>
+- <ApiLink name="lv_display_enable_invalidation"/>
+- <ApiLink name="lv_display_is_invalidation_enabled"/>
+- <ApiLink name="lv_display_get_refr_timer"/>
+- <ApiLink name="lv_display_delete_refr_timer"/>
+- <ApiLink name="lv_display_send_vsync_event"/>
+- <ApiLink name="lv_display_register_vsync_event"/>
+- <ApiLink name="lv_display_unregister_vsync_event"/>
+- <ApiLink name="lv_display_set_user_data"/>
+- <ApiLink name="lv_display_set_driver_data"/>
+- <ApiLink name="lv_display_get_user_data"/>
+- <ApiLink name="lv_display_get_driver_data"/>
+- <ApiLink name="lv_display_get_buf_active"/>
+- <ApiLink name="lv_display_get_draw_buf_size"/>
+- <ApiLink name="lv_display_get_invalidated_draw_buf_size"/>
+
+### Draw buffers
+
+<ApiLink name="lv_display_set_draw_buffers"/> takes the third buffer as a new last argument, and
+`lv_display_set_3rd_draw_buffer()` has been removed. Each call now sets all the buffers: pass `NULL` for the ones
+that aren't used. Before, setting the first two buffers kept a third buffer set earlier.
+
+```c
+/* Before */
+lv_display_set_draw_buffers(disp, buf1, buf2);
+lv_display_set_3rd_draw_buffer(disp, buf3);
+
+/* After */
+lv_display_set_draw_buffers(disp, buf1, buf2, buf3);
+```
+
+<ApiLink name="lv_display_get_draw_buf_size"/> returns the bytes the rows of the draw buffer take, not the size
+passed to <ApiLink name="lv_display_set_buffers"/>. Memory left over after the last whole row isn't counted.
+
+---
+
+## Theme
+
+Calling the following functions with `NULL` as the display parameter is now considered an error. You can use <ApiLink name="lv_display_get_default"/> to query the default display.
+
+- <ApiLink name="lv_theme_default_init"/>
+- <ApiLink name="lv_theme_mono_init"/>
+- <ApiLink name="lv_theme_simple_init"/>
+
+---
+
+## Sysmon
+
+Calling the following functions with `NULL` as the display parameter is now considered an error. You can use <ApiLink name="lv_display_get_default"/> to query the default display.
+
+- <ApiLink name="lv_sysmon_create"/>
+- <ApiLink name="lv_sysmon_show_performance"/>
+- <ApiLink name="lv_sysmon_hide_performance"/>
+- <ApiLink name="lv_sysmon_performance_dump"/>
+- <ApiLink name="lv_sysmon_performance_resume"/>
+- <ApiLink name="lv_sysmon_performance_pause"/>
+- <ApiLink name="lv_sysmon_show_memory"/>
+- <ApiLink name="lv_sysmon_hide_memory"/>
+
+---
+
+## Observer
+
+### Subject create/delete
+
+The `lv_subject_init_<type>()` family and `lv_subject_deinit()` have been removed.
+A Subject is now allocated by LVGL with
+<ApiLink name="lv_subject_create"/>, which takes the type and returns a pointer, and
+freed with <ApiLink name="lv_subject_delete"/>. Every Subject is tracked by LVGL, so
+any Subject still alive at `lv_deinit()` is deleted automatically.
+
+Keep the returned pointer where the `lv_subject_t` value used to live, and drop the
+`&` from every call that took its address:
+
+```c
+/* Before */
+static lv_subject_t temperature;
+lv_subject_init_int(&temperature, 20);
+lv_label_bind_text(label, &temperature, "%d °C");
+lv_subject_deinit(&temperature);
+
+/* After */
+static lv_subject_t * temperature;
+temperature = lv_subject_create(LV_SUBJECT_TYPE_INT);
+lv_subject_set_int(temperature, 20);
+lv_label_bind_text(label, temperature, "%d °C");
+lv_subject_delete(temperature);
+```
+
+The type is one of `LV_SUBJECT_TYPE_INT`, `LV_SUBJECT_TYPE_FLOAT`,
+`LV_SUBJECT_TYPE_STRING`, `LV_SUBJECT_TYPE_POINTER`, `LV_SUBJECT_TYPE_COLOR` or
+`LV_SUBJECT_TYPE_GROUP`.
+
+There is no initial value parameter any more. `lv_subject_create()` starts the Subject
+from a neutral value — `0` for int and float, `NULL` for pointer, black for color, an
+empty string for string, an empty list for group — and the initial value is set with
+the regular `lv_subject_set_...()` function. Two consequences to keep in mind:
+
+- Set `lv_subject_set_min_value_int()`/`lv_subject_set_max_value_int()` (and the float
+  variants) *before* the first value, because `lv_subject_set_int()` clamps to them,
+  while `lv_subject_init_int()` did not.
+- After the first `lv_subject_set_...()` the previous value is the neutral one, not the
+  initial one. `lv_subject_init_...()` set both to the initial value.
+
+The string buffers and the group list moved out of the init call into their own
+setters. Both take the memory as-is, so it still has to out-live the Subject:
+
+```c
+/* Before */
+static lv_subject_t title;
+lv_subject_init_string(&title, buf, prev_buf, sizeof(buf), "Hello");
+
+/* After */
+static lv_subject_t * title;
+title = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+lv_subject_set_string_buffer_static(title, buf, prev_buf, sizeof(buf));
+lv_subject_set_string(title, "Hello");
+```
+
+```c
+/* Before */
+static lv_subject_t * list[3] = {&mode, &value, &unit};
+static lv_subject_t measurement;
+lv_subject_init_group(&measurement, list, 3);
+
+/* After */
+static lv_subject_t * list[3];
+static lv_subject_t * measurement;
+list[0] = mode;
+list[1] = value;
+list[2] = unit;
+measurement = lv_subject_create(LV_SUBJECT_TYPE_GROUP);
+lv_subject_set_group_list_static(measurement, list, 3);
+```
+
+Because the group list is filled at run time, a static initializer taking the
+addresses of the member Subjects has to become run-time assignments.
+
+<ApiLink name="lv_subject_delete"/> accepts `NULL`, and unlike the removed
+`lv_subject_deinit()` it also frees the Subject itself, so the pointer must not be
+used afterwards.
+
+- `lv_subject_copy_string()` is deprecated in favor of
+  <ApiLink name="lv_subject_set_string"/>, so that every Subject type is written
+  with `lv_subject_set_<type>()`. The behavior is unchanged: the string is still
+  copied into the Subject's own buffer.
+  ```c
+  /* Before */
+  lv_subject_copy_string(title, "Hello");
+
+  /* After */
+  lv_subject_set_string(title, "Hello");
+  ```
+
+### lv_obj_bind_flag_if_* / lv_obj_bind_state_if_*
+
+- The `lv_obj_bind_flag_if_*` and `lv_obj_bind_state_if_*` families
+  (`_eq`/`_not_eq`/`_gt`/`_ge`/`_lt`/`_le`) have been removed. For a boolean subject,
+  bind a widget flag with `lv_obj_bind_bool()` — the dedicated per-flag setters
+  (`lv_obj_set_hidden()`, `lv_obj_set_clickable()`, …) can be passed directly as
+  the callback. For a state, or for any comparison against a reference value, add
+  a custom observer with `lv_subject_add_observer_obj()`:
+  ```c
+  /* Before: hide a widget while a 0/1 subject is non-zero */
+  lv_obj_bind_flag_if_not_eq(obj, &subject, LV_OBJ_FLAG_HIDDEN, 0);
+
+  /* After */
+  lv_obj_bind_bool(obj, subject, lv_obj_set_hidden);
+
+  /* Before: disable a widget while a subject is greater than 80 */
+  lv_obj_bind_state_if_gt(obj, &subject, LV_STATE_DISABLED, 80);
+
+  /* After */
+  static void disabled_observer_cb(lv_observer_t * observer, lv_subject_t * subject)
+  {
+      lv_obj_t * obj = lv_observer_get_target_obj(observer);
+      lv_obj_set_state(obj, LV_STATE_DISABLED, lv_subject_get_int(subject) > 80);
+  }
+  lv_subject_add_observer_obj(subject, disabled_observer_cb, obj, NULL);
+  ```
+
+---
+
+## Widgets
+
+### lv_qrcode
+
+- No API change, but a behavioral one: `lv_qrcode_set_size()` and
+  `lv_qrcode_set_quiet_zone()` now re-encode the QR code, and the colors are
+  re-applied, when they are called *after* the data. Previously such a change was
+  silently dropped and the widget kept showing the bitmap produced by
+  `lv_qrcode_update()` / `lv_qrcode_set_data()`. The properties may now be set in
+  any order.
+
+  To make this possible the widget keeps a copy of the payload, which costs
+  `data_len` bytes per QR code object.
+
+- New: `lv_qrcode_set_update_mode(qr, LV_QRCODE_UPDATE_MODE_DEFERRED)` collapses
+  several property changes into a single re-encode on the next redraw. The default,
+  `LV_QRCODE_UPDATE_MODE_IMMEDIATE`, re-encodes inside the setter.
+
+- New: `lv_qrcode_render()` re-encodes the stored payload without taking it as an
+  argument, which is how property changes made in the deferred update mode are applied.
+
+- New: `lv_qrcode_is_render_valid()` reports whether the last encode succeeded, for the
+  re-encodes whose result cannot be returned (the void property setters, and the
+  deferred re-encode done by the draw pass).
+
+### lv_barcode
+
+- `lv_barcode_update()` is renamed to <ApiLink name="lv_barcode_set_data"/> and it returns `void`.
+  An empty string clears the barcode.
+- Removed: `lv_barcode_render()`, `lv_barcode_set/get_update_mode()`, `lv_barcode_is_render_valid()`
+  and `lv_barcode_update_mode_t`. Every change is applied right away, so just drop these calls.
+- The bars are no longer stretched to the widget's size. Each bar is `scale` pixels thick
+  (<ApiLink name="lv_barcode_set_scale"/>, 1 by default, 0 is not allowed) and the bars are centered
+  in the content area. The default width is `LV_SIZE_CONTENT`, so the widget is exactly as wide as the bars,
+  and the default height is `LV_DPI_DEF / 2`. With `LV_DIR_VER` set the width and height accordingly.
+- `lv_barcode_set_tiled()` is removed. The bars are always drawn as a 1 px strip repeated over
+  the thickness.
+- <ApiLink name="lv_barcode_get_encoding"/> takes `lv_obj_t *` instead of `const lv_obj_t *`.
+- Added <ApiLink name="lv_barcode_get_data"/> and <ApiLink name="lv_barcode_get_direction"/>.
+
+### lv_canvas
+
+- <ApiLink name="lv_canvas_set_buffer"/> takes the size of the buffer after the buffer, and returns
+  `LV_RESULT_INVALID` (it returned `void`) if the buffer is too small; the Canvas then keeps its previous
+  buffer. A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address, so
+  size it with `LV_CANVAS_BUF_SIZE()`, which leaves room for the alignment:
+
+  ```c
+  /* Before */
+  static uint8_t buf[100 * 50 * 4];
+  lv_canvas_set_buffer(canvas, buf, 100, 50, LV_COLOR_FORMAT_ARGB8888);
+
+  /* After */
+  static uint8_t buf[LV_CANVAS_BUF_SIZE(100, 50, 32, LV_DRAW_BUF_STRIDE_ALIGN)];
+  lv_canvas_set_buffer(canvas, buf, sizeof(buf), 100, 50, LV_COLOR_FORMAT_ARGB8888);
+  ```
+
+- `lv_canvas_get_image()` has been removed, use <ApiLink name="lv_canvas_get_draw_buf"/>: the draw buffer is
+  an image source, e.g. for <ApiLink name="lv_image_set_src"/>.
+
+### lv_lottie
+
+- <ApiLink name="lv_lottie_set_buffer"/> takes the buffer and its size first, like
+  <ApiLink name="lv_canvas_set_buffer"/>, and returns `LV_RESULT_INVALID` (it returned `void`) if the
+  buffer is too small; the Widget then keeps its previous buffer. A buffer that doesn't start on
+  `LV_DRAW_BUF_ALIGN` is used from the next aligned address, so size it with
+  `LV_DRAW_BUF_SIZE(w, h, LV_COLOR_FORMAT_ARGB8888)` instead of `w * h * 4`:
+
+  ```c
+  /* Before */
+  static uint8_t buf[64 * 64 * 4];
+  lv_lottie_set_buffer(lottie, 64, 64, buf);
+
+  /* After */
+  static uint8_t buf[LV_DRAW_BUF_SIZE(64, 64, LV_COLOR_FORMAT_ARGB8888)];
+  lv_lottie_set_buffer(lottie, buf, sizeof(buf), 64, 64);
+  ```
+
+### lv_span
+
+- `lv_spangroup_set_align()` has been removed, use the `text_align` style property instead:
+  ```c
+  /* Before */
+  lv_spangroup_set_align(obj, LV_TEXT_ALIGN_CENTER);
+
+  /* After */
+  lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  ```
+
+- `lv_spangroup_set_mode()` has been removed, control expanding/wrapping by setting the widget width instead:
+  ```c
+  /* Before */
+  lv_spangroup_set_mode(obj, LV_SPAN_MODE_EXPAND);
+
+  /* After — LV_SIZE_CONTENT expands to fit, a fixed value wraps */
+  lv_obj_set_width(obj, LV_SIZE_CONTENT);
+  ```
+
+  The `align` and `mode` entries of the property API (`LV_PROPERTY_SPAN_ALIGN`
+  and `LV_PROPERTY_SPAN_MODE`) are gone with them. Use the `text_align` style
+  property and the widget's width/height instead.
+
+### lv_textarea
+
+- `lv_textarea_set_align()` has been removed, use the `text_align` style property instead:
+  ```c
+  /* Before */
+  lv_textarea_set_align(obj, LV_TEXT_ALIGN_CENTER);
+
+  /* After */
+  lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  ```
+
+### lv_scale
+
+- `lv_scale_section_set_style()` has been removed, use the per-part setters instead:
+  ```c
+  /* Before */
+  lv_scale_section_set_style(section, LV_PART_MAIN,      &my_style);
+  lv_scale_section_set_style(section, LV_PART_INDICATOR, &my_style);
+  lv_scale_section_set_style(section, LV_PART_ITEMS,     &my_style);
+
+  /* After */
+  lv_scale_set_section_style_main(scale,      section, &my_style);
+  lv_scale_set_section_style_indicator(scale, section, &my_style);
+  lv_scale_set_section_style_items(scale,     section, &my_style);
+  ```
+
+- `lv_scale_section_set_range()` has been removed, use `lv_scale_set_section_range` instead:
+
+  ```c
+  /* Before */
+  lv_scale_section_set_range(section, 0, 10);
+
+  /* After */
+  lv_scale_set_section_range(scale, section, 0, 10);
+  ```
+
+### lv_menu
+
+- The `lv_menu` widget is removed. A menu is page navigation over base widgets
+  — pages built from `lv_obj` and a back button that swaps the visible page — so
+  build it directly instead. See the
+  [`lv_example_menu_navigation`](https://lvgl.io/docs/open/9.6/widgets/menu#building-a-menu-without-lv_menu)
+  example for a starting point.
+
+### lv_list
+
+- The `lv_list` widget has been removed, along with `LV_USE_LIST`. A list is just a
+  flex container with a column flow, so build one directly from `lv_obj` with a
+  `LV_FLEX_FLOW_COLUMN` layout instead. See the
+  [`lv_example_flex_list`](/common-widget-features/layouts/flex#building-a-list)
+  example for a starting point, and `lv_example_flex_list_reorder` for reordering
+  rows with <ApiLink name="lv_obj_move_to_index"/>.
+
+  | Removed | Build it as |
+  |---|---|
+  | `lv_list_create` | an `lv_obj` with `LV_FLEX_FLOW_COLUMN` |
+  | `lv_list_add_button` | an `lv_button` with `lv_pct(100)` width holding an icon and a label |
+  | `lv_list_add_text` | a full-width `lv_label` |
+  | `lv_list_get_button_text` / `lv_list_set_button_text` | read/write the button's `lv_label` child |
+  | `lv_list_add_translation_tag`, `lv_list_add_button_translation_tag`, `lv_list_set_button_translation_tag` | <ApiLink name="lv_label_set_text"/> with a tag resolved through the translation API |
+
+  The v8 aliases `lv_list_add_btn`, `lv_list_set_btn_text` and `lv_list_get_btn_text`
+  are gone with them.
+
+### lv_win
+
+- The `lv_win` widget has been removed, along with `LV_USE_WIN`. A window is just a
+  flex column with a header bar and a content area, so build one directly from
+  `lv_obj` instead. See the
+  [`lv_example_flex_win`](/common-widget-features/layouts/flex#building-a-window)
+  example for a starting point.
+
+  | Removed | Build it as |
+  |---|---|
+  | `lv_win_create` | an `lv_obj` with `LV_FLEX_FLOW_COLUMN` holding a header and a content child |
+  | `lv_win_get_header` | `lv_obj_get_child(win, 0)` |
+  | `lv_win_get_content` | `lv_obj_get_child(win, 1)` |
+  | `lv_win_add_title` | an `lv_label` in the header with `lv_obj_set_flex_grow(title, 1)` |
+  | `lv_win_add_button` | an `lv_button` in the header with a fixed width |
+
+### lv_gltf
+
+
+- `lv_gltf_set_animation_speed()` and `lv_gltf_get_animation_speed()` functions have been removed.
+   Instead the animation should be set for one of the loaded models.
+
+   ```c
+   /* Before */
+   lv_gltf_set_animation_speed(gltf, 1000);
+   /* After */
+   lv_gltf_model_t * model = lv_gltf_get_primary_model(gltf); /* or lv_gltf_get_model_by_index */
+   lv_gltf_model_set_animation_speed(model, 1000);
+   ```
+---
+
+## Drawing
+
+### lv_draw_buf
+
+- `lv_image_buf_set_palette()` has been removed, use <ApiLink name="lv_draw_buf_set_palette"/> instead.
+- `lv_image_buf_free()` has been removed, use <ApiLink name="lv_draw_buf_destroy"/> instead.
+
+Draw buffers global handlers have been removed. Instead each draw buffer is now created with its own interface.
+The interfaces are provided by the draw units. A buffer can be a larger object that the interface allocates,
+so it can no longer live in a caller-provided struct or a static variable. Access the pixels through 
+<ApiLink name="lv_draw_buf_map"/> and <ApiLink name="lv_draw_buf_unmap"/>, which also do any cache maintenance the memory needs.
+
+| Removed | Replacement |
+|---|---|
+| `lv_draw_buf_create()`, `lv_draw_buf_create_ex()` | <ApiLink name="lv_draw_buf_create_image"/>, <ApiLink name="lv_draw_buf_create_glyph"/>, <ApiLink name="lv_draw_buf_create_layer"/> or <ApiLink name="lv_draw_buf_create_display"/> with <ApiLink name="lv_display_get_draw_buf_interface"/>; <ApiLink name="lv_draw_buf_reshape"/> for an exact stride |
+| `lv_draw_buf_init()`, `LV_DRAW_BUF_DEFINE_STATIC()`, `LV_DRAW_BUF_INIT_STATIC()`, `lv_draw_buf_from_image()` | <ApiLink name="lv_draw_buf_import"/> on your memory, and <ApiLink name="lv_draw_buf_destroy"/> when done |
+| `lv_draw_buf_to_image()` | The draw buffer is already an image source |
+| `LV_IMAGE_FLAGS_ALLOCATED` | A draw buffer's header has the magic `LV_DRAW_BUF_HEADER_MAGIC`; free any draw buffer with <ApiLink name="lv_draw_buf_destroy"/> |
+| `LV_IMAGE_FLAGS_MODIFIABLE` | A draw buffer is writable unless it was imported read-only; an image source whose content changes (video) is a draw buffer, and a write to it bumps `write_count` |
+| `lv_draw_buf_dup()`, `lv_draw_buf_dup_ex()` | `lv_draw_buf_create_image()` and <ApiLink name="lv_draw_buf_copy"/> |
+| `lv_draw_buf_align()`, `lv_draw_buf_align_ex()` | <ApiLink name="lv_draw_buf_import"/> aligns the start; <ApiLink name="lv_draw_buf_get_align"/> |
+| `lv_draw_buf_goto_xy()` | <ApiLink name="lv_draw_buf_mapping_goto_xy"/> on a mapping from <ApiLink name="lv_draw_buf_map"/> |
+| `lv_draw_buf_width_to_stride()`, `lv_draw_buf_width_to_stride_ex()` | <ApiLink name="lv_draw_buf_get_stride"/> with the interface of the buffer, e.g. <ApiLink name="lv_display_get_draw_buf_interface"/> for a display's buffer |
+| `lv_draw_buf_invalidate_cache()`, `lv_draw_buf_flush_cache()` | <ApiLink name="lv_draw_buf_map"/> / <ApiLink name="lv_draw_buf_unmap"/> |
+| `lv_draw_buf_handlers_t`, `lv_draw_buf_get_handlers()`, `lv_draw_buf_get_font_handlers()`, `lv_draw_buf_get_image_handlers()`, `lv_draw_buf_init_with_default_handlers()`, `lv_draw_buf_handlers_init()` | The draw unit's interface; data cache operations go through `LV_DCACHE_PROVIDER` |
+| `lv_display_set_draw_buf_handlers()` | The draw unit's interface |
+
+### lv_snapshot
+
+- `lv_snapshot_free()` has been removed, use <ApiLink name="lv_draw_buf_destroy"/> directly instead.
+- `lv_snapshot_take_to_buf()` has been removed, use <ApiLink name="lv_snapshot_take_to_draw_buf"/> instead:
+
+```c
+  /* Before */
+  lv_snapshot_take_to_buf(obj, cf, dsc, buf, buf_size);
+  /* After */
+  lv_snapshot_take_to_draw_buf(obj, cf, draw_buf);
+  lv_draw_buf_destroy(draw_buf);
+```
+
+---
+
+## Layouts
+
+`lv_layout_register` has been removed. Use <ApiLink name="lv_layout_create"/>, which
+takes a callback struct. A layout has two callbacks: one sets the children's sizes, the other places them.
+
+```c
+/* Before */
+uint32_t layout = lv_layout_register(my_layout_update, &user_data);
+
+/* After */
+lv_layout_callbacks_t callbacks = {
+    .update_sizes_cb = my_update_sizes,         /*Can be NULL*/
+    .update_positions_cb = my_update_positions,
+};
+uint32_t layout = lv_layout_create(callbacks, &user_data);
+```
+
+- `update_sizes_cb` can be called more than once per layout update, e.g. after the content size of
+  a child resolved, so it must give the same result for the same input.
+- `layout_update_cb` and `get_min_size_cb` are removed. `lv_layout_update_cb_t` is renamed to
+  `lv_layout_update_position_cb_t`.
+- Removed: `lv_obj_refr_size()` and `lv_obj_refr_pos()`, use <ApiLink name="lv_obj_mark_layout_as_dirty"/>.
+  `lv_obj_move_to()`, use <ApiLink name="lv_obj_set_pos"/>.
+- Removed without replacement: `lv_obj_is_style_any_width/height_content()`,
+  `lv_obj_get_style_clamped_width/height()`, `lv_obj_is_width/height_min/max()`,
+  `lv_clamp_width/height()`.
+- Moved to the private API: `lv_obj_calc_dynamic_width/height()`, `lv_obj_move_children_by()`.
+- Removed events: `LV_EVENT_LAYOUT_CHANGED` (use `LV_EVENT_SIZE_CHANGED` on the child) and
+  `LV_EVENT_UPDATE_LAYOUT_COMPLETED`. The codes of the later events changed.
+- `LV_EVENT_CHILD_CHANGED` is no longer sent when a layout moves or resizes a child.
+- `LV_EVENT_SIZE_CHANGED` has no parameter in case of widgets, so `lv_event_get_old_size()` returns `NULL`.
+  It is sent during the layout update, so don't change a layout related `LV_PART_MAIN` style
+  (size, position, flex, grid, etc.) in its handler, as it asserts.
+- <ApiLink name="lv_obj_update_layout"/> returns `lv_result_t`. It returns `LV_RESULT_INVALID` without
+  doing anything if it's called during a layout update (e.g. from an `LV_EVENT_SIZE_CHANGED` handler).
+  The sizes are already final there, so the result can usually be ignored.
+
+### Layout behavior changes
+
+The layout is now calculated in a single pass, so some edge cases behave differently:
+
+- `LV_SIZE_CONTENT` is no longer supported as `min_width`, `max_width`, `min_height` or `max_height`.
+  It is ignored with a warning. Use `LV_SIZE_CONTENT` as `width`/`height` instead, or a fixed limit.
+- A percentage `min/max_width/height` is ignored while an `LV_SIZE_CONTENT` parent is being
+  measured, so it can't grow the parent. It is applied afterwards, so the child can overflow the parent.
+- A percentage `x`/`y` in an `LV_SIZE_CONTENT` parent is resolved against the parent's final size
+  (it was 0 earlier). The parent measures the child as if `x`/`y` were 0.
+- A percentage `width`/`height` in an `LV_SIZE_CONTENT` parent still doesn't count towards the
+  parent's size, and it is resolved against the parent's final size.
+- A newly created Widget has `(0;0)` coordinates and zero size until the next layout update. Call
+  <ApiLink name="lv_obj_update_layout"/> before reading its coordinates or size.
+- Flex: an `LV_SIZE_CONTENT` container is as large as its fixed size items plus the min size of its
+  grow items, as before. If it has a larger `min_width`/`min_height`, the grow items share that extra space too.
+  Such a container never wraps.
+- Grid: a `STRETCH` item respects its `min/max_width/height` and stays at the start of the cell.
+- Grid: an item spanning several `LV_GRID_CONTENT` tracks makes those tracks grow to fit it.
+  Earlier such items were ignored when sizing `CONTENT` tracks.
+- Label: a percentage `max_width` works for wrapping. The long mode (dots, scroll, etc.) is applied
+  when the label is drawn, not right after the layout update.
+- Label: <ApiLink name="lv_label_set_offset_x"/> and <ApiLink name="lv_label_set_offset_y"/> are added to
+  shift the text within the label.
+- Roller: the label is only a text holder now. Its position doesn't change, use
+  <ApiLink name="lv_label_get_offset_y"/> instead of its `y` coordinate. An `LV_SIZE_CONTENT` roller is as
+  wide as the wider of the main and selected texts.
+
+---
+
+## Image
+
+### SVG
+
+The SVG module internal structures were previously leaked to the public API.
+v9.6 moves these structures to the private API. If you have code that relies on this module, you
+can enable LVGL's private api by including `lvgl_private.h` or simply enabling `LV_USE_PRIVATE_API`
+
+<Callout type="info">
+No public API usage required the user to access these private structures so
+if you were simply using the public API, this doesn't change anything for you.
+</Callout>
+
+---
+
+## Misc
+
+### Event
+
+The `lv_event_list_t` structure was previously leaked to the public API.
+v9.6 moves it to the private API. If you have code that relies on the internals of this structure,
+you can enable LVGL's private api by including `lvgl_private.h` or simply enabling `LV_USE_PRIVATE_API`
+
+<Callout type="info">
+No public API usage required the user to access this private structure so
+if you were simply using the public API, this doesn't change anything for you.
+</Callout>
+
+`LV_EVENT_REFR_REQUEST` is sent only for the first invalidated area after each refresh, not for every area.
+
+### Array
+
+The `lv_array` module was previously leaked to the public LVGL API through the SVG and Event
+modules. v9.6 moves it to the private API. If you have code that relies on this module, you
+can enable LVGL's private api by including `lvgl_private.h` or simply enabling `LV_USE_PRIVATE_API`
+
+### Tree
+
+The `lv_tree` module was previously leaked to the public LVGL API through the SVG module.
+v9.6 moves it to the private API. If you have code that relies on this module, you
+can enable LVGL's private api by including `lvgl_private.h` or simply enabling `LV_USE_PRIVATE_API`
+
+### File system
+
+<ApiLink name="lv_fs_path_get_size" /> returns `LV_FS_RES_NOT_EX` for a path that doesn't exist
+(it was `LV_FS_RES_UNKNOWN`), and `LV_FS_RES_OK` with a size of 0 for a directory. Use
+<ApiLink name="lv_fs_stat" /> to tell files and directories apart.
+
+---
+
+## Others
+
+### lv_file_explorer
+
+- The `lv_file_explorer` widget has been removed. A file explorer is a path header
+  plus a table of directory entries read with the [`lv_fs`](/main-modules/fs) API,
+  so build it directly instead. See the
+  [`lv_example_table_file_browser`](/widgets/table#building-a-file-explorer) example
+  for a starting point.
+
+### lv_fragment
+
+- The `lv_fragment` module has been removed.
+
+---
+
+## Libraries
+
+### glTF
+
+- `lv_gltf_set_env_brightness()` and `lv_gltf_get_env_brightness()` have been
+  removed. Use <ApiLink name="lv_gltf_set_environment_brightness"/> and
+  <ApiLink name="lv_gltf_get_environment_brightness"/>, which take and return a
+  multiplier (`1.0` = neutral) instead of a percentage.
+
+  ```c
+  /* Before */
+  lv_gltf_set_env_brightness(gltf, 150);
+
+  /* After */
+  lv_gltf_set_environment_brightness(gltf, 1.5f);
+  ```
+
+### rlottie
+
+- The rlottie player has been removed, along with `LV_USE_RLOTTIE` and the
+  `env_support/esp/rlottie` build glue. Use the
+  [`lv_lottie`](/widgets/lottie) widget, which renders through ThorVG and needs
+  no external library.
+
+  | Removed | Replacement |
+  |---|---|
+  | `lv_rlottie_create_from_file` | <ApiLink name="lv_lottie_create"/> + <ApiLink name="lv_lottie_set_src_file"/> |
+  | `lv_rlottie_create_from_raw` | <ApiLink name="lv_lottie_create"/> + <ApiLink name="lv_lottie_set_src_data"/> |
+  | `lv_rlottie_set_play_mode` | <ApiLink name="lv_lottie_get_anim"/> and the `lv_anim` API |
+  | `lv_rlottie_set_current_frame` | <ApiLink name="lv_lottie_get_anim"/> and the `lv_anim` API |

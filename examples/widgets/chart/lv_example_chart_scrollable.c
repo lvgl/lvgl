@@ -56,7 +56,7 @@ void lv_example_chart_scrollable(void)
     lv_scale_set_total_tick_count(scale, 12);
     lv_scale_set_major_tick_every(scale, 1);
     lv_scale_set_label_show(scale, true);
-    static const char * scale_text_src_1[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", NULL};
-    lv_scale_set_text_src(scale, scale_text_src_1);
+    static const char * scale_text_src_0[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", NULL};
+    lv_scale_set_text_src(scale, scale_text_src_0);
 }
 #endif

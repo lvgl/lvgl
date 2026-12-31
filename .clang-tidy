@@ -1,0 +1,44 @@
+# Static analysis of LVGL's own code, without the third party sources.
+# Run it with scripts/static_checks/check_clang_tidy.py
+#
+# clang-analyzer-*: path-sensitive bugs (null deref, use after free, leaks, uninitialised reads),
+#   without security.insecureAPI.DeprecatedOrUnsafeBufferHandling: wants memset_s & co. (C11 Annex K)
+#   without optin.core.EnumCastOutOfRange: LVGL combines enum flags with |
+#   optin.performance.Padding: the order of the struct members is deliberate
+#   security.insecureAPI.strcpy: lv_strcpy and lv_strcat wrap them
+# bugprone-*: patterns that are often bugs, without
+#   easily-swappable-parameters: flags every (ptr, len, len) signature
+#   implicit-widening-of-multiplication-result: mostly row * stride offsets, 
+#   which only wrap in buffers over 2 GB. Worth a run by hand now and then.
+#   narrowing-conversions: mostly small counts and sizes. Worth a run by hand now and then too
+#   multi-level-implicit-pointer-conversion: wants a cast on every lv_malloc/lv_free of a type **
+#   assignment-in-if-condition: if((x = lv_foo()) != LV_RESULT_OK)
+#   branch-clone: the branches with the same body are separate on purpose
+#   reserved-identifier: off flags every name starting with _
+# cert-err33-c: ignored return value of a function that can fail
+# cert-str34-c: char sign-extended to a larger integer
+# cert-flp30-c: float loop counter
+Checks: >-
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -clang-analyzer-optin.performance.Padding,
+  -clang-analyzer-security.insecureAPI.strcpy,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-branch-clone,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-reserved-identifier,
+  cert-err33-c,
+  cert-str34-c,
+  cert-flp30-c
+ExtraArgs: ['-Wno-unknown-warning-option']
+CheckOptions:
+  # `= {0}` marks a buffer that isn't mapped yet
+  bugprone-invalid-enum-default-initialization.IgnoredEnums: '::std::errc;::lv_draw_buf_access_t'
+  # The log and assert macros use `__func__`, also in lambdas
+  bugprone-lambda-function-name.IgnoreMacros: true

@@ -10,8 +10,8 @@
  * @brief Display an image registered globally for the project.
  *
  * `lv_image` paints whatever is set as its `src`.
- * In C the image can be a file or a C array.
- * In XML the source needs to b set in globals.xml.
+ * The image is registered by name in
+ * `globals.xml`, either compiled in as a C array or loaded from a file.
  */
 void lv_example_image_src(void)
 {

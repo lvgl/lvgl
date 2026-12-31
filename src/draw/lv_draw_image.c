@@ -9,7 +9,7 @@
 
 #include "lv_draw_image_private.h"
 #include "../misc/lv_area_private.h"
-#include "lv_image_decoder_private.h"
+#include "../image/lv_image_decoder_private.h"
 #include "lv_draw_private.h"
 #include "../core/lv_obj_private.h"
 
@@ -25,10 +25,10 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void img_decode_and_draw(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void img_decode_and_draw(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                 lv_image_decoder_dsc_t * decoder_dsc, lv_area_t * relative_decoded_area,
                                 const lv_area_t * img_area, const lv_area_t * clipped_img_area,
-                                lv_draw_image_core_cb draw_core_cb);
+                                lv_draw_image_core_cb draw_core_cb, void * user_data);
 
 /**********************
  *  STATIC VARIABLES
@@ -44,6 +44,8 @@ static void img_decode_and_draw(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
 
 void lv_draw_image_dsc_init(lv_draw_image_dsc_t * dsc)
 {
+    LV_CHECK_ARG(dsc != NULL, return);
+
     lv_memzero(dsc, sizeof(lv_draw_image_dsc_t));
     dsc->recolor = lv_color_black();
     dsc->opa = LV_OPA_COVER;
@@ -54,44 +56,52 @@ void lv_draw_image_dsc_init(lv_draw_image_dsc_t * dsc)
     dsc->base.dsc_size = sizeof(lv_draw_image_dsc_t);
 }
 
-lv_draw_image_dsc_t * lv_draw_task_get_image_dsc(lv_draw_task_t * task)
+lv_draw_image_dsc_t * lv_draw_dsc_get_image_dsc(lv_draw_dsc_t * dsc)
 {
-    return task->type == LV_DRAW_TASK_TYPE_IMAGE ? (lv_draw_image_dsc_t *)task->draw_dsc : NULL;
+    LV_CHECK_ARG(dsc != NULL, return NULL);
+    LV_CHECK_ARG(dsc->type == LV_DRAW_DSC_TYPE_IMAGE, return NULL);
+
+    return (lv_draw_image_dsc_t *)dsc;
 }
 
 void lv_draw_layer(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
+    LV_CHECK_ARG(layer != NULL, return);
+    LV_CHECK_ARG(dsc != NULL, return);
+    LV_CHECK_ARG(coords != NULL, return);
+
+    /*The child layer is consumed here: delete it even if it's not drawn*/
+    lv_layer_t * layer_to_draw = (lv_layer_t *)dsc->src;
+
     if(dsc->scale_x <= 0 || dsc->scale_y <= 0) {
         /* NOT draw if scale is negative or zero */
+        lv_draw_layer_delete(layer_to_draw);
         return;
     }
 
     LV_PROFILER_DRAW_BEGIN;
 
-    lv_draw_task_t * t = lv_draw_add_task(layer, coords, LV_DRAW_TASK_TYPE_LAYER);
-    lv_draw_image_dsc_t * new_image_dsc = t->draw_dsc;
-    lv_memcpy(new_image_dsc, dsc, sizeof(*dsc));
-    t->state = LV_DRAW_TASK_STATE_BLOCKED;
-
-    lv_image_buf_get_transformed_area(&t->_real_area, lv_area_get_width(coords), lv_area_get_height(coords),
-                                      dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
-    lv_area_move(&t->_real_area, coords->x1, coords->y1);
+    lv_draw_image_dsc_t local = *dsc;
 
     /*If the image_area is not set assume that it's the same as the rendering area */
-    if(new_image_dsc->image_area.x2 == LV_COORD_MIN) {
-        new_image_dsc->image_area = *coords;
+    if(local.image_area.x2 == LV_COORD_MIN) {
+        local.image_area = *coords;
     }
 
-    lv_layer_t * layer_to_draw = (lv_layer_t *)dsc->src;
-    layer_to_draw->all_tasks_added = true;
+    lv_draw_dsc_submit(&local.base, LV_DRAW_DSC_TYPE_LAYER, layer, coords);
 
-    lv_draw_finalize_task_creation(layer, t);
+    /*The layer has been blended (or dropped), so it's not needed anymore*/
+    lv_draw_layer_delete(layer_to_draw);
 
     LV_PROFILER_DRAW_END;
 }
 
-void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv_area_t * image_coords)
+void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
+    LV_CHECK_ARG(layer != NULL, return);
+    LV_CHECK_ARG(dsc != NULL, return);
+    LV_CHECK_ARG(coords != NULL, return);
+
     if(dsc->src == NULL) {
         LV_LOG_WARN("Image draw: src is NULL");
         return;
@@ -106,12 +116,13 @@ void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv
     LV_PROFILER_DRAW_BEGIN;
 
     if(dsc->base.drop_shadow_opa) {
-        lv_layer_t * ds_layer = lv_draw_layer_create_drop_shadow(layer, &dsc->base, image_coords);
-        LV_ASSERT_NULL(ds_layer);
-        lv_draw_image_dsc_t ds_dsc = *dsc;
-        ds_dsc.base.drop_shadow_opa = 0; /*Disable drop shadow so rendering below will render plain image*/
-        lv_draw_image(ds_layer, &ds_dsc, image_coords);
-        lv_draw_layer_finish_drop_shadow(ds_layer, &dsc->base);
+        lv_layer_t * ds_layer = lv_draw_layer_create_drop_shadow(layer, &dsc->base, coords);
+        if(ds_layer) {
+            lv_draw_image_dsc_t ds_dsc = *dsc;
+            ds_dsc.base.drop_shadow_opa = 0; /*Disable drop shadow so rendering below will render plain image*/
+            lv_draw_image(ds_layer, &ds_dsc, coords);
+            lv_draw_layer_finish_drop_shadow(ds_layer, &dsc->base);
+        }
     }
 
     lv_draw_image_dsc_t new_image_dsc;
@@ -125,25 +136,19 @@ void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv
 
     /*If the image_area is not set assume that it's the same as the rendering area */
     if(new_image_dsc.image_area.x2 == LV_COORD_MIN) {
-        new_image_dsc.image_area = *image_coords;
+        new_image_dsc.image_area = *coords;
     }
 
     /*Typical case, draw the image as bitmap*/
     if(!(new_image_dsc.header.flags & LV_IMAGE_FLAGS_CUSTOM_DRAW)) {
-        lv_draw_task_t * t = lv_draw_add_task(layer, image_coords, LV_DRAW_TASK_TYPE_IMAGE);
-        lv_memcpy(t->draw_dsc, &new_image_dsc, sizeof(lv_draw_image_dsc_t));
-
-        lv_image_buf_get_transformed_area(&t->_real_area, lv_area_get_width(image_coords), lv_area_get_height(image_coords),
-                                          dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
-        lv_area_move(&t->_real_area, image_coords->x1, image_coords->y1);
-
-        lv_draw_finalize_task_creation(layer, t);
+        lv_draw_dsc_submit(&new_image_dsc.base, LV_DRAW_DSC_TYPE_IMAGE, layer, coords);
     }
     /*Use a custom draw callback*/
     else {
 
         lv_image_decoder_dsc_t decoder_dsc;
-        res = lv_image_decoder_open(&decoder_dsc, new_image_dsc.src, NULL);
+        const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+        res = lv_image_decoder_open(&decoder_dsc, new_image_dsc.src, ifc, NULL);
         if(res != LV_RESULT_OK) {
             LV_LOG_ERROR("Failed to open image");
             LV_PROFILER_DRAW_END;
@@ -151,38 +156,20 @@ void lv_draw_image(lv_layer_t * layer, const lv_draw_image_dsc_t * dsc, const lv
         }
 
         if(decoder_dsc.decoder && decoder_dsc.decoder->custom_draw_cb) {
-            lv_area_t draw_area = layer->buf_area;
-            lv_area_t coords_area = *image_coords;
+            lv_area_t transformed_coords;
+            lv_image_buf_get_transformed_area(&transformed_coords,
+                                              new_image_dsc.header.w, new_image_dsc.header.h,
+                                              dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
+            lv_area_move(&transformed_coords, coords->x1, coords->y1);
 
-            lv_area_t obj_area = dsc->base.obj->coords;
-            if(layer->parent) { /* child layer */
-                if(lv_area_intersect(&coords_area, &coords_area, &obj_area)) {
-                    int32_t xpos = image_coords->x1 - draw_area.x1;
-                    int32_t ypos = image_coords->y1 - draw_area.y1;
-
-                    lv_area_move(&coords_area, -(image_coords->x1 - xpos), -(image_coords->y1 - ypos));
-                    layer->_clip_area = coords_area;
-                    decoder_dsc.decoder->custom_draw_cb(layer, &decoder_dsc, &coords_area, &new_image_dsc, &coords_area);
+            /*Clip like bitmap images: the layer's clip area includes the extra draw size of the transform*/
+            lv_area_t clip_area = layer->buf_area;
+            if(lv_area_intersect(&clip_area, &clip_area, &transformed_coords)) {
+                if(lv_area_intersect(&clip_area, &clip_area, &layer->_clip_area)) {
+                    decoder_dsc.decoder->custom_draw_cb(layer, &decoder_dsc, &transformed_coords,
+                                                        &new_image_dsc, &clip_area);
                 }
             }
-            else {
-                lv_area_t clip_area = draw_area;
-                if(lv_area_intersect(&clip_area, &clip_area, &coords_area)) {
-
-                    lv_image_buf_get_transformed_area(&coords_area, lv_area_get_width(image_coords), lv_area_get_height(image_coords),
-                                                      dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
-                    lv_area_move(&coords_area, image_coords->x1, image_coords->y1);
-
-                    lv_image_buf_get_transformed_area(&clip_area, lv_area_get_width(image_coords), lv_area_get_height(image_coords),
-                                                      dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
-                    lv_area_move(&clip_area, image_coords->x1, image_coords->y1);
-
-                    if(lv_area_intersect(&clip_area, &clip_area, &obj_area)) {
-                        decoder_dsc.decoder->custom_draw_cb(layer, &decoder_dsc, &coords_area, &new_image_dsc, &clip_area);
-                    }
-                }
-            }
-
         }
 
         lv_image_decoder_close(&decoder_dsc);
@@ -209,9 +196,13 @@ lv_image_src_t lv_image_src_get_type(const void * src)
     }
 
     /**
-     * Only LV_IMAGE_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY are valid.
+     * Only LV_IMAGE_HEADER_MAGIC, LV_DRAW_BUF_HEADER_MAGIC and LV_IMAGE_HEADER_LEGACY are valid.
      * Any other value indicates a freed or corrupted buffer.
      */
+    if(first_byte == LV_DRAW_BUF_HEADER_MAGIC) {
+        return LV_IMAGE_SRC_DRAW_BUF;
+    }
+
     if(first_byte == LV_IMAGE_HEADER_MAGIC || first_byte == LV_IMAGE_HEADER_LEGACY) {
         return LV_IMAGE_SRC_VARIABLE;
     }
@@ -220,9 +211,9 @@ lv_image_src_t lv_image_src_get_type(const void * src)
     return LV_IMAGE_SRC_UNKNOWN;
 }
 
-void lv_draw_image_normal_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+void lv_draw_image_normal_helper(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_image_dsc_t * draw_dsc,
                                  const lv_area_t * coords, lv_draw_image_core_cb draw_core_cb,
-                                 const lv_image_decoder_args_t * decoder_args)
+                                 const lv_image_decoder_args_t * decoder_args, void * user_data)
 {
     if(draw_core_cb == NULL) {
         LV_LOG_WARN("draw_core_cb is NULL");
@@ -230,7 +221,7 @@ void lv_draw_image_normal_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t *
     }
 
     lv_area_t draw_area;
-    lv_area_copy(&draw_area, coords);
+    draw_area = *coords;
     if(draw_dsc->rotation || draw_dsc->scale_x != LV_SCALE_NONE || draw_dsc->scale_y != LV_SCALE_NONE) {
         int32_t w = lv_area_get_width(coords);
         int32_t h = lv_area_get_height(coords);
@@ -245,25 +236,26 @@ void lv_draw_image_normal_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t *
     }
 
     lv_area_t clipped_img_area;
-    if(!lv_area_intersect(&clipped_img_area, &draw_area, &t->clip_area)) {
+    if(!lv_area_intersect(&clipped_img_area, &draw_area, clip_area)) {
         return;
     }
 
     lv_image_decoder_dsc_t decoder_dsc;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, decoder_args);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, ifc, decoder_args);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");
         return;
     }
 
-    img_decode_and_draw(t, draw_dsc, &decoder_dsc, NULL, coords, &clipped_img_area, draw_core_cb);
+    img_decode_and_draw(layer, draw_dsc, &decoder_dsc, NULL, coords, &clipped_img_area, draw_core_cb, user_data);
 
     lv_image_decoder_close(&decoder_dsc);
 }
 
-void lv_draw_image_tiled_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+void lv_draw_image_tiled_helper(lv_layer_t * layer, const lv_area_t * clip_area, const lv_draw_image_dsc_t * draw_dsc,
                                 const lv_area_t * coords, lv_draw_image_core_cb draw_core_cb,
-                                const lv_image_decoder_args_t * decoder_args)
+                                const lv_image_decoder_args_t * decoder_args, void * user_data)
 {
     if(draw_core_cb == NULL) {
         LV_LOG_WARN("draw_core_cb is NULL");
@@ -271,7 +263,8 @@ void lv_draw_image_tiled_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
     }
 
     lv_image_decoder_dsc_t decoder_dsc;
-    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, decoder_args);
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(layer->display);
+    lv_result_t res = lv_image_decoder_open(&decoder_dsc, draw_dsc->src, ifc, decoder_args);
     if(res != LV_RESULT_OK) {
         LV_LOG_ERROR("Failed to open image");
         return;
@@ -303,9 +296,10 @@ void lv_draw_image_tiled_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
         while(tile_area.x1 <= coords->x2) {
 
             lv_area_t clipped_img_area;
-            if(lv_area_intersect(&clipped_img_area, &tile_area, coords)) {
-                img_decode_and_draw(t, draw_dsc, &decoder_dsc, &relative_decoded_area, &tile_area, &clipped_img_area,
-                                    draw_core_cb);
+            if(lv_area_intersect(&clipped_img_area, &tile_area, coords) &&
+               lv_area_intersect(&clipped_img_area, &clipped_img_area, clip_area)) {
+                img_decode_and_draw(layer, draw_dsc, &decoder_dsc, &relative_decoded_area, &tile_area,
+                                    &clipped_img_area, draw_core_cb, user_data);
             }
 
             tile_area.x1 += img_w;
@@ -321,6 +315,13 @@ void lv_draw_image_tiled_helper(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
     lv_image_decoder_close(&decoder_dsc);
 }
 
+void lv_draw_image_get_transformed_area(lv_area_t * res, const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
+{
+    lv_image_buf_get_transformed_area(res, lv_area_get_width(coords), lv_area_get_height(coords),
+                                      dsc->rotation, dsc->scale_x, dsc->scale_y, &dsc->pivot);
+    lv_area_move(res, coords->x1, coords->y1);
+}
+
 void lv_image_buf_get_transformed_area(lv_area_t * res, int32_t w, int32_t h, int32_t angle,
                                        uint16_t scale_x, uint16_t scale_y, const lv_point_t * pivot)
 {
@@ -334,28 +335,28 @@ void lv_image_buf_get_transformed_area(lv_area_t * res, int32_t w, int32_t h, in
 
     lv_point_t p[4] = {
         {0, 0},
-        {w, 0},
-        {0, h},
-        {w, h},
+        {w - 1, 0},
+        {0, h - 1},
+        {w - 1, h - 1},
     };
     lv_point_transform(&p[0], angle, scale_x, scale_y, pivot, true);
     lv_point_transform(&p[1], angle, scale_x, scale_y, pivot, true);
     lv_point_transform(&p[2], angle, scale_x, scale_y, pivot, true);
     lv_point_transform(&p[3], angle, scale_x, scale_y, pivot, true);
     res->x1 = LV_MIN4(p[0].x, p[1].x, p[2].x, p[3].x);
-    res->x2 = LV_MAX4(p[0].x, p[1].x, p[2].x, p[3].x) - 1;
+    res->x2 = LV_MAX4(p[0].x, p[1].x, p[2].x, p[3].x);
     res->y1 = LV_MIN4(p[0].y, p[1].y, p[2].y, p[3].y);
-    res->y2 = LV_MAX4(p[0].y, p[1].y, p[2].y, p[3].y) - 1;
+    res->y2 = LV_MAX4(p[0].y, p[1].y, p[2].y, p[3].y);
 }
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-static void img_decode_and_draw(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void img_decode_and_draw(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                                 lv_image_decoder_dsc_t * decoder_dsc, lv_area_t * relative_decoded_area,
                                 const lv_area_t * img_area, const lv_area_t * clipped_img_area,
-                                lv_draw_image_core_cb draw_core_cb)
+                                lv_draw_image_core_cb draw_core_cb, void * user_data)
 {
     lv_draw_image_sup_t sup;
     sup.alpha_color = draw_dsc->recolor;
@@ -364,10 +365,15 @@ static void img_decode_and_draw(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
 
     /*The whole image is available, just draw it*/
     if(decoder_dsc->decoded && (relative_decoded_area == NULL || relative_decoded_area->x1 == LV_COORD_MIN)) {
-        draw_core_cb(t, draw_dsc, decoder_dsc, &sup, img_area, clipped_img_area);
+        draw_core_cb(layer, draw_dsc, decoder_dsc, &sup, img_area, clipped_img_area, user_data);
     }
     /*Draw in smaller pieces*/
     else {
+        if(draw_dsc->rotation != 0 || draw_dsc->scale_x != LV_SCALE_NONE || draw_dsc->scale_y != LV_SCALE_NONE) {
+            LV_LOG_WARN("Partially decoded images cannot be transformed");
+            return;
+        }
+
         lv_area_t relative_full_area_to_decode = *clipped_img_area;
         lv_area_move(&relative_full_area_to_decode, -img_area->x1, -img_area->y1);
         lv_area_t tmp;
@@ -387,8 +393,8 @@ static void img_decode_and_draw(lv_draw_task_t * t, const lv_draw_image_dsc_t * 
                 /*Limit draw area to the current decoded area and draw the image*/
                 lv_area_t clipped_img_area_sub;
                 if(lv_area_intersect(&clipped_img_area_sub, clipped_img_area, &absolute_decoded_area)) {
-                    draw_core_cb(t, draw_dsc, decoder_dsc, &sup,
-                                 &absolute_decoded_area, &clipped_img_area_sub);
+                    draw_core_cb(layer, draw_dsc, decoder_dsc, &sup, &absolute_decoded_area, &clipped_img_area_sub,
+                                 user_data);
                 }
             }
         }

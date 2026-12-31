@@ -241,11 +241,11 @@ void test_anim_vsync_mode(void)
 
     /*Use vsync events to notify anim updates*/
     lv_tick_inc(10);
-    lv_display_send_vsync_event(NULL, NULL);
+    lv_display_send_vsync_event(lv_display_get_default(), NULL);
     TEST_ASSERT_EQUAL(9, var);
 
     lv_tick_inc(10);
-    lv_display_send_vsync_event(NULL, NULL);
+    lv_display_send_vsync_event(lv_display_get_default(), NULL);
     TEST_ASSERT_EQUAL(19, var);
 
     lv_anim_enable_vsync_mode(false);
@@ -253,7 +253,7 @@ void test_anim_vsync_mode(void)
 
     /* Should not update the animation with vsync events when vsync mode is disabled */
     lv_tick_inc(20);
-    lv_display_send_vsync_event(NULL, NULL);
+    lv_display_send_vsync_event(lv_display_get_default(), NULL);
     TEST_ASSERT_EQUAL(19, var);
 
     /* Test normal timer mode */
@@ -261,6 +261,36 @@ void test_anim_vsync_mode(void)
     TEST_ASSERT_EQUAL(59, var);
 
     lv_anim_delete(&var, exec_cb);
+}
+
+static void start_cb_delete_self(lv_anim_t * anim)
+{
+    (*(int *)lv_anim_get_user_data(anim))++;
+    lv_anim_delete(anim->var, NULL);
+}
+
+void test_anim_delete_in_start_cb(void)
+{
+    int32_t var = -1;
+    int start_cb_call_count = 0;
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &var);
+    lv_anim_set_user_data(&a, &start_cb_call_count);
+    lv_anim_set_start_cb(&a, start_cb_delete_self);
+    lv_anim_set_values(&a, 0, 100);
+    lv_anim_set_exec_cb(&a, exec_cb);
+    lv_anim_set_duration(&a, 100);
+    lv_anim_set_delay(&a, 20);
+    lv_anim_set_early_apply(&a, false);
+    lv_anim_start(&a);
+
+    lv_test_wait(50);
+
+    TEST_ASSERT_EQUAL(1, start_cb_call_count);
+    TEST_ASSERT_EQUAL(-1, var);
+    TEST_ASSERT_EQUAL(0, lv_anim_count_running());
 }
 
 #endif

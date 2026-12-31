@@ -47,13 +47,14 @@ static vg_lite_fill_t path_append_inner_rect(lv_vg_lite_path_t * path,
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-void lv_draw_vg_lite_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc,
-                            const lv_area_t * coords)
+void lv_draw_vg_lite_border(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                            const lv_draw_border_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_vg_lite_unit_t * u = (lv_draw_vg_lite_unit_t *)t->draw_unit;
+    lv_draw_vg_lite_unit_t * u = (lv_draw_vg_lite_unit_t *)draw_unit;
+    LV_UNUSED(layer);
 
-    lv_area_t clip_area;
-    if(!lv_area_intersect(&clip_area, coords, &t->clip_area)) {
+    lv_area_t clipped_area;
+    if(!lv_area_intersect(&clipped_area, coords, clip_area)) {
         /*Fully clipped, nothing to do*/
         return;
     }
@@ -70,7 +71,7 @@ void lv_draw_vg_lite_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc
 
     lv_vg_lite_path_t * path = lv_vg_lite_path_get(u, VG_LITE_FP32);
     lv_vg_lite_path_set_quality(path, dsc->radius == 0 ? VG_LITE_LOW : VG_LITE_HIGH);
-    lv_vg_lite_path_set_bounding_box_area(path, &clip_area);
+    lv_vg_lite_path_set_bounding_box_area(path, &clipped_area);
 
     /* outer rect */
     lv_vg_lite_path_append_rect(path,
@@ -91,7 +92,7 @@ void lv_draw_vg_lite_border(lv_draw_task_t * t, const lv_draw_border_dsc_t * dsc
         fill_rule,
         &matrix,
         VG_LITE_BLEND_SRC_OVER,
-        lv_vg_lite_color(dsc->color, dsc->opa, true));
+        lv_vg_lite_paint_color(dsc->color, dsc->opa));
 
     lv_vg_lite_path_drop(u, path);
     LV_PROFILER_DRAW_END;
@@ -113,8 +114,9 @@ static vg_lite_fill_t path_append_inner_rect(lv_vg_lite_path_t * path,
     const int32_t border_w = dsc->width;
     const float border_w_max = LV_MIN(half_w, half_h);
 
-    /* normal fill, no inner rect */
-    if(border_w >= border_w_max) {
+    /* Full border that leaves no room for the inner rect: normal fill, no inner rect.
+     * Partial borders can not be reduced to a fill, they only cover the selected sides. */
+    if(border_w >= border_w_max && dsc->side == LV_BORDER_SIDE_FULL) {
         LV_PROFILER_DRAW_END;
         return VG_LITE_FILL_EVEN_ODD;
     }
@@ -133,32 +135,37 @@ static vg_lite_fill_t path_append_inner_rect(lv_vg_lite_path_t * path,
 
     /* no-radius case, simple inner rect */
     if(dsc->radius <= 0) {
-        int32_t x_offset = 0;
-        int32_t y_offset = 0;
-        int32_t w_inner = w;
-        int32_t h_inner = h;
+        /* A border wider than the rect is limited to the rect, like the SW renderer does */
+        const int32_t border_w_h = LV_MIN(border_w, w);
+        const int32_t border_w_v = LV_MIN(border_w, h);
 
-        if(dsc->side & LV_BORDER_SIDE_TOP) {
-            y_offset += border_w;
-            h_inner -= border_w;
-        }
-        if(dsc->side & LV_BORDER_SIDE_LEFT) {
-            x_offset += border_w;
-            w_inner -= border_w;
-        }
-        if(dsc->side & LV_BORDER_SIDE_BOTTOM) {
-            h_inner -= border_w;
-        }
-        if(dsc->side & LV_BORDER_SIDE_RIGHT) {
-            w_inner -= border_w;
+        int32_t x1 = x;
+        int32_t y1 = y;
+        int32_t x2 = x + w;
+        int32_t y2 = y + h;
+
+        if(dsc->side & LV_BORDER_SIDE_TOP) y1 += border_w_v;
+        if(dsc->side & LV_BORDER_SIDE_LEFT) x1 += border_w_h;
+        if(dsc->side & LV_BORDER_SIDE_BOTTOM) y2 -= border_w_v;
+        if(dsc->side & LV_BORDER_SIDE_RIGHT) x2 -= border_w_h;
+
+        /* The borders overlap and cover the whole rect, nothing to cut out */
+        if(x2 > x1 && y2 > y1) {
+            lv_vg_lite_path_append_rect(path, x1, y1, x2 - x1, y2 - y1, 0);
         }
 
-        lv_vg_lite_path_append_rect(path,
-                                    x + x_offset,
-                                    y + y_offset,
-                                    w_inner,
-                                    h_inner,
-                                    0);
+        LV_PROFILER_DRAW_END;
+        return VG_LITE_FILL_EVEN_ODD;
+    }
+
+    /* The selected sides overlap and cover the whole rect: normal fill of the (rounded) outer rect.
+     * It also keeps the corners on the far side rounded, a clamped border band would end square there. */
+    const bool has_left = dsc->side & LV_BORDER_SIDE_LEFT;
+    const bool has_right = dsc->side & LV_BORDER_SIDE_RIGHT;
+    const bool has_top = dsc->side & LV_BORDER_SIDE_TOP;
+    const bool has_bottom = dsc->side & LV_BORDER_SIDE_BOTTOM;
+    if(((has_left || has_right) && border_w >= w) || ((has_top || has_bottom) && border_w >= h)
+       || (has_left && has_right && border_w * 2 >= w) || (has_top && has_bottom && border_w * 2 >= h)) {
         LV_PROFILER_DRAW_END;
         return VG_LITE_FILL_EVEN_ODD;
     }

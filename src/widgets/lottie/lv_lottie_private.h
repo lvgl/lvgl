@@ -29,10 +29,10 @@ extern "C" {
  *      TYPEDEFS
  **********************/
 
-#if LV_USE_THORVG_EXTERNAL
-#include <thorvg_capi.h>
-#else
+#if LV_USE_THORVG_INTERNAL
 #include "../../libs/thorvg/thorvg_capi.h"
+#else
+#include <thorvg_capi.h>
 #endif
 
 typedef struct {
@@ -40,8 +40,11 @@ typedef struct {
     Tvg_Paint * tvg_paint;
     Tvg_Canvas * tvg_canvas;
     Tvg_Animation * tvg_anim;
-    lv_anim_t * anim;
     int32_t last_rendered_time;
+    void * tvg_target;              /**< Memory ThorVG renders into, as last mapped */
+    uint32_t tvg_target_stride;     /**< Stride of `tvg_target` in bytes */
+    int32_t tvg_target_w;
+    int32_t tvg_target_h;
 } lv_lottie_t;
 
 /**********************

@@ -34,7 +34,7 @@ extern GPU2D_HandleTypeDef hgpu2d;
 /* NemaGFX byte pool size in bytes.
  * One byte per peixel for masking/stencling plus 10240 for additional allocations.
  */
-#if defined(LV_NEMA_GFX_MAX_RESX) && defined(LV_NEMA_GFX_MAX_RESY)
+#if LV_USE_NEMA_VG
     #define NEMAGFX_MEM_POOL_SIZE          ((LV_NEMA_GFX_MAX_RESX * LV_NEMA_GFX_MAX_RESY) + 10240)
 #else
     /* LV_USE_NEMA_VG is 0 so masking/stencling memory is not needed. */
@@ -56,6 +56,11 @@ extern GPU2D_HandleTypeDef hgpu2d;
 /**********************
  *  STATIC VARIABLES
  **********************/
+
+/* Default to no special attribute; override via LV_NEMA_CUSTOM_INCLUDE. */
+#ifndef LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM
+    #define LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM
+#endif
 
 static uint8_t nemagfx_pool_mem[NEMAGFX_MEM_POOL_SIZE] LV_NEMA_STM32_HAL_ATTRIBUTE_POOL_MEM; /* NemaGFX memory pool */
 

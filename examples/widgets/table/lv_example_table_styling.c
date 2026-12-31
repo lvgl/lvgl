@@ -11,10 +11,8 @@
  *
  * Table has two relevant parts: `MAIN` (the background and overall frame)
  * and `ITEMS` (each cell — borders, padding, text). Attaching a named
- * `style_items` style covers every cell uniformly. To make the header row
- * stand out, attach a second style with `selector="items"` and the
- * row-specific state — but XML doesn't yet have a per-row selector; instead
- * set the header row's cell `ctrl` flags or restyle in code.
+ * `style_items` style covers every cell uniformly. Both styles are attached
+ * with a `selector` that names the part.
  */
 void lv_example_table_styling(void)
 {
@@ -25,13 +23,12 @@ void lv_example_table_styling(void)
 
     if(!inited) {
         lv_style_init(&style_table_main);
+        lv_style_init(&style_table_items);
         lv_style_set_bg_color(&style_table_main, lv_color_hex(0xffffff));
         lv_style_set_bg_opa(&style_table_main, (255 * 100 / 100));
         lv_style_set_radius(&style_table_main, 8);
         lv_style_set_border_color(&style_table_main, lv_color_hex(0xe5e7eb));
         lv_style_set_border_width(&style_table_main, 1);
-
-        lv_style_init(&style_table_items);
         lv_style_set_bg_color(&style_table_items, lv_color_hex(0xffffff));
         lv_style_set_bg_opa(&style_table_items, (255 * 100 / 100));
         lv_style_set_border_color(&style_table_items, lv_color_hex(0xe5e7eb));

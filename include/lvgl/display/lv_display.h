@@ -32,16 +32,9 @@ extern "C" {
  **********************/
 
 typedef enum {
-    LV_DISPLAY_ROTATION_0 = 0,
-    LV_DISPLAY_ROTATION_90,
-    LV_DISPLAY_ROTATION_180,
-    LV_DISPLAY_ROTATION_270
-} lv_display_rotation_t;
-
-typedef enum {
     /**
-     * Use the buffer(s) to render the screen is smaller parts.
-     * This way the buffers can be smaller then the display to save RAM. At least 1/10 screen size buffer(s) are recommended.
+     * Use the buffer(s) to render the screen in smaller parts.
+     * This way the buffers can be smaller than the display to save RAM. At least 1/10 screen size buffer(s) are recommended.
      */
     LV_DISPLAY_RENDER_MODE_PARTIAL,
 
@@ -79,6 +72,7 @@ typedef enum {
 } lv_screen_load_anim_t;
 
 typedef void (*lv_display_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+typedef void (*lv_display_draw_buf_flush_cb_t)(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 typedef void (*lv_display_flush_wait_cb_t)(lv_display_t * disp);
 typedef void (*lv_display_sync_cb_t)(lv_display_t * disp, const lv_area_t * area);
 typedef void (*lv_display_sync_wait_cb_t)(lv_display_t * disp);
@@ -97,13 +91,13 @@ lv_display_t * lv_display_create(int32_t hor_res, int32_t ver_res);
 
 /**
  * Remove a display
- * @param disp      pointer to display
+ * @param disp      pointer to display @nullable
  */
 void lv_display_delete(lv_display_t * disp);
 
 /**
  * Set a default display. The new screens will be created on it by default.
- * @param disp      pointer to a display
+ * @param disp      pointer to a display @nullable
  */
 void lv_display_set_default(lv_display_t * disp);
 
@@ -115,7 +109,7 @@ lv_display_t * lv_display_get_default(void);
 
 /**
  * Get the next display.
- * @param disp      pointer to the current display. NULL to initialize.
+ * @param disp      pointer to the current display. @nullable. When NULL it returns the first display.
  * @return          the next display or NULL if no more. Gives the first display when the parameter is NULL.
  */
 lv_display_t * lv_display_get_next(lv_display_t * disp);
@@ -156,9 +150,9 @@ void lv_display_set_offset(lv_display_t * disp, int32_t x, int32_t y);
 /**
  * Set the rotation of this display. LVGL will swap the horizontal and vertical resolutions internally.
  * @param disp      pointer to a display (NULL to use the default display)
- * @param rotation  `LV_DISPLAY_ROTATION_0/90/180/270`
+ * @param rotation  `LV_ROTATION_0/90/180/270`
  */
-void lv_display_set_rotation(lv_display_t * disp, lv_display_rotation_t rotation);
+void lv_display_set_rotation(lv_display_t * disp, lv_rotation_t rotation);
 
 /**
  * Use matrix rotation for the display. This function is depended on `LV_DRAW_TRANSFORM_USE_MATRIX`
@@ -236,12 +230,12 @@ int32_t lv_display_get_offset_y(const lv_display_t * disp);
  * @param disp      pointer to a display (NULL to use the default display)
  * @return          the current rotation
  */
-lv_display_rotation_t lv_display_get_rotation(lv_display_t * disp);
+lv_rotation_t lv_display_get_rotation(lv_display_t * disp);
 
 /**
  * Get if matrix rotation is enabled for a display or not
- * @param disp      pointer to a display (NULL to use the default display)
- * @return          true: matrix rotation is enabled; false: disabled
+ * @param disp      pointer to a display
+ * @return          true: matrix rotation is enabled; false: disabled, or `LV_DRAW_TRANSFORM_USE_MATRIX` is 0
  */
 bool lv_display_get_matrix_rotation(lv_display_t * disp);
 
@@ -260,29 +254,40 @@ int32_t lv_display_get_dpi(const lv_display_t * disp);
  * Set the buffers for a display, similarly to `lv_display_set_draw_buffers`, but accept the raw buffer pointers.
  * For DIRECT/FULL rending modes, the buffer size must be at least
  * `hor_res * ver_res * lv_color_format_get_size(lv_display_get_color_format(disp))`
+ *
+ * A buffer that doesn't start on the alignment of the display's draw buffer interface
+ * (see `lv_draw_buf_get_align()`) is used from the next aligned address.
+ *
+ * The display uses the memory through the interface of its draw unit.
+ *
+ * If a buffer can't be used, the display keeps its previous buffers.
+ *
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer (can be `NULL`)
+ * @param buf2              second buffer @nullable
  * @param buf_size          buffer size in byte
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                            lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                   lv_display_render_mode_t render_mode);
 
 /**
  * Set the frame buffers for a display, similarly to `lv_display_set_buffers`, but allow
  * for a custom stride as required by a display controller.
  * This allows the frame buffers to have a stride alignment different from the rest of
- * the buffers`
+ * the buffers. The stride must hold a row and be a multiple of `LV_DRAW_BUF_STRIDE_ALIGN`.
+ * The display uses the memory through the interface of its draw unit.
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer (can be `NULL`)
+ * @param buf2              second buffer @nullable
  * @param buf_size          buffer size in byte
  * @param stride            buffer stride in bytes
  * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  `LV_RESULT_OK`, or `LV_RESULT_INVALID` if a buffer can't be used
  */
-void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
-                                        uint32_t stride, lv_display_render_mode_t render_mode);
+lv_result_t lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void * buf2, uint32_t buf_size,
+                                               uint32_t stride, lv_display_render_mode_t render_mode);
 
 /**
  * Set the buffers for a display, accept a draw buffer pointer.
@@ -290,16 +295,51 @@ void lv_display_set_buffers_with_stride(lv_display_t * disp, void * buf1, void *
  * Use this function when an existing lv_draw_buf_t is available.
  * @param disp              pointer to a display
  * @param buf1              first buffer
- * @param buf2              second buffer (can be `NULL`)
+ * @param buf2              second buffer @nullable. Required when buf3 is set
+ * @param buf3              third buffer @nullable
  */
-void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2);
+void lv_display_set_draw_buffers(lv_display_t * disp, lv_draw_buf_t * buf1, lv_draw_buf_t * buf2,
+                                 lv_draw_buf_t * buf3);
 
 /**
- * Set the third draw buffer for a display.
+ * Create the draw buffers of a display. The buffers come from the interface of the draw unit of the display.
+ * The display owns them: they're freed when the display is deleted or gets other buffers.
  * @param disp              pointer to a display
- * @param buf3              third buffer
+ * @param count             number of buffers, 1 to 3
+ * @param buf_size          size of each buffer in bytes, 0 for the whole screen
+ * @param render_mode       LV_DISPLAY_RENDER_MODE_PARTIAL/DIRECT/FULL
+ * @return                  LV_RESULT_OK on success, LV_RESULT_INVALID on failure (the current buffers are kept)
  */
-void lv_display_set_3rd_draw_buffer(lv_display_t * disp, lv_draw_buf_t * buf3);
+lv_result_t lv_display_create_draw_buffers(lv_display_t * disp, uint32_t count, uint32_t buf_size,
+                                           lv_display_render_mode_t render_mode);
+
+/**
+ * Set the draw unit that draws the display.
+ * The buffers and the layers of the display come from the interface of this draw unit.
+ * Call this function before the display gets its buffers.
+ * If the display driver creates the buffers, the driver sets the draw unit.
+ * The draw unit must exist for the full life of the display.
+ * @param disp      pointer to a display
+ * @param unit      the draw unit, for example `lv_draw_sw_get_draw_unit()` @nullable. NULL: the main draw unit
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the display has buffers
+ */
+lv_result_t lv_display_set_draw_unit(lv_display_t * disp, lv_draw_unit_t * unit);
+
+/**
+ * Get the draw unit that draws the display.
+ * @param disp      pointer to a display
+ * @return          the draw unit set with `lv_display_set_draw_unit()`. If no draw unit is set, the main
+ *                  draw unit. NULL if no draw unit exists.
+ */
+lv_draw_unit_t * lv_display_get_draw_unit(lv_display_t * disp);
+
+/**
+ * Get the interface for the buffers of the display.
+ * @param disp      pointer to a display
+ * @return          the interface of the draw unit of the display. The CPU interface if that draw unit
+ *                  has no interface.
+ */
+const lv_draw_buf_interface_t * lv_display_get_draw_buf_interface(lv_display_t * disp);
 
 /**
  * Set display render mode
@@ -310,6 +350,7 @@ void lv_display_set_render_mode(lv_display_t * disp, lv_display_render_mode_t re
 
 /**
  * Set the flush callback which will be called to copy the rendered image to the display.
+ * Clears the draw buffer flush callback.
  * @param disp      pointer to a display
  * @param flush_cb  the flush callback (`px_map` contains the rendered image as raw pixel map and it should be copied to `area` on the display)
  */
@@ -321,6 +362,22 @@ void lv_display_set_flush_cb(lv_display_t * disp, lv_display_flush_cb_t flush_cb
  * @return          the flush callback
  */
 lv_display_flush_cb_t lv_display_get_flush_cb(lv_display_t * disp);
+
+/**
+ * Set a flush callback that gets the rendered draw buffer instead of its pixels.
+ * Clears the flush callback. `area` is the display area to update, `draw_buf`
+ * holds the rendered content and must not be changed until `lv_display_flush_ready()` is called.
+ * @param disp      pointer to a display
+ * @param flush_cb  the draw buffer flush callback, or NULL
+ */
+void lv_display_set_draw_buf_flush_cb(lv_display_t * disp, lv_display_draw_buf_flush_cb_t flush_cb);
+
+/**
+ * Get the draw buffer flush callback.
+ * @param disp      pointer to a display
+ * @return          the draw buffer flush callback
+ */
+lv_display_draw_buf_flush_cb_t lv_display_get_draw_buf_flush_cb(lv_display_t * disp);
 
 /**
  * Set a callback to be used while LVGL is waiting flushing to be finished.
@@ -354,11 +411,10 @@ void lv_display_set_sync_wait_cb(lv_display_t * disp, lv_display_sync_wait_cb_t 
  * @param disp              pointer to a display
  * @param color_format      Possible values are
  *                          - LV_COLOR_FORMAT_RGB565
+ *                          - LV_COLOR_FORMAT_RGB565_SWAPPED
  *                          - LV_COLOR_FORMAT_RGB888
  *                          - LV_COLOR_FORMAT_XRGB888
  *                          - LV_COLOR_FORMAT_ARGB888
- *@note To change the endianness of the rendered image in case of RGB565 format
- *      (i.e. swap the 2 bytes) call `lv_draw_sw_rgb565_swap` in the flush_cb
  */
 void lv_display_set_color_format(lv_display_t * disp, lv_color_format_t color_format);
 
@@ -412,6 +468,14 @@ LV_ATTRIBUTE_FLUSH_READY void lv_display_flush_ready(lv_display_t * disp);
  *                  false: there are other areas too which will be refreshed soon
  */
 LV_ATTRIBUTE_FLUSH_READY bool lv_display_flush_is_last(lv_display_t * disp);
+
+/**
+ * Wait until the last flush has completed, i.e. until the driver called `lv_display_flush_ready()`
+ * or the flush-wait callback has returned. Returns immediately if no flush is in progress.
+ * Must not be called from `flush_cb`, `flush_wait_cb` or an interrupt.
+ * @param disp      pointer to a display
+ */
+void lv_display_wait_flush(lv_display_t * disp);
 
 /**
  * Call from the display driver when the syncing is finished
@@ -491,6 +555,22 @@ lv_obj_t * lv_display_get_layer_sys(lv_display_t * disp);
  */
 lv_obj_t * lv_display_get_layer_bottom(lv_display_t * disp);
 
+/**
+ * Get the number of screens on a display. The top, sys. and bottom layers are not counted.
+ * @param disp      pointer to a display
+ * @return          number of screens, or 0 if `disp` is NULL
+ */
+uint32_t lv_display_get_screen_count(const lv_display_t * disp);
+
+/**
+ * Get a screen of a display by its index, in creation order. The top, sys. and bottom layers
+ * are skipped. Deleting a screen shifts the index of the screens after it.
+ * @param disp      pointer to a display
+ * @param idx       0 for the first screen, up to `lv_display_get_screen_count(disp) - 1`
+ * @return          pointer to the screen, or NULL if `idx` is out of range or `disp` is NULL
+ */
+lv_obj_t * lv_display_get_screen(const lv_display_t * disp, uint32_t idx);
+
 
 #if LV_USE_OBJ_NAME
 
@@ -509,7 +589,7 @@ lv_obj_t * lv_display_get_screen_by_name(const lv_display_t * disp, const char *
  * Load a screen on the default display
  * @param scr       pointer to a screen
  */
-void lv_screen_load(struct _lv_obj_t * scr);
+void lv_screen_load(lv_obj_t * scr);
 
 /**
  * Switch screen with animation
@@ -555,7 +635,7 @@ lv_obj_t * lv_layer_bottom(void);
  * @param disp          pointer to a display
  * @param event_cb      an event callback
  * @param filter        event code to react or `LV_EVENT_ALL`
- * @param user_data     optional user_data
+ * @param user_data     optional user_data @nullable
  * @return the event descriptor or NULL if the event couldn't be created
  */
 lv_event_dsc_t * lv_display_add_event_cb(lv_display_t * disp, lv_event_cb_t event_cb, lv_event_code_t filter,
@@ -588,7 +668,7 @@ bool lv_display_remove_event(lv_display_t * disp, uint32_t index);
  * Remove an event_cb with user_data
  * @param disp          pointer to a display
  * @param event_cb      the event_cb of the event to remove
- * @param user_data     user_data
+ * @param user_data     user_data @nullable
  * @return              the count of the event removed
  */
 uint32_t lv_display_remove_event_cb_with_user_data(lv_display_t * disp, lv_event_cb_t event_cb, void * user_data);
@@ -597,7 +677,7 @@ uint32_t lv_display_remove_event_cb_with_user_data(lv_display_t * disp, lv_event
  * Send an event to a display
  * @param disp          pointer to a display
  * @param code          an event code. LV_EVENT_...
- * @param param         optional param
+ * @param param         optional param @nullable
  * @return              LV_RESULT_OK: disp wasn't deleted in the event.
  */
 lv_result_t lv_display_send_event(lv_display_t * disp, lv_event_code_t code, void * param);
@@ -610,9 +690,21 @@ lv_result_t lv_display_send_event(lv_display_t * disp, lv_event_code_t code, voi
 lv_area_t * lv_event_get_invalidated_area(lv_event_t * e);
 
 /**
- * Set the theme of a display. If there are no user created widgets yet the screens' theme will be updated
+ * Set the theme of a display.
+ *
+ * The theme is applied to each widget when it is created, so this affects the widgets
+ * created afterwards on this display. Widgets that already exist keep their current
+ * styles.
+ *
  * @param disp      pointer to a display
- * @param th        pointer to a theme
+ * @param th        pointer to a theme @nullable. With NULL no theme is applied, so
+ *                  widgets created later get no styles at all and it's up to the
+ *                  application to style them.
+ *
+ * @note If the display is still untouched (no user created screens
+ *       and all screens and layers are empty) the screen created together with the
+ *       display is themed as well. With NULL the layers are cleared of their styles
+ *       too, leaving the whole display unstyled.
  */
 void lv_display_set_theme(lv_display_t * disp, lv_theme_t * th);
 
@@ -625,7 +717,7 @@ lv_theme_t * lv_display_get_theme(lv_display_t * disp);
 
 /**
  * Get elapsed time since last user activity on a display (e.g. click)
- * @param disp      pointer to a display (NULL to get the overall smallest inactivity)
+ * @param disp      pointer to a display @nullable. Use NULL to get the overall smallest inactivity
  * @return          elapsed ticks (milliseconds) since the last activity
  */
 uint32_t lv_display_get_inactive_time(const lv_display_t * disp);
@@ -670,7 +762,7 @@ void lv_display_delete_refr_timer(lv_display_t * disp);
  *
  * @param disp      pointer to a display
  * @param event_cb      an event callback
- * @param user_data     optional user_data
+ * @param user_data     optional user_data @nullable
  */
 bool lv_display_register_vsync_event(lv_display_t * disp, lv_event_cb_t event_cb, void * user_data);
 
@@ -679,22 +771,55 @@ bool lv_display_register_vsync_event(lv_display_t * disp, lv_event_cb_t event_cb
  * Please don't use it in display event listeners, as it may cause memory leaks and illegal access issues.
  * @param disp      pointer to a display
  * @param event_cb      an event callback
- * @param user_data     optional user_data
+ * @param user_data     optional user_data @nullable
  */
 bool lv_display_unregister_vsync_event(lv_display_t * disp, lv_event_cb_t event_cb, void * user_data);
 
 /**
  * Send an vsync event to a display
  * @param disp          pointer to a display
- * @param param         optional param
+ * @param param         optional param @nullable
  * @return              LV_RESULT_OK: disp wasn't deleted in the event.
  */
 lv_result_t lv_display_send_vsync_event(lv_display_t * disp, void * param);
 
+/**
+ * Store a custom pointer on the display. LVGL never uses this value, it's free
+ * for the application to use for any purpose.
+ * @param disp          pointer to a display
+ * @param user_data     @nullable custom pointer to store, can be `NULL` to clear it
+ */
 void lv_display_set_user_data(lv_display_t * disp, void * user_data);
+
+/**
+ * Store a pointer to display driver specific data on the display. Intended for
+ * the display driver implementation, the application should use
+ * `lv_display_set_user_data()` instead.
+ * @param disp          pointer to a display
+ * @param driver_data   @nullable custom pointer to store, can be `NULL` to clear it
+ */
 void lv_display_set_driver_data(lv_display_t * disp, void * driver_data);
+
+/**
+ * Get the custom pointer set by `lv_display_set_user_data()`.
+ * @param disp          pointer to a display
+ * @return              the stored user data
+ */
 void * lv_display_get_user_data(lv_display_t * disp);
+
+/**
+ * Get the driver specific pointer set by `lv_display_set_driver_data()`.
+ * @param disp          pointer to a display
+ * @return              the stored driver data
+ */
 void * lv_display_get_driver_data(lv_display_t * disp);
+
+/**
+ * Get the draw buffer LVGL is currently rendering into. With double buffering
+ * this alternates between the two buffers after each flush.
+ * @param disp          pointer to a display
+ * @return              pointer to the active draw buffer
+ */
 lv_draw_buf_t * lv_display_get_buf_active(lv_display_t * disp);
 
 /**
@@ -712,7 +837,8 @@ void lv_display_rotate_area(lv_display_t * disp, lv_area_t * area);
 void lv_display_rotate_point(lv_display_t * disp, lv_point_t * point);
 
 /**
- * Get the size of the draw buffers
+ * Get the size of the draw buffers: the bytes their rows take, which can be less than the memory given
+ * to `lv_display_set_buffers()`
  * @param disp      pointer to a display
  * @return          the size of the draw buffer in bytes for valid display, 0 otherwise
  */
@@ -762,7 +888,7 @@ uint32_t lv_display_get_invalidated_draw_buf_size(lv_display_t * disp, uint32_t 
  * @sa https://stackoverflow.com/questions/2025282/what-is-the-difference-between-px-dip-dp-and-sp
  */
 #define LV_DPX_CALC(dpi, n)   ((n) == 0 ? 0 :LV_MAX((( (dpi) * (n) + 80) / 160), 1)) /*+80 for rounding*/
-#define LV_DPX(n)   LV_DPX_CALC(lv_display_get_dpi(NULL), n)
+#define LV_DPX(n)   LV_DPX_CALC(lv_display_get_dpi(lv_display_get_default()), n)
 
 /**
  * For default display, computes the number of pixels (a distance or size) as if the
@@ -796,9 +922,10 @@ int32_t lv_display_dpx(const lv_display_t * disp, int32_t n);
  * the associated resources.
  *
  * @param disp       Pointer to a display
- * @param data       User-defined data pointer to associate with the display
+ * @param data       User-defined data pointer to associate with the display @nullable
  * @param free_cb    Callback function for cleaning up data when display is deleted.
- *                   Receives data as parameter. NULL means no cleanup required.
+ *                   Receives data as parameter. @nullable.
+ *                   Use NULL to dettach a previously attached callback
  */
 void lv_display_set_external_data(lv_display_t * disp, void * data, void (* free_cb)(void * data));
 #endif

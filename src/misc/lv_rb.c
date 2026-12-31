@@ -492,6 +492,7 @@ static void rb_delete_color(lv_rb_t * tree, lv_rb_node_t * node1, lv_rb_node_t *
     while((node1 == NULL || node1->color == LV_RB_COLOR_BLACK) && node1 != tree->root) {
         if(node2->left == node1) {
             lv_rb_node_t * pNode2 = node2->right;
+            LV_ASSERT(pNode2 != NULL); /*A black node always has a sibling*/
             if(pNode2->color == LV_RB_COLOR_RED) {
                 pNode2->color = LV_RB_COLOR_BLACK;
                 node2->color = LV_RB_COLOR_RED;
@@ -514,6 +515,7 @@ static void rb_delete_color(lv_rb_t * tree, lv_rb_node_t * node1, lv_rb_node_t *
                 }
                 pNode2->color = node2->color;
                 node2->color = LV_RB_COLOR_BLACK;
+                LV_ASSERT(pNode2->right != NULL);
                 pNode2->right->color = LV_RB_COLOR_BLACK;
                 rb_left_rotate(tree, node2);
                 node1 = tree->root;
@@ -522,6 +524,7 @@ static void rb_delete_color(lv_rb_t * tree, lv_rb_node_t * node1, lv_rb_node_t *
         }
         else {
             lv_rb_node_t * pNode2 = node2->left;
+            LV_ASSERT(pNode2 != NULL); /*A black node always has a sibling*/
             if(pNode2->color == LV_RB_COLOR_RED) {
                 pNode2->color = LV_RB_COLOR_BLACK;
                 node2->color = LV_RB_COLOR_RED;
@@ -544,6 +547,7 @@ static void rb_delete_color(lv_rb_t * tree, lv_rb_node_t * node1, lv_rb_node_t *
                 }
                 pNode2->color = node2->color;
                 node2->color = LV_RB_COLOR_BLACK;
+                LV_ASSERT(pNode2->left != NULL);
                 pNode2->left->color = LV_RB_COLOR_BLACK;
                 rb_right_rotate(tree, node2);
                 node1 = tree->root;

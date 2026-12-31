@@ -3,8 +3,8 @@
  *
  */
 
-#ifndef __LV_UEFI_PRIVATE_H__
-#define __LV_UEFI_PRIVATE_H__
+#ifndef LV_UEFI_PRIVATE_H
+#define LV_UEFI_PRIVATE_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -102,4 +102,4 @@ size_t lv_uefi_ascii_to_ucs2(const char * ascii, CHAR16 * ucs2, size_t ucs2_len)
 }
 #endif
 
-#endif //__LV_UEFI_PRIVATE_H__
+#endif /*LV_UEFI_PRIVATE_H*/

@@ -1,12 +1,11 @@
 <!--
  @title Obj bind style (theme toggle)
- @brief Apply a named style only when a subject equals a reference value.
+ @brief Turn a named style on and off from a subject.
 
- The "dark" style is attached to the panel via `<bind_style>` with
- `subject="subject_flag"` and `ref_value="1"`: it's applied whenever
- `subject_flag` is 1 and removed otherwise. The toggle button flips
- `subject_flag` through `subject_toggle_event`. This is the canonical
- "binding-driven theme switch" pattern — no event callback in user code.
+ The "dark" style is attached to the panel with `enabled="{subject_flag == 1}"`: it's
+ applied whenever `subject_flag` is 1 and turned off otherwise. The toggle button flips
+ `subject_flag` with `<set_subject_event>` and the `{!subject_flag}` expression. The
+ same pattern works for switching a whole theme.
 -->
 <screen>
 	<styles>
@@ -18,15 +17,15 @@
 	</styles>
 
 	<view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="16">
-		<!-- 💡 Click the toggle to flip `subject_flag` between 0 and 1; the panel restyles via `bind_style`. -->
+		<!-- 💡 Click the toggle to flip `subject_flag` between 0 and 1; `style_dark` turns on and off with it. -->
 		<lv_obj name="container" width="240" height="120" style_pad_all="16" style_radius="8" style_border_width="1">
-			<bind_style name="style_dark" subject="subject_flag" ref_value="1" />
+			<style name="style_dark" enabled="{subject_flag == 1}" />
 			<lv_label name="label_1" align="center" text="Panel content" />
 		</lv_obj>
 
 		<lv_button name="button">
 			<lv_label name="label_2" align="center" text="Toggle theme" />
-			<subject_toggle_event subject="subject_flag" />
+			<set_subject_event subject="subject_flag" value="{!subject_flag}" />
 		</lv_button>
 	</view>
 </screen>

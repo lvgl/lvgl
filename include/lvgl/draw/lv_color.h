@@ -198,26 +198,6 @@ typedef enum {
     LV_COLOR_FORMAT_NEMA_TSC12A       = 0x35,
     LV_COLOR_FORMAT_NEMA_TSC_END      = LV_COLOR_FORMAT_NEMA_TSC12A,
 
-    /*Color formats in which LVGL can render*/
-#if LV_COLOR_DEPTH == 1
-    LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_I1,
-    LV_COLOR_FORMAT_NATIVE_WITH_ALPHA = LV_COLOR_FORMAT_I1,
-#elif LV_COLOR_DEPTH == 8
-    LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_L8,
-    LV_COLOR_FORMAT_NATIVE_WITH_ALPHA = LV_COLOR_FORMAT_AL88,
-#elif LV_COLOR_DEPTH == 16
-    LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_RGB565,
-    LV_COLOR_FORMAT_NATIVE_WITH_ALPHA = LV_COLOR_FORMAT_RGB565A8,
-#elif LV_COLOR_DEPTH == 24
-    LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_RGB888,
-    LV_COLOR_FORMAT_NATIVE_WITH_ALPHA = LV_COLOR_FORMAT_ARGB8888,
-#elif LV_COLOR_DEPTH == 32
-    LV_COLOR_FORMAT_NATIVE            = LV_COLOR_FORMAT_XRGB8888,
-    LV_COLOR_FORMAT_NATIVE_WITH_ALPHA = LV_COLOR_FORMAT_ARGB8888,
-#else
-#error "LV_COLOR_DEPTH should be 1, 8, 16, 24 or 32"
-#endif
-
 } lv_color_format_t;
 
 #define LV_COLOR_FORMAT_IS_ALPHA_ONLY(cf) ((cf) >= LV_COLOR_FORMAT_A1 && (cf) <= LV_COLOR_FORMAT_A8)
@@ -378,7 +358,7 @@ uint32_t lv_color_to_u32(lv_color_t color);
  *                  mix == 255: c1
  *                  mix == 128: 0.5 x c1 + 0.5 x c2
  */
-uint16_t LV_ATTRIBUTE_FAST_MEM lv_color_16_16_mix(uint16_t c1, uint16_t c2, uint8_t mix);
+uint16_t /* LV_ATTRIBUTE_FAST_MEM */ lv_color_16_16_mix(uint16_t c1, uint16_t c2, uint8_t mix);
 
 /**
  * Mix white to a color

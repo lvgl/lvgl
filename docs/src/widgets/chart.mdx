@@ -62,7 +62,7 @@ For scatter charts each data point is an (X, Y) pair, and the series
 binds to both an X axis and a Y axis with `LV_CHART_AXIS_PRIMARY_X | LV_CHART_AXIS_PRIMARY_Y`.
 This C example also tints each point between red and blue based on its
 position and fades older samples — both effects are driven from
-<ApiLink name="LV_EVENT_DRAW_TASK_ADDED" />, so they stay in C even though the chart
+<ApiLink name="LV_EVENT_DRAW_DSC_BEGIN" />, so they stay in C even though the chart
 itself is pure widget config:
 
 <LvglExample name="lv_example_chart_scatter" path="widgets/chart/lv_example_chart_scatter" />
@@ -77,7 +77,9 @@ A chart can be one of the following types:
 - <ApiLink name="LV_CHART_TYPE_CURVE" />: Similar to the LINE type, but it draws Bezier curves
   between data points.  <ApiLink name="LV_USE_VECTOR_GRAPHICS" /> and a draw unit (e.g. VGLite, or ThorVG for
   software rendering) need to be enabled. It also supports the `line_dash_gap/width` style
-  properties.
+  properties. By default the curve can go a little above or below the points next to a flat section.
+  Use <ApiLink name="lv_chart_set_curve_mode" display="lv_chart_set_curve_mode(chart, LV_CHART_CURVE_MODE_MONOTONE)" />
+  to keep it between the points.
 - <ApiLink name="LV_CHART_TYPE_BAR" />: Draw individual vertical bars for each point in each series.
 - <ApiLink name="LV_CHART_TYPE_STACKED" />: Draw vertical stacked bars where multiple data series
   are displayed as segments within a single bar for each data point. Supports only positive values.
@@ -263,9 +265,11 @@ requires a callback.
 
 Chart styling stops at the part level — to vary appearance *per data point*
 or paint custom shapes alongside the series, hook
-<ApiLink name="LV_EVENT_DRAW_TASK_ADDED" />. The callback receives every draw task the chart
-emits and may mutate the fill/stroke descriptors before they execute, or
-draw extra shapes on the chart's layer.
+<ApiLink name="LV_EVENT_DRAW_DSC_BEGIN" />. The callback receives every draw descriptor the chart
+draws and may mutate the fill/stroke descriptors before they are drawn, or
+draw extra shapes on the chart's layer below them (or on top of them in
+<ApiLink name="LV_EVENT_DRAW_DSC_END" />). These events are sent only if
+<ApiLink name="LV_OBJ_FLAG_SEND_DRAW_DSC_EVENTS" /> is set on the chart.
 
 Recolour bars between green and red based on their value:
 

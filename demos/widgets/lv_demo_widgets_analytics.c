@@ -24,6 +24,8 @@
  **********************/
 
 static void scale1_indic1_anim_cb(void * var, int32_t v);
+static void scale1_indic2_anim_cb(void * var, int32_t v);
+static void scale1_indic3_anim_cb(void * var, int32_t v);
 static void scale2_timer_cb(lv_timer_t * timer);
 static void scale3_anim_cb(void * var, int32_t v);
 static void scale3_size_changed_event_cb(lv_event_t * e);
@@ -100,7 +102,7 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_height(chart2_cont, lv_pct(100));
     lv_obj_set_style_max_height(chart2_cont, 300, 0);
     lv_obj_set_flex_grow(chart2_cont, 1);
-    lv_obj_add_flag(chart2_cont, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+    lv_obj_set_flex_in_new_track(chart2_cont, true);
 
     static const char * chart2_texts[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", NULL};
     chart2 = create_chart_with_scales(chart2_cont, "Monthly revenue", chart2_texts);
@@ -117,13 +119,13 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
 
     /*Create all 3 scales first to have their size resolved*/
     scale1 = create_scale_box(parent, "Monthly Target", "Revenue: -", "Sales: -", "Costs: -");
-    lv_obj_add_flag(lv_obj_get_parent(scale1), LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+    lv_obj_set_flex_in_new_track(lv_obj_get_parent(scale1), true);
 
     scale2 = create_scale_box(parent, "Sessions", "Desktop: -", "Tablet: -", "Mobile: -");
-    if(disp_size < DISP_LARGE) lv_obj_add_flag(lv_obj_get_parent(scale2), LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+    if(disp_size < DISP_LARGE) lv_obj_set_flex_in_new_track(lv_obj_get_parent(scale2), true);
 
     scale3 = create_scale_box(parent, "Network Speed", "Low speed", "Normal Speed", "High Speed");
-    if(disp_size < DISP_LARGE) lv_obj_add_flag(lv_obj_get_parent(scale3), LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+    if(disp_size < DISP_LARGE) lv_obj_set_flex_in_new_track(lv_obj_get_parent(scale3), true);
 
     lv_obj_update_layout(parent);
     int32_t scale_w;
@@ -156,7 +158,7 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_opa(arc, 0, 0);
     lv_obj_set_style_arc_width(arc, 15, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_BLUE), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
 
     lv_anim_set_exec_cb(&a, scale1_indic1_anim_cb);
     lv_anim_set_var(&a, arc);
@@ -171,10 +173,10 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_opa(arc, 0, 0);
     lv_obj_set_style_arc_width(arc, 15, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_RED), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
     lv_obj_center(arc);
 
-    lv_anim_set_exec_cb(&a, scale1_indic1_anim_cb);
+    lv_anim_set_exec_cb(&a, scale1_indic2_anim_cb);
     lv_anim_set_var(&a, arc);
     lv_anim_set_duration(&a, 2600);
     lv_anim_set_reverse_duration(&a, 3200);
@@ -187,10 +189,10 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_opa(arc, 0, 0);
     lv_obj_set_style_arc_width(arc, 15, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_GREEN), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
     lv_obj_center(arc);
 
-    lv_anim_set_exec_cb(&a, scale1_indic1_anim_cb);
+    lv_anim_set_exec_cb(&a, scale1_indic3_anim_cb);
     lv_anim_set_var(&a, arc);
     lv_anim_set_duration(&a, 2800);
     lv_anim_set_reverse_duration(&a, 1800);
@@ -211,7 +213,7 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_width(arc, 10, LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(arc, false, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_BLUE), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
     lv_obj_center(arc);
 
     arc = lv_arc_create(scale2);
@@ -223,7 +225,7 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_width(arc, 20, LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(arc, false, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_RED), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
     lv_obj_center(arc);
 
     arc = lv_arc_create(scale2);
@@ -234,7 +236,7 @@ void lv_demo_widgets_analytics_create(lv_obj_t * parent)
     lv_obj_set_style_arc_width(arc, 30, LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(arc, false, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_palette_main(LV_PALETTE_GREEN), LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(arc, false);
     lv_obj_center(arc);
 
     lv_timer_t * scale2_timer = lv_timer_create(scale2_timer_cb, 100, scale2);
@@ -355,6 +357,24 @@ static void scale1_indic1_anim_cb(void * var, int32_t v)
     lv_obj_t * card = lv_obj_get_parent(scale1);
     lv_obj_t * label = lv_obj_get_child(card, -5);
     lv_label_set_text_fmt(label, "Revenue: %"LV_PRId32" %%", v);
+}
+
+static void scale1_indic2_anim_cb(void * var, int32_t v)
+{
+    lv_arc_set_value(var, v);
+
+    lv_obj_t * card = lv_obj_get_parent(scale1);
+    lv_obj_t * label = lv_obj_get_child(card, -3);
+    lv_label_set_text_fmt(label, "Sales: %"LV_PRId32" %%", v);
+}
+
+static void scale1_indic3_anim_cb(void * var, int32_t v)
+{
+    lv_arc_set_value(var, v);
+
+    lv_obj_t * card = lv_obj_get_parent(scale1);
+    lv_obj_t * label = lv_obj_get_child(card, -1);
+    lv_label_set_text_fmt(label, "Costs: %"LV_PRId32" %%", v);
 }
 
 static void scale2_timer_cb(lv_timer_t * timer)
@@ -542,8 +562,12 @@ static lv_obj_t * create_chart_with_scales(lv_obj_t * parent, const char * title
     lv_obj_set_scroll_dir(wrapper, LV_DIR_HOR);
 
     lv_obj_t * chart = lv_chart_create(wrapper);
-    lv_group_add_obj(lv_group_get_default(), chart);
-    lv_obj_add_flag(chart, LV_OBJ_FLAG_SCROLL_ON_FOCUS | LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_group_t * group = lv_group_get_default();
+    if(group) {
+        lv_group_add_obj(group, chart);
+    }
+    lv_obj_set_scroll_on_focus(chart, true);
+    lv_obj_set_send_draw_dsc_events(chart, true);
     lv_chart_set_div_line_count(chart, 0, 12);
     lv_chart_set_point_count(chart, 12);
     lv_obj_set_grid_cell(chart, LV_GRID_ALIGN_START, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
@@ -574,12 +598,12 @@ static void chart_event_cb(lv_event_t * e)
     if(code == LV_EVENT_PRESSED || code == LV_EVENT_RELEASED) {
         lv_obj_invalidate(obj); /*To make the value boxes visible*/
     }
-    else if(code == LV_EVENT_DRAW_TASK_ADDED) {
-        lv_draw_task_t * draw_task = lv_event_get_param(e);
-        lv_draw_dsc_base_t * base_dsc = lv_draw_task_get_draw_dsc(draw_task);
+    else if(code == LV_EVENT_DRAW_DSC_BEGIN) {
+        /*Draw a faded area below the lines*/
+        lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
 
-        lv_draw_line_dsc_t * draw_line_dsc = lv_draw_task_get_line_dsc(draw_task);
-        if(base_dsc->part == LV_PART_ITEMS && draw_line_dsc) {
+        if(base_dsc->part == LV_PART_ITEMS && lv_draw_dsc_get_type(base_dsc) == LV_DRAW_DSC_TYPE_LINE) {
+            lv_draw_line_dsc_t * draw_line_dsc = lv_draw_dsc_get_line_dsc(base_dsc);
             lv_area_t obj_coords;
             lv_obj_get_coords(obj, &obj_coords);
             const lv_chart_series_t * ser = lv_chart_get_series_next(obj, NULL);
@@ -630,6 +654,13 @@ static void chart_event_cb(lv_event_t * e)
                 lv_draw_rect(base_dsc->layer, &rect_dsc, &rect_area);
             }
         }
+    }
+    else if(code == LV_EVENT_DRAW_DSC_END) {
+        /*Highlight the pressed point and show its value, on top of it*/
+        lv_draw_dsc_t * base_dsc = lv_event_get_draw_dsc(e);
+        if(lv_draw_dsc_get_type(base_dsc) != LV_DRAW_DSC_TYPE_FILL) return;
+        lv_draw_fill_dsc_t * fill_dsc = lv_draw_dsc_get_fill_dsc(base_dsc);
+        lv_area_t point_area = fill_dsc->coords;
 
         bool add_value = false;
         if(base_dsc->part == LV_PART_INDICATOR && lv_chart_get_pressed_point(obj) == base_dsc->id2) {
@@ -640,9 +671,7 @@ static void chart_event_cb(lv_event_t * e)
                 outline_dsc.outline_color = lv_color_white();
                 outline_dsc.outline_width = 2;
                 outline_dsc.radius = LV_RADIUS_CIRCLE;
-                lv_area_t draw_task_area;
-                lv_draw_task_get_area(draw_task, &draw_task_area);
-                lv_draw_rect(base_dsc->layer, &outline_dsc, &draw_task_area);
+                lv_draw_rect(base_dsc->layer, &outline_dsc, &point_area);
                 add_value = true;
             }
         }
@@ -651,16 +680,13 @@ static void chart_event_cb(lv_event_t * e)
             if(base_dsc->id1 == 1) ser = lv_chart_get_series_next(obj, ser);
 
             if(lv_chart_get_type(obj) == LV_CHART_TYPE_BAR) {
-                lv_draw_fill_dsc_t * fill_dsc = lv_draw_task_get_draw_dsc(draw_task);
                 lv_draw_rect_dsc_t shadow_dsc;
                 lv_draw_rect_dsc_init(&shadow_dsc);
                 shadow_dsc.radius = fill_dsc->radius;
                 shadow_dsc.bg_opa = LV_OPA_TRANSP;
                 shadow_dsc.shadow_color = lv_chart_get_series_color(obj, ser);
                 shadow_dsc.shadow_width = 15;
-                lv_area_t draw_task_area;
-                lv_draw_task_get_area(draw_task, &draw_task_area);
-                lv_draw_rect(base_dsc->layer, &shadow_dsc, &draw_task_area);
+                lv_draw_rect(base_dsc->layer, &shadow_dsc, &point_area);
                 add_value = true;
             }
         }
@@ -678,11 +704,9 @@ static void chart_event_cb(lv_event_t * e)
             lv_text_get_size(&text_size, buf, font_normal, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
 
             lv_area_t txt_area;
-            lv_area_t draw_task_area;
-            lv_draw_task_get_area(draw_task, &draw_task_area);
-            txt_area.y2 = draw_task_area.y1 - LV_DPX(15);
+            txt_area.y2 = point_area.y1 - LV_DPX(15);
             txt_area.y1 = txt_area.y2 - text_size.y;
-            txt_area.x1 = draw_task_area.x1 + (lv_area_get_width(&draw_task_area) - text_size.x) / 2;
+            txt_area.x1 = point_area.x1 + (lv_area_get_width(&point_area) - text_size.x) / 2;
             txt_area.x2 = txt_area.x1 + text_size.x;
 
             lv_area_t bg_area;
@@ -702,7 +726,6 @@ static void chart_event_cb(lv_event_t * e)
             label_dsc.color = lv_color_white();
             label_dsc.font = font_normal;
             label_dsc.text = buf;
-            label_dsc.text_local = true;
             lv_draw_label(base_dsc->layer, &label_dsc, &txt_area);
         }
 

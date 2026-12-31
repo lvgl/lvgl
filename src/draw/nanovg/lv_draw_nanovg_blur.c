@@ -56,7 +56,8 @@ void lv_draw_nanovg_blur_deinit(lv_draw_nanovg_unit_t * u)
     }
 }
 
-void lv_draw_nanovg_blur(lv_draw_task_t * t, const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords)
+void lv_draw_nanovg_blur(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                         const lv_draw_blur_dsc_t * dsc, const lv_area_t * coords)
 {
     if(dsc->blur_radius <= 0) return;
 
@@ -68,8 +69,7 @@ void lv_draw_nanovg_blur(lv_draw_task_t * t, const lv_draw_blur_dsc_t * dsc, con
 
     LV_PROFILER_DRAW_BEGIN;
 
-    lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)t->draw_unit;
-    lv_layer_t * layer = t->target_layer;
+    lv_draw_nanovg_unit_t * u = (lv_draw_nanovg_unit_t *)draw_unit;
     NVGLUblurState * state = u->blur_state;
 
     if(state == NULL) {
@@ -80,7 +80,7 @@ void lv_draw_nanovg_blur(lv_draw_task_t * t, const lv_draw_blur_dsc_t * dsc, con
 
     /* Clip the blur area to clip_area and layer extent */
     lv_area_t clip;
-    if(!lv_area_intersect(&clip, coords, &t->clip_area)) {
+    if(!lv_area_intersect(&clip, coords, clip_area)) {
         LV_PROFILER_DRAW_END;
         return;
     }
@@ -103,10 +103,11 @@ void lv_draw_nanovg_blur(lv_draw_task_t * t, const lv_draw_blur_dsc_t * dsc, con
     const int gl_y      = layer_h - rel_y_top - blur_h;
 
     /* Determine source FBO */
-    const bool is_root = (layer->user_data == NULL);
+    lv_nanovg_fbo_t * src_fbo = lv_draw_nanovg_buf_get_fbo(layer->draw_buf);
+    const bool is_root = (src_fbo == NULL);
     NVGLUframebuffer * src_fb = NULL;
     if(!is_root) {
-        src_fb = lv_nanovg_fbo_cache_entry_to_fb(layer->user_data);
+        src_fb = lv_nanovg_fbo_cache_entry_to_fb(src_fbo);
         if(src_fb == NULL) {
             LV_PROFILER_DRAW_END;
             return;

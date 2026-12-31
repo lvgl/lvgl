@@ -2,7 +2,7 @@
  @title Slider bind value
  @brief Two-way bind a slider to a shared int subject; a label mirrors the live value.
 
- `subject_value` lives in `examples/xml_project/globals.xml` (range 0..100, default 50).
+ `subject_value` lives in `examples/xml_project/globals.xml` (default 50).
  The slider's `bind_value` reads and writes the subject: dragging it pushes the new
  value out so anything else bound to `subject_value` (here, the label) updates
  immediately. `bind_text-fmt` lets a label render a numeric subject through a

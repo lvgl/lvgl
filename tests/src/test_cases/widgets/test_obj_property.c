@@ -58,17 +58,17 @@ void test_obj_property_set_get_should_match(void)
     TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_26, lv_obj_get_style_text_font(obj, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_PTR(&lv_font_montserrat_26, lv_obj_get_property(obj, LV_PROPERTY_STYLE_TEXT_FONT).ptr);
 
-    /* Object flags */
-    prop.id = LV_PROPERTY_OBJ_FLAG_HIDDEN ;
+    /* Object flags (flag property range kept for backward compatibility) */
+    prop.id = LV_PROPERTY_OBJ_FLAG_HIDDEN;
     prop.num = 1;
     TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
-    TEST_ASSERT_TRUE(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN));
+    TEST_ASSERT_TRUE(lv_obj_is_hidden(obj));
     TEST_ASSERT_TRUE(lv_obj_get_property(obj, LV_PROPERTY_OBJ_FLAG_HIDDEN).num);
 
     prop.id = LV_PROPERTY_OBJ_FLAG_CLICKABLE;
     prop.num = 0;
     TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
-    TEST_ASSERT_FALSE(lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE));
+    TEST_ASSERT_FALSE(lv_obj_is_clickable(obj));
     TEST_ASSERT_FALSE(lv_obj_get_property(obj, LV_PROPERTY_OBJ_FLAG_CLICKABLE).num);
 
     /* Obj property */
@@ -123,64 +123,54 @@ void test_obj_property_flag(void)
 {
 #if LV_USE_OBJ_PROPERTY
     const struct {
-        uint32_t flag;
         uint32_t id;
     } properties[] = {
-        { LV_OBJ_FLAG_HIDDEN,                    LV_PROPERTY_OBJ_FLAG_HIDDEN },
-        { LV_OBJ_FLAG_CLICKABLE,                 LV_PROPERTY_OBJ_FLAG_CLICKABLE },
-        { LV_OBJ_FLAG_CLICK_FOCUSABLE,           LV_PROPERTY_OBJ_FLAG_CLICK_FOCUSABLE },
-        { LV_OBJ_FLAG_CHECKABLE,                 LV_PROPERTY_OBJ_FLAG_CHECKABLE },
-        { LV_OBJ_FLAG_SCROLLABLE,                LV_PROPERTY_OBJ_FLAG_SCROLLABLE },
-        { LV_OBJ_FLAG_SCROLL_ELASTIC,            LV_PROPERTY_OBJ_FLAG_SCROLL_ELASTIC },
-        { LV_OBJ_FLAG_SCROLL_MOMENTUM,           LV_PROPERTY_OBJ_FLAG_SCROLL_MOMENTUM },
-        { LV_OBJ_FLAG_SCROLL_ONE,                LV_PROPERTY_OBJ_FLAG_SCROLL_ONE },
-        { LV_OBJ_FLAG_SCROLL_CHAIN_HOR,          LV_PROPERTY_OBJ_FLAG_SCROLL_CHAIN_HOR },
-        { LV_OBJ_FLAG_SCROLL_CHAIN_VER,          LV_PROPERTY_OBJ_FLAG_SCROLL_CHAIN_VER },
-        { LV_OBJ_FLAG_SCROLL_ON_FOCUS,           LV_PROPERTY_OBJ_FLAG_SCROLL_ON_FOCUS },
-        { LV_OBJ_FLAG_SCROLL_WITH_ARROW,         LV_PROPERTY_OBJ_FLAG_SCROLL_WITH_ARROW },
-        { LV_OBJ_FLAG_SNAPPABLE,                 LV_PROPERTY_OBJ_FLAG_SNAPPABLE },
-        { LV_OBJ_FLAG_PRESS_LOCK,                LV_PROPERTY_OBJ_FLAG_PRESS_LOCK },
-        { LV_OBJ_FLAG_EVENT_BUBBLE,              LV_PROPERTY_OBJ_FLAG_EVENT_BUBBLE },
-        { LV_OBJ_FLAG_GESTURE_BUBBLE,            LV_PROPERTY_OBJ_FLAG_GESTURE_BUBBLE },
-        { LV_OBJ_FLAG_ADV_HITTEST,               LV_PROPERTY_OBJ_FLAG_ADV_HITTEST },
-        { LV_OBJ_FLAG_IGNORE_LAYOUT,             LV_PROPERTY_OBJ_FLAG_IGNORE_LAYOUT },
-        { LV_OBJ_FLAG_FLOATING,                  LV_PROPERTY_OBJ_FLAG_FLOATING },
-        { LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS,     LV_PROPERTY_OBJ_FLAG_SEND_DRAW_TASK_EVENTS },
-        { LV_OBJ_FLAG_OVERFLOW_VISIBLE,          LV_PROPERTY_OBJ_FLAG_OVERFLOW_VISIBLE },
-        { LV_OBJ_FLAG_FLEX_IN_NEW_TRACK,         LV_PROPERTY_OBJ_FLAG_FLEX_IN_NEW_TRACK },
-        { LV_OBJ_FLAG_LAYOUT_1,                  LV_PROPERTY_OBJ_FLAG_LAYOUT_1 },
-        { LV_OBJ_FLAG_LAYOUT_2,                  LV_PROPERTY_OBJ_FLAG_LAYOUT_2 },
-        { LV_OBJ_FLAG_WIDGET_1,                  LV_PROPERTY_OBJ_FLAG_WIDGET_1 },
-        { LV_OBJ_FLAG_WIDGET_2,                  LV_PROPERTY_OBJ_FLAG_WIDGET_2 },
-        { LV_OBJ_FLAG_USER_1,                    LV_PROPERTY_OBJ_FLAG_USER_1 },
-        { LV_OBJ_FLAG_USER_2,                    LV_PROPERTY_OBJ_FLAG_USER_2 },
-        { LV_OBJ_FLAG_USER_3,                    LV_PROPERTY_OBJ_FLAG_USER_3 },
-        { LV_OBJ_FLAG_USER_4,                    LV_PROPERTY_OBJ_FLAG_USER_4 },
+        { LV_PROPERTY_OBJ_FLAG_HIDDEN },
+        { LV_PROPERTY_OBJ_FLAG_CLICKABLE },
+        { LV_PROPERTY_OBJ_FLAG_CLICK_FOCUSABLE },
+        { LV_PROPERTY_OBJ_FLAG_CHECKABLE },
+        { LV_PROPERTY_OBJ_FLAG_SCROLLABLE },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_ELASTIC },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_MOMENTUM },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_ONE },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_CHAIN_HOR },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_CHAIN_VER },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_ON_FOCUS },
+        { LV_PROPERTY_OBJ_FLAG_SCROLL_WITH_ARROW },
+        { LV_PROPERTY_OBJ_FLAG_SNAPPABLE },
+        { LV_PROPERTY_OBJ_FLAG_PRESS_LOCK },
+        { LV_PROPERTY_OBJ_FLAG_EVENT_BUBBLE },
+        { LV_PROPERTY_OBJ_FLAG_GESTURE_BUBBLE },
+        { LV_PROPERTY_OBJ_FLAG_ADV_HITTEST },
+        { LV_PROPERTY_OBJ_FLAG_IGNORE_LAYOUT },
+        { LV_PROPERTY_OBJ_FLAG_FLOATING },
+        { LV_PROPERTY_OBJ_FLAG_SEND_DRAW_DSC_EVENTS },
+        { LV_PROPERTY_OBJ_FLAG_OVERFLOW_VISIBLE },
+        { LV_PROPERTY_OBJ_FLAG_FLEX_IN_NEW_TRACK },
+        { LV_PROPERTY_OBJ_FLAG_LAYOUT_1 },
+        { LV_PROPERTY_OBJ_FLAG_LAYOUT_2 },
+        { LV_PROPERTY_OBJ_FLAG_WIDGET_1 },
+        { LV_PROPERTY_OBJ_FLAG_WIDGET_2 },
+        { LV_PROPERTY_OBJ_FLAG_USER_1 },
+        { LV_PROPERTY_OBJ_FLAG_USER_2 },
+        { LV_PROPERTY_OBJ_FLAG_USER_3 },
+        { LV_PROPERTY_OBJ_FLAG_USER_4 },
     };
 
     lv_obj_t * obj = lv_obj_create(lv_screen_active());
-    obj->flags = 0;
+    /*The flag property range is kept for backward compatibility; each entry round-trips
+     *through lv_obj_set_property()/lv_obj_get_property().*/
     for(unsigned long i = 0; i < sizeof(properties) / sizeof(properties[0]); i++) {
-
-        TEST_ASSERT_FALSE(lv_obj_get_property(obj, properties[i].id).num);
-        lv_obj_add_flag(obj, properties[i].flag);
-        TEST_ASSERT_TRUE(lv_obj_get_property(obj, properties[i].id).num);
-
-        lv_obj_remove_flag(obj, properties[i].flag);
-        TEST_ASSERT_FALSE(lv_obj_get_property(obj, properties[i].id).num);
-
         lv_property_t prop = { };
         prop.id = properties[i].id;
         prop.num = 1;
         TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
         TEST_ASSERT_TRUE(lv_obj_get_property(obj, properties[i].id).num);
-        TEST_ASSERT_TRUE(lv_obj_has_flag(obj, properties[i].flag));
 
         prop.id = properties[i].id;
         prop.num = 0;
         TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
         TEST_ASSERT_FALSE(lv_obj_get_property(obj, properties[i].id).num);
-        TEST_ASSERT_FALSE(lv_obj_has_flag(obj, properties[i].flag));
     }
 #endif
 }
@@ -319,6 +309,30 @@ void test_label_properties(void)
     TEST_ASSERT_TRUE(lv_obj_set_property(obj, &prop) == LV_RESULT_OK);
     TEST_ASSERT_EQUAL_INT(5, lv_label_get_text_selection_end(obj));
     TEST_ASSERT_EQUAL_INT(5, lv_obj_get_property(obj, LV_PROPERTY_LABEL_TEXT_SELECTION_END).num);
+#endif
+#endif
+}
+
+void test_obj_property_id_fields(void)
+{
+#if LV_USE_OBJ_PROPERTY
+    /*LV_PROPERTY_ID2 encodes the first argument type in bits 31:28, the second
+     *argument type in bits 27:24 and the index in bits 23:0.*/
+#if LV_USE_SLIDER
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_INT, LV_PROPERTY_ID_TYPE(LV_PROPERTY_SLIDER_VALUE));
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_BOOL, LV_PROPERTY_ID_TYPE2(LV_PROPERTY_SLIDER_VALUE));
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_INT, LV_PROPERTY_ID_TYPE2(LV_PROPERTY_SLIDER_RANGE));
+#endif
+
+#if LV_USE_ROLLER
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_TEXT, LV_PROPERTY_ID_TYPE(LV_PROPERTY_ROLLER_OPTIONS));
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_INT, LV_PROPERTY_ID_TYPE2(LV_PROPERTY_ROLLER_OPTIONS));
+#endif
+
+    /*LV_PROPERTY_ID has no second argument type.*/
+#if LV_USE_SLIDER
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_TYPE_INVALID, LV_PROPERTY_ID_TYPE2(LV_PROPERTY_SLIDER_MIN_VALUE));
+    TEST_ASSERT_EQUAL_INT(LV_PROPERTY_SLIDER_START + 4, LV_PROPERTY_ID_INDEX(LV_PROPERTY_SLIDER_MIN_VALUE));
 #endif
 #endif
 }

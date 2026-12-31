@@ -31,40 +31,18 @@
  *   GLOBAL FUNCTIONS
  **********************/
 
-lv_result_t _lv_draw_buf_convert_premultiply_indexed_helium(lv_draw_buf_t * buf)
+lv_result_t _lv_draw_buf_convert_premultiply_indexed_helium(lv_color32_t * palette, uint32_t size)
 {
-    lv_draw_buf_t palette_draw_buf;
+    LV_ASSERT_NULL(palette);
 
-    LV_ASSERT_NULL(buf);
-
-    if(!LV_COLOR_FORMAT_IS_INDEXED(buf->header.cf)) {
-        LV_LOG_WARN("Unsupported color format : %d", buf->header.cf);
-        return LV_RESULT_INVALID;
-    }
-
-    lv_memcpy(&palette_draw_buf, buf, sizeof(lv_draw_buf_t));
-
-    palette_draw_buf.header.w = LV_COLOR_INDEXED_PALETTE_SIZE(buf->header.cf);
-    palette_draw_buf.header.h = 1;
-    palette_draw_buf.header.cf = LV_COLOR_FORMAT_ARGB8888;
-    palette_draw_buf.header.stride = 4 * palette_draw_buf.header.w;
-
-    return _lv_draw_buf_convert_premultiply_argb8888_helium(&palette_draw_buf);
+    /*The palette is ARGB8888: premultiply it as one row*/
+    return _lv_draw_buf_convert_premultiply_argb8888_helium((uint8_t *)palette, size, 1, size * sizeof(lv_color32_t));
 }
 
-lv_result_t _lv_draw_buf_convert_premultiply_argb8888_helium(lv_draw_buf_t * buf)
+lv_result_t _lv_draw_buf_convert_premultiply_argb8888_helium(uint8_t * data, uint32_t w, uint32_t h,
+                                                             uint32_t stride)
 {
-    LV_ASSERT_NULL(buf);
-
-    uint32_t h = buf->header.h;
-    uint32_t w = buf->header.w;
-    uint32_t stride = buf->header.stride;
-    uint8_t * data = (uint8_t *)buf->data;
-
-    if(buf->header.cf != LV_COLOR_FORMAT_ARGB8888) {
-        LV_LOG_WARN("Unsupported color format : %d", buf->header.cf);
-        return LV_RESULT_INVALID;
-    }
+    LV_ASSERT_NULL(data);
 
     __asm volatile(
         "   .p2align 2                                                  \n"

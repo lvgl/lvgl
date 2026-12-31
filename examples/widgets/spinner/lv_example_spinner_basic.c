@@ -12,8 +12,8 @@
  * A spinner is a self-animating widget: nothing has to drive its value from
  * outside. `anim_duration` is the number of milliseconds it takes to complete
  * one full rotation (lower = faster). `arc_sweep` is the angular length of
- * the moving segment in degrees — common values are 270° (a long C shape) or
- * 90° (a short dash). Width and height set the diameter; the spinner sizes
+ * the moving segment in degrees — here 270° (a long C shape) and
+ * 180° (a half circle). Width and height set the diameter; the spinner sizes
  * the arc to fill the widget.
  */
 void lv_example_spinner_basic(void)

@@ -34,7 +34,8 @@ LV_ATTRIBUTE_EXTERN_DATA extern const lv_obj_class_t lv_canvas_class;
 
 /**
  * Create a canvas object
- * @param parent     pointer to an object, it will be the parent of the new canvas
+ * @param parent     pointer to a parent widget @nullable. When NULL, the widget
+ *                   is created as a screen on the default display.
  * @return           pointer to the created canvas
  */
 lv_obj_t * lv_canvas_create(lv_obj_t * parent);
@@ -44,30 +45,43 @@ lv_obj_t * lv_canvas_create(lv_obj_t * parent);
  *====================*/
 
 /**
- * Set a buffer for the canvas.
+ * Set a buffer for the canvas. The memory stays the caller's: the canvas never frees it.
+ * A buffer that doesn't start on `LV_DRAW_BUF_ALIGN` is used from the next aligned address;
+ * the bytes skipped don't count. The canvas uses the memory through the interface of the draw unit of
+ * its display. If the buffer can't be used, the canvas keeps its previous buffer.
  *
- * Use lv_canvas_set_draw_buf() instead if you need to set a buffer with alignment requirement.
- *
- * @param obj    pointer to a canvas object
- * @param buf    buffer where content of canvas will be.
- *                 The required size is (lv_image_color_format_get_px_size(cf) * w) / 8 * h)
- *                 It can be allocated with `lv_malloc()` or
- *                 it can be statically allocated array (e.g. static lv_color_t buf[100*50]) or
- *                 it can be an address in RAM or external SRAM
- * @param w      width of canvas
- * @param h      height of canvas
- * @param cf     color format. `LV_COLOR_FORMAT...`
+ * @param obj       pointer to a canvas object
+ * @param buf       buffer where content of canvas will be: a static array, allocated memory or
+ *                  an address in external RAM. Size it with `LV_CANVAS_BUF_SIZE()`, which leaves
+ *                  room for the alignment but not for the palette of an indexed format: add
+ *                  4 bytes per palette entry.
+ * @param buf_size  size of `buf` in bytes
+ * @param w         width of canvas
+ * @param h         height of canvas
+ * @param cf        color format. `LV_COLOR_FORMAT...`
+ * @return          `LV_RESULT_OK`, or `LV_RESULT_INVALID` if the buffer can't be used, e.g. it's too small
  */
-void lv_canvas_set_buffer(lv_obj_t * obj, void * buf, int32_t w, int32_t h, lv_color_format_t cf);
+lv_result_t lv_canvas_set_buffer(lv_obj_t * obj, void * buf, uint32_t buf_size, int32_t w, int32_t h,
+                                 lv_color_format_t cf);
 
 /**
- * Set a draw buffer for the canvas. A draw buffer either can be allocated by `lv_draw_buf_create()`
- * or defined statically by `LV_DRAW_BUF_DEFINE_STATIC`. When buffer start address and stride has alignment
- * requirement, it's recommended to use `lv_draw_buf_create`.
+ * Set a draw buffer for the canvas, e.g. from `lv_draw_buf_create_image()` or `lv_draw_buf_import()`.
+ * The canvas doesn't free it: destroy it after the canvas stops using it.
  * @param obj       pointer to a canvas object
  * @param draw_buf  pointer to a draw buffer
  */
 void lv_canvas_set_draw_buf(lv_obj_t * obj, lv_draw_buf_t * draw_buf);
+
+/**
+ * Create a draw buffer for the canvas. The buffer comes from the interface of the draw unit of the canvas's
+ * display. The canvas owns it: it's freed when the canvas is deleted or gets another buffer.
+ * @param obj       pointer to a canvas object
+ * @param w         width in pixels
+ * @param h         height in pixels
+ * @param cf        color format. `LV_COLOR_FORMAT...`
+ * @return          the new draw buffer, or NULL on failure (the current buffer is kept)
+ */
+lv_draw_buf_t * lv_canvas_create_draw_buf(lv_obj_t * obj, uint32_t w, uint32_t h, lv_color_format_t cf);
 
 /**
  * Set a pixel's color and opacity
@@ -115,20 +129,11 @@ lv_draw_buf_t * lv_canvas_get_draw_buf(lv_obj_t * obj);
 lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y);
 
 /**
- * Get the image of the canvas as a pointer to an `lv_image_dsc_t` variable.
- * @param canvas    pointer to a canvas object
- * @return          pointer to the image descriptor.
+ * Get the memory the canvas's draw buffer was created or imported with.
+ * @param obj       pointer to a canvas object
+ * @return          the memory, or NULL without a draw buffer or if it is not in CPU memory
  */
-lv_image_dsc_t * lv_canvas_get_image(lv_obj_t * canvas);
-
-/**
- * Return the pointer for the buffer.
- * It's recommended to use this function instead of the buffer form the
- * return value of lv_canvas_get_image() as is can be aligned
- * @param canvas    pointer to a canvas object
- * @return          pointer to the buffer
- */
-const void * lv_canvas_get_buf(lv_obj_t * canvas);
+const void * lv_canvas_get_buf(lv_obj_t * obj);
 
 /*=====================
  * Other functions
@@ -139,7 +144,8 @@ const void * lv_canvas_get_buf(lv_obj_t * canvas);
  * @param obj           pointer to a canvas object
  * @param canvas_area   the area of the canvas to copy the new data to
  * @param src_buf       pointer to a buffer holding the source data
- * @param src_area      the area of the source buffer to copy from. If NULL, copy the whole buffer.
+ * @param src_area      the area of the source buffer to copy from. @nullable When NULL the
+ *                      whole buffer is copied.
  * @note  canvas_area and src_area should be the same size. If canvas_area and the size of src_buf are the same,
  *        src_area can be left NULL.
  */
@@ -157,10 +163,10 @@ void lv_canvas_fill_bg(lv_obj_t * obj, lv_color_t color, lv_opa_t opa);
 /**
  * Initialize a layer to use LVGL's generic draw functions (lv_draw_rect/label/...) on the canvas.
  * Needs to be usd in pair with `lv_canvas_finish_layer`.
- * @param canvas    pointer to a canvas
+ * @param obj       pointer to a canvas
  * @param layer     pointer to a layer variable to initialize
  */
-void lv_canvas_init_layer(lv_obj_t * canvas, lv_layer_t * layer);
+void lv_canvas_init_layer(lv_obj_t * obj, lv_layer_t * layer);
 
 /**
  * Wait until all the drawings are finished on layer.
@@ -174,7 +180,7 @@ void lv_canvas_finish_layer(lv_obj_t * canvas, lv_layer_t * layer);
  *      MACROS
  **********************/
 
-#define LV_CANVAS_BUF_SIZE(w, h, bpp, stride) (((((w * bpp + 7) >> 3) + stride - 1) & ~(stride - 1)) * h + LV_DRAW_BUF_ALIGN)
+#define LV_CANVAS_BUF_SIZE(w, h, bpp, stride) ((((((w) * (bpp) + 7) >> 3) + (stride) - 1) & ~((stride) - 1)) * (h) + LV_DRAW_BUF_ALIGN)
 
 /**
  * Just a wrapper to `LV_CANVAS_BUF_SIZE` for bindings.

@@ -15,15 +15,13 @@
 
 #include "lv_draw_g2d.h"
 
-#if LV_USE_G2D
 #if LV_USE_DRAW_G2D
 #include <math.h>
 #include <g2d.h>
 #include "../../../misc/lv_area_private.h"
 #include "../../lv_draw_image_private.h"
-#include "../../lv_image_decoder_private.h"
+#include "../../../image/lv_image_decoder_private.h"
 #include "lv_g2d_utils.h"
-#include "lv_g2d_buf_map.h"
 
 /*********************
  *      DEFINES
@@ -37,11 +35,11 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void _g2d_draw_core_cb(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void _g2d_draw_core_cb(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                               const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup, const lv_area_t * img_coords,
-                              const lv_area_t * clipped_img_area);
+                              const lv_area_t * clipped_img_area, void * user_data);
 
-static struct g2d_buf * _g2d_handle_src_buf(const lv_draw_buf_t * data);
+static struct g2d_buf * _g2d_handle_src_buf(const lv_draw_buf_t * decoded, bool * is_copy);
 
 static void _g2d_set_src_surf(struct g2d_surface * src_surf, struct g2d_buf * buf, const lv_area_t * area,
                               int32_t stride, lv_color_format_t cf, const lv_draw_image_dsc_t * dsc);
@@ -70,42 +68,42 @@ static void _g2d_blit_two_steps(void * handle, struct g2d_surface * dst_surf, st
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_draw_g2d_img(lv_draw_task_t * t)
+void lv_draw_g2d_img(lv_draw_unit_t * draw_unit, lv_layer_t * layer, const lv_area_t * clip_area,
+                     const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
 {
-    lv_draw_image_dsc_t * dsc = t->draw_dsc;
+    LV_UNUSED(draw_unit);
 
     if(dsc->opa <= (lv_opa_t)LV_OPA_MIN)
         return;
 
-    lv_area_t * coords = &t->area;
-
     bool is_tiled = (dsc->tile != 0);
 
     if(is_tiled)
-        lv_draw_image_tiled_helper(t, dsc, coords, _g2d_draw_core_cb, NULL);
+        lv_draw_image_tiled_helper(layer, clip_area, dsc, coords, _g2d_draw_core_cb, NULL, NULL);
     else
-        lv_draw_image_normal_helper(t, dsc, coords, _g2d_draw_core_cb, NULL);
+        lv_draw_image_normal_helper(layer, clip_area, dsc, coords, _g2d_draw_core_cb, NULL, NULL);
 }
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-static void _g2d_draw_core_cb(lv_draw_task_t * t, const lv_draw_image_dsc_t * draw_dsc,
+static void _g2d_draw_core_cb(lv_layer_t * layer, const lv_draw_image_dsc_t * draw_dsc,
                               const lv_image_decoder_dsc_t * decoder_dsc, lv_draw_image_sup_t * sup, const lv_area_t * img_coords,
-                              const lv_area_t * clipped_img_area)
+                              const lv_area_t * clipped_img_area, void * user_data)
 {
+    LV_UNUSED(user_data);
     LV_UNUSED(sup);
-    lv_draw_buf_t * draw_buf = t->target_layer->draw_buf;
+    lv_draw_buf_t * draw_buf = layer->draw_buf;
 
     const lv_draw_buf_t * decoded = decoder_dsc->decoded;
 
     lv_area_t rel_clip_area;
-    lv_area_copy(&rel_clip_area, clipped_img_area);
+    rel_clip_area = *clipped_img_area;
     lv_area_move(&rel_clip_area, -img_coords->x1, -img_coords->y1);
 
     lv_area_t rel_img_coords;
-    lv_area_copy(&rel_img_coords, img_coords);
+    rel_img_coords = *img_coords;
     lv_area_move(&rel_img_coords, -img_coords->x1, -img_coords->y1);
 
     lv_area_t src_area;
@@ -124,10 +122,21 @@ static void _g2d_draw_core_cb(lv_draw_task_t * t, const lv_draw_image_dsc_t * dr
     src_stride /= pixel_size;
 
     /* Source image */
-    struct g2d_buf * src_buf = _g2d_handle_src_buf(decoded);
+    bool src_is_copy;
+    struct g2d_buf * src_buf = _g2d_handle_src_buf(decoded, &src_is_copy);
+    if(src_buf == NULL) {
+        return;
+    }
 
     /* Destination buffer */
-    struct g2d_buf * dst_buf = g2d_search_buf_map(draw_buf->data);
+    struct g2d_buf * dst_buf = lv_draw_g2d_buf_access(draw_buf, LV_DRAW_BUF_ACCESS_RW);
+    G2D_ASSERT_MSG(dst_buf, "The layer isn't in G2D memory.");
+    if(dst_buf == NULL) {
+        if(src_is_copy) {
+            g2d_free(src_buf);
+        }
+        return;
+    }
 
 
     void * handle = g2d_get_handle();
@@ -157,20 +166,41 @@ static void _g2d_draw_core_cb(lv_draw_task_t * t, const lv_draw_image_dsc_t * dr
         // If rotation is not involved, blit in one step.
         _g2d_blit(handle, &dst_surf, &src_surf);
     }
+
+    if(src_is_copy) {
+        g2d_free(src_buf);
+    }
 }
 
-static struct g2d_buf * _g2d_handle_src_buf(const lv_draw_buf_t * img_dsc)
+/**
+ * Get the G2D memory of an image, or copy the image into G2D memory: G2D reads only its own memory.
+ * The caller frees a copy (`*is_copy`) after the blit.
+ */
+static struct g2d_buf * _g2d_handle_src_buf(const lv_draw_buf_t * decoded, bool * is_copy)
 {
-    struct g2d_buf * src_buf = g2d_search_buf_map((void *)img_dsc->data);
-
-    if(src_buf == NULL) {
-        src_buf = g2d_alloc(img_dsc->data_size, 1);
-        G2D_ASSERT_MSG(src_buf, "Failed to alloc source buffer.");
-        memcpy((uint8_t *)src_buf->buf_vaddr, img_dsc->data, img_dsc->data_size);
-        g2d_cache_op(src_buf, G2D_CACHE_FLUSH);
-        g2d_insert_buf_map((void *)img_dsc->data, src_buf);
+    struct g2d_buf * src_buf = lv_draw_g2d_buf_access((lv_draw_buf_t *)decoded, LV_DRAW_BUF_ACCESS_READ);
+    *is_copy = src_buf == NULL;
+    if(src_buf) {
+        return src_buf;
     }
 
+    uint32_t size = decoded->header.stride * decoded->header.h;
+    src_buf = g2d_alloc((int)size, 1);
+    G2D_ASSERT_MSG(src_buf, "Failed to alloc source buffer.");
+    if(src_buf == NULL) {
+        return NULL;
+    }
+
+    lv_draw_buf_mapping_t mapping;
+    if(lv_draw_buf_map((lv_draw_buf_t *)decoded, NULL, LV_DRAW_BUF_ACCESS_READ, &mapping) != LV_RESULT_OK) {
+        g2d_free(src_buf);
+        return NULL;
+    }
+    lv_memcpy(src_buf->buf_vaddr, mapping.data, size);
+    lv_draw_buf_unmap(&mapping);
+
+    /*Write the copy back to memory for G2D to read*/
+    g2d_cache_op(src_buf, G2D_CACHE_CLEAN);
     return src_buf;
 }
 
@@ -309,4 +339,3 @@ static void _g2d_blit_two_steps(void * handle, struct g2d_surface * dst_surf, st
     g2d_disable(handle, G2D_BLEND);
 }
 #endif /*LV_USE_DRAW_G2D*/
-#endif /*LV_USE_G2D*/

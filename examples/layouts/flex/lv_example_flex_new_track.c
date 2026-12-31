@@ -34,7 +34,8 @@ void lv_example_flex_new_track(void)
     lv_obj_set_style_flex_cross_place(screen, LV_FLEX_ALIGN_CENTER, 0);
     lv_obj_set_style_flex_track_place(screen, LV_FLEX_ALIGN_CENTER, 0);
 
-    /* Demo container showing explicit new-track start */
+    /* A row-wrap container holds 7 items grouped into 2 tracks.
+       The sixth item is forced to start a new track. */
     lv_obj_t * container = lv_obj_create(screen);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_size(container, lv_pct(90), LV_SIZE_CONTENT);
@@ -66,7 +67,7 @@ void lv_example_flex_new_track(void)
 
     /* Track 2 — forced onto a new track */
     lv_obj_t * label_6 = lv_label_create(container);
-    lv_obj_set_flag(label_6, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK, true);
+    lv_obj_set_flex_in_new_track(label_6, true);
     lv_obj_set_style_bg_color(label_6, lv_color_hex(0xe74c3c), 0);
     lv_label_set_text(label_6, "Sat");
     lv_obj_add_style(label_6, &style_day, 0);

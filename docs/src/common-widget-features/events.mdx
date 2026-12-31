@@ -122,12 +122,17 @@ The following event codes exist:
 - <ApiLink name="LV_EVENT_SCROLL_END" />: Scrolling ends
 - <ApiLink name="LV_EVENT_SCROLL" />: Scrolling
 - <ApiLink name="LV_EVENT_GESTURE" />: A gesture is detected. Get the gesture with <ApiLink name="lv_indev_get_gesture_dir" display="lv_indev_get_gesture_dir(lv_indev_active())" />
+- <ApiLink name="LV_EVENT_GESTURE_UP" />: An upwards gesture is detected. Sent right after <ApiLink name="LV_EVENT_GESTURE" />
+- <ApiLink name="LV_EVENT_GESTURE_DOWN" />: A downwards gesture is detected. Sent right after <ApiLink name="LV_EVENT_GESTURE" />
+- <ApiLink name="LV_EVENT_GESTURE_LEFT" />: A leftwards gesture is detected. Sent right after <ApiLink name="LV_EVENT_GESTURE" />
+- <ApiLink name="LV_EVENT_GESTURE_RIGHT" />: A rightwards gesture is detected. Sent right after <ApiLink name="LV_EVENT_GESTURE" />
 - <ApiLink name="LV_EVENT_KEY" />: A key is sent to Widget. Get the key with <ApiLink name="lv_indev_get_key" display="lv_indev_get_key(lv_indev_active())" />
 - <ApiLink name="LV_EVENT_FOCUSED" />: Widget received focus
 - <ApiLink name="LV_EVENT_DEFOCUSED" />: Widget is defocused
 - <ApiLink name="LV_EVENT_LEAVE" />: Widget is defocused but still selected
 - <ApiLink name="LV_EVENT_HIT_TEST" />: Perform advanced hit-testing
 - <ApiLink name="LV_EVENT_INDEV_RESET" />: Indev has been reset
+- <ApiLink name="LV_EVENT_INDEV_SAMPLE" />: Sent to the indev for every raw sample, before it is processed. The event parameter is the `lv_indev_data_t *`
 - <ApiLink name="LV_EVENT_HOVER_OVER" />: Indev hover over Widget
 - <ApiLink name="LV_EVENT_HOVER_LEAVE" />: Indev hover leave Widget
 
@@ -141,7 +146,12 @@ The following event codes exist:
 - <ApiLink name="LV_EVENT_DRAW_POST_BEGIN" />: Starting the post draw phase (when all children are drawn)
 - <ApiLink name="LV_EVENT_DRAW_POST" />: Perform the post draw phase (when all children are drawn)
 - <ApiLink name="LV_EVENT_DRAW_POST_END" />: Finishing the post draw phase (when all children are drawn)
-- <ApiLink name="LV_EVENT_DRAW_TASK_ADDED" />: Adding a draw task
+- <ApiLink name="LV_EVENT_DRAW_DSC_BEGIN" />: A draw descriptor is about to be drawn and can still be changed. Anything
+  drawn in the event goes below it. Get the descriptor with <ApiLink name="lv_event_get_draw_dsc" />.
+- <ApiLink name="LV_EVENT_DRAW_DSC_END" />: A draw descriptor has been drawn. Anything drawn in the event goes on top
+  of it. Get the descriptor with <ApiLink name="lv_event_get_draw_dsc" />.
+
+The draw descriptor events are sent only for Widgets with <ApiLink name="LV_OBJ_FLAG_SEND_DRAW_DSC_EVENTS" /> set.
 
 <Callout type="warn">
 In drawing-event callback functions the rendering
@@ -161,6 +171,8 @@ indicating that invalidating an area is not allowed during rendering.
 - <ApiLink name="LV_EVENT_STATE_CHANGED" />: The state of a widget has been changed.
    E.g. <ApiLink name="LV_STATE_PRESSED" /> was added. In the event <ApiLink name="lv_event_get_prev_state" display="lv_event_get_prev_state(e)" />
    returns the previous state and <ApiLink name="lv_obj_get_state" display="lv_obj_get_state(obj)" /> returns the current state.
+- <ApiLink name="LV_EVENT_CHECKED" />: A checkable Widget became checked. Sent right after <ApiLink name="LV_EVENT_VALUE_CHANGED" />
+- <ApiLink name="LV_EVENT_UNCHECKED" />: A checkable Widget became unchecked. Sent right after <ApiLink name="LV_EVENT_VALUE_CHANGED" />
 
 ### Other Events
 
@@ -175,7 +187,6 @@ indicating that invalidating an area is not allowed during rendering.
 - <ApiLink name="LV_EVENT_SCREEN_UNLOADED" />: A screen was unloaded
 - <ApiLink name="LV_EVENT_SIZE_CHANGED" />: Widget coordinates/size have changed
 - <ApiLink name="LV_EVENT_STYLE_CHANGED" />: Widget's style has changed
-- <ApiLink name="LV_EVENT_LAYOUT_CHANGED" />: The children position has changed due to a layout recalculation
 - <ApiLink name="LV_EVENT_GET_SELF_SIZE" />: Get the internal size of a widget
 
 ### Display Events
@@ -199,10 +210,10 @@ indicating that invalidating an area is not allowed during rendering.
   calling [Flush Callback](/main-modules/display/setup))
 - <ApiLink name="LV_EVENT_FLUSH_START" />: Sent before [Flush Callback](/main-modules/display/setup) is called.
 - <ApiLink name="LV_EVENT_FLUSH_FINISH" />: Sent after [Flush Callback](/main-modules/display/setup) call has returned.
-- <ApiLink name="LV_EVENT_FLUSH_WAIT_START" />: Sent at the beginning of internal call to
-  `wait_for_flushing()` -- happens whether or not any waiting will actually occur.
-  Call returns immediately if `disp->flushing == 0`.
-- <ApiLink name="LV_EVENT_FLUSH_WAIT_FINISH" />: Sent when the call to `wait_for_flushing()`
+- <ApiLink name="LV_EVENT_FLUSH_WAIT_START" />: Sent at the beginning of
+  <ApiLink name="lv_display_wait_flush" />.  Happens whether or not any waiting will actually occur.
+  The call returns immediately if no flush is in progress.
+- <ApiLink name="LV_EVENT_FLUSH_WAIT_FINISH" />: Sent when <ApiLink name="lv_display_wait_flush" />
   is about to return, regardless whether any actual waiting occurred.
 - <ApiLink name="LV_EVENT_SCREEN_UNLOAD_START" />: Sent when a screen starts to be unloaded on this display
 - <ApiLink name="LV_EVENT_SCREEN_LOAD_START" />: Sent when a screen starts to be loaded on this display
@@ -269,7 +280,7 @@ Calling it for Display or Indev targets is considered Undefined Behavior.
 
 ## Event Bubbling
 
-If <ApiLink name="lv_obj_add_flag" display="lv_obj_add_flag(widget, LV_OBJ_FLAG_EVENT_BUBBLE)" /> is enabled all
+If <ApiLink name="lv_obj_set_event_bubble" display="lv_obj_set_event_bubble(widget, true)" /> is enabled all
 events will be sent to a Widget's parent as well.  If the parent also has
 <ApiLink name="LV_OBJ_FLAG_EVENT_BUBBLE" /> enabled the event will be sent to its
 parent, and so on.
@@ -280,7 +291,7 @@ not the original Widget. To get the original target call
 
 ## Event Trickle
 
-Also known as Event Capturing, if <ApiLink name="lv_obj_add_flag" display="lv_obj_add_flag(widget, LV_OBJ_FLAG_EVENT_TRICKLE)" />
+Also known as Event Capturing, if <ApiLink name="lv_obj_set_event_trickle" display="lv_obj_set_event_trickle(widget, true)" />
 is enabled all events will be sent to the Widget's children as well. This is the opposite of
 event bubbling --- instead of propagating up the parent, events propagate down to the children.
 

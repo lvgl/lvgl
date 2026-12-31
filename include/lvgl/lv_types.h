@@ -120,11 +120,11 @@ typedef struct _lv_display_t lv_display_t;
 
 typedef struct _lv_layer_t lv_layer_t;
 typedef struct _lv_draw_unit_t lv_draw_unit_t;
-typedef struct _lv_draw_task_t lv_draw_task_t;
 
 typedef struct _lv_indev_t lv_indev_t;
 
 typedef struct _lv_event_t lv_event_t;
+typedef struct _lv_event_list_t lv_event_list_t;
 
 typedef struct _lv_timer_t lv_timer_t;
 
@@ -145,10 +145,6 @@ typedef struct _lv_image_decoder_t lv_image_decoder_t;
 typedef struct _lv_image_decoder_dsc_t lv_image_decoder_dsc_t;
 
 typedef struct _lv_draw_image_dsc_t lv_draw_image_dsc_t;
-
-typedef struct _lv_fragment_t lv_fragment_t;
-typedef struct _lv_fragment_class_t lv_fragment_class_t;
-typedef struct _lv_fragment_managed_states_t lv_fragment_managed_states_t;
 
 typedef struct _lv_profiler_builtin_config_t lv_profiler_builtin_config_t;
 
@@ -226,14 +222,6 @@ typedef struct _lv_led_t lv_led_t;
 
 typedef struct _lv_line_t lv_line_t;
 
-typedef struct _lv_menu_load_page_event_data_t lv_menu_load_page_event_data_t;
-
-typedef struct _lv_menu_history_t lv_menu_history_t;
-
-typedef struct _lv_menu_t lv_menu_t;
-
-typedef struct _lv_menu_page_t lv_menu_page_t;
-
 typedef struct _lv_msgbox_t lv_msgbox_t;
 
 typedef struct _lv_roller_t lv_roller_t;
@@ -264,7 +252,6 @@ typedef struct _lv_tileview_t lv_tileview_t;
 
 typedef struct _lv_tileview_tile_t lv_tileview_tile_t;
 
-typedef struct _lv_win_t lv_win_t;
 
 typedef struct _lv_spinner_t lv_spinner_t;
 
@@ -289,8 +276,6 @@ typedef struct _lv_subject_increment_dsc_t lv_subject_increment_dsc_t;
 typedef struct _lv_monkey_config_t lv_monkey_config_t;
 
 typedef struct _lv_ime_pinyin_t lv_ime_pinyin_t;
-
-typedef struct _lv_file_explorer_t lv_file_explorer_t;
 
 typedef struct _lv_barcode_t lv_barcode_t;
 
@@ -342,9 +327,9 @@ typedef struct _lv_draw_sw_blend_fill_dsc_t lv_draw_sw_blend_fill_dsc_t;
 
 typedef struct _lv_draw_sw_blend_image_dsc_t lv_draw_sw_blend_image_dsc_t;
 
-typedef struct _lv_draw_buf_handlers_t lv_draw_buf_handlers_t;
 
-typedef struct _lv_rlottie_t lv_rlottie_t;
+typedef struct _lv_draw_buf_interface_t lv_draw_buf_interface_t;
+
 
 typedef struct _lv_ffmpeg_player_t lv_ffmpeg_player_t;
 
@@ -357,6 +342,10 @@ typedef uint32_t lv_prop_id_t;
 
 
 typedef struct _lv_draw_buf_t lv_draw_buf_t;
+
+#if LV_USE_SVG
+typedef struct _lv_svg_node_t lv_svg_node_t;
+#endif
 
 #if LV_USE_OBJ_PROPERTY
 typedef struct _lv_property_name_t lv_property_name_t;
@@ -397,15 +386,13 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
  *      MACROS
  **********************/
 
-#define LV_UNUSED(x) ((void)x)
+#define LV_UNUSED(x) ((void)(x))
 
-#define _LV_CONCAT(x, y) x ## y
-#define LV_CONCAT(x, y) _LV_CONCAT(x, y)
-#undef _LV_CONCAT
+#define LV_CONCAT_HELPER(x, y) x ## y
+#define LV_CONCAT(x, y) LV_CONCAT_HELPER(x, y)
 
-#define _LV_CONCAT3(x, y, z) x ## y ## z
-#define LV_CONCAT3(x, y, z) _LV_CONCAT3(x, y, z)
-#undef _LV_CONCAT3
+#define LV_CONCAT3_HELPER(x, y, z) x ## y ## z
+#define LV_CONCAT3(x, y, z) LV_CONCAT3_HELPER(x, y, z)
 
 #if defined(PYCPARSER) || defined(__CC_ARM)
 #define LV_FORMAT_ATTRIBUTE(fmtstr, vararg)
@@ -429,6 +416,18 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
 #endif
 #endif /* LV_NORETURN not defined */
 
+#ifndef LV_NOINLINE
+#if defined(PYCPARSER)
+#define LV_NOINLINE
+#elif defined(__GNUC__)
+#define LV_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define LV_NOINLINE __declspec(noinline)
+#else
+#define LV_NOINLINE
+#endif
+#endif /* LV_NOINLINE not defined */
+
 #ifndef LV_UNREACHABLE
 #if defined(__GNUC__) || defined(__IAR_SYSTEMS_ICC__)
 #define LV_UNREACHABLE() __builtin_unreachable()
@@ -442,6 +441,22 @@ typedef struct _lv_draw_eve_unit_t lv_draw_eve_unit_t;
 #ifndef LV_ARRAYLEN
 #define LV_ARRAYLEN(a) (sizeof(a)/sizeof((a)[0]))
 #endif /*LV_ARRAYLEN*/
+
+#ifndef LV_RESTRICT
+#if defined(__cplusplus)
+#define LV_RESTRICT __restrict
+#else
+#define LV_RESTRICT restrict
+#endif
+#endif
+
+#ifndef LV_NONNULL
+#if defined(__GNUC__) || defined(__clang__)
+#define LV_NONNULL(...) __attribute__((nonnull(__VA_ARGS__)))
+#else
+#define LV_NONNULL(...)
+#endif
+#endif
 
 /**
  * Mark a function as deprecated so the compiler emits a warning at every call site.

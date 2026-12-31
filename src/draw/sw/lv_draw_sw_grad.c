@@ -183,16 +183,10 @@ void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_grad_color_calculate(const lv_grad_dsc_t *
 
     /*Find the 2 closest stop now*/
     int32_t d = 0;
-    int32_t found_i = 0;
-    for(uint8_t i = 1; i < dsc->stops_count; i++) {
-        int32_t cur = (dsc->stops[i].frac * range) >> 8;
-        if(frac <= cur) {
-            found_i = i;
-            break;
-        }
+    int32_t found_i = 1;
+    while(found_i < dsc->stops_count - 1 && frac > ((dsc->stops[found_i].frac * range) >> 8)) {
+        found_i++;
     }
-
-    LV_ASSERT(found_i != 0);
 
     lv_color_t one, two;
     one = dsc->stops[found_i - 1].color;
@@ -304,7 +298,7 @@ void lv_draw_sw_grad_radial_setup(lv_grad_dsc_t * dsc, const lv_area_t * coords)
         state->a4 = lv_sqr(dr) << 2;
         state->bpx = 0;
         state->bpy = 0;
-        state->bc = (state->r0 * dr) << 1;
+        state->bc = state->r0 * dr * 2;
         state->dx = 0;
         state->inv_dr = (1 << (8 + 16)) / dr;
     }
@@ -312,11 +306,11 @@ void lv_draw_sw_grad_radial_setup(lv_grad_dsc_t * dsc, const lv_area_t * coords)
         int32_t dx = end.x - start.x;
         int32_t dy = end.y - start.y;
         state->dx = dx;    /* needed for incremental calculation */
-        state->a4 = (lv_sqr(dr) - lv_sqr(dx) - lv_sqr(dy)) << 2;
+        state->a4 = (lv_sqr(dr) - lv_sqr(dx) - lv_sqr(dy)) * 4;
         /* b(xp, yp) = xp * bpx + yp * bpy + bc */
-        state->bpx = dx << 1;
-        state->bpy = dy << 1;
-        state->bc = (state->r0 * dr - state->x0 * dx - state->y0 * dy) << 1;
+        state->bpx = dx * 2;
+        state->bpy = dy * 2;
+        state->bc = (state->r0 * dr - state->x0 * dx - state->y0 * dy) * 2;
     }
     state->inv_a4 = state->a4 != 0 ? (1 << (13 + 16)) / state->a4 : 0;
     /* check for possible clipping */
@@ -388,12 +382,12 @@ void LV_ATTRIBUTE_FAST_MEM lv_draw_sw_grad_radial_get_line(lv_grad_dsc_t * dsc, 
     b = xp * state->bpx + yp * state->bpy + state->bc;
     c = lv_sqr(state->r0) - lv_sqr(xp - state->x0) - lv_sqr(yp - state->y0);
     /* We can save some calculations by using the previous values of b and c */
-    db = state->dx << 1;
-    dc = ((xp - state->x0) << 1) + 1;
+    db = state->dx * 2;
+    dc = (xp - state->x0) * 2 + 1;
 
     if(state->a4 == 0) {   /* not a quadratic equation: solve linear equation: w = -c/b */
         for(; width > 0; width--) {
-            w = extend_w(b == 0 ? 0 : -(c << 8) / b, dsc->extend);
+            w = extend_w(b == 0 ? 0 : -(c * 256) / b, dsc->extend);
             *buf++ = grad->color_map[w];
             *opa++ = grad->opa_map[w];
             b += db;
@@ -477,11 +471,11 @@ void lv_draw_sw_grad_linear_setup(lv_grad_dsc_t * dsc, const lv_area_t * coords)
     int32_t dx = end.x - start.x;
     int32_t dy = end.y - start.y;
 
-    int32_t l2 = lv_sqr(dx) + lv_sqr(dy);
+    int64_t l2 = (int64_t)dx * dx + (int64_t)dy * dy;
     if(l2 == 0) l2 = 1;
-    state->a = (dx << 16) / l2;
-    state->b = (dy << 16) / l2;
-    state->c = ((start.x * dx + start.y * dy) << 16) / l2;
+    state->a = (int32_t)((int64_t)dx * 65536 / l2);
+    state->b = (int32_t)((int64_t)dy * 65536 / l2);
+    state->c = (int32_t)(((int64_t)start.x * dx + (int64_t)start.y * dy) * 65536 / l2);
 }
 
 void lv_draw_sw_grad_linear_cleanup(lv_grad_dsc_t * dsc)

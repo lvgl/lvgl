@@ -16,7 +16,7 @@
  *      DEFINES
  *********************/
 #define CIRCLE_CACHE_LIFE_MAX           1000
-#define CIRCLE_CACHE_AGING(life, r)     life = LV_MIN(life + (r < 16 ? 1 : (r >> 4)), 1000)
+#define CIRCLE_CACHE_AGING(life, r)     (life) = LV_MIN((life) + ((r) < 16 ? 1 : ((r) >> 4)), 1000)
 #define circle_cache_mutex              LV_GLOBAL_DEFAULT()->draw_info.circle_cache_mutex
 #define _circle_cache                   LV_GLOBAL_DEFAULT()->sw_circle_cache
 
@@ -29,19 +29,19 @@
  **********************/
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_line(lv_opa_t * mask_buf, int32_t abs_x,
                                                                            int32_t abs_y, int32_t len,
-                                                                           lv_draw_sw_mask_line_param_t * param);
+                                                                           void * param);
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_radius(lv_opa_t * mask_buf, int32_t abs_x,
                                                                              int32_t abs_y, int32_t len,
-                                                                             lv_draw_sw_mask_radius_param_t * param);
+                                                                             void * param);
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_angle(lv_opa_t * mask_buf, int32_t abs_x,
                                                                             int32_t abs_y, int32_t len,
-                                                                            lv_draw_sw_mask_angle_param_t * param);
+                                                                            void * param);
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_fade(lv_opa_t * mask_buf, int32_t abs_x,
                                                                            int32_t abs_y, int32_t len,
-                                                                           lv_draw_sw_mask_fade_param_t * param);
+                                                                           void * param);
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ lv_draw_mask_map(lv_opa_t * mask_buf, int32_t abs_x,
                                                                           int32_t abs_y, int32_t len,
-                                                                          lv_draw_sw_mask_map_param_t * param);
+                                                                          void * param);
 
 static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ line_mask_flat(lv_opa_t * mask_buf, int32_t abs_x,
                                                                         int32_t abs_y,
@@ -52,10 +52,14 @@ static lv_draw_sw_mask_res_t /* LV_ATTRIBUTE_FAST_MEM */ line_mask_steep(lv_opa_
                                                                          int32_t len,
                                                                          lv_draw_sw_mask_line_param_t * p);
 
+static lv_draw_sw_mask_radius_circle_dsc_t * acquire_mask_radius_from_cache(int32_t radius);
+static lv_draw_sw_mask_radius_circle_dsc_t * create_non_cached_mask_radius(int32_t radius);
+static inline void init_mask_radius_cache(lv_draw_sw_mask_radius_circle_dsc_t * circle, bool cached);
+static void release_mask_radius(lv_draw_sw_mask_radius_param_t * radius);
 static void circ_init(lv_point_t * c, int32_t * tmp, int32_t radius);
 static bool circ_cont(lv_point_t * c);
 static void circ_next(lv_point_t * c, int32_t * tmp);
-static void circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radius);
+static lv_result_t circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radius);
 static lv_opa_t * get_next_line(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t y, int32_t * len,
                                 int32_t * x_start);
 static inline lv_opa_t /* LV_ATTRIBUTE_FAST_MEM */ mask_mix(lv_opa_t mask_act, lv_opa_t mask_new);
@@ -103,22 +107,10 @@ lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_sw_mask_apply(void * masks[]
 
 void lv_draw_sw_mask_free_param(void * p)
 {
-    lv_mutex_lock(&circle_cache_mutex);
     lv_draw_sw_mask_common_dsc_t * pdsc = p;
     if(pdsc->type == LV_DRAW_SW_MASK_TYPE_RADIUS) {
-        lv_draw_sw_mask_radius_param_t * radius_p = (lv_draw_sw_mask_radius_param_t *) p;
-        if(radius_p->circle) {
-            if(radius_p->circle->life < 0) {
-                lv_free(radius_p->circle->cir_opa);
-                lv_free(radius_p->circle);
-            }
-            else {
-                radius_p->circle->used_cnt--;
-            }
-        }
+        release_mask_radius((lv_draw_sw_mask_radius_param_t *) p);
     }
-
-    lv_mutex_unlock(&circle_cache_mutex);
 }
 
 void lv_draw_sw_mask_cleanup(void)
@@ -162,7 +154,7 @@ void lv_draw_sw_mask_line_points_init(lv_draw_sw_mask_line_param_t * param, int3
     param->flat = (LV_ABS(p2x - p1x) > LV_ABS(p2y - p1y)) ? 1 : 0;
     param->yx_steep = 0;
     param->xy_steep = 0;
-    param->dsc.cb = (lv_draw_sw_mask_xcb_t)lv_draw_mask_line;
+    param->dsc.cb = lv_draw_mask_line;
     param->dsc.type = LV_DRAW_SW_MASK_TYPE_LINE;
 
     int32_t dx = p2x - p1x;
@@ -214,7 +206,7 @@ void lv_draw_sw_mask_line_points_init(lv_draw_sw_mask_line_param_t * param, int3
     if(param->steep < 0) param->spx = -param->spx;
 }
 
-void lv_draw_sw_mask_line_angle_init(lv_draw_sw_mask_line_param_t * param, int32_t p1x, int32_t py, int16_t angle,
+void lv_draw_sw_mask_line_angle_init(lv_draw_sw_mask_line_param_t * param, int32_t px, int32_t py, int16_t angle,
                                      lv_draw_sw_mask_line_side_t side)
 {
     /*Find an optimal degree.
@@ -226,10 +218,10 @@ void lv_draw_sw_mask_line_angle_init(lv_draw_sw_mask_line_param_t * param, int32
     int32_t p2x;
     int32_t p2y;
 
-    p2x = (lv_trigo_sin(angle + 90) >> 5) + p1x;
+    p2x = (lv_trigo_sin(angle + 90) >> 5) + px;
     p2y = (lv_trigo_sin(angle) >> 5) + py;
 
-    lv_draw_sw_mask_line_points_init(param, p1x, py, p2x, p2y, side);
+    lv_draw_sw_mask_line_points_init(param, px, py, p2x, p2y, side);
 }
 
 void lv_draw_sw_mask_angle_init(lv_draw_sw_mask_angle_param_t * param, int32_t vertex_x, int32_t vertex_y,
@@ -259,7 +251,7 @@ void lv_draw_sw_mask_angle_init(lv_draw_sw_mask_angle_param_t * param, int32_t v
     param->cfg.start_angle = start_angle;
     param->cfg.end_angle = end_angle;
     lv_point_set(&param->cfg.vertex_p, vertex_x, vertex_y);
-    param->dsc.cb = (lv_draw_sw_mask_xcb_t)lv_draw_mask_angle;
+    param->dsc.cb = lv_draw_mask_angle;
     param->dsc.type = LV_DRAW_SW_MASK_TYPE_ANGLE;
 
     LV_ASSERT_MSG(start_angle >= 0 && start_angle <= 360, "Unexpected start angle");
@@ -285,87 +277,60 @@ void lv_draw_sw_mask_angle_init(lv_draw_sw_mask_angle_param_t * param, int32_t v
     lv_draw_sw_mask_line_angle_init(&param->end_line, vertex_x, vertex_y, end_angle, end_side);
 }
 
-void lv_draw_sw_mask_radius_init(lv_draw_sw_mask_radius_param_t * param, const lv_area_t * rect, int32_t radius,
-                                 bool inv)
+lv_result_t lv_draw_sw_mask_radius_init(lv_draw_sw_mask_radius_param_t * param, const lv_area_t * rect, int32_t radius,
+                                        bool inv)
 {
+    lv_memset(param, 0, sizeof(*param));
+    lv_result_t res = LV_RESULT_OK;
     int32_t w = lv_area_get_width(rect);
     int32_t h = lv_area_get_height(rect);
     int32_t short_side = LV_MIN(w, h);
     if(radius > short_side >> 1) radius = short_side >> 1;
     if(radius < 0) radius = 0;
 
-    lv_area_copy(&param->cfg.rect, rect);
+    param->cfg.rect = *rect;
     param->cfg.radius = radius;
     param->cfg.outer = inv ? 1 : 0;
-    param->dsc.cb = (lv_draw_sw_mask_xcb_t)lv_draw_mask_radius;
+    param->dsc.cb = lv_draw_mask_radius;
     param->dsc.type = LV_DRAW_SW_MASK_TYPE_RADIUS;
 
     if(radius == 0) {
-        param->circle = NULL;
-        return;
+        return res;
     }
 
-    lv_mutex_lock(&circle_cache_mutex);
-
-    uint32_t i;
-
-    /*Try to reuse a circle cache entry*/
-    for(i = 0; i < LV_DRAW_SW_CIRCLE_CACHE_SIZE; i++) {
-        if(_circle_cache[i].radius == radius) {
-            _circle_cache[i].used_cnt++;
-            CIRCLE_CACHE_AGING(_circle_cache[i].life, radius);
-            param->circle = &(_circle_cache[i]);
-            lv_mutex_unlock(&circle_cache_mutex);
-            return;
-        }
+    lv_draw_sw_mask_radius_circle_dsc_t * circle = acquire_mask_radius_from_cache(radius);
+    if(!circle) {
+        circle = create_non_cached_mask_radius(radius);
     }
 
-    /*If not cached use the free entry with lowest life*/
-    lv_draw_sw_mask_radius_circle_dsc_t * entry = NULL;
-    for(i = 0; i < LV_DRAW_SW_CIRCLE_CACHE_SIZE; i++) {
-        if(_circle_cache[i].used_cnt == 0) {
-            if(!entry) entry = &(_circle_cache[i]);
-            else if(_circle_cache[i].life < entry->life) entry = &(_circle_cache[i]);
-        }
+    if(!circle) {
+        LV_LOG_WARN("Failed to allocate memory for circle mask");
+        param->cfg.radius = 0;
+        return LV_RESULT_INVALID;
     }
 
-    /*There is no unused entry. Allocate one temporarily*/
-    if(!entry) {
-        entry = lv_malloc_zeroed(sizeof(lv_draw_sw_mask_radius_circle_dsc_t));
-        LV_ASSERT_MALLOC(entry);
-        entry->life = -1;
-    }
-    else {
-        entry->used_cnt++;
-        entry->life = 0;
-        CIRCLE_CACHE_AGING(entry->life, radius);
-    }
-
-    param->circle = entry;
-
-    circ_calc_aa4(param->circle, radius);
-    lv_mutex_unlock(&circle_cache_mutex);
-
+    param->circle = circle;
+    return res;
 }
 
 void lv_draw_sw_mask_fade_init(lv_draw_sw_mask_fade_param_t * param, const lv_area_t * coords, lv_opa_t opa_top,
                                int32_t y_top,
                                lv_opa_t opa_bottom, int32_t y_bottom)
 {
-    lv_area_copy(&param->cfg.coords, coords);
+    param->cfg.coords = *coords;
     param->cfg.opa_top = opa_top;
     param->cfg.opa_bottom = opa_bottom;
     param->cfg.y_top = y_top;
     param->cfg.y_bottom = y_bottom;
-    param->dsc.cb = (lv_draw_sw_mask_xcb_t)lv_draw_mask_fade;
+    param->dsc.cb = lv_draw_mask_fade;
     param->dsc.type = LV_DRAW_SW_MASK_TYPE_FADE;
 }
 
 void lv_draw_sw_mask_map_init(lv_draw_sw_mask_map_param_t * param, const lv_area_t * coords, const lv_opa_t * map)
 {
-    lv_area_copy(&param->cfg.coords, coords);
+    param->cfg.coords = *coords;
     param->cfg.map = map;
-    param->dsc.cb = (lv_draw_sw_mask_xcb_t)lv_draw_mask_map;
+    param->dsc.cb = lv_draw_mask_map;
     param->dsc.type = LV_DRAW_SW_MASK_TYPE_MAP;
 }
 
@@ -375,8 +340,9 @@ void lv_draw_sw_mask_map_init(lv_draw_sw_mask_map_param_t * param, const lv_area
 
 static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_line(lv_opa_t * mask_buf, int32_t abs_x,
                                                                      int32_t abs_y, int32_t len,
-                                                                     lv_draw_sw_mask_line_param_t * p)
+                                                                     void * param)
 {
+    lv_draw_sw_mask_line_param_t * p = param;
     /*Make to points relative to the vertex*/
     abs_y -= p->origo.y;
     abs_x -= p->origo.x;
@@ -648,8 +614,7 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM line_mask_steep(lv_opa_t * ma
             if(p->inv) {
                 k = xsi - abs_x - 1;
 
-                if(k > len) k = len;
-                else if(k > 0) lv_memzero(&mask_buf[0],  k);
+                if(k > 0 && k <= len) lv_memzero(&mask_buf[0],  k);
 
             }
             else {
@@ -695,8 +660,9 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM line_mask_steep(lv_opa_t * ma
 
 static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_angle(lv_opa_t * mask_buf, int32_t abs_x,
                                                                       int32_t abs_y, int32_t len,
-                                                                      lv_draw_sw_mask_angle_param_t * p)
+                                                                      void * param)
 {
+    lv_draw_sw_mask_angle_param_t * p = param;
     int32_t rel_y = abs_y - p->cfg.vertex_p.y;
     int32_t rel_x = abs_x - p->cfg.vertex_p.x;
 
@@ -833,12 +799,13 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_angle(lv_opa_t *
 
 static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t * mask_buf, int32_t abs_x,
                                                                        int32_t abs_y, int32_t len,
-                                                                       lv_draw_sw_mask_radius_param_t * p)
+                                                                       void * param)
 {
+    lv_draw_sw_mask_radius_param_t * p = param;
     bool outer = p->cfg.outer;
     int32_t radius = p->cfg.radius;
     lv_area_t rect;
-    lv_area_copy(&rect, &p->cfg.rect);
+    rect = p->cfg.rect;
 
     if(outer == false) {
         if((abs_y < rect.y1 || abs_y > rect.y2)) {
@@ -886,7 +853,6 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t 
     int32_t k = rect.x1 - abs_x; /*First relevant coordinate on the of the mask*/
     int32_t w = lv_area_get_width(&rect);
     int32_t h = lv_area_get_height(&rect);
-    abs_x -= rect.x1;
     abs_y -= rect.y1;
 
     int32_t aa_len;
@@ -943,8 +909,9 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_radius(lv_opa_t 
 
 static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_fade(lv_opa_t * mask_buf, int32_t abs_x,
                                                                      int32_t abs_y, int32_t len,
-                                                                     lv_draw_sw_mask_fade_param_t * p)
+                                                                     void * param)
 {
+    lv_draw_sw_mask_fade_param_t * p = param;
     if(abs_y < p->cfg.coords.y1) return LV_DRAW_SW_MASK_RES_FULL_COVER;
     if(abs_y > p->cfg.coords.y2) return LV_DRAW_SW_MASK_RES_FULL_COVER;
     if(abs_x + len < p->cfg.coords.x1) return LV_DRAW_SW_MASK_RES_FULL_COVER;
@@ -989,8 +956,9 @@ static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_fade(lv_opa_t * 
 
 static lv_draw_sw_mask_res_t LV_ATTRIBUTE_FAST_MEM lv_draw_mask_map(lv_opa_t * mask_buf, int32_t abs_x,
                                                                     int32_t abs_y, int32_t len,
-                                                                    lv_draw_sw_mask_map_param_t * p)
+                                                                    void * param)
 {
+    lv_draw_sw_mask_map_param_t * p = param;
     /*Handle out of the mask cases*/
     if(abs_y < p->cfg.coords.y1) return LV_DRAW_SW_MASK_RES_FULL_COVER;
     if(abs_y > p->cfg.coords.y2) return LV_DRAW_SW_MASK_RES_FULL_COVER;
@@ -1062,17 +1030,19 @@ static void circ_next(lv_point_t * c, int32_t * tmp)
     c->y++;
 }
 
-static void circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radius)
+static lv_result_t circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radius)
 {
-    if(radius == 0) return;
+    LV_ASSERT_MSG(radius > 0, "caller should handle radius == 0 fast path");
+
+    uint8_t * new_buf = lv_realloc(c->buf, radius * 6 + 6);
+    LV_ASSERT_MALLOC(new_buf);
+    if(!new_buf) {
+        LV_LOG_WARN("Failed to allocate memory for circle mask (radius %" LV_PRId32 ")", radius);
+        return LV_RESULT_INVALID;
+    }
+
+    c->cir_opa = c->buf = new_buf;
     c->radius = radius;
-
-    /*Allocate buffers*/
-    if(c->buf) lv_free(c->buf);
-
-    c->buf = lv_malloc(radius * 6 + 6);  /*Use uint16_t for opa_start_on_y and x_start_on_y*/
-    LV_ASSERT_MALLOC(c->buf);
-    c->cir_opa = c->buf;
     c->opa_start_on_y = (uint16_t *)(c->buf + 2 * radius + 2);
     c->x_start_on_y = (uint16_t *)(c->buf + 4 * radius + 4);
 
@@ -1082,12 +1052,19 @@ static void circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radiu
         c->opa_start_on_y[0] = 0;
         c->opa_start_on_y[1] = 1;
         c->x_start_on_y[0] = 0;
-        return;
+        return LV_RESULT_OK;
     }
 
     const size_t cir_xy_size = (radius + 1) * 2 * 2 * sizeof(int32_t);
     int32_t * cir_x = lv_malloc_zeroed(cir_xy_size);
     LV_ASSERT_MALLOC(cir_x);
+    if(!cir_x) {
+        LV_LOG_WARN("Failed to allocate memory for circle points (radius %" LV_PRId32 ")", radius);
+        lv_free(c->buf);
+        c->buf = c->cir_opa = NULL;
+        c->opa_start_on_y  = c->x_start_on_y = NULL;
+        return LV_RESULT_INVALID;
+    }
     int32_t * cir_y = &cir_x[(radius + 1) * 2];
 
     uint32_t y_8th_cnt = 0;
@@ -1210,11 +1187,15 @@ static void circ_calc_aa4(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t radiu
     }
 
     lv_free(cir_x);
+    return LV_RESULT_OK;
 }
 
 static lv_opa_t * get_next_line(lv_draw_sw_mask_radius_circle_dsc_t * c, int32_t y, int32_t * len,
                                 int32_t * x_start)
 {
+    LV_ASSERT(c != NULL);
+    LV_ASSERT(len != NULL);
+    LV_ASSERT(x_start != NULL);
     *len = c->opa_start_on_y[y + 1] - c->opa_start_on_y[y];
     *x_start = c->x_start_on_y[y];
     return &c->cir_opa[c->opa_start_on_y[y]];
@@ -1226,6 +1207,110 @@ static inline lv_opa_t LV_ATTRIBUTE_FAST_MEM mask_mix(lv_opa_t mask_act, lv_opa_
     if(mask_new <= LV_OPA_MIN) return 0;
 
     return LV_UDIV255(mask_act * mask_new);
+}
+
+
+static lv_draw_sw_mask_radius_circle_dsc_t * create_non_cached_mask_radius(int32_t radius)
+{
+    lv_draw_sw_mask_radius_circle_dsc_t * circle = lv_malloc_zeroed(sizeof(*circle));
+    LV_ASSERT_MALLOC(circle);
+    if(!circle) {
+        return NULL;
+    }
+    init_mask_radius_cache(circle, false);
+
+    lv_result_t res = circ_calc_aa4(circle, radius);
+    if(res != LV_RESULT_OK) {
+        lv_free(circle);
+        return NULL;
+    }
+    return circle;
+}
+static lv_draw_sw_mask_radius_circle_dsc_t * acquire_mask_radius_from_cache(int32_t radius)
+{
+    lv_mutex_lock(&circle_cache_mutex);
+    lv_draw_sw_mask_radius_circle_dsc_t * entry = NULL;
+
+    uint32_t i;
+
+    /*Try to reuse a circle cache entry*/
+    for(i = 0; i < LV_DRAW_SW_CIRCLE_CACHE_SIZE; i++) {
+        if(_circle_cache[i].radius != radius) {
+            continue;
+        }
+
+        _circle_cache[i].used_cnt++;
+        CIRCLE_CACHE_AGING(_circle_cache[i].life, radius);
+        entry =  &(_circle_cache[i]);
+        goto exit;
+    }
+
+    /*If not cached use the free entry with lowest life*/
+    for(i = 0; i < LV_DRAW_SW_CIRCLE_CACHE_SIZE; i++) {
+        if(_circle_cache[i].used_cnt > 0) {
+            continue;
+        }
+        if(!entry) {
+            entry = &(_circle_cache[i]);
+            continue;
+        }
+        if(_circle_cache[i].life >= entry->life) {
+            continue;
+        }
+        entry = &(_circle_cache[i]);
+    }
+
+    if(!entry) {
+        goto exit;
+    }
+
+    entry->radius = radius;
+
+    lv_result_t res = circ_calc_aa4(entry, radius);
+    if(res != LV_RESULT_OK) {
+        entry = NULL;
+        goto exit;
+    }
+
+    /* only init cache after initializing the entry*/
+    init_mask_radius_cache(entry, true);
+
+exit:
+    lv_mutex_unlock(&circle_cache_mutex);
+    return entry;
+}
+
+static void release_mask_radius(lv_draw_sw_mask_radius_param_t * radius_p)
+{
+    LV_ASSERT(radius_p != NULL);
+    if(!radius_p->circle) {
+        return;
+    }
+
+    /* not cached */
+    if(radius_p->circle->life < 0) {
+        lv_free(radius_p->circle->cir_opa);
+        lv_free(radius_p->circle);
+    }
+    else {
+        lv_mutex_lock(&circle_cache_mutex);
+        radius_p->circle->used_cnt--;
+        lv_mutex_unlock(&circle_cache_mutex);
+    }
+}
+
+static inline void init_mask_radius_cache(lv_draw_sw_mask_radius_circle_dsc_t * circle, bool cached)
+{
+
+    LV_ASSERT(circle != NULL);
+    if(cached) {
+        circle->life = 0;
+        circle->used_cnt = 1;
+        CIRCLE_CACHE_AGING(circle->life, circle->radius);
+    }
+    else {
+        circle->life = -1;
+    }
 }
 
 #endif /*LV_DRAW_SW_COMPLEX*/

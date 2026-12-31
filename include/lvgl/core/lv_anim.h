@@ -41,36 +41,36 @@ extern "C" {
  * lv_anim_start(&a);
  */
 
-#define _PARA(a, x1, y1, x2, y2) ((a)->parameter.bezier3 =                                  \
+#define LV_ANIM_SET_BEZIER3_PARAM(a, x1, y1, x2, y2) ((a)->parameter.bezier3 =                                  \
 (lv_anim_bezier3_para_t) {                      \
     LV_BEZIER_VAL_FLOAT(x1), LV_BEZIER_VAL_FLOAT(y1),   \
     LV_BEZIER_VAL_FLOAT(x2), LV_BEZIER_VAL_FLOAT(y2) }  \
                                  )
 
-#define LV_ANIM_SET_EASE_IN_SINE(a) _PARA(a, 0.12, 0, 0.39, 0)
-#define LV_ANIM_SET_EASE_OUT_SINE(a) _PARA(a, 0.61, 1, 0.88, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_SINE(a) _PARA(a, 0.37, 0, 0.63, 1)
-#define LV_ANIM_SET_EASE_IN_QUAD(a) _PARA(a, 0.11, 0, 0.5, 0)
-#define LV_ANIM_SET_EASE_OUT_QUAD(a) _PARA(a, 0.5, 1, 0.89, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_QUAD(a) _PARA(a, 0.45, 0, 0.55, 1)
-#define LV_ANIM_SET_EASE_IN_CUBIC(a) _PARA(a, 0.32, 0, 0.67, 0)
-#define LV_ANIM_SET_EASE_OUT_CUBIC(a) _PARA(a, 0.33, 1, 0.68, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_CUBIC(a) _PARA(a, 0.65, 0, 0.35, 1)
-#define LV_ANIM_SET_EASE_IN_QUART(a) _PARA(a, 0.5, 0, 0.75, 0)
-#define LV_ANIM_SET_EASE_OUT_QUART(a) _PARA(a, 0.25, 1, 0.5, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_QUART(a) _PARA(a, 0.76, 0, 0.24, 1)
-#define LV_ANIM_SET_EASE_IN_QUINT(a) _PARA(a, 0.64, 0, 0.78, 0)
-#define LV_ANIM_SET_EASE_OUT_QUINT(a) _PARA(a, 0.22, 1, 0.36, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_QUINT(a) _PARA(a, 0.83, 0, 0.17, 1)
-#define LV_ANIM_SET_EASE_IN_EXPO(a) _PARA(a, 0.7, 0, 0.84, 0)
-#define LV_ANIM_SET_EASE_OUT_EXPO(a) _PARA(a, 0.16, 1, 0.3, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_EXPO(a) _PARA(a, 0.87, 0, 0.13, 1)
-#define LV_ANIM_SET_EASE_IN_CIRC(a) _PARA(a, 0.55, 0, 1, 0.45)
-#define LV_ANIM_SET_EASE_OUT_CIRC(a) _PARA(a, 0, 0.55, 0.45, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_CIRC(a) _PARA(a, 0.85, 0, 0.15, 1)
-#define LV_ANIM_SET_EASE_IN_BACK(a) _PARA(a, 0.36, 0, 0.66, -0.56)
-#define LV_ANIM_SET_EASE_OUT_BACK(a) _PARA(a, 0.34, 1.56, 0.64, 1)
-#define LV_ANIM_SET_EASE_IN_OUT_BACK(a) _PARA(a, 0.68, -0.6, 0.32, 1.6)
+#define LV_ANIM_SET_EASE_IN_SINE(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.12, 0, 0.39, 0)
+#define LV_ANIM_SET_EASE_OUT_SINE(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.61, 1, 0.88, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_SINE(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.37, 0, 0.63, 1)
+#define LV_ANIM_SET_EASE_IN_QUAD(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.11, 0, 0.5, 0)
+#define LV_ANIM_SET_EASE_OUT_QUAD(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.5, 1, 0.89, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_QUAD(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.45, 0, 0.55, 1)
+#define LV_ANIM_SET_EASE_IN_CUBIC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.32, 0, 0.67, 0)
+#define LV_ANIM_SET_EASE_OUT_CUBIC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.33, 1, 0.68, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_CUBIC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.65, 0, 0.35, 1)
+#define LV_ANIM_SET_EASE_IN_QUART(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.5, 0, 0.75, 0)
+#define LV_ANIM_SET_EASE_OUT_QUART(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.25, 1, 0.5, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_QUART(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.76, 0, 0.24, 1)
+#define LV_ANIM_SET_EASE_IN_QUINT(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.64, 0, 0.78, 0)
+#define LV_ANIM_SET_EASE_OUT_QUINT(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.22, 1, 0.36, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_QUINT(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.83, 0, 0.17, 1)
+#define LV_ANIM_SET_EASE_IN_EXPO(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.7, 0, 0.84, 0)
+#define LV_ANIM_SET_EASE_OUT_EXPO(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.16, 1, 0.3, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_EXPO(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.87, 0, 0.13, 1)
+#define LV_ANIM_SET_EASE_IN_CIRC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.55, 0, 1, 0.45)
+#define LV_ANIM_SET_EASE_OUT_CIRC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0, 0.55, 0.45, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_CIRC(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.85, 0, 0.15, 1)
+#define LV_ANIM_SET_EASE_IN_BACK(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.36, 0, 0.66, -0.56)
+#define LV_ANIM_SET_EASE_OUT_BACK(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.34, 1.56, 0.64, 1)
+#define LV_ANIM_SET_EASE_IN_OUT_BACK(a) LV_ANIM_SET_BEZIER3_PARAM(a, 0.68, -0.6, 0.32, 1.6)
 
 LV_EXPORT_CONST_INT(LV_ANIM_REPEAT_INFINITE);
 LV_EXPORT_CONST_INT(LV_ANIM_PLAYTIME_INFINITE);
@@ -177,7 +177,7 @@ void lv_anim_init(lv_anim_t * a);
 /**
  * Set a variable to animate
  * @param a     pointer to an initialized `lv_anim_t` variable
- * @param var   pointer to a variable to animate
+ * @param var   pointer to a variable to animate @nullable
  */
 void lv_anim_set_var(lv_anim_t * a, void * var);
 
@@ -328,7 +328,7 @@ void lv_anim_set_early_apply(lv_anim_t * a, bool en);
 /**
  * Set the custom user data field of the animation.
  * @param a           pointer to an initialized `lv_anim_t` variable
- * @param user_data   pointer to the new user_data.
+ * @param user_data   pointer to the new user_data. @nullable
  */
 void lv_anim_set_user_data(lv_anim_t * a, void * user_data);
 
@@ -386,7 +386,7 @@ void * lv_anim_get_user_data(const lv_anim_t * a);
 
 /**
  * Delete animation(s) of a variable with a given animator function
- * @param var       pointer to variable
+ * @param var       pointer to variable @nullable
  * @param exec_cb   a function pointer which is animating 'var',
  *                  or NULL to ignore it and delete all the animations of 'var
  * @return          true: at least 1 animation is deleted, false: no animation is deleted
@@ -418,7 +418,8 @@ lv_timer_t * lv_anim_get_timer(void);
  * This function exists because it's logical that all anim. functions receives an
  * `lv_anim_t` as their first parameter. It's not practical in C but might make
  * the API more consequent and makes easier to generate bindings.
- * @param a         pointer to an animation.
+ * @param a         pointer to an animation. @nullable When NULL the animations whose
+ *                  variable is NULL are matched.
  * @param exec_cb   a function pointer which is animating 'var',
  *                  or NULL to ignore it and delete all the animations of 'var
  * @return          true: at least 1 animation is deleted, false: no animation is deleted
@@ -430,7 +431,8 @@ bool lv_anim_custom_delete(lv_anim_t * a, lv_anim_custom_exec_cb_t exec_cb);
  * This function exists because it's logical that all anim. functions receives an
  * `lv_anim_t` as their first parameter. It's not practical in C but might make
  * the API more consequent and makes easier to generate bindings.
- * @param a         pointer to an animation.
+ * @param a         pointer to an animation. @nullable When NULL the animations whose
+ *                  variable is NULL are matched.
  * @param exec_cb   a function pointer which is animating 'var', or NULL to return first matching 'var'
  * @return          pointer to the animation.
  */
@@ -472,12 +474,12 @@ uint32_t lv_anim_speed_clamped(uint32_t speed, uint32_t min_time, uint32_t max_t
 /**
  * Resolve the speed (created with `lv_anim_speed` or `lv_anim_speed_clamped`) to time
  * based on start and end values.
- * @param speed     return values of `lv_anim_speed` or `lv_anim_speed_clamped`
+ * @param speed_or_time return values of `lv_anim_speed` or `lv_anim_speed_clamped`
  * @param start     the start value of the animation
  * @param end       the end value of the animation
  * @return          the time required to get from `start` to `end` with the given `speed` setting
  */
-uint32_t lv_anim_resolve_speed(uint32_t speed, int32_t start, int32_t end);
+uint32_t lv_anim_resolve_speed(uint32_t speed_or_time, int32_t start, int32_t end);
 
 /**
  * Calculate the time of an animation based on its speed, start and end values.
@@ -566,8 +568,8 @@ int32_t lv_anim_path_custom_bezier3(const lv_anim_t * a);
  * or is deleted, enabling proper resource cleanup.
  *
  * @param anim       Pointer to the animation object to configure
- * @param data       User-defined data pointer to associate
- * @param free_cb    Cleanup callback that receives ext_data when:
+ * @param data       User-defined data pointer to associate @nullable
+ * @param free_cb    Cleanup callback that receives ext_data when: @nullable
  *                   - Animation completes naturally
  *                   - Animation is deleted prematurely
  *                   - New data replaces current association

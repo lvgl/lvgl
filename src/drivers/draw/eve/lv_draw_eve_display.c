@@ -30,7 +30,7 @@
  *  STATIC PROTOTYPES
  **********************/
 
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf);
 static void resolution_changed_cb(lv_event_t * e);
 static void render_start_cb(lv_event_t * e);
 static void render_ready_cb(lv_event_t * e);
@@ -51,13 +51,16 @@ static void touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 lv_display_t * lv_draw_eve_display_create(const lv_draw_eve_parameters_t * params, lv_draw_eve_operation_cb_t op_cb,
                                           void * user_data)
 {
-    static uint32_t dummy_buf; /* It won't be used as it will send commands instead of draw pixels. */
+    LV_CHECK_ARG(params != NULL, return NULL);
 
     lv_display_t * disp = lv_display_create(params->hor_res, params->ver_res);
-    lv_display_set_flush_cb(disp, flush_cb);
-    lv_display_set_buffers(disp, &dummy_buf, NULL,
-                           params->hor_res * params->ver_res * LV_COLOR_FORMAT_GET_SIZE(LV_COLOR_FORMAT_NATIVE),
-                           LV_DISPLAY_RENDER_MODE_FULL); /* recreate the full display list each refresh */
+    lv_display_set_draw_buf_flush_cb(disp, flush_cb);
+    /* recreate the full display list each refresh; EVE's buffers hold no pixels */
+    if(lv_display_create_draw_buffers(disp, 1, 0, LV_DISPLAY_RENDER_MODE_FULL) != LV_RESULT_OK) {
+        LV_LOG_ERROR("Could not create the display buffer");
+        lv_display_delete(disp);
+        return NULL;
+    }
     lv_display_add_event_cb(disp, resolution_changed_cb, LV_EVENT_RESOLUTION_CHANGED, NULL);
     lv_display_add_event_cb(disp, render_start_cb, LV_EVENT_RENDER_START, NULL);
     lv_display_add_event_cb(disp, render_ready_cb, LV_EVENT_RENDER_READY, NULL);
@@ -73,11 +76,14 @@ lv_display_t * lv_draw_eve_display_create(const lv_draw_eve_parameters_t * param
 
 void * lv_draw_eve_display_get_user_data(lv_display_t * disp)
 {
+    LV_CHECK_ARG(disp != NULL, return NULL);
     return lv_display_get_driver_data(disp);
 }
 
 lv_indev_t * lv_draw_eve_touch_create(lv_display_t * disp)
 {
+    LV_CHECK_ARG(disp != NULL, return NULL);
+
     lv_indev_t * indev = lv_indev_create();
 
     lv_indev_set_display(indev, disp);
@@ -89,7 +95,9 @@ lv_indev_t * lv_draw_eve_touch_create(lv_display_t * disp)
 
 void lv_draw_eve_pre_upload_image(lv_display_t * disp, const void * src)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_CHECK_ARG(src != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
 
     if(!lv_draw_eve_image_src_check(src)) {
         return;
@@ -104,7 +112,9 @@ void lv_draw_eve_pre_upload_image(lv_display_t * disp, const void * src)
 void lv_draw_eve_pre_upload_font_range(lv_display_t * disp, const lv_font_t * font, uint32_t unicode_range_start,
                                        uint32_t unicode_range_end)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_CHECK_ARG(font != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
 
     if(!lv_draw_eve_label_font_check(font)) {
         return;
@@ -128,7 +138,10 @@ void lv_draw_eve_pre_upload_font_range(lv_display_t * disp, const lv_font_t * fo
 
 void lv_draw_eve_pre_upload_font_text(lv_display_t * disp, const lv_font_t * font, const char * text)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_CHECK_ARG(font != NULL, return);
+    LV_CHECK_ARG(text != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to do an LVGL EVE pre-upload without a draw_eve display");
 
     if(!lv_draw_eve_label_font_check(font)) {
         return;
@@ -155,37 +168,43 @@ void lv_draw_eve_pre_upload_font_text(lv_display_t * disp, const lv_font_t * fon
 
 uint8_t lv_draw_eve_memread8(lv_display_t * disp, uint32_t address)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command without a draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return 0);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command without a draw_eve display");
     return EVE_memRead8(address);
 }
 
 uint16_t lv_draw_eve_memread16(lv_display_t * disp, uint32_t address)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return 0);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
     return EVE_memRead16(address);
 }
 
 uint32_t lv_draw_eve_memread32(lv_display_t * disp, uint32_t address)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return 0);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
     return EVE_memRead32(address);
 }
 
 void lv_draw_eve_memwrite8(lv_display_t * disp, uint32_t address, uint8_t data)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
     EVE_memWrite8(address, data);
 }
 
 void lv_draw_eve_memwrite16(lv_display_t * disp, uint32_t address, uint16_t data)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
     EVE_memWrite16(address, data);
 }
 
 void lv_draw_eve_memwrite32(lv_display_t * disp, uint32_t address, uint32_t data)
 {
-    LV_ASSERT_MSG(disp->flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
+    LV_CHECK_ARG(disp != NULL, return);
+    LV_ASSERT_MSG(disp->draw_buf_flush_cb == flush_cb, "tried to use an LVGL EVE command with a non-draw_eve display");
     EVE_memWrite32(address, data);
 }
 
@@ -193,8 +212,11 @@ void lv_draw_eve_memwrite32(lv_display_t * disp, uint32_t address, uint32_t data
  *   STATIC FUNCTIONS
  **********************/
 
-static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, lv_draw_buf_t * draw_buf)
 {
+    LV_UNUSED(area);
+    LV_UNUSED(draw_buf);
+
     if(lv_display_flush_is_last(disp)) {
         EVE_cmd_dl_burst(DL_DISPLAY); /* instruct the co-processor to show the list */
         EVE_cmd_dl_burst(CMD_SWAP);   /* make this list active */
@@ -212,23 +234,21 @@ static void resolution_changed_cb(lv_event_t * e)
 {
     lv_display_t * disp = lv_event_get_target(e);
 
-    lv_display_rotation_t rotation = lv_display_get_rotation(disp);
-    uint32_t cmd_value;
+    lv_rotation_t rotation = lv_display_get_rotation(disp);
+    uint32_t cmd_value = 0;
     switch(rotation) {
-        case LV_DISPLAY_ROTATION_0:
+        case LV_ROTATION_0:
             cmd_value = 0;
             break;
-        case LV_DISPLAY_ROTATION_90:
+        case LV_ROTATION_90:
             cmd_value = 2;
             break;
-        case LV_DISPLAY_ROTATION_180:
+        case LV_ROTATION_180:
             cmd_value = 1;
             break;
-        case LV_DISPLAY_ROTATION_270:
+        case LV_ROTATION_270:
             cmd_value = 3;
             break;
-        default:
-            return;
     }
 
     /* no need to rotate the touch coordinates with CMD_SETROTATE, as LVGL
@@ -256,7 +276,7 @@ static void touch_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
 {
     lv_display_t * disp = lv_indev_get_display(indev);
 
-    if(disp == NULL || disp->flush_cb != flush_cb) return;
+    if(disp == NULL || disp->draw_buf_flush_cb != flush_cb) return;
 
     uint32_t xy = EVE_memRead32(REG_TOUCH_SCREEN_XY);
     uint16_t x = xy >> 16;
