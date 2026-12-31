@@ -24,8 +24,11 @@
     #include <zephyr/irq.h>
 #endif
 
-#if LV_USE_OS == LV_OS_RTTHREAD
+/* Register EPIC/EZIP interrupts with RT-Thread whenever the kernel runs,
+ * not only when LVGL uses its RT-Thread OSAL. */
+#if LV_USE_OS == LV_OS_RTTHREAD || defined(BSP_USING_RTTHREAD)
     #include <rtthread.h>
+    #define LV_SIFLI_EPIC_RTTHREAD_IRQ 1
 #endif
 
 /*********************
@@ -56,6 +59,8 @@ static void _epic_irq_leave(void);
 
 #if LV_USE_OS
     static lv_thread_sync_t epic_sync;
+    /* A job was started and its completion signal has not been consumed yet */
+    static volatile bool epic_job_pending;
 #endif
 static volatile bool epic_idle = true;
 
@@ -170,6 +175,10 @@ void lv_epic_osa_thread_sync_signal_isr(void)
 
 void lv_epic_osa_set_idle(void)
 {
+    /* The job was not started, so no completion signal will arrive */
+#if LV_USE_OS
+    epic_job_pending = false;
+#endif
     epic_idle = true;
 }
 
@@ -186,14 +195,14 @@ void lv_epic_osa_thread_sync_delete(void)
 
 static void _epic_irq_enter(void)
 {
-#if LV_USE_OS == LV_OS_RTTHREAD
+#ifdef LV_SIFLI_EPIC_RTTHREAD_IRQ
     rt_interrupt_enter();
 #endif
 }
 
 static void _epic_irq_leave(void)
 {
-#if LV_USE_OS == LV_OS_RTTHREAD
+#ifdef LV_SIFLI_EPIC_RTTHREAD_IRQ
     rt_interrupt_leave();
 #endif
 }
@@ -226,6 +235,9 @@ static void _epic_interrupt_init(void)
 #endif
 #endif
 
+#if LV_USE_OS
+    epic_job_pending = false;
+#endif
     epic_idle = true;
 }
 
@@ -245,32 +257,39 @@ static void _epic_interrupt_deinit(void)
 #endif
 #endif
 
+#if LV_USE_OS
+    epic_job_pending = false;
+#endif
     epic_idle = true;
 }
 
 static void _epic_run(void)
 {
 #if LV_USE_OS
-    /* Reset completion token from any previous EPIC job so the next wait only
-     * observes the current run's completion signal. Using LVGL's thread-sync
-     * API ensures cross-platform compatibility without accessing OS internals. */
-    (void)lv_thread_sync_delete(&epic_sync);
-    (void)lv_thread_sync_init(&epic_sync);
+    /* The previous job's completion is always consumed by _epic_wait() (or the
+     * job never started), so epic_sync can be reused across draws. */
+    epic_job_pending = true;
 #endif
     epic_idle = false;
 }
 
 static void _epic_wait(void)
 {
+#if LV_USE_OS
+    if(!epic_job_pending) {
+        return;
+    }
+
+    /* Always consume the job's completion signal, even if the IRQ already ran */
+    if(lv_epic_osa_thread_sync_wait() == LV_RESULT_OK) {
+        epic_job_pending = false;
+        epic_idle = true;
+    }
+#else
     if(epic_idle) {
         return;
     }
 
-#if LV_USE_OS
-    if(lv_epic_osa_thread_sync_wait() == LV_RESULT_OK) {
-        epic_idle = true;
-    }
-#else
     while(!epic_idle) {
     }
 #endif
