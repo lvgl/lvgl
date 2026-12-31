@@ -460,6 +460,8 @@ void lv_draw_buf_clear_flag(lv_draw_buf_t * draw_buf, lv_image_flags_t flag)
 LV_NOINLINE lv_result_t lv_draw_buf_map(lv_draw_buf_t * draw_buf, const lv_area_t * area, lv_draw_buf_access_t access,
                                         lv_draw_buf_mapping_t * mapping)
 {
+    LV_CHECK_ARG(draw_buf != NULL, return LV_RESULT_INVALID);
+    LV_CHECK_ARG(mapping != NULL, return LV_RESULT_INVALID);
     return lv_draw_buf_map_inline(draw_buf, area, access, mapping);
 }
 
