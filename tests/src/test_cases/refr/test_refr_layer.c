@@ -4,6 +4,9 @@
 #if LV_BUILD_TEST
 
 #include "refr/lv_test_refr.h"
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    #include <string.h>
+#endif
 
 #define NEST_DEPTH  24
 
@@ -19,13 +22,42 @@ typedef struct {
 static nest_log_t nest_log;
 static lv_obj_t * nest_objs[NEST_DEPTH];
 
+static lv_draw_buf_interface_t capped_layer_ifc;
+static lv_draw_unit_t * patched_unit;
+static const lv_draw_buf_interface_t * orig_unit_buf_ifc;
+static const lv_draw_buf_interface_t * orig_main_ifc;
+static uint32_t layer_alloc_max_bytes;
+static uint32_t layer_alloc_fail_cnt;
+static bool layer_alloc_reject_alpha;
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    static bool oom_log_seen_requested;
+    static bool oom_log_seen_hint;
+#endif
+
 void setUp(void)
 {
     refr_ctx_reset();
+    patched_unit = NULL;
+    orig_unit_buf_ifc = NULL;
+    orig_main_ifc = NULL;
+    layer_alloc_max_bytes = 0;
+    layer_alloc_fail_cnt = 0;
+    layer_alloc_reject_alpha = false;
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    oom_log_seen_requested = false;
+    oom_log_seen_hint = false;
+#endif
 }
 
 void tearDown(void)
 {
+    if(patched_unit != NULL) {
+        patched_unit->buf_ifc = orig_unit_buf_ifc;
+        patched_unit = NULL;
+    }
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    lv_log_register_print_cb(NULL);
+#endif
     refr_disp_delete();
 }
 
@@ -392,6 +424,181 @@ void test_refr_nested_tree_with_layers_and_clip_corner(void)
     /*The innermost widget reaches the screen through all the layers*/
     uint32_t px = refr_screen_px(32, 32);
     ASSERT_PX_TRUE(px != REFR_COLOR_BLACK);
+}
+
+static lv_draw_buf_t * capped_alloc_layer_cb(const lv_draw_buf_interface_t * ifc, uint32_t w, uint32_t h,
+                                             lv_color_format_t cf)
+{
+    uint32_t stride = lv_draw_buf_get_stride(orig_main_ifc, w, cf);
+    if((layer_alloc_reject_alpha && lv_color_format_has_alpha(cf)) || h * stride > layer_alloc_max_bytes) {
+        layer_alloc_fail_cnt++;
+        return NULL;
+    }
+    return orig_main_ifc->alloc_layer_cb(ifc, w, h, cf);
+}
+
+static void install_capped_layer_allocator(uint32_t max_bytes)
+{
+    patched_unit = lv_display_get_draw_unit(refr_ctx.disp);
+    TEST_ASSERT_NOT_NULL(patched_unit);
+    orig_unit_buf_ifc = patched_unit->buf_ifc;
+    orig_main_ifc = lv_display_get_draw_buf_interface(refr_ctx.disp);
+    capped_layer_ifc = *orig_main_ifc;
+    capped_layer_ifc.alloc_layer_cb = capped_alloc_layer_cb;
+    layer_alloc_max_bytes = max_bytes;
+    layer_alloc_fail_cnt = 0;
+    patched_unit->buf_ifc = &capped_layer_ifc;
+}
+
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+static void oom_log_capture_cb(lv_log_level_t level, const char * buf)
+{
+    LV_UNUSED(level);
+    if(strstr(buf, "requested") != NULL) oom_log_seen_requested = true;
+    if(strstr(buf, "LV_DRAW_LAYER_SIMPLE_BUF_SIZE") != NULL) oom_log_seen_hint = true;
+}
+#endif
+
+void test_refr_simple_layer_1px_height(void)
+{
+    refr_disp_create(64, 64, LV_COLOR_FORMAT_XRGB8888, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 64);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 10, 20, 40, 1, REFR_COLOR_WHITE);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    uint32_t px = refr_screen_px(25, 20);
+    uint32_t r = (px >> 16) & 0xFF;
+    ASSERT_PX_WITHIN(4, 128, r);
+}
+
+void test_refr_simple_layer_adapts_chunk_height_on_oom(void)
+{
+    const int32_t w = 200;
+    const int32_t h = 100;
+    refr_disp_create(w + 20, h + 20, LV_COLOR_FORMAT_RGB565, LV_DISPLAY_RENDER_MODE_DIRECT, 1, h + 20);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 0, 0, w, h, REFR_COLOR_WHITE);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+    uint32_t draw_cnt = 0;
+    lv_obj_add_event_cb(obj, refr_draw_main_counter_cb, LV_EVENT_DRAW_MAIN, &draw_cnt);
+
+    uint32_t px_size = lv_color_format_get_size(LV_COLOR_FORMAT_RGB565);
+    uint32_t default_rgb_rows = LV_CLAMP(1U, (uint32_t)LV_DRAW_LAYER_SIMPLE_BUF_SIZE / (uint32_t)w / px_size,
+                                         (uint32_t)h);
+    uint32_t default_argb_rows = LV_CLAMP(1U,
+                                          (uint32_t)LV_DRAW_LAYER_SIMPLE_BUF_SIZE / (uint32_t)w / (uint32_t)sizeof(lv_color32_t),
+                                          (uint32_t)h);
+    uint32_t default_rgb_chunks = ((uint32_t)h + default_rgb_rows - 1) / default_rgb_rows;
+    uint32_t default_argb_chunks = ((uint32_t)h + default_argb_rows - 1) / default_argb_rows;
+
+    /*Cap layer allocations to 2 ARGB rows so default RGB and ARGB chunks must halve*/
+    const lv_draw_buf_interface_t * ifc = lv_display_get_draw_buf_interface(refr_ctx.disp);
+    uint32_t argb_stride = lv_draw_buf_get_stride(ifc, (uint32_t)w, LV_COLOR_FORMAT_ARGB8888);
+    install_capped_layer_allocator(2 * argb_stride);
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    /*Adaptive halving splits the object into more chunks than the uncapped default*/
+    if(default_rgb_rows > 4) {
+        TEST_ASSERT_GREATER_THAN_UINT32(default_rgb_chunks, draw_cnt);
+    }
+
+    /*Every row is rendered accurately instead of being dropped*/
+    int32_t y;
+    for(y = 0; y < h; y += 11) {
+        uint32_t px = refr_screen_px(w / 2, y);
+        ASSERT_PX_WITHIN(12, 128, (px >> 16) & 0xFF);
+    }
+
+    /*Also verify ARGB chunks (rounded corners) adapt cleanly under the same cap*/
+    draw_cnt = 0;
+    lv_obj_set_style_radius(obj, 20, 0);
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    if(default_argb_rows > 2) {
+        TEST_ASSERT_GREATER_THAN_UINT32(default_argb_chunks, draw_cnt);
+    }
+    for(y = 0; y < h; y += 11) {
+        uint32_t px = refr_screen_px(w / 2, y);
+        ASSERT_PX_WITHIN(12, 128, (px >> 16) & 0xFF);
+    }
+}
+
+void test_refr_simple_layer_oom_logs_diagnostic_hint(void)
+{
+    refr_disp_create(100, 100, LV_COLOR_FORMAT_RGB565, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 100);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 10, 10, 60, 60, REFR_COLOR_WHITE);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+
+    /*Reject every layer allocation (even 1-row) to test terminal OOM path*/
+    install_capped_layer_allocator(0);
+
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    lv_log_register_print_cb(oom_log_capture_cb);
+#endif
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+    TEST_ASSERT_TRUE(oom_log_seen_requested);
+    TEST_ASSERT_TRUE(oom_log_seen_hint);
+#endif
+    ASSERT_PX_EQ(REFR_COLOR_BLACK, refr_screen_px(30, 30));
+}
+
+void test_refr_simple_layer_argb_oom_does_not_retry_every_row(void)
+{
+    refr_disp_create(100, 100, LV_COLOR_FORMAT_RGB565, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 100);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    /*Rounded corners force ARGB layers on top/bottom rows*/
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 10, 10, 60, 60, REFR_COLOR_WHITE);
+    lv_obj_set_style_radius(obj, 30, 0);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+
+    install_capped_layer_allocator(0);
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    /*Only a single halving sequence (<= 8 attempts) should run, not one per row*/
+    TEST_ASSERT_GREATER_THAN_UINT32(0, layer_alloc_fail_cnt);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(8, layer_alloc_fail_cnt);
+    ASSERT_PX_EQ(REFR_COLOR_BLACK, refr_screen_px(30, 30));
+}
+
+void test_refr_simple_layer_argb_oom_still_draws_opaque_rows(void)
+{
+    refr_disp_create(100, 100, LV_COLOR_FORMAT_RGB565, LV_DISPLAY_RENDER_MODE_DIRECT, 1, 100);
+    refr_screen_set_color(REFR_COLOR_BLACK);
+
+    /*Top/bottom 10 px have rounded corners (need alpha); middle 40 px are opaque*/
+    lv_obj_t * obj = refr_rect_create(refr_screen(), 10, 10, 60, 60, REFR_COLOR_WHITE);
+    lv_obj_set_style_radius(obj, 10, 0);
+    lv_obj_set_style_opa_layered(obj, 128, 0);
+
+    install_capped_layer_allocator(UINT32_MAX);
+    layer_alloc_reject_alpha = true;
+
+    lv_obj_invalidate(refr_screen());
+    refr_frame();
+
+    /*Alpha rows failed once, then opaque middle rows still rendered cleanly*/
+    TEST_ASSERT_GREATER_THAN_UINT32(0, layer_alloc_fail_cnt);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(8, layer_alloc_fail_cnt);
+
+    uint32_t mid_px = refr_screen_px(40, 40);
+    ASSERT_PX_WITHIN(12, 128, (mid_px >> 16) & 0xFF);
 }
 
 #endif /*LV_BUILD_TEST*/

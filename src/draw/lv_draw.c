@@ -324,7 +324,19 @@ lv_result_t lv_draw_layer_init(lv_layer_t * layer, lv_layer_t * parent_layer, lv
 
     lv_draw_buf_t * draw_buf = lv_draw_buf_create_layer(ifc, w, h, color_format);
     if(draw_buf == NULL) {
-        LV_LOG_WARN("Allocating the layer buffer failed");
+#if LV_USE_LOG && LV_LOG_LEVEL <= LV_LOG_LEVEL_WARN
+        lv_mem_monitor_t mon;
+        lv_mem_monitor(&mon);
+        if(mon.total_size > 0) {
+            LV_LOG_WARN("Allocating the layer buffer failed (requested %" LV_PRIu32 " bytes, "
+                        "free %zu bytes, biggest free %zu bytes)",
+                        layer_size_byte, mon.free_size, mon.free_biggest_size);
+        }
+        else {
+            LV_LOG_WARN("Allocating the layer buffer failed (requested %" LV_PRIu32 " bytes)",
+                        layer_size_byte);
+        }
+#endif
         LV_PROFILER_DRAW_END;
         return LV_RESULT_INVALID;
     }
