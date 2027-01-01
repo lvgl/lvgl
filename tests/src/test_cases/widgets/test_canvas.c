@@ -506,6 +506,28 @@ void test_canvas_layer_complex_drawing(void)
     TEST_ASSERT_EQUAL_UINT8(0x00, px.blue);
 }
 
+void test_canvas_get_px_indexed(void)
+{
+    const lv_color_format_t formats[] = {
+        LV_COLOR_FORMAT_I1, LV_COLOR_FORMAT_I2, LV_COLOR_FORMAT_I4, LV_COLOR_FORMAT_I8
+    };
+    lv_obj_t * canvas = lv_canvas_create(g_screen_active);
+    lv_color32_t bg = lv_color32_make(0x12, 0x34, 0x56, 0xff);
+    lv_color32_t fg = lv_color32_make(0xab, 0xcd, 0xef, 0x80);
+
+    for(size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
+        uint8_t index = LV_COLOR_INDEXED_PALETTE_SIZE(formats[i]) - 1;
+        TEST_ASSERT_NOT_NULL(lv_canvas_create_draw_buf(canvas, 10, 2, formats[i]));
+        lv_canvas_set_palette(canvas, 0, bg);
+        lv_canvas_set_palette(canvas, index, fg);
+        lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
+        lv_canvas_set_px(canvas, 8, 1, lv_color_make(0, 0, index), LV_OPA_COVER);
+
+        TEST_ASSERT_TRUE(lv_color32_eq(fg, lv_canvas_get_px(canvas, 8, 1)));
+        TEST_ASSERT_TRUE(lv_color32_eq(bg, lv_canvas_get_px(canvas, 9, 1)));
+    }
+}
+
 void test_canvas_pixel_operations(void)
 {
     lv_obj_t * canvas = lv_canvas_create(g_screen_active);

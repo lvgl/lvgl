@@ -55,8 +55,11 @@ every index used with
 set pixels with *index==3* to red:
 
 ```c
-lv_canvas_set_palette(canvas, 3, lv_color_hex(0xff0000))
+lv_canvas_set_palette(canvas, 3, lv_color32_make(0xff, 0, 0, 0xff));
 ```
+
+<ApiLink name="lv_canvas_get_px" display="lv_canvas_get_px(canvas, x, y)" /> returns the color
+and opacity of the pixel's palette entry.
 
 ## Drawing
 

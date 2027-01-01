@@ -210,6 +210,16 @@ lv_color32_t lv_canvas_get_px(lv_obj_t * obj, int32_t x, int32_t y)
     const uint8_t * px = mapping.data;
 
     switch(header->cf) {
+        case LV_COLOR_FORMAT_I1:
+        case LV_COLOR_FORMAT_I2:
+        case LV_COLOR_FORMAT_I4:
+        case LV_COLOR_FORMAT_I8: {
+                uint8_t bpp = lv_color_format_get_bpp(header->cf);
+                uint8_t shift = 8 - bpp - (x * bpp % 8);
+                uint8_t mask = (1 << bpp) - 1;
+                ret = mapping.palette[(*px >> shift) & mask];
+                break;
+            }
         case LV_COLOR_FORMAT_ARGB8888:
             ret = *(lv_color32_t *)px;
             break;
