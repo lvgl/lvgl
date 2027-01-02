@@ -459,16 +459,21 @@ static void lv_roller_event(const lv_obj_class_t * class_p, lv_event_t * e)
         if(indev_type == LV_INDEV_TYPE_ENCODER) {
             const bool editing = g != NULL && lv_group_get_editing(g);
 
-            /*Save the current state when entered to edit mode*/
             if(editing) {
+                /*Save the current state when entered to edit mode*/
                 roller->sel_opt_id_ori = roller->sel_opt_id;
             }
-            else { /*In navigate mode revert the original value*/
-                if(roller->sel_opt_id != roller->sel_opt_id_ori) {
-                    roller->sel_opt_id = roller->sel_opt_id_ori;
-                    refr_position(obj, LV_ANIM_ON);
-                }
+            else if(roller->was_editing) {
+                /*Edit mode was just left (e.g. by a long press) so the new option is accepted*/
+                roller->sel_opt_id_ori = roller->sel_opt_id;
             }
+            else if(roller->sel_opt_id != roller->sel_opt_id_ori) {
+                /*In navigate mode revert the original value*/
+                roller->sel_opt_id = roller->sel_opt_id_ori;
+                refr_position(obj, LV_ANIM_ON);
+            }
+
+            roller->was_editing = editing ? 1 : 0;
         }
         else {
             /*Save the current value. Used to revert this
@@ -477,6 +482,8 @@ static void lv_roller_event(const lv_obj_class_t * class_p, lv_event_t * e)
         }
     }
     else if(code == LV_EVENT_DEFOCUSED) {
+        roller->was_editing = 0;
+
         /*Revert the original state*/
         if(roller->sel_opt_id != roller->sel_opt_id_ori) {
             roller->sel_opt_id = roller->sel_opt_id_ori;
@@ -797,17 +804,10 @@ static lv_result_t release_handler(lv_obj_t * obj)
     lv_indev_t * indev = lv_indev_active();
     lv_roller_t * roller = (lv_roller_t *)obj;
 
-    /*Leave edit mode once a new option is selected*/
+    /*Save the new option as the reference for the next focus*/
     lv_indev_type_t indev_type = indev != NULL ? lv_indev_get_type(indev) : LV_INDEV_TYPE_NONE;
     if(indev_type == LV_INDEV_TYPE_ENCODER || indev_type == LV_INDEV_TYPE_KEYPAD) {
         roller->sel_opt_id_ori = roller->sel_opt_id;
-
-        if(indev_type == LV_INDEV_TYPE_ENCODER) {
-            lv_group_t * g      = lv_obj_get_group(obj);
-            if(g != NULL && lv_group_get_editing(g)) {
-                lv_group_set_editing(g, false);
-            }
-        }
     }
 
     if(indev_type == LV_INDEV_TYPE_POINTER || indev_type == LV_INDEV_TYPE_BUTTON) {
