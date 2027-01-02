@@ -803,10 +803,70 @@ void test_label_scroll_mid_update(void)
     lv_obj_set_width(label2, 150);
     lv_obj_set_pos(label2, 10, 80);
 
+    /*Limit the scroll time to 10 seconds, so that the two texts scroll with different speeds*/
+    uint32_t scroll_speed = lv_anim_speed_clamped(40, 300, 10000);
+    lv_obj_set_style_anim_duration(label1, scroll_speed, LV_PART_MAIN);
+    lv_obj_set_style_anim_duration(label2, scroll_speed, LV_PART_MAIN);
+
     uint32_t i;
     for(i = 0; i < 20; i++) {
         scroll_next_step(label1, label2, text1, text2, i);
     }
+}
+
+static uint32_t get_default_scroll_time(lv_label_long_mode_t long_mode, const char * text, int32_t * distance)
+{
+    lv_obj_t * scroll_label = lv_label_create(lv_screen_active());
+    lv_obj_set_width(scroll_label, 100);
+    lv_label_set_long_mode(scroll_label, long_mode);
+    lv_label_set_text(scroll_label, text);
+    lv_test_wait(100);
+
+    lv_anim_t * a = lv_anim_get(scroll_label, NULL);
+    TEST_ASSERT_NOT_NULL(a);
+    *distance = LV_ABS(a->end_value - a->start_value);
+    uint32_t time = a->duration;
+    if(long_mode == LV_LABEL_LONG_MODE_SCROLL) TEST_ASSERT_EQUAL_UINT32(time, a->reverse_duration);
+
+    lv_obj_delete(scroll_label);
+    return time;
+}
+
+void test_label_default_scroll_speed_is_independent_of_length(void)
+{
+    const char * text_under_limit = "This text is a bit longer than the label";
+    const char * text_over_limit = "This text is so long that scrolling through it takes much more than ten seconds, "
+                                   "and it still needs to be scrolled slowly enough to be readable for the user";
+    const lv_label_long_mode_t modes[] = {LV_LABEL_LONG_MODE_SCROLL, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR};
+
+    for(uint32_t i = 0; i < 2; i++) {
+        int32_t distance;
+        uint32_t time = get_default_scroll_time(modes[i], text_under_limit, &distance);
+        TEST_ASSERT_LESS_THAN_INT32(400, distance);
+        TEST_ASSERT_EQUAL_UINT32(distance * 1000 / 40, time);
+
+        time = get_default_scroll_time(modes[i], text_over_limit, &distance);
+        TEST_ASSERT_GREATER_THAN_INT32(400, distance);
+        TEST_ASSERT_EQUAL_UINT32(distance * 1000 / 40, time);
+    }
+}
+
+void test_label_vertical_scroll_mid_update(void)
+{
+    lv_obj_t * scroll_label = lv_label_create(lv_screen_active());
+    lv_obj_set_size(scroll_label, 100, 20);
+    lv_label_set_long_mode(scroll_label, LV_LABEL_LONG_MODE_SCROLL);
+    lv_label_set_text(scroll_label, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10");
+    lv_test_wait(3000);
+
+    /*The scrolling should continue from the same position when the text is updated*/
+    int32_t act_time = lv_anim_get(scroll_label, NULL)->act_time;
+    TEST_ASSERT_GREATER_THAN_INT32(2000, act_time);
+    lv_label_set_text(scroll_label, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj");
+    lv_test_wait(100);
+    TEST_ASSERT_GREATER_THAN_INT32(act_time, lv_anim_get(scroll_label, NULL)->act_time);
+
+    lv_obj_delete(scroll_label);
 }
 
 /*
