@@ -69,4 +69,53 @@ void test_draw_sw_transform_scale_down_wide_image_argb8888(void)
     lv_refr_now(NULL);
 }
 
+void test_draw_sw_transform_premultiplied_bilinear(void)
+{
+#if LV_USE_CANVAS && LV_USE_DRAW_SW && LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED && LV_DRAW_SW_SUPPORT_XRGB8888 && \
+    !LV_USE_DRAW_VG_LITE && !LV_USE_DRAW_NANOVG
+    /*Red and blue occupy opposite corners. The center takes a quarter of each.*/
+    static const lv_color32_t pixels[4] = {{0, 0, 252, 252}, {0}, {0}, {128, 0, 0, 128}};
+    static const lv_image_dsc_t image = {
+        .header = {
+            .magic = LV_IMAGE_HEADER_MAGIC,
+            .cf = LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED,
+            .w = 2, .h = 2, .stride = 8
+        },
+        .data = (const uint8_t *)pixels,
+        .data_size = sizeof(pixels)
+    };
+
+    lv_obj_t * canvas = lv_canvas_create(lv_screen_active());
+    static uint8_t buf[LV_TEST_WIDTH_TO_STRIDE(4, 4) * 4 + LV_DRAW_BUF_ALIGN];
+    lv_canvas_set_buffer(canvas, lv_draw_buf_align(buf, LV_COLOR_FORMAT_XRGB8888), 4, 4, LV_COLOR_FORMAT_XRGB8888);
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    lv_draw_image_dsc_t draw;
+    lv_draw_image_dsc_init(&draw);
+    draw.src = &image;
+    draw.antialias = true;
+    draw.scale_x = draw.scale_y = 2 * LV_SCALE_NONE;
+    lv_area_t area = {0, 0, 1, 1};
+    lv_draw_image(&layer, &draw, &area);
+    lv_canvas_finish_layer(canvas, &layer);
+
+    TEST_ASSERT_EQUAL_UINT8(63, lv_canvas_get_px(canvas, 1, 1).red);
+    TEST_ASSERT_EQUAL_UINT8(32, lv_canvas_get_px(canvas, 1, 1).blue);
+    TEST_ASSERT_EQUAL_UINT8(126, lv_canvas_get_px(canvas, 1, 0).red);
+    TEST_ASSERT_EQUAL_UINT8(252, lv_canvas_get_px(canvas, 0, 0).red);
+    TEST_ASSERT_EQUAL_UINT8(0, lv_canvas_get_px(canvas, 2, 2).red);
+
+    /*With antialiasing off, the bottom right pixel must retain its original value.*/
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
+    lv_canvas_init_layer(canvas, &layer);
+    draw.antialias = false;
+    lv_draw_image(&layer, &draw, &area);
+    lv_canvas_finish_layer(canvas, &layer);
+    TEST_ASSERT_EQUAL_UINT8(128, lv_canvas_get_px(canvas, 2, 2).blue);
+    lv_obj_delete(canvas);
+#endif
+}
+
 #endif
