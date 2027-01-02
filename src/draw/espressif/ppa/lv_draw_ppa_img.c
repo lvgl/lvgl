@@ -115,7 +115,6 @@ static void lv_draw_img_ppa_core(lv_layer_t * layer, const lv_draw_image_dsc_t *
             .blend_cm        = lv_color_format_to_ppa_blend(dest_cf),
         },
         .mode            = PPA_TRANS_MODE_BLOCKING,
-        .user_data       = u,
     };
 
     esp_err_t ret = ppa_do_blend(u->blend_client, &cfg);
