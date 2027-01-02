@@ -301,4 +301,44 @@ void test_ap_label_refreshes_its_own_text(void)
     TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xEF\xBA\x90", lv_label_get_text(label));
 }
 
+void test_ap_proc_extended_arabic_joining(void)
+{
+    char out[32] = {0};
+
+    /* U+0750 (Arabic Supplement, dual-joining) joins on either or both sides */
+    lv_text_ap_proc("\xD8\xA8\xDD\x90", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xDD\x90", out);
+    TEST_ASSERT_EQUAL_SIZE_T(5, lv_text_ap_strlen("\xD8\xA8\xDD\x90"));
+
+    lv_text_ap_proc("\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xDD\x90\xEF\xBA\x90", out);
+
+    lv_text_ap_proc("\xD8\xA8\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xDD\x90\xEF\xBA\x90", out);
+
+    /* U+08A0 (Arabic Extended-A, dual-joining) joins both sides */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA2\xA0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA2\xA0\xEF\xBA\x90", out);
+
+    /* Lam U+0644 + U+0750 + beh U+0628: lam initial U+FEDF, no lam-alef ligature */
+    lv_text_ap_proc("\xD9\x84\xDD\x90\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBB\x9F\xDD\x90\xEF\xBA\x90", out);
+
+    /* U+08F0 (open fathatan, Mn) is transparent for joining */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA3\xB0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA3\xB0\xEF\xBA\x90", out);
+
+    /* U+0870 (Arabic Extended-B, right-joining) joins previous only */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA1\xB0\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA1\xB0\xEF\xBA\x8F", out);
+
+    /* U+0883 (Arabic Extended-B, join-causing) joins both sides */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA2\x83\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x91\xE0\xA2\x83\xEF\xBA\x90", out);
+
+    /* U+08E2 (Cf but explicitly U in ArabicShaping.txt) breaks joining */
+    lv_text_ap_proc("\xD8\xA8\xE0\xA3\xA2\xD8\xA8", out);
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBA\x8F\xE0\xA3\xA2\xEF\xBA\x8F", out);
+}
+
 #endif /*LV_BUILD_TEST*/
