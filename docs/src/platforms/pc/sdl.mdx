@@ -35,6 +35,17 @@ Install SDL according to your platform:
 
 Feel free to adjust the other options as needed, but the default values are usually sufficient.
 
+### High DPI displays
+
+With the software backend, set `LV_SDL_HIGHDPI` to `1` in `lv_conf.h` to render at native
+resolution on displays such as macOS Retina. The default is `0`.
+
+The window size stays in SDL screen coordinates. At 2× scale and the default zoom,
+`lv_sdl_window_create(480, 320)` creates a 480 × 320 window with a 960 × 640 LVGL
+display. The driver doubles the display DPI and maps mouse input to the pixel grid.
+Each full framebuffer needs four times as much memory. Use DPI-based sizes such as
+`lv_dpx()` for dimensions that should scale with the display.
+
 ## Usage
 
 ```c

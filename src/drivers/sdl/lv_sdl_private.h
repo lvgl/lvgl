@@ -35,8 +35,15 @@ typedef struct {
     void * backend_data;
     SDL_Window * window;
     float zoom;
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+    float pixel_ratio;
+#endif
     uint8_t ignore_size_chg;
 } lv_sdl_window_t;
+
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+void lv_sdl_window_update_resolution(lv_display_t * display);
+#endif
 
 void lv_sdl_backend_set_display_data(lv_display_t * display, void * backend_display_data);
 void * lv_sdl_backend_get_display_data(lv_display_t * display);

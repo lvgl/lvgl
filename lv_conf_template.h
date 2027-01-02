@@ -1811,6 +1811,14 @@
  */
 #define LV_SDL_BACKEND LV_SDL_BACKEND_SW
 
+#if LV_SDL_BACKEND == LV_SDL_BACKEND_SW
+/** Allow the SDL window to use high DPI mode. Match the LVGL resolution and
+ *  DPI to the renderer output and scale mouse input to the display.
+ */
+#define LV_SDL_HIGHDPI 0
+
+#endif /*LV_SDL_BACKEND == LV_SDL_BACKEND_SW*/
+
 /** Direct mode is recommended for best performance.
  *  Possible values:
  *  - LV_DISPLAY_RENDER_MODE_PARTIAL: Partial mode

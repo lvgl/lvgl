@@ -145,6 +145,12 @@ void lv_sdl_mouse_handler(SDL_Event * event)
     int32_t hor_res = lv_display_get_horizontal_resolution(disp);
     int32_t ver_res = lv_display_get_vertical_resolution(disp);
     float zoom = lv_sdl_window_get_zoom(disp);
+    float mouse_zoom = zoom;
+#if LV_SDL_HIGHDPI && !LV_SDL_USE_EGL
+    /*Mouse positions use window points. Touch positions are already normalized.*/
+    lv_sdl_window_t * window = lv_display_get_driver_data(disp);
+    mouse_zoom /= window->pixel_ratio;
+#endif
 
     switch(event->type) {
         case SDL_WINDOWEVENT:
@@ -162,13 +168,13 @@ void lv_sdl_mouse_handler(SDL_Event * event)
         case SDL_MOUSEBUTTONDOWN:
             if(event->button.button == SDL_BUTTON_LEFT) {
                 indev_dev->left_button_down = true;
-                indev_dev->last_x = (int16_t)((float)(event->motion.x) / zoom);
-                indev_dev->last_y = (int16_t)((float)(event->motion.y) / zoom);
+                indev_dev->last_x = (int16_t)((float)(event->button.x) / mouse_zoom);
+                indev_dev->last_y = (int16_t)((float)(event->button.y) / mouse_zoom);
             }
             break;
         case SDL_MOUSEMOTION:
-            indev_dev->last_x = (int16_t)((float)(event->motion.x) / zoom);
-            indev_dev->last_y = (int16_t)((float)(event->motion.y) / zoom);
+            indev_dev->last_x = (int16_t)((float)(event->motion.x) / mouse_zoom);
+            indev_dev->last_y = (int16_t)((float)(event->motion.y) / mouse_zoom);
             break;
 
         case SDL_FINGERUP:
