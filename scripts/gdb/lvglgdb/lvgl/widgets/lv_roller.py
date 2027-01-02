@@ -50,6 +50,11 @@ class LVRoller(LVObject):
     def moved(self):
         return int(self._wv_lv_roller_t.safe_field("moved", 0))
 
+    @property
+    def was_editing(self):
+        """1: the roller was in edit mode at the previous focus event"""
+        return int(self._wv_lv_roller_t.safe_field("was_editing", 0))
+
     def snapshot(self, include_children=False, include_styles=False):
         """Snapshot with widget-specific fields in widget_data."""
         s = super().snapshot(include_children=include_children, include_styles=include_styles)
@@ -61,5 +66,6 @@ class LVRoller(LVObject):
         d["inf_page_cnt"] = self.inf_page_cnt
         d["mode"] = self.mode
         d["moved"] = self.moved
+        d["was_editing"] = self.was_editing
         s['widget_data'] = d
         return s

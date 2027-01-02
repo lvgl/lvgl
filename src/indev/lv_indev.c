@@ -1088,8 +1088,9 @@ static void indev_encoder_proc(lv_indev_t * i, lv_indev_data_t * data)
 
                 /*On enter long press toggle edit mode.*/
                 if(editable_or_scrollable) {
-                    /*Don't leave edit mode if there is only one object (nowhere to navigate)*/
-                    if(lv_group_get_obj_count(g) > 1) {
+                    /*Don't enter edit mode if there is only one object (nowhere to navigate),
+                     *but leaving edit mode must always be possible*/
+                    if(lv_group_get_obj_count(g) > 1 || lv_group_get_editing(g)) {
                         LV_LOG_INFO("toggling edit mode");
                         lv_group_set_editing(g, lv_group_get_editing(g) ? false : true); /*Toggle edit mode on long press*/
                         lv_obj_remove_state(indev_obj_act, LV_STATE_PRESSED);    /*Remove the pressed state manually*/

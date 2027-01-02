@@ -531,7 +531,79 @@ void test_roller_properties(void)
 #endif
 }
 
-void test_roller_single_option_should_leave_edit_mode_if_released(void)
+static uint32_t roller_click_cnt;
+
+static void roller_click_event_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    roller_click_cnt++;
+}
+
+void test_roller_encoder_short_click_keeps_edit_mode(void)
+{
+    lv_obj_t * roller_obj = lv_roller_create(active_screen);
+    lv_roller_set_options(roller_obj, default_roller_options, LV_ROLLER_MODE_NORMAL);
+    lv_obj_add_event_cb(roller_obj, roller_click_event_cb, LV_EVENT_CLICKED, NULL);
+
+    lv_group_t * temp_g = lv_group_create();
+    lv_indev_set_group(lv_test_indev_get_indev(LV_INDEV_TYPE_ENCODER), temp_g);
+    lv_group_add_obj(temp_g, roller_obj);
+
+    /*A short click enters edit mode*/
+    lv_test_encoder_click();
+    TEST_ASSERT_TRUE(lv_group_get_editing(temp_g));
+    TEST_ASSERT_EQUAL_UINT32(0, roller_click_cnt);
+
+    /*While it's edited the encoder scrolls the roller*/
+    lv_test_encoder_turn(1);
+    TEST_ASSERT_EQUAL_INT(1, lv_roller_get_selected(roller_obj));
+
+    /*A short click during editing must be forwarded to the roller and must not leave edit mode*/
+    lv_test_encoder_click();
+    TEST_ASSERT_TRUE(lv_group_get_editing(temp_g));
+    TEST_ASSERT_EQUAL_INT(1, lv_roller_get_selected(roller_obj));
+    TEST_ASSERT_EQUAL_UINT32(1, roller_click_cnt);
+
+    lv_group_delete(temp_g);
+}
+
+void test_roller_encoder_long_press_leaves_edit_mode(void)
+{
+    lv_obj_t * roller_obj = lv_roller_create(active_screen);
+    lv_roller_set_options(roller_obj, default_roller_options, LV_ROLLER_MODE_NORMAL);
+    lv_obj_t * btn = lv_button_create(active_screen);
+
+    lv_group_t * temp_g = lv_group_create();
+    lv_indev_set_group(lv_test_indev_get_indev(LV_INDEV_TYPE_ENCODER), temp_g);
+    lv_group_add_obj(temp_g, roller_obj);
+    lv_group_add_obj(temp_g, btn);
+
+    lv_test_encoder_click();
+    TEST_ASSERT_TRUE(lv_group_get_editing(temp_g));
+
+    lv_test_encoder_turn(1);
+    TEST_ASSERT_EQUAL_INT(1, lv_roller_get_selected(roller_obj));
+
+    lv_test_encoder_press();
+    lv_test_wait(LV_INDEV_DEF_LONG_PRESS_TIME + 100);
+    lv_test_encoder_release();
+    lv_test_wait(50);
+
+    /*A long press leaves edit mode and keeps the selected option*/
+    TEST_ASSERT_FALSE(lv_group_get_editing(temp_g));
+    TEST_ASSERT_EQUAL_INT(1, lv_roller_get_selected(roller_obj));
+
+    /*The accepted option is kept when the focus is moved away and back*/
+    lv_test_encoder_turn(1);
+    TEST_ASSERT_TRUE(lv_obj_has_state(btn, LV_STATE_FOCUSED));
+    lv_test_encoder_turn(-1);
+    TEST_ASSERT_TRUE(lv_obj_has_state(roller_obj, LV_STATE_FOCUSED));
+    TEST_ASSERT_EQUAL_INT(1, lv_roller_get_selected(roller_obj));
+
+    lv_group_delete(temp_g);
+}
+
+void test_roller_single_option_encoder_can_leave_edit_mode(void)
 {
     lv_obj_t * roller_one_opt = lv_roller_create(active_screen);
     lv_roller_set_options(roller_one_opt, "Single", LV_ROLLER_MODE_NORMAL);
@@ -544,9 +616,15 @@ void test_roller_single_option_should_leave_edit_mode_if_released(void)
     TEST_ASSERT_TRUE(lv_group_get_editing(temp_g));
 
     lv_test_encoder_click();
+    TEST_ASSERT_TRUE(lv_group_get_editing(temp_g));
 
-    /* A roller with a single option must still be able to leave edit mode on
-     * release, just like a roller with multiple options. */
+    /*A roller with a single option must still be able to leave edit mode,
+     * even if it's the only object in the group.*/
+    lv_test_encoder_press();
+    lv_test_wait(LV_INDEV_DEF_LONG_PRESS_TIME + 100);
+    lv_test_encoder_release();
+    lv_test_wait(50);
+
     TEST_ASSERT_FALSE(lv_group_get_editing(temp_g));
 
     lv_group_delete(temp_g);

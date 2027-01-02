@@ -523,7 +523,8 @@
         "sel_opt_id_ori": "int",
         "inf_page_cnt": "int",
         "mode": "enum:2",
-        "moved": "bool"
+        "moved": "bool",
+        "was_editing": "bool"
       }
     },
     "summary_tpl": "sel={sel_opt_id}/{option_cnt}",

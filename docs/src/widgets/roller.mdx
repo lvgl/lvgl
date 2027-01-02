@@ -116,3 +116,13 @@ Learn more about [Events](/common-widget-features/events) emitted by all Widgets
 - <ApiLink name="LV_KEY_ENTER" /> Accept the selected option (sends <ApiLink name="LV_EVENT_VALUE_CHANGED" /> event)
 
 Learn more about [Keys](/main-modules/indev/keypad).
+
+## Encoder
+
+With an [Encoder](/main-modules/indev/encoder) the Roller works like this:
+
+1. Press the encoder to enter edit mode.
+2. Turn the encoder to select an option.
+3. Pressing the encoder while it's edited sends an <ApiLink name="LV_EVENT_CLICKED" /> to the Roller, so the application
+   can react to the selected option without leaving edit mode.
+4. Long-press the encoder to leave edit mode. The selected option is kept.
