@@ -37,6 +37,10 @@ int32_t lv_obj_get_ext_draw_size(const lv_obj_t * obj);
 
 lv_layer_type_t lv_obj_get_layer_type(const lv_obj_t * obj);
 
+#if LV_USE_DRAW_SW_MESH
+void lv_obj_draw_mesh(lv_obj_t * obj, lv_layer_t * layer);
+#endif
+
 /**********************
  *      MACROS
  **********************/

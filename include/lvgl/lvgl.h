@@ -63,6 +63,8 @@
 #include "draw/lv_draw_line.h"
 #include "draw/lv_draw_mask.h"
 #include "draw/lv_draw_rect.h"
+#include "draw/lv_draw_mesh.h"
+#include "core/lv_anim_mesh.h"
 #include "draw/lv_draw_triangle.h"
 #include "draw/lv_draw_unit.h"
 #include "draw/lv_draw_vector.h"

@@ -32,6 +32,9 @@ extern "C" {
 typedef struct _lv_obj_spec_attr_t {
     lv_obj_t ** children;           /**< Store the pointer of the children in an array.*/
     lv_group_t * group_p;
+#if LV_USE_DRAW_SW_MESH
+    struct _lv_obj_mesh_t * mesh;
+#endif
 #if LV_DRAW_TRANSFORM_USE_MATRIX
     lv_matrix_t * matrix;           /**< The transform matrix*/
 #endif
